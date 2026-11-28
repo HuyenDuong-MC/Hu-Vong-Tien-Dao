@@ -1,0 +1,113 @@
+const GAME_DATA = {
+  branches: [
+    {
+      id: "luyen-khi",
+      name: "Luyện Khí Chủ Tu",
+      coreLabel: "Đạo Tâm Nhánh",
+      maxCore: 80,
+      desc: "Dẫn linh khí quy nguyên, chiêu thức sắc bén nhưng dễ bị quỷ khí xung kích kinh mạch.",
+      baseAttrs: {
+        khiHuyet: 100,
+        canCot: 10,
+        linhLuc: 14,
+        triTue: 11,
+        sucManh: 9,
+        minhTam: 100,
+        tocDo: 11,
+        mayMan: 10
+      }
+    },
+    {
+      id: "luyen-the",
+      name: "Luyện Thể Chủ Tu",
+      coreLabel: "Huyết Cốt Lực",
+      maxCore: 95,
+      desc: "Rèn thân thể chống chịu đòn nặng, bền bỉ khi giao chiến nhưng khó gột rửa dị biến.",
+      baseAttrs: {
+        khiHuyet: 120,
+        canCot: 14,
+        linhLuc: 9,
+        triTue: 9,
+        sucManh: 14,
+        minhTam: 100,
+        tocDo: 10,
+        mayMan: 10
+      }
+    },
+    {
+      id: "quy-tu",
+      name: "Quỷ Tu Chủ Tu",
+      coreLabel: "Minh Hồn Lực",
+      maxCore: 85,
+      desc: "Mượn quỷ lực tác chiến mạnh mẽ, quen áp lực quỷ hóa nhưng dễ trượt sâu vào dị hóa.",
+      baseAttrs: {
+        khiHuyet: 105,
+        canCot: 11,
+        linhLuc: 12,
+        triTue: 12,
+        sucManh: 11,
+        minhTam: 95,
+        tocDo: 12,
+        mayMan: 10
+      }
+    }
+  ],
+
+  rootQualities: [
+    { rank: 1, name: "Hạ phẩm", xpMult: 0.85 },
+    { rank: 2, name: "Trung phẩm", xpMult: 0.95 },
+    { rank: 3, name: "Thượng phẩm", xpMult: 1.05 },
+    { rank: 4, name: "Địa phẩm", xpMult: 1.18 },
+    { rank: 5, name: "Linh phẩm", xpMult: 1.32 },
+    { rank: 6, name: "Thiên phẩm", xpMult: 1.48 },
+    { rank: 7, name: "Tiên phẩm", xpMult: 1.68 },
+    { rank: 8, name: "Thần phẩm", xpMult: 1.9 },
+    { rank: 9, name: "Thánh phẩm", xpMult: 2.2 }
+  ],
+
+  fiveElementsRoots: [
+    "Hỏa Linh Căn",
+    "Thủy Linh Căn",
+    "Thổ Linh Căn",
+    "Mộc Linh Căn",
+    "Kim Linh Căn"
+  ],
+
+  mutantRoots: [
+    "Lôi Linh Căn",
+    "Nham Linh Căn",
+    "Băng Linh Căn",
+    "Ám Linh Căn",
+    "Quang Linh Căn"
+  ],
+
+  specialRoots: [
+    { name: "Quỷ Dị Linh Căn", ghostDelta: 12, mutDelta: 4 },
+    { name: "Ô Nhiễm Linh Căn", ghostDelta: 6, mutDelta: 12 }
+  ],
+
+  normalTraits: [
+    { id: "may-man", name: "May Mắn", special: false, desc: "Tăng vận khí khi gặp biến cố & đột phá." },
+    { id: "thong-minh", name: "Thông Minh", special: false, desc: "Tăng khả năng phán đoán & lĩnh ngộ." },
+    { id: "cuong-trang", name: "Cường Tráng", special: false, desc: "Thân thể kiên cố, chịu đòn tốt hơn." },
+    { id: "dan-linh", name: "Dẫn Linh", special: false, desc: "Dễ cảm ứng linh khí khi tu luyện." }
+  ],
+
+  specialTraits: [
+    { id: "thien-sinh-quy-di", name: "Thiên Sinh Quỷ Dị", special: true, desc: "Quỷ khí bẩm sinh, dễ đồng điệu với vật quỷ dị." },
+    { id: "me-vong-tien-dai", name: "Mễ Võng Tiên Đài", special: true, desc: "Đạo đài hư võng ẩn hiện, ẩn chứa cơ duyên lẫn sát cơ." },
+    { id: "tam-so-thien-tuong", name: "Tâm Tố Thiên Tượng", special: true, desc: "Tâm cảnh nối liền thiên tượng dị biến." },
+    { id: "quy-bi-o-nhiem", name: "Quỷ Bí Ô Nhiễm", special: true, desc: "Mang dấu ấn quỷ bí ô nhiễm ngay từ khởi đầu." }
+  ],
+
+  attrLabels: {
+    khiHuyet: "Khí Huyết",
+    canCot: "Căn Cốt",
+    linhLuc: "Linh Lực",
+    triTue: "Trí Tuệ",
+    sucManh: "Sức Mạnh",
+    minhTam: "Minh Tâm",
+    tocDo: "Tốc Độ",
+    mayMan: "May Mắn"
+  }
+};

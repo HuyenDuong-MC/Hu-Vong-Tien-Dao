@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hư Võng Tiên Đạo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="top-bar">
+      <div>
+        <p class="sub-tag">HƯ VÕNG TIÊN ĐẠO • PHÚC SINH THIÊN</p>
+        <h1 id="stage-title">Hư Võng chi Địa</h1>
+      </div>
+      <span id="realm-badge" class="badge">Phàm Thai • Tầng 1</span>
+    </header>
+
+    <nav class="section-tabs" aria-label="Chọn mục">
+      <button type="button" class="tab-btn is-active" data-tab="cultivate">Tu Luyện</button>
+      <button type="button" class="tab-btn" data-tab="profile">Hồ Sơ</button>
+      <button type="button" class="tab-btn" data-tab="stage">Vượt Ải</button>
+      <button type="button" class="tab-btn" data-tab="inventory">Kho Đồ</button>
+      <button type="button" class="tab-btn" data-tab="log">Nhật Kí</button>
+    </nav>
+
+    <section class="stats-panel" aria-label="Chỉ số nv">
+      <div class="section-label">Chỉ số nv</div>
+
+      <div class="stat-row">
+        <span>Khí Huyết</span>
+        <strong id="hp-text">100 / 100</strong>
+      </div>
+      <div class="bar"><div id="hp-bar" class="fill hp"></div></div>
+
+      <div class="stat-row">
+        <span>Minh Tâm</span>
+        <strong id="sanity-text">100 / 100</strong>
+      </div>
+      <div class="bar"><div id="sanity-bar" class="fill sanity"></div></div>
+
+      <div class="stat-row">
+        <span>Tu Vi</span>
+        <strong id="xp-text">0 / 50</strong>
+      </div>
+      <div class="bar"><div id="xp-bar" class="fill xp"></div></div>
+
+      <div class="stats-divider"></div>
+
+      <div class="stat-block">
+        <div class="stat-row">
+          <span>Quỷ Hóa</span>
+          <strong id="ghost-taint-text">0 / 100</strong>
+        </div>
+        <div class="bar"><div id="ghost-taint-bar" class="fill ghost-taint"></div></div>
+        <div id="ghost-taint-state" class="taint-state state-calm">Tạm Ổn • Quỷ khí chưa bén</div>
+      </div>
+
+      <div class="stat-block">
+        <div class="stat-row">
+          <span>Dị Hóa</span>
+          <strong id="mut-taint-text">0 / 100</strong>
+        </div>
+        <div class="bar"><div id="mut-taint-bar" class="fill mut-taint"></div></div>
+        <div id="mut-taint-state" class="taint-state state-calm">Chưa Biến Dạng • Huyết nhục nguyên vẹn</div>
+      </div>
+    </section>
+
+    <div id="pane-cultivate" class="module-pane is-open">
+      <section class="enemy-card">
+        <div class="enemy-head">
+          <span class="enemy-tag">Chủ tu</span>
+          <span id="enemy-hp-text">80 / 80</span>
+        </div>
+        <h2 id="enemy-name">Luyện Khí Chủ Tu</h2>
+        <p id="enemy-desc" class="enemy-desc"></p>
+        <div class="bar enemy-bar"><div id="enemy-hp-bar" class="fill enemy"></div></div>
+      </section>
+
+      <section class="controls">
+        <button id="btn-cultivate" class="btn" data-action="cultivate">
+          <strong>Tu Đạo</strong>
+          <span>+Tu vi • Hồi ít khí • Giữ tâm</span>
+        </button>
+        <button id="btn-breakthrough" class="btn is-locked" data-action="breakthrough">
+          <strong>Đột Phá</strong>
+          <span>Cần đầy Tu Vi • Có rủi ro</span>
+        </button>
+        <button id="btn-calm" class="btn" data-action="calm">
+          <strong>Tĩnh Tâm</strong>
+          <span>Giảm Quỷ/Dị hóa • +Minh tâm</span>
+        </button>
+        <button id="btn-nourish" class="btn" data-action="nourish">
+          <strong>Dưỡng Khí</strong>
+          <span>Hồi Khí Huyết • Ổn định căn cơ</span>
+        </button>
+      </section>
+    </div>
+
+    <div id="pane-profile" class="module-pane">
+      <div id="profile-tab-content"></div>
+    </div>
+
+    <div id="pane-stage" class="module-pane">
+      <section id="world-map-panel" class="event-panel" aria-label="Bản đồ khu vực">
+        <div class="section-label">Bản Đồ Khu Vực</div>
+        <div id="map-zone-list" class="option-list"></div>
+      </section>
+
+      <section id="event-panel" class="event-panel" aria-label="Đi ải và lựa chọn">
+        <div class="event-meta">
+          <span id="zone-label">Khu: Vọng Thê Biên Giới</span>
+          <span id="encounter-badge">Chưa chạm trán</span>
+        </div>
+                <div id="foe-hud" class="foe-hud" style="display: none;">
+          <div class="stat-row">
+            <span id="foe-hud-label">Sinh Lực Yêu Tà</span>
+            <strong id="foe-hp-text">0 / 0</strong>
+          </div>
+          <div class="bar foe-bar">
+            <div id="foe-hp-bar" class="fill foe"></div>
+          </div>
+        </div>
+        <div id="event-title" class="event-title">Khởi hành vào Hư Võng chi Địa</div>
+        <p id="event-desc" class="event-desc">Chọn một hướng đi hoặc khảo sát dị tượng phía trước.</p>
+        <div id="option-list" class="option-list"></div>
+      </section>
+
+      <section class="controls">
+        <button id="btn-explore" class="btn" data-action="explore">
+          <strong>Tiến Vào Ải</strong>
+          <span>Khám phá • Gặp quái/boss/biến cố</span>
+        </button>
+        <button id="btn-smite" class="btn" data-action="smite">
+          <strong>Phá Tà</strong>
+          <span>-12 Khí huyết • Sát thương chuẩn</span>
+        </button>
+        <button id="btn-ghost" class="btn" data-action="ghost">
+          <strong>Dẫn Quỷ</strong>
+          <span>Đánh mạnh • +Quỷ hóa • Dễ phản phệ</span>
+        </button>
+      </section>
+    </div>
+
+    <div id="pane-inventory" class="module-pane">
+      <section class="sub-section">
+        <div class="section-label">SM &amp; Vật Phẩm Riêng Lẻ</div>
+        <div id="sm-item-grid" class="sm-grid"></div>
+      </section>
+    </div>
+
+    <div id="pane-log" class="module-pane">
+      <section id="log-box" class="log-box" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <div id="init-modal" class="modal-backdrop is-open" role="dialog" aria-modal="true" aria-labelledby="init-title">
+    <div class="modal-card">
+      <div>
+        <p class="sub-tag">KHỞI TẠO ĐẠO ĐỒ</p>
+        <h2 id="init-title">Chọn Nhánh Chủ Tu &amp; Linh Căn</h2>
+      </div>
+
+      <div class="sub-section">
+        <div class="section-label">1. Nhánh Chủ Tu</div>
+        <div id="branch-choices" class="choice-grid"></div>
+      </div>
+
+      <div class="sub-section">
+        <div class="section-label">2. Linh Căn (Chỉ Quay 1 Lần)</div>
+        <div id="root-preview" class="event-desc">Chưa quay Linh Căn.</div>
+        <button id="btn-roll-root" type="button" class="option-btn">Quay Linh Căn</button>
+      </div>
+
+      <div class="sub-section">
+        <div class="section-label">2b. Thiên Sinh Tính Trạng</div>
+        <div id="trait-preview" class="event-desc">Chưa quay Thiên Sinh Tính Trạng.</div>
+        <button id="btn-roll-trait" type="button" class="option-btn">Quay Thiên Sinh Tính Trạng</button>
+      </div>
+
+      <div class="sub-section">
+        <div class="section-label">3. Thuộc Tính Theo Nhánh (Điểm còn lại: <span id="attr-points">5</span>)</div>
+        <div id="attr-list" class="option-list"></div>
+      </div>
+
+      <button id="btn-start-game" type="button" class="btn is-ready">
+        <strong>Nhập Đạo</strong>
+        <span>Xác nhận khởi đầu Hư Võng Tiên Đạo</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/cultivation.js"></script>
+  <script src="js/monsters.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/items.js"></script>
+  <script src="js/eldritch.js"></script>
+  <script src="js/eldritch-rules.js"></script>
+  <script src="js/crafting.js"></script>
+  <script src="js/loot.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
