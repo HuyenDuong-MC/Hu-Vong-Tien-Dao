@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hư Võng Tiên Đạo</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <main class="game-shell">
-    <header class="top-bar">
+    <!-- Hộp tiêu đề chỉ xuất hiện ở tab Hồ Sơ -->
+    <header id="profile-header-box" class="top-bar profile-only-header" style="display: none;">
       <div>
         <p class="sub-tag">HƯ VÕNG TIÊN ĐẠO • PHÚC SINH THIÊN</p>
         <h1 id="stage-title">Hư Võng chi Địa</h1>
@@ -25,7 +26,25 @@
     </nav>
 
     <section class="stats-panel" aria-label="Chỉ số nv">
-      <div class="section-label">Chỉ số nv</div>
+      <div class="stats-top-row">
+        <div class="section-label" style="margin-bottom: 0;">CHỈ SỐ NV</div>
+        <div id="inline-branch-chip" class="inline-branch-chip">
+          <span id="enemy-name">Chủ Tu</span>
+          <strong id="enemy-hp-text">80 / 80</strong>
+        </div>
+      </div>
+      <!-- Khối Tu Vi ngay dưới CHỈ SỐ NV -->
+      <div class="tuvi-row-box tuvi-under-title">
+        <div class="stat-row" style="margin-bottom: 4px;">
+          <span><strong>Tu Vi</strong> <small id="tuvi-realm-sub" class="tuvi-sub"></small></span>
+          <strong id="xp-text">0 / 45</strong>
+        </div>
+        <div class="bar" style="margin-bottom: 6px;"><div id="xp-bar" class="fill xp"></div></div>
+      </div>
+      <div id="inline-branch-bar-wrap" class="inline-branch-bar-wrap">
+        <div class="bar enemy-bar compact-bar"><div id="enemy-hp-bar" class="fill enemy"></div></div>
+        <div id="enemy-desc" class="enemy-desc-inline"></div>
+      </div>
 
       <div class="stat-row">
         <span>Khí Huyết</span>
@@ -39,12 +58,6 @@
       </div>
       <div class="bar"><div id="sanity-bar" class="fill sanity"></div></div>
 
-      <div class="stat-row">
-        <span>Tu Vi</span>
-        <strong id="xp-text">0 / 50</strong>
-      </div>
-      <div class="bar"><div id="xp-bar" class="fill xp"></div></div>
-
       <div class="stats-divider"></div>
 
       <div class="stat-block">
@@ -53,7 +66,7 @@
           <strong id="ghost-taint-text">0 / 100</strong>
         </div>
         <div class="bar"><div id="ghost-taint-bar" class="fill ghost-taint"></div></div>
-        <div id="ghost-taint-state" class="taint-state state-calm">Tạm Ổn • Quỷ khí chưa bén</div>
+        <div id="ghost-taint-state" class="taint-state state-calm">Tạm Ổn</div>
       </div>
 
       <div class="stat-block">
@@ -62,21 +75,15 @@
           <strong id="mut-taint-text">0 / 100</strong>
         </div>
         <div class="bar"><div id="mut-taint-bar" class="fill mut-taint"></div></div>
-        <div id="mut-taint-state" class="taint-state state-calm">Chưa Biến Dạng • Huyết nhục nguyên vẹn</div>
+        <div id="mut-taint-state" class="taint-state state-calm">Thể Toàn</div>
       </div>
+
+      <div id="corruption-debuff-panel" class="corruption-debuff-panel"></div>
+
+
     </section>
 
     <div id="pane-cultivate" class="module-pane is-open">
-      <section class="enemy-card">
-        <div class="enemy-head">
-          <span class="enemy-tag">Chủ tu</span>
-          <span id="enemy-hp-text">80 / 80</span>
-        </div>
-        <h2 id="enemy-name">Luyện Khí Chủ Tu</h2>
-        <p id="enemy-desc" class="enemy-desc"></p>
-        <div class="bar enemy-bar"><div id="enemy-hp-bar" class="fill enemy"></div></div>
-      </section>
-
       <section class="controls">
         <button id="btn-cultivate" class="btn" data-action="cultivate">
           <strong>Tu Đạo</strong>
@@ -95,6 +102,15 @@
           <span>Hồi Khí Huyết • Ổn định căn cơ</span>
         </button>
       </section>
+      <section class="sub-section collapsible-log-window" aria-label="Nhật kí tu luyện">
+        <div class="collapsible-header-row">
+          <div class="section-label" style="margin-bottom: 0;">Nhật Kí</div>
+          <button type="button" class="collapse-toggle-btn log-drawer-toggle" data-log-drawer="cultivate" aria-expanded="true">Thu gọn</button>
+        </div>
+        <div id="log-drawer-cultivate" class="collapsible-body">
+          <div class="log-box compact-drawer-log" data-mirror-log="1"></div>
+        </div>
+      </section>
     </div>
 
     <div id="pane-profile" class="module-pane">
@@ -102,9 +118,14 @@
     </div>
 
     <div id="pane-stage" class="module-pane">
-      <section id="world-map-panel" class="event-panel" aria-label="Bản đồ khu vực">
-        <div class="section-label">Bản Đồ Khu Vực</div>
-        <div id="map-zone-list" class="option-list"></div>
+      <section id="world-map-panel" class="event-panel compact-map-panel" aria-label="Bản đồ khu vực">
+        <div class="collapsible-header-row">
+          <div class="section-label" style="margin-bottom: 0;">Bản Đồ Khu Vực</div>
+          <button id="btn-toggle-map" type="button" class="collapse-toggle-btn" aria-expanded="true">Thu gọn</button>
+        </div>
+        <div id="map-zone-collapsible-body" class="collapsible-body">
+          <div id="map-zone-list" class="map-zone-grid"></div>
+        </div>
       </section>
 
       <section id="event-panel" class="event-panel" aria-label="Đi ải và lựa chọn">
@@ -127,6 +148,15 @@
       </section>
 
       <div id="stage-action-bar"></div>
+      <section class="sub-section collapsible-log-window" aria-label="Nhật kí vượt ải">
+        <div class="collapsible-header-row">
+          <div class="section-label" style="margin-bottom: 0;">Nhật Kí</div>
+          <button type="button" class="collapse-toggle-btn log-drawer-toggle" data-log-drawer="stage" aria-expanded="true">Thu gọn</button>
+        </div>
+        <div id="log-drawer-stage" class="collapsible-body">
+          <div class="log-box compact-drawer-log" data-mirror-log="1"></div>
+        </div>
+      </section>
     </div>
 
     <div id="pane-inventory" class="module-pane">
@@ -137,7 +167,10 @@
     </div>
 
     <div id="pane-log" class="module-pane">
-      <section id="log-box" class="log-box" aria-live="polite"></section>
+      <section class="sub-section">
+        <div class="section-label">Nhật Kí Hành Trình</div>
+        <div id="log-box" class="log-box" aria-live="polite"></div>
+      </section>
     </div>
   </main>
 
@@ -177,18 +210,18 @@
     </div>
   </div>
 
-  <script src="js/data.js?v=2"></script>
-  <script src="js/state.js?v=2"></script>
-  <script src="js/cultivation.js?v=2"></script>
-  <script src="js/monsters.js?v=2"></script>
-  <script src="js/events.js?v=2"></script>
-  <script src="js/items.js?v=2"></script>
-  <script src="js/eldritch.js?v=2"></script>
-  <script src="js/eldritch-rules.js?v=2"></script>
-  <script src="js/crafting.js?v=2"></script>
-  <script src="js/loot.js?v=2"></script>
-  <script src="js/map.js?v=2"></script>
-  <script src="js/engine.js?v=2"></script>
-  <script src="js/ui.js?v=2"></script>
+  <script src="js/data.js?v=3"></script>
+  <script src="js/state.js?v=3"></script>
+  <script src="js/cultivation.js?v=3"></script>
+  <script src="js/monsters.js?v=3"></script>
+  <script src="js/events.js?v=3"></script>
+  <script src="js/items.js?v=3"></script>
+  <script src="js/eldritch.js?v=3"></script>
+  <script src="js/eldritch-rules.js?v=3"></script>
+  <script src="js/crafting.js?v=3"></script>
+  <script src="js/loot.js?v=3"></script>
+  <script src="js/map.js?v=3"></script>
+  <script src="js/engine.js?v=3"></script>
+  <script src="js/ui.js?v=3"></script>
 </body>
 </html>

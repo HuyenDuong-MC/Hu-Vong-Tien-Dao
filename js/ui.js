@@ -51,6 +51,11 @@ function setActiveTab(tabName) {
   document.querySelectorAll(".module-pane").forEach((pane) => {
     pane.classList.toggle("is-open", pane.id === `pane-${tabName}`);
   });
+
+  const headerBox = document.getElementById("profile-header-box");
+  if (headerBox) {
+    headerBox.style.display = tabName === "profile" ? "" : "none";
+  }
 }
 
 function getGhostStateLabel(val) {
@@ -150,17 +155,8 @@ function getMutStateLabel(val) {
 }
 
 function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
-  const mutBarEl = document.getElementById("mut-taint-bar");
-  const mutBlock = mutBarEl ? mutBarEl.closest(".stat-block") || mutBarEl.parentElement : null;
-  if (!mutBlock || !mutBlock.parentElement) return;
-
-  let box = document.getElementById("corruption-debuff-panel");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "corruption-debuff-panel";
-    box.className = "corruption-debuff-panel";
-    mutBlock.insertAdjacentElement("afterend", box);
-  }
+  const box = document.getElementById("corruption-debuff-panel");
+  if (!box) return;
 
   const rows = [
     ...gState.debuffs.map((d) => ({
@@ -291,9 +287,6 @@ function renderInitModal() {
 }
 
 function renderProfileTab() {
-  const oldBox = document.getElementById("nv-full-profile");
-  if (oldBox) oldBox.remove();
-
   const container = document.getElementById("profile-tab-content");
   if (!container) return;
 
@@ -344,7 +337,7 @@ function renderProfileTab() {
 
       <section class="profile-card">
         <div class="section-label">Tình Trạng Ô Nhiễm</div>
-        <div class="event-desc">
+        <div class="event-desc" style="margin-bottom: 0;">
           Quỷ Hóa: <strong>${gameState.ghostTaint}</strong> / 100 • Dị Hóa: <strong>${gameState.mutTaint}</strong> / 100
         </div>
       </section>
@@ -376,12 +369,15 @@ function renderWorldMap() {
       return `
         <button
           type="button"
-          class="option-btn ${isCurrent ? "is-selected" : ""} ${!canEnter ? "is-locked" : ""}"
+          class="map-zone-card ${isCurrent ? "is-current" : ""} ${!canEnter ? "is-locked" : ""}"
           data-map-zone="${z.id || idx}"
           ${!canEnter ? "disabled" : ""}
         >
-          <strong>${z.name}</strong>${isCurrent ? " • [Đang ở đây]" : ""}
-          <br><small>${reqText} • Nguy hiểm: ${dangerText}${z.desc ? ` — ${z.desc}` : ""}</small>
+          <div class="map-zone-top">
+            <span>${z.name}</span>
+            <span class="map-zone-sub">${reqText}</span>
+          </div>
+          <div class="map-zone-sub">${isCurrent ? "Đang ở đây • " : ""}Nguy hiểm: ${dangerText}</div>
         </button>
       `;
     })
@@ -468,6 +464,11 @@ function render() {
   const zone = zones[gameState.zoneIndex] || zones[0] || { name: "Vọng Thê Biên Giới" };
 
   document.getElementById("realm-badge").textContent = `${realm.name} • Tầng ${realm.floor}`;
+  const tuviRealmSub = document.getElementById("tuvi-realm-sub");
+  if (tuviRealmSub) {
+    tuviRealmSub.textContent = `(${realm.name} • Tầng ${realm.floor})`;
+  }
+
   document.getElementById("hp-text").textContent = `${gameState.hp} / ${gameState.maxHp}`;
   document.getElementById("hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.hp / gameState.maxHp) * 100))}%`;
 
@@ -500,14 +501,15 @@ function render() {
 
   renderCorruptionDebuffBox(gState, mState, gVal, mVal);
 
+  // Chủ tu hiển thị gọn kế bên chữ CHỈ SỐ NV
   document.getElementById("enemy-hp-text").textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
   document.getElementById("enemy-name").textContent = branch.name;
   document.getElementById("enemy-desc").textContent = branch.desc;
   document.getElementById("enemy-hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / gameState.branchMaxCore) * 100))}%`;
 
-  const coreCard = document.querySelector("#pane-cultivate .enemy-card");
-  if (coreCard) {
-    coreCard.classList.toggle("is-hidden-realm", !isGoldenCoreUnlocked(realm));
+  const branchBarWrap = document.getElementById("inline-branch-bar-wrap");
+  if (branchBarWrap) {
+    branchBarWrap.style.display = isGoldenCoreUnlocked(realm) ? "" : "none";
   }
 
   document.getElementById("zone-label").textContent = `Khu: ${zone.name}`;
@@ -617,10 +619,17 @@ function render() {
     });
   }
 
-  const logBox = document.getElementById("log-box");
-  logBox.innerHTML = (gameState.logs || [])
+  const logHtml = (gameState.logs || [])
     .map((line) => `<div class="log-item">${line}</div>`)
     .join("");
+
+  const logBox = document.getElementById("log-box");
+  if (logBox) {
+    logBox.innerHTML = logHtml;
+  }
+  document.querySelectorAll('[data-mirror-log="1"]').forEach((box) => {
+    box.innerHTML = logHtml;
+  });
 
   if (typeof renderDeathRestartBanner === "function") {
     renderDeathRestartBanner();
@@ -631,6 +640,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       setActiveTab(btn.dataset.tab);
+      render();
     });
   });
 
@@ -659,26 +669,36 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   });
 
+
+  const toggleMapBtn = document.getElementById("btn-toggle-map");
+  const mapBody = document.getElementById("map-zone-collapsible-body");
+  if (toggleMapBtn && mapBody && !toggleMapBtn.dataset.bound) {
+    toggleMapBtn.dataset.bound = "1";
+    toggleMapBtn.addEventListener("click", () => {
+      const collapsed = mapBody.classList.toggle("is-collapsed");
+      toggleMapBtn.textContent = collapsed ? "Mở rộng" : "Thu gọn";
+      toggleMapBtn.setAttribute("aria-expanded", String(!collapsed));
+    });
+  }
+
+  document.querySelectorAll(".log-drawer-toggle").forEach((btn) => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.logDrawer;
+      const body = document.getElementById(`log-drawer-${key}`);
+      if (!body) return;
+      const collapsed = body.classList.toggle("is-collapsed");
+      btn.textContent = collapsed ? "Mở rộng" : "Thu gọn";
+      btn.setAttribute("aria-expanded", String(!collapsed));
+    });
+  });
+
   document.getElementById("btn-nourish")?.addEventListener("click", () => {
     if (typeof performNourish === "function") {
       performNourish();
       render();
     }
-  });
-
-  document.getElementById("btn-ghost")?.addEventListener("click", () => {
-    performGhostAttack();
-    render();
-  });
-
-  document.getElementById("btn-smite")?.addEventListener("click", () => {
-    performSmite();
-    render();
-  });
-
-  document.getElementById("btn-explore")?.addEventListener("click", () => {
-    exploreStage();
-    render();
   });
 
   render();
@@ -734,19 +754,19 @@ function renderStageActionBar(containerEl, state) {
   containerEl.innerHTML = `
     <button id="btn-explore" type="button" class="stage-action-btn stage-action-primary" ${dead || lockedIds.includes("btn-explore") ? "disabled" : ""}>
       <span class="stage-action-name">Tiến Vào Ải</span>
-      <span class="stage-action-sub">Khám phá khu hiện tại • Gặp địch / biến cố</span>
+      <span class="stage-action-sub">Khám phá khu • Gặp địch / biến cố</span>
     </button>
     <button id="btn-normal-atk" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-normal-atk") ? "disabled" : ""}>
       <span class="stage-action-name">Đánh Thường</span>
-      <span class="stage-action-sub">Đòn cơ bản • Không tăng ô nhiễm${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+      <span class="stage-action-sub">Không ô nhiễm</span>
     </button>
     <button id="btn-smite" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-smite") ? "disabled" : ""}>
       <span class="stage-action-name">Phá Tà</span>
-      <span class="stage-action-sub">-12 Khí huyết • Sát thương chuẩn${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+      <span class="stage-action-sub">-12 HP • Chuẩn</span>
     </button>
     <button id="btn-ghost" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
       <span class="stage-action-name">Dẫn Quỷ</span>
-      <span class="stage-action-sub">Đánh mạnh • +Quỷ hóa${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+      <span class="stage-action-sub">Mạnh • +Quỷ hóa</span>
     </button>
   `;
 

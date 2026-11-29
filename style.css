@@ -14,13 +14,6 @@
   --xp-color: #d99b26;
   --ghost-color: #a855f7;
   --mut-color: #22c55e;
-
-  /* Màu các tab chính đúng theo ảnh 8571 */
-  --tab-cultivate: #16a34a;
-  --tab-profile: #0d9488;
-  --tab-stage: #e11d48;
-  --tab-inventory: #ca8a04;
-  --tab-log: #475569;
 }
 
 * {
@@ -29,11 +22,11 @@
 
 body {
   margin: 0;
-  padding: 12px;
+  padding: 10px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg-deep);
   color: var(--text-main);
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .game-shell {
@@ -41,24 +34,24 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* Header & Badge */
+/* Hộp tiêu đề chỉ hiện ở tab Hồ Sơ */
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 }
 
 .sub-tag {
-  margin: 0 0 4px;
-  font-size: 0.72rem;
+  margin: 0 0 3px;
+  font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -67,7 +60,7 @@ body {
 
 .top-bar h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   font-weight: 800;
   color: var(--text-main);
 }
@@ -75,9 +68,9 @@ body {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #f8fafc;
   background: #232b3b;
@@ -85,7 +78,7 @@ body {
   white-space: nowrap;
 }
 
-/* 5 Tab chính có màu riêng đúng theo ảnh */
+/* 5 Tab chính */
 .section-tabs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -97,14 +90,14 @@ body {
 }
 
 .tab-btn {
-  padding: 9px 6px;
+  padding: 8px 4px;
   border-radius: 10px;
   border: 1px solid transparent;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: #fa0d0d;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
   text-align: center;
 }
 
@@ -113,25 +106,21 @@ body {
   border-color: rgba(34, 197, 94, 0.45);
   color: #bbf7d0;
 }
-
 .tab-btn[data-tab="profile"] {
   background: rgba(13, 148, 136, 0.22);
   border-color: rgba(20, 184, 166, 0.45);
   color: #99f6e4;
 }
-
 .tab-btn[data-tab="stage"] {
   background: rgba(225, 29, 72, 0.25);
   border-color: rgba(244, 63, 94, 0.55);
   color: #fecdd3;
 }
-
 .tab-btn[data-tab="inventory"] {
   background: rgba(202, 138, 4, 0.22);
   border-color: rgba(234, 179, 8, 0.45);
   color: #fef08a;
 }
-
 .tab-btn[data-tab="log"] {
   background: rgba(71, 85, 105, 0.28);
   border-color: rgba(148, 163, 184, 0.35);
@@ -141,57 +130,86 @@ body {
 .tab-btn.is-active[data-tab="cultivate"] {
   background: #16a34a;
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.4);
 }
-
 .tab-btn.is-active[data-tab="profile"] {
   background: #0d9488;
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(20, 184, 166, 0.45);
+  box-shadow: 0 0 12px rgba(20, 184, 166, 0.4);
 }
-
 .tab-btn.is-active[data-tab="stage"] {
   background: #e11d48;
   color: #ffffff;
-  box-shadow: 0 0 16px rgba(244, 63, 94, 0.55);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.5);
 }
-
 .tab-btn.is-active[data-tab="inventory"] {
   background: #ca8a04;
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(234, 179, 8, 0.45);
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.4);
 }
-
 .tab-btn.is-active[data-tab="log"] {
   background: #475569;
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(148, 163, 184, 0.4);
+  box-shadow: 0 0 12px rgba(148, 163, 184, 0.35);
 }
 
-/* Bảng chỉ số nhân vật */
+/* Khung chỉ số nhân vật */
 .stats-panel,
 .event-panel,
-.enemy-card,
 .profile-card,
 .log-box,
 .sub-section {
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 }
 
+.stats-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.inline-branch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  font-size: 0.78rem;
+  color: #f3e8ff;
+}
+
+.inline-branch-bar-wrap {
+  margin-bottom: 8px;
+}
+
+.compact-bar {
+  height: 6px;
+  margin-bottom: 4px;
+}
+
+.enemy-desc-inline {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 .section-label {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .stat-block {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .stat-row {
@@ -199,8 +217,8 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.92rem;
-  margin-bottom: 5px;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
 }
 
 .stat-row strong {
@@ -209,11 +227,11 @@ body {
 
 .bar {
   width: 100%;
-  height: 9px;
+  height: 8px;
   border-radius: 999px;
   background: #222938;
   overflow: hidden;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
 }
 
 .fill {
@@ -222,74 +240,55 @@ body {
   transition: width 0.22s ease;
 }
 
-.fill.hp {
-  background: var(--hp-color);
-}
-
-.fill.sanity {
-  background: var(--sanity-color);
-}
-
-.fill.xp {
-  background: var(--xp-color);
-}
-
-.fill.ghost-taint {
-  background: var(--ghost-color);
-}
-
-.fill.mut-taint {
-  background: var(--mut-color);
-}
-
-.fill.enemy {
-  background: #a855f7;
-}
-
-.fill.foe {
-  background: #ef4444;
-}
+.fill.hp { background: var(--hp-color); }
+.fill.sanity { background: var(--sanity-color); }
+.fill.xp { background: var(--xp-color); }
+.fill.ghost-taint { background: var(--ghost-color); }
+.fill.mut-taint { background: var(--mut-color); }
+.fill.enemy { background: #a855f7; }
+.fill.foe { background: #ef4444; }
 
 .stats-divider {
   height: 1px;
   background: var(--border-subtle);
-  margin: 10px 0;
+  margin: 8px 0;
+}
+
+.tuvi-row-box {
+  margin-top: 6px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(217, 155, 38, 0.08);
+  border: 1px solid rgba(217, 155, 38, 0.25);
+}
+
+.tuvi-sub {
+  color: #fde68a;
+  font-weight: 600;
+  margin-left: 6px;
 }
 
 .taint-state {
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
-.state-calm {
-  color: #cbd5e1;
-}
+.state-calm { color: #cbd5e1; }
+.state-warn { color: #fde047; }
+.state-danger { color: #fdba74; }
+.state-critical { color: #f87171; }
+.state-lethal { color: #fca5a5; }
 
-.state-warn {
-  color: #fde047;
-}
-
-.state-danger {
-  color: #fdba74;
-}
-
-.state-critical {
-  color: #f87171;
-}
-
-.state-lethal {
-  color: #fca5a5;
-}
-
-/* Khung debuff ô nhiễm */
+/* Debuff ô nhiễm */
 .corruption-debuff-panel {
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: 8px;
+  padding: 8px 10px;
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.15);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--text-sub);
 }
 
@@ -300,7 +299,7 @@ body {
 .debuff-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .debuff-item {
@@ -314,16 +313,15 @@ body {
 
 .debuff-tag {
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: #e9d5ff;
 }
 
 .debuff-desc {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-sub);
 }
 
-/* Tab & Pane hiển thị */
 .module-pane {
   display: none;
 }
@@ -331,44 +329,21 @@ body {
 .module-pane.is-open {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-.enemy-card.is-hidden-realm {
-  display: none;
-}
-
-.enemy-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-
-.enemy-card h2 {
-  margin: 0 0 6px;
-  font-size: 1.25rem;
-}
-
-.enemy-desc {
-  margin: 0 0 10px;
-  font-size: 0.88rem;
-  color: var(--text-sub);
-}
-
-/* Nút điều khiển Tu Luyện & Kho Đồ */
+/* Nút hành động Tu Luyện & Kho Đồ */
 .controls,
 .sm-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-@media (min-width: 520px) {
+@media (max-width: 420px) {
   .controls,
   .sm-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 }
 
@@ -377,14 +352,14 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-  padding: 12px 14px;
+  padding: 11px 12px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -393,11 +368,11 @@ body {
 }
 
 .btn strong {
-  font-size: 0.96rem;
+  font-size: 0.92rem;
 }
 
 .btn span {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -412,18 +387,61 @@ body {
   background: rgba(22, 163, 74, 0.22);
 }
 
-/* Bản đồ khu vực gọn gàng, dễ nhìn trên mobile */
-.map-zone-list {
+/* Bản đồ khu vực gọn trên mobile */
+.map-zone-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  margin-top: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-@media (min-width: 640px) {
-  .map-zone-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 460px) {
+  .map-zone-grid {
+    grid-template-columns: 1fr;
   }
+}
+
+.map-zone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(25, 32, 46, 0.9);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-zone-card:hover:not(:disabled) {
+  border-color: rgba(168, 85, 247, 0.65);
+  background: #222b3d;
+}
+
+.map-zone-card.is-current {
+  border-color: #a855f7;
+  background: rgba(88, 28, 135, 0.26);
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.35);
+}
+
+.map-zone-card.is-locked,
+.map-zone-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.map-zone-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.map-zone-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
 }
 
 .option-list {
@@ -432,39 +450,27 @@ body {
   gap: 8px;
 }
 
-.option-btn,
-.map-zone-card {
+.option-btn {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   background: rgba(25, 32, 46, 0.9);
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
-.option-btn:hover:not(:disabled),
-.map-zone-card:hover:not(:disabled) {
+.option-btn:hover:not(:disabled) {
   border-color: rgba(168, 85, 247, 0.65);
   background: #222b3d;
 }
 
-.option-btn.is-selected,
-.map-zone-card.is-current {
-  border-color: #a855f7;
-  background: rgba(88, 28, 135, 0.24);
-  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.35);
-}
-
 .option-btn.is-locked,
-.option-btn:disabled,
-.map-zone-card.is-locked,
-.map-zone-card:disabled {
-  opacity: 0.52;
+.option-btn:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -472,47 +478,42 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
-  margin-bottom: 8px;
-}
-
-.event-title {
-  font-size: 1.05rem;
-  font-weight: 700;
   margin-bottom: 6px;
 }
 
+.event-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
 .event-desc {
-  margin: 0 0 10px;
-  font-size: 0.86rem;
+  margin: 0 0 8px;
+  font-size: 0.84rem;
   color: var(--text-sub);
 }
 
-/* Cụm nút vượt ải cân đối */
+/* Cụm 4 nút vượt ải xếp 1 hàng ngang */
 .stage-action-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
-@media (min-width: 480px) {
-  .stage-action-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .stage-action-primary {
-    grid-column: 1 / -1;
-  }
+.stage-action-primary {
+  grid-column: auto;
 }
 
 .stage-action-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 2px;
+  padding: 8px 8px;
+  min-width: 0;
+  border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(25, 32, 46, 0.92);
   color: #f8fafc;
@@ -532,15 +533,17 @@ body {
 
 .stage-action-name {
   font-weight: 700;
-  font-size: 0.98rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
 }
 
 .stage-action-sub {
-  font-size: 0.78rem;
+  font-size: 0.66rem;
+  line-height: 1.2;
   color: #cbd5e1;
 }
 
-/* Hồ sơ nhân vật */
+/* Hồ sơ */
 .profile-stack {
   display: flex;
   flex-direction: column;
@@ -560,7 +563,7 @@ body {
 }
 
 .profile-row-label {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 
@@ -586,7 +589,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 360px;
+  max-height: 380px;
   overflow-y: auto;
 }
 
@@ -648,4 +651,46 @@ body {
 .choice-chip.is-selected {
   border-color: #a855f7;
   background: rgba(168, 85, 247, 0.24);
+}
+
+/* Thu mở thanh Map & cửa sổ Nhật Kí */
+.collapsible-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.collapse-toggle-btn {
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.collapse-toggle-btn:hover {
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #ffffff;
+}
+
+.collapsible-body {
+  margin-top: 8px;
+}
+
+.collapsible-body.is-collapsed {
+  display: none;
+}
+
+.collapsible-log-window {
+  margin-top: 10px;
+}
+
+.compact-drawer-log {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 0.82rem;
 }
