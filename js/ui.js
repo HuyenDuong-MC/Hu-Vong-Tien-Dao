@@ -58,10 +58,9 @@ function setActiveTab(tabName) {
   }
 }
 
-function getGhostStateLabel(val) {
-  const num = Number(val || 0);
+function getGhostStateLabel(ghostTaint) {
   if (typeof getGhostStatus === "function") {
-    const st = getGhostStatus(num);
+    const st = getGhostStatus(ghostTaint);
     const clsMap = {
       lethal: "state-lethal",
       critical: "state-critical",
@@ -72,44 +71,15 @@ function getGhostStateLabel(val) {
     return {
       text: st.badge || st.label,
       cls: clsMap[st.code] || "state-calm",
-      debuffs: Array.isArray(st.debuffs) ? st.debuffs : st.note ? [st.note] : []
-    };
-  }
-  if (num >= 90) {
-    return {
-      text: "Quỷ Xâm Thực 50/50",
-      cls: "state-lethal",
-      debuffs: ["50% Quỷ Dị Xâm Thực bạo tử • Mất 6 Minh Tâm/lượt • Nhận +40% sát thương"]
-    };
-  }
-  if (num >= 75) {
-    return {
-      text: "Quỷ Khí Tràn Ngập",
-      cls: "state-critical",
-      debuffs: ["Mất 4 Minh Tâm/lượt • Đột phá +35% rủi ro • Nhận +25% sát thương"]
-    };
-  }
-  if (num >= 45) {
-    return {
-      text: "Xung Kích",
-      cls: "state-danger",
-      debuffs: ["Mất 2 Minh Tâm/lượt • Đột phá +15% rủi ro • Nhận +15% sát thương"]
-    };
-  }
-  if (num >= 20) {
-    return {
-      text: "Quỷ Khí Bén",
-      cls: "state-warn",
-      debuffs: ["Tu luyện -10% hiệu suất • Mất 1 Minh Tâm/lượt • 25% ảo giác"]
+      debuffs: Array.isArray(st.debuffs) ? st.debuffs : []
     };
   }
   return { text: "Tâm Ổn", cls: "state-calm", debuffs: [] };
 }
 
-function getMutStateLabel(val) {
-  const num = Number(val || 0);
+function getMutStateLabel(mutTaint) {
   if (typeof getMutStatus === "function") {
-    const st = getMutStatus(num);
+    const st = getMutStatus(mutTaint);
     const clsMap = {
       lethal: "state-lethal",
       critical: "state-critical",
@@ -120,35 +90,7 @@ function getMutStateLabel(val) {
     return {
       text: st.badge || st.label,
       cls: clsMap[st.code] || "state-calm",
-      debuffs: Array.isArray(st.debuffs) ? st.debuffs : st.note ? [st.note] : []
-    };
-  }
-  if (num >= 90) {
-    return {
-      text: "Trọc Thể 50/50",
-      cls: "state-lethal",
-      debuffs: ["50% Ô Nhiễm Trọc Thể hóa quái mà chết • -50% hồi máu • +25% sát thương nhận"]
-    };
-  }
-  if (num >= 75) {
-    return {
-      text: "Dị Hóa Sâu Sắc",
-      cls: "state-critical",
-      debuffs: ["-50% hồi máu • +25% sát thương nhận • Chảy máu 0.3s"]
-    };
-  }
-  if (num >= 45) {
-    return {
-      text: "Biến Dị",
-      cls: "state-danger",
-      debuffs: ["-50% hồi máu • +25% sát thương nhận • Chảy máu 0.3s"]
-    };
-  }
-  if (num >= 20) {
-    return {
-      text: "Hơi Biến",
-      cls: "state-warn",
-      debuffs: ["-25% hồi máu • +5% sát thương nhận"]
+      debuffs: Array.isArray(st.debuffs) ? st.debuffs : []
     };
   }
   return { text: "Thể Toàn", cls: "state-calm", debuffs: [] };
@@ -158,18 +100,25 @@ function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
   const box = document.getElementById("corruption-debuff-panel");
   if (!box) return;
 
-  const rows = [
-    ...gState.debuffs.map((d) => ({
-      kind: "ghost",
-      tag: `Quỷ Hóa ${gVal}% • ${gState.text}`,
-      text: d
-    })),
-    ...mState.debuffs.map((d) => ({
-      kind: "mut",
-      tag: `Dị Hóa ${mVal}% • ${mState.text}`,
-      text: d
-    }))
-  ];
+  const rows = [];
+  if (gVal >= 20 && Array.isArray(gState.debuffs)) {
+    gState.debuffs.forEach((d) => {
+      rows.push({
+        kind: "ghost",
+        tag: `Quỷ Hóa ${gVal}% • ${gState.text}`,
+        text: d
+      });
+    });
+  }
+  if (mVal >= 20 && Array.isArray(mState.debuffs)) {
+    mState.debuffs.forEach((d) => {
+      rows.push({
+        kind: "mut",
+        tag: `Dị Hóa ${mVal}% • ${mState.text}`,
+        text: d
+      });
+    });
+  }
 
   if (rows.length === 0) {
     box.innerHTML = `<div class="debuff-empty">Hiện chưa có debuff ô nhiễm đáng kể.</div>`;
@@ -190,6 +139,77 @@ function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
         .join("")}
     </div>
   `;
+}
+
+function renderVitals() {
+  const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1, xpReq: 50 };
+  const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { name: "Luyện Khí Chủ Tu", desc: "" };
+
+  const realmBadge = document.getElementById("realm-badge");
+  if (realmBadge) realmBadge.textContent = `${realm.name} • Tầng ${realm.floor}`;
+
+  const tuviRealmSub = document.getElementById("tuvi-realm-sub");
+  if (tuviRealmSub) tuviRealmSub.textContent = `(${realm.name} • Tầng ${realm.floor})`;
+
+  const hpText = document.getElementById("hp-text");
+  const hpBar = document.getElementById("hp-bar");
+  if (hpText) hpText.textContent = `${gameState.hp} / ${gameState.maxHp}`;
+  if (hpBar) hpBar.style.width = `${Math.max(0, Math.min(100, (gameState.hp / Math.max(1, gameState.maxHp)) * 100))}%`;
+
+  const sanityText = document.getElementById("sanity-text");
+  const sanityBar = document.getElementById("sanity-bar");
+  if (sanityText) sanityText.textContent = `${gameState.sanity} / ${gameState.maxSanity}`;
+  if (sanityBar) sanityBar.style.width = `${Math.max(0, Math.min(100, (gameState.sanity / Math.max(1, gameState.maxSanity)) * 100))}%`;
+
+  const xpText = document.getElementById("xp-text");
+  const xpBar = document.getElementById("xp-bar");
+  if (xpText) xpText.textContent = `${gameState.xp} / ${realm.xpReq}`;
+  if (xpBar) xpBar.style.width = `${Math.max(0, Math.min(100, (gameState.xp / Math.max(1, realm.xpReq)) * 100))}%`;
+
+  const gVal = Number(gameState.ghostTaint || 0);
+  const mVal = Number(gameState.mutTaint || 0);
+
+  const gText = document.getElementById("ghost-taint-text");
+  const gBar = document.getElementById("ghost-taint-bar");
+  if (gText) gText.textContent = `${gVal} / 100`;
+  if (gBar) gBar.style.width = `${Math.max(0, Math.min(100, gVal))}%`;
+
+  const gState = getGhostStateLabel(gVal);
+  const gEl = document.getElementById("ghost-taint-state");
+  if (gEl) {
+    gEl.textContent = gState.text;
+    gEl.className = `taint-state ${gState.cls}`;
+  }
+
+  const mText = document.getElementById("mut-taint-text");
+  const mBar = document.getElementById("mut-taint-bar");
+  if (mText) mText.textContent = `${mVal} / 100`;
+  if (mBar) mBar.style.width = `${Math.max(0, Math.min(100, mVal))}%`;
+
+  const mState = getMutStateLabel(mVal);
+  const mEl = document.getElementById("mut-taint-state");
+  if (mEl) {
+    mEl.textContent = mState.text;
+    mEl.className = `taint-state ${mState.cls}`;
+  }
+
+  renderCorruptionDebuffBox(gState, mState, gVal, mVal);
+
+  const enemyHpText = document.getElementById("enemy-hp-text");
+  const enemyName = document.getElementById("enemy-name");
+  const enemyDesc = document.getElementById("enemy-desc");
+  const enemyHpBar = document.getElementById("enemy-hp-bar");
+  if (enemyHpText) enemyHpText.textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
+  if (enemyName) enemyName.textContent = branch.name;
+  if (enemyDesc) enemyDesc.textContent = branch.desc || "";
+  if (enemyHpBar) {
+    enemyHpBar.style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / Math.max(1, gameState.branchMaxCore)) * 100))}%`;
+  }
+
+  const branchBarWrap = document.getElementById("inline-branch-bar-wrap");
+  if (branchBarWrap) {
+    branchBarWrap.style.display = isGoldenCoreUnlocked(realm) ? "" : "none";
+  }
 }
 
 function renderInitModal() {
@@ -365,6 +385,7 @@ function renderWorldMap() {
           : (currentRealm.floor || 1) >= (z.minFloor || 1);
       const reqText = z.minFloor ? `Tầng ${z.minFloor}+` : "Tầng 1+";
       const dangerText = z.danger || z.dangerLabel || "Không rõ";
+      const tr = typeof getZoneTrait === "function" ? getZoneTrait(z, gameState) : null;
 
       return `
         <button
@@ -377,7 +398,9 @@ function renderWorldMap() {
             <span>${z.name}</span>
             <span class="map-zone-sub">${reqText}</span>
           </div>
-          <div class="map-zone-sub">${isCurrent ? "Đang ở đây • " : ""}Nguy hiểm: ${dangerText}</div>
+          <div class="map-zone-sub">${isCurrent ? "Đang ở đây • " : ""}Nguy hiểm: ${dangerText}${tr?.seal && tr.seal.rank > 0 ? ` • ${tr.seal.title}` : ""}</div>
+          ${tr ? `<div class="map-zone-sub">Địa mạch: <strong>${tr.name}</strong> — ${tr.summary}</div>` : ""}
+          ${isCurrent && tr?.mutation?.active ? `<div class="map-zone-sub" style="color:#f472b6;"><strong>Dị Biến:</strong> ${tr.mutation.name} — ${tr.mutation.summary}</div>` : ""}
         </button>
       `;
     })
@@ -394,6 +417,7 @@ function renderWorldMap() {
           gameState.zoneIndex = idx;
           gameState.currentFoe = null;
           gameState.activeScenario = null;
+          gameState.activeMinigame = null;
         }
       }
       render();
@@ -421,7 +445,7 @@ function renderCraftingInInventoryTab() {
 
   const listHtml = recipes
     .map((rec) => {
-      const disabled = !rec.canCraft || (gameState.devouredTurnsLeft || 0) > 0;
+      const disabled = !rec.canCraft || (gameState.devouredTurnsLeft || 0) > 0 || Boolean(gameState.isDead);
       return `
         <button
           type="button"
@@ -455,88 +479,70 @@ function render() {
   renderProfileTab();
   renderWorldMap();
   renderCraftingInInventoryTab();
+  renderVitals();
 
   const realm = getCurrentRealm();
-  const branch = getCurrentBranch();
   const zones = getUiZones();
   const branchRealms = getUiBranchRealms();
   const allItems = getUiSmAndItems();
   const zone = zones[gameState.zoneIndex] || zones[0] || { name: "Vọng Thê Biên Giới" };
+  const tr = typeof getZoneTrait === "function" ? getZoneTrait(zone, gameState) : null;
 
-  document.getElementById("realm-badge").textContent = `${realm.name} • Tầng ${realm.floor}`;
-  const tuviRealmSub = document.getElementById("tuvi-realm-sub");
-  if (tuviRealmSub) {
-    tuviRealmSub.textContent = `(${realm.name} • Tầng ${realm.floor})`;
+  const zoneLabel = document.getElementById("zone-label");
+  if (zoneLabel) {
+    const mutTag = tr?.mutation?.active ? ` [${tr.mutation.name}]` : "";
+    zoneLabel.textContent = tr ? `Khu: ${zone.name} • ${tr.name}${mutTag}` : `Khu: ${zone.name}`;
   }
 
-  document.getElementById("hp-text").textContent = `${gameState.hp} / ${gameState.maxHp}`;
-  document.getElementById("hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.hp / gameState.maxHp) * 100))}%`;
-
-  document.getElementById("sanity-text").textContent = `${gameState.sanity} / ${gameState.maxSanity}`;
-  document.getElementById("sanity-bar").style.width = `${Math.max(0, Math.min(100, (gameState.sanity / gameState.maxSanity) * 100))}%`;
-
-  document.getElementById("xp-text").textContent = `${gameState.xp} / ${realm.xpReq}`;
-  document.getElementById("xp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.xp / realm.xpReq) * 100))}%`;
-
-  const gVal = Number(gameState.ghostTaint || 0);
-  const mVal = Number(gameState.mutTaint || 0);
-
-  document.getElementById("ghost-taint-text").textContent = `${gVal} / 100`;
-  document.getElementById("ghost-taint-bar").style.width = `${Math.max(0, Math.min(100, gVal))}%`;
-  const gState = getGhostStateLabel(gVal);
-  const gEl = document.getElementById("ghost-taint-state");
-  if (gEl) {
-    gEl.textContent = gState.text;
-    gEl.className = `taint-state ${gState.cls}`;
+  const encounterBadge = document.getElementById("encounter-badge");
+  if (encounterBadge) {
+    encounterBadge.textContent = gameState.activeMinigame
+      ? "Minigame Trấn Hồn / Phá Cấm"
+      : gameState.currentFoe
+        ? `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`
+        : gameState.activeScenario
+          ? gameState.activeScenario.step === 0
+            ? "Ngưỡng cửa vào ải"
+            : `Biến cố • Bước ${gameState.activeScenario.step}`
+          : "Chưa chạm trán";
   }
-
-  document.getElementById("mut-taint-text").textContent = `${mVal} / 100`;
-  document.getElementById("mut-taint-bar").style.width = `${Math.max(0, Math.min(100, mVal))}%`;
-  const mState = getMutStateLabel(mVal);
-  const mEl = document.getElementById("mut-taint-state");
-  if (mEl) {
-    mEl.textContent = mState.text;
-    mEl.className = `taint-state ${mState.cls}`;
-  }
-
-  renderCorruptionDebuffBox(gState, mState, gVal, mVal);
-
-  // Chủ tu hiển thị gọn kế bên chữ CHỈ SỐ NV
-  document.getElementById("enemy-hp-text").textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
-  document.getElementById("enemy-name").textContent = branch.name;
-  document.getElementById("enemy-desc").textContent = branch.desc;
-  document.getElementById("enemy-hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / gameState.branchMaxCore) * 100))}%`;
-
-  const branchBarWrap = document.getElementById("inline-branch-bar-wrap");
-  if (branchBarWrap) {
-    branchBarWrap.style.display = isGoldenCoreUnlocked(realm) ? "" : "none";
-  }
-
-  document.getElementById("zone-label").textContent = `Khu: ${zone.name}`;
-  document.getElementById("encounter-badge").textContent = gameState.currentFoe
-    ? `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`
-    : gameState.activeScenario
-      ? gameState.activeScenario.step === 0
-        ? "Ngưỡng cửa vào ải"
-        : `Biến cố • Bước ${gameState.activeScenario.step}`
-      : "Chưa chạm trán";
 
   const eventPanel = document.getElementById("event-panel");
   const optList = document.getElementById("option-list");
   const titleEl = document.getElementById("event-title");
   const descEl = document.getElementById("event-desc");
-  optList.innerHTML = "";
+  if (optList) optList.innerHTML = "";
 
   const foeHud = document.getElementById("foe-hud");
   const foeHpText = document.getElementById("foe-hp-text");
   const foeHpBar = document.getElementById("foe-hp-bar");
   const foeHudLabel = document.getElementById("foe-hud-label");
 
-  if (gameState.activeScenario) {
+  if (gameState.activeMinigame) {
+    const mg = gameState.activeMinigame;
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
-    titleEl.textContent = gameState.activeScenario.title;
-    descEl.textContent = gameState.activeScenario.desc;
+    if (titleEl) titleEl.textContent = mg.title;
+    if (descEl) descEl.textContent = mg.desc;
+
+    (mg.choices || []).forEach((ch) => {
+      const ob = document.createElement("button");
+      ob.type = "button";
+      ob.className = "option-btn";
+      ob.innerHTML = `<strong>${ch.label}</strong><br><small>${ch.hint}</small>`;
+      ob.addEventListener("click", () => {
+        if (typeof chooseMinigameOption === "function") {
+          chooseMinigameOption(ch.id);
+        }
+        render();
+      });
+      optList.appendChild(ob);
+    });
+  } else if (gameState.activeScenario) {
+    if (eventPanel) eventPanel.style.display = "";
+    if (foeHud) foeHud.style.display = "none";
+    if (titleEl) titleEl.textContent = gameState.activeScenario.title;
+    if (descEl) descEl.textContent = gameState.activeScenario.desc;
 
     (gameState.activeScenario.options || []).forEach((opt, idx) => {
       const ob = document.createElement("button");
@@ -563,13 +569,13 @@ function render() {
     if (foeHpText) foeHpText.textContent = `${foeCurHp} / ${foeMaxHp}`;
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 
-    titleEl.textContent = `Đụng Độ: ${foe.name}`;
-    descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ hoặc Vật Phẩm để ứng chiến.`;
+    if (titleEl) titleEl.textContent = `Đụng Độ: ${foe.name}`;
+    if (descEl) descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`;
   } else {
     if (eventPanel) eventPanel.style.display = "none";
     if (foeHud) foeHud.style.display = "none";
-    titleEl.textContent = "";
-    descEl.textContent = "";
+    if (titleEl) titleEl.textContent = "";
+    if (descEl) descEl.textContent = "";
   }
 
   const stageActionBox = document.getElementById("stage-action-bar");
@@ -578,19 +584,22 @@ function render() {
   }
 
   const btBtn = document.getElementById("btn-breakthrough");
-  const canBreak = gameState.xp >= realm.xpReq && gameState.realmIndex < branchRealms.length - 1;
-  btBtn.classList.toggle("is-locked", !canBreak);
-  btBtn.classList.toggle("is-ready", canBreak);
+  if (btBtn) {
+    const canBreak = gameState.xp >= realm.xpReq && gameState.realmIndex < branchRealms.length - 1;
+    btBtn.classList.toggle("is-locked", !canBreak);
+    btBtn.classList.toggle("is-ready", canBreak);
+  }
 
+  const blockedByMinigame = Boolean(gameState.activeMinigame);
   document.querySelectorAll(".controls .btn, #stage-action-bar .stage-action-btn").forEach((btn) => {
-    if (btn.id === "btn-normal-atk" || btn.id === "btn-smite" || btn.id === "btn-ghost") {
+    if (btn.id === "btn-normal-atk" || btn.id === "btn-smite" || btn.id === "btn-ghost" || btn.id === "btn-flee") {
       const noFoe = !gameState.currentFoe;
-      const lockedByDevour = Boolean(gameState.isDead) || gameState.lockedButtonIds.includes(btn.id);
+      const lockedByDevour = Boolean(gameState.isDead) || blockedByMinigame || gameState.lockedButtonIds.includes(btn.id);
       btn.disabled = noFoe || lockedByDevour;
       btn.classList.toggle("is-locked", lockedByDevour);
       return;
     }
-    const lockedByDevour = Boolean(gameState.isDead) || gameState.lockedButtonIds.includes(btn.id);
+    const lockedByDevour = Boolean(gameState.isDead) || blockedByMinigame || gameState.lockedButtonIds.includes(btn.id);
     btn.disabled = lockedByDevour;
     if (btn.id !== "btn-breakthrough") {
       btn.classList.toggle("is-locked", lockedByDevour);
@@ -598,25 +607,34 @@ function render() {
   });
 
   const smGrid = document.getElementById("sm-item-grid");
-  smGrid.innerHTML = "";
-  if (gameState.inventory.length === 0) {
-    smGrid.innerHTML = `<div class="event-desc" style="grid-column: 1 / -1;">Kho đồ hiện trống. Hãy đi ải hoặc gặp cơ duyên để thu thập SM / Vật phẩm.</div>`;
-  } else {
-    gameState.inventory.forEach((itemId) => {
-      const item = allItems.find((i) => i.id === itemId);
-      if (!item) return;
-      const unlocked = !gameState.isDead && item.canUse(gameState) && gameState.devouredTurnsLeft === 0;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `btn ${unlocked ? "" : "is-locked"}`;
-      b.disabled = !unlocked;
-      b.innerHTML = `<strong>${item.name}</strong><span>${item.tag} • ${item.condText}</span>`;
-      b.addEventListener("click", () => {
-        useSmOrItem(item.id);
-        render();
+  if (smGrid) {
+    smGrid.innerHTML = "";
+    if (gameState.inventory.length === 0) {
+      smGrid.innerHTML = `<div class="event-desc" style="grid-column: 1 / -1;">Kho đồ hiện trống. Hãy đi ải hoặc gặp cơ duyên để thu thập SM / Vật phẩm.</div>`;
+    } else {
+      gameState.inventory.forEach((itemId) => {
+        const item = allItems.find((i) => i.id === itemId);
+        if (!item) return;
+        const allowedBranch = typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(item, gameState) : true;
+        const unlocked =
+          !gameState.isDead &&
+          !blockedByMinigame &&
+          allowedBranch &&
+          item.canUse(gameState) &&
+          gameState.devouredTurnsLeft === 0;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `btn ${unlocked ? "" : "is-locked"}`;
+        b.disabled = !unlocked;
+        const branchNote = allowedBranch ? "" : " • Khác nhánh";
+        b.innerHTML = `<strong>${item.name}</strong><span>${item.tag} • ${item.condText}${branchNote}</span>`;
+        b.addEventListener("click", () => {
+          useSmOrItem(item.id);
+          render();
+        });
+        smGrid.appendChild(b);
       });
-      smGrid.appendChild(b);
-    });
+    }
   }
 
   const logHtml = (gameState.logs || [])
@@ -668,7 +686,6 @@ document.addEventListener("DOMContentLoaded", () => {
     performCalm();
     render();
   });
-
 
   const toggleMapBtn = document.getElementById("btn-toggle-map");
   const mapBody = document.getElementById("map-zone-collapsible-body");
@@ -765,13 +782,13 @@ function renderStageActionBar(containerEl, state) {
   if (!containerEl || !state) return;
   const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
   const hasFoe = Boolean(state.currentFoe);
-  const dead = Boolean(state.isDead);
+  const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
 
   containerEl.className = "stage-action-grid";
   containerEl.innerHTML = `
     <button id="btn-explore" type="button" class="stage-action-btn stage-action-primary" ${dead || lockedIds.includes("btn-explore") ? "disabled" : ""}>
       <span class="stage-action-name">Tiến Vào Ải</span>
-      <span class="stage-action-sub">Khám phá khu • Gặp địch / biến cố</span>
+      <span class="stage-action-sub">Khám phá khu • Địch / biến cố</span>
     </button>
     <button id="btn-normal-atk" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-normal-atk") ? "disabled" : ""}>
       <span class="stage-action-name">Đánh Thường</span>
@@ -779,11 +796,15 @@ function renderStageActionBar(containerEl, state) {
     </button>
     <button id="btn-smite" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-smite") ? "disabled" : ""}>
       <span class="stage-action-name">Phá Tà</span>
-      <span class="stage-action-sub">-12 HP • Chuẩn</span>
+      <span class="stage-action-sub">Tốn HP • Chuẩn</span>
     </button>
     <button id="btn-ghost" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
       <span class="stage-action-name">Dẫn Quỷ</span>
       <span class="stage-action-sub">Mạnh • +Quỷ hóa</span>
+    </button>
+    <button id="btn-flee" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-flee") ? "disabled" : ""}>
+      <span class="stage-action-name">Rút Lui</span>
+      <span class="stage-action-sub">Thoát địch • Có rủi ro</span>
     </button>
   `;
 
@@ -791,6 +812,7 @@ function renderStageActionBar(containerEl, state) {
   const btnNormal = containerEl.querySelector("#btn-normal-atk");
   const btnSmite = containerEl.querySelector("#btn-smite");
   const btnGhost = containerEl.querySelector("#btn-ghost");
+  const btnFlee = containerEl.querySelector("#btn-flee");
 
   if (btnExplore && typeof exploreStage === "function") {
     btnExplore.addEventListener("click", () => {
@@ -813,6 +835,12 @@ function renderStageActionBar(containerEl, state) {
   if (btnGhost && typeof performGhostAttack === "function") {
     btnGhost.addEventListener("click", () => {
       performGhostAttack();
+      if (typeof render === "function") render();
+    });
+  }
+  if (btnFlee && typeof performFlee === "function") {
+    btnFlee.addEventListener("click", () => {
+      performFlee();
       if (typeof render === "function") render();
     });
   }

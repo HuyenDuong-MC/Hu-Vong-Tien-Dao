@@ -15,11 +15,11 @@ const ELDRITCH_RULES_SYSTEM = {
     devourXpLoss: 12,
     lockableButtons: ["btn-ghost", "btn-smite", "btn-explore"],
 
-    // Ngưỡng thống nhất: 0-19, 20-44, 45-74, 75-89, 90-100
     ghostWarnMin: 20,
     ghostDangerMin: 45,
     ghostCriticalMin: 75,
     ghostLethalMin: 90,
+    ghostLethalThreshold: 90,
 
     ghostLowDisturbChance: 0.18,
     ghostLowSanityLoss: 2,
@@ -36,7 +36,6 @@ const ELDRITCH_RULES_SYSTEM = {
     ghostDangerHallucinationChance: 0.55,
     ghostDangerHallucinationSanityLoss: 6,
 
-    // Vùng 75-89: debuff nặng nhưng không chết đột tử ngay
     ghostCriticalDmgMult: 1.35,
     ghostCriticalSanityLossPerTurn: 5,
     ghostCriticalIncomingMult: 1.3,
@@ -44,7 +43,6 @@ const ELDRITCH_RULES_SYSTEM = {
     ghostCriticalHallucinationSanityLoss: 7,
     ghostCriticalBacklashChance: 0,
 
-    // Vùng 90-100: mới có cửa tử 50/50
     ghostLethalDmgMult: 1.4,
     ghostLethalSanityLossPerTurn: 6,
     ghostLethalIncomingMult: 1.4,
@@ -52,11 +50,11 @@ const ELDRITCH_RULES_SYSTEM = {
     ghostLethalHallucinationSanityLoss: 10,
     ghostLethalChance: 0.5,
 
-    // Dị Hóa (0-19, 20-44, 45-74, 75-89, 90-100)
     mutWarnMin: 20,
     mutDangerMin: 45,
     mutCriticalMin: 75,
     mutLethalMin: 90,
+    mutLethalThreshold: 90,
 
     mutLowWarpChance: 0.2,
     mutWarnHealMult: 0.75,
@@ -66,12 +64,10 @@ const ELDRITCH_RULES_SYSTEM = {
     mutHighBleedIntervalMs: 300,
     mutHighBleedHpLoss: 1,
 
-    // Vùng 75-89: giảm hồi phục & tăng sát thương nhận, không nổ chết đột tử
     mutCriticalHealMult: 0.45,
     mutCriticalIncomingDmgMult: 1.25,
     mutSevereExplodeChance: 0,
 
-    // Vùng 90-100: mới có cửa tử 50/50
     mutLethalHealMult: 0.4,
     mutLethalIncomingDmgMult: 1.3,
     mutLethalChance: 0.5
@@ -154,7 +150,7 @@ const ELDRITCH_RULES_SYSTEM = {
         debuffs: [
           "50% xác suất Ô Nhiễm Trọc Thể ăn mòn nhục thân mà chết",
           `Hồi máu chỉ còn ${Math.round(r.mutLethalHealMult * 100)}% • Nhận +${Math.round((r.mutLethalIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) ở vùng 45–75`
+          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) khi Dị Hóa ≥ 45`
         ]
       };
     }
@@ -217,6 +213,7 @@ const ELDRITCH_RULES_SYSTEM = {
     state.deathReason = reason;
     state.currentFoe = null;
     state.activeScenario = null;
+    state.activeMinigame = null;
     if (logFn) {
       logFn(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu để hồi sinh.`);
     }
@@ -240,6 +237,7 @@ const ELDRITCH_RULES_SYSTEM = {
       state.started = false;
       state.isDead = false;
       state.deathReason = "";
+      state.activeMinigame = null;
       if (logFn) {
         logFn("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
       }

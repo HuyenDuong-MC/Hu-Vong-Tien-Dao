@@ -7,7 +7,7 @@ const LOOT_SYSTEM = {
   luckBonusPerPoint: 0.005,
   maxLuckBonus: 0.2,
   pools: {
-    normal: ["vp-thanh-tam-phu", "sm-quy-trao"],
+    normal: ["vp-thanh-tam-phu", "sm-quy-trao", "tran-ma-phu"],
     elite: ["vp-huyet-hoan", "sm-am-ngam", "tran-ma-phu"],
     overleveled: ["thanh-tam-dan", "sm-am-ngam", "vp-huyet-hoan"]
   }
@@ -33,14 +33,19 @@ function getAllAvailableLootItems() {
 function rollLootFromFoe(foe, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   if (!foe || !state) return null;
 
-  const allItems = getAllAvailableLootItems();
+  const allItems = getAllAvailableLootItems().filter(
+    (it) => typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(it, state)
+  );
   if (allItems.length === 0) return null;
 
   const tier = getLootTier(foe);
   const baseChance = LOOT_SYSTEM.baseChance[tier] ?? LOOT_SYSTEM.baseChance.normal;
+  const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex) : null;
+  const lootMult = Number(zoneTrait?.lootChanceMult || 1);
+
   const luck = Number(state.attrs?.mayMan || 10);
   const luckBonus = Math.min(LOOT_SYSTEM.maxLuckBonus, Math.max(0, luck * LOOT_SYSTEM.luckBonusPerPoint));
-  const finalChance = Math.min(1, baseChance + luckBonus);
+  const finalChance = Math.min(1, (baseChance + luckBonus) * lootMult);
 
   if (Math.random() > finalChance) {
     return null;

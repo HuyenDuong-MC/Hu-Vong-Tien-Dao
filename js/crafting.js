@@ -11,6 +11,7 @@ const CRAFTING_RECIPES = [
       tag: "Đan Dược • Tịnh Hóa",
       condText: "Dùng bất kỳ lúc nào",
       isGhostSm: false,
+      consumable: true,
       canUse: () => true,
       effect: {
         sanityGain: 20,
@@ -31,7 +32,8 @@ const CRAFTING_RECIPES = [
       tag: "Phù Lục • Phá Tà",
       condText: "Dùng khi đang chạm trán",
       isGhostSm: false,
-      canUse: (state) => Boolean(state.currentFoe),
+      consumable: true,
+      canUse: (state) => Boolean(state && state.currentFoe),
       effect: {
         dmg: 38,
         hpGain: 15

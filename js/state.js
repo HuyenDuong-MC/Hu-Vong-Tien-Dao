@@ -1,16 +1,6 @@
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
 const SAVE_STORAGE_KEY = "hu_vong_tien_dao_save_v1";
 
-function getInitialScenario() {
-  if (typeof EVENT_DATA !== "undefined" && Array.isArray(EVENT_DATA.scenarios) && EVENT_DATA.scenarios.length > 0) {
-    return EVENT_DATA.scenarios[0];
-  }
-  if (typeof GAME_DATA !== "undefined" && Array.isArray(GAME_DATA.scenarios) && GAME_DATA.scenarios.length > 0) {
-    return GAME_DATA.scenarios[0];
-  }
-  return null;
-}
-
 function createInitialState() {
   const branches = (typeof GAME_DATA !== "undefined" && GAME_DATA.branches) || [];
   const defaultBranch = branches[0] || {
@@ -34,6 +24,11 @@ function createInitialState() {
     deathReason: "",
     realmIndex: 0,
     zoneIndex: 0,
+    zoneConquests: {},
+    activeZoneMutation: null,
+    activeZoneMutationSig: "none",
+    leylineScoutBuff: null,
+    leylineScoutDoneForEntry: false,
 
     hp: defaultBranch.baseAttrs.khiHuyet,
     maxHp: defaultBranch.baseAttrs.khiHuyet,
@@ -48,6 +43,7 @@ function createInitialState() {
     branchMaxCore: defaultBranch.maxCore,
 
     freeAttrPoints: 5,
+    allocatedAttrs: {},
     attrs: { ...defaultBranch.baseAttrs },
 
     hasRolledRoot: false,
@@ -66,7 +62,8 @@ function createInitialState() {
     lockedButtonIds: [],
 
     currentFoe: null,
-    activeScenario: getInitialScenario(),
+    activeScenario: null,
+    activeMinigame: null,
     logs: [
       "Hư Võng chi Địa mở ra. Kho đồ mở đầu trống rỗng; hãy chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
     ]
@@ -76,7 +73,11 @@ function createInitialState() {
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
-    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(state));
+    const compact = {
+      ...state,
+      logs: Array.isArray(state.logs) ? state.logs.slice(0, 30) : []
+    };
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
   } catch (_) {
     // Bỏ qua nếu bộ nhớ đầy hoặc bị chặn localStorage
   }
@@ -94,9 +95,11 @@ function loadGameState() {
       ...base,
       ...parsed,
       attrs: { ...base.attrs, ...(parsed.attrs || {}) },
-      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+      allocatedAttrs: { ...(parsed.allocatedAttrs || {}) },
+      zoneConquests: { ...(parsed.zoneConquests || {}) },
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory.slice(0, 40) : [],
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
-      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs : base.logs
+      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 30) : base.logs
     };
   } catch (_) {
     return null;

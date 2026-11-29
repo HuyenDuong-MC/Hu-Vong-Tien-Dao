@@ -1,10 +1,14 @@
 const EVENT_DATA = {
-  zones: [
-    { id: "vong-the", name: "Vọng Thê Biên Giới", minFloor: 1 },
-    { id: "am-trach", name: "U Minh Cổ Trạch", minFloor: 2 },
-    { id: "hu-vong-tam", name: "Hư Võng Hạch Tâm", minFloor: 3 },
-    { id: "di-tich-co-thien", name: "Cổ Thiên Di Tích", minFloor: 4 }
-  ],
+  zoneIntros: {
+    "vong-the-bien-gioi":
+      "Sương xám giăng kín biên giới, tàn hồn vất vưởng theo bước chân ngươi. Ngươi chọn thẳng tiến sâu vào ải hay dừng lại nhìn quanh dò xét?",
+    "hu-anh-tram-lam":
+      "Rừng cổ thụ vặn vẹo, tiếng tụng kinh vọng ngược từ tán lá. Bóng cây dịch chuyển mỗi khi ngươi không nhìn thẳng vào chúng.",
+    "quy-khoc-co-tran":
+      "Trận văn cổ rỉ máu dưới chân, tiếng khóc vọng lên từ từng đường khắc. Quỷ khí đặc đến mức có thể nếm được trên đầu lưỡi.",
+    "vo-gian-hu-hai":
+      "Biển sương hư võng không đáy, sóng vỗ không thành tiếng. Tu sĩ sa đọa và cường địch tụ hội nơi đây, chờ kẻ lạc đường."
+  },
 
   scenarios: [
     {
@@ -46,5 +50,28 @@ const EVENT_DATA = {
         { label: "Tế tâm thần dùng SM linh dị đoạt tạo hóa", type: "eldritch", isFinale: true }
       ]
     }
-  ]
+  ],
+
+  minigame: {
+    id: "tran-hon-pha-cam",
+    title: "Minigame: Trấn Hồn / Phá Cấm Tức Thời",
+    desc: "Cấm chế hư võng siết chặt thức hải và đạo đồ! Chọn nhanh 1 trong 3 cửa trước khi sát cơ giáng xuống:",
+    choices: [
+      {
+        id: "guard-mind",
+        label: "1. Giữ Tâm Trấn Hồn",
+        hint: "+12 Minh Tâm • -5 Quỷ Hóa • +12 Tu Vi (rủi ro thấp)"
+      },
+      {
+        id: "borrow-ghost",
+        label: "2. Mượn Quỷ Lực Phá Cấm",
+        hint: "+32 Tu Vi • Cơ hội rơi đồ • +10 Quỷ Hóa, +6 Dị Hóa, -8 Minh Tâm"
+      },
+      {
+        id: "retreat-safe",
+        label: "3. Rút Lui Bảo Toàn",
+        hint: "Thoát ngã rẽ an toàn • +6 Tu Vi • -4 Minh Tâm (không tăng ô nhiễm)"
+      }
+    ]
+  }
 };

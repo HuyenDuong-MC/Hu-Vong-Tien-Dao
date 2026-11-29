@@ -36,7 +36,6 @@ body {
   gap: 10px;
 }
 
-/* Hộp tiêu đề chỉ hiện ở tab Hồ Sơ */
 .top-bar {
   display: flex;
   align-items: center;
@@ -77,7 +76,6 @@ body {
   white-space: nowrap;
 }
 
-/* 5 Tab chính */
 .section-tabs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -151,7 +149,6 @@ body {
   box-shadow: 0 0 12px rgba(148, 163, 184, 0.35);
 }
 
-/* Khung chỉ số nhân vật */
 .stats-panel,
 .event-panel,
 .profile-card,
@@ -279,7 +276,6 @@ body {
 .state-critical { color: #f87171; }
 .state-lethal { color: #fca5a5; }
 
-/* Debuff ô nhiễm */
 .corruption-debuff-panel {
   margin-top: 8px;
   padding: 8px 10px;
@@ -330,7 +326,6 @@ body {
   gap: 10px;
 }
 
-/* Nút hành động Tu Luyện & Kho Đồ */
 .controls,
 .sm-grid {
   display: grid;
@@ -385,7 +380,6 @@ body {
   background: rgba(22, 163, 74, 0.22);
 }
 
-/* Bản đồ khu vực gọn trên mobile */
 .map-zone-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -493,15 +487,27 @@ body {
   color: var(--text-sub);
 }
 
-/* Cụm 4 nút vượt ải xếp 1 hàng ngang */
+.foe-hud {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
 .stage-action-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
-.stage-action-primary {
-  grid-column: auto;
+@media (max-width: 560px) {
+  .stage-action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stage-action-primary {
+    grid-column: 1 / -1;
+  }
 }
 
 .stage-action-btn {
@@ -541,7 +547,6 @@ body {
   color: #cbd5e1;
 }
 
-/* Hồ sơ */
 .profile-stack {
   display: flex;
   flex-direction: column;
@@ -582,7 +587,6 @@ body {
   font-size: 0.84rem;
 }
 
-/* Nhật ký */
 .log-box {
   display: flex;
   flex-direction: column;
@@ -599,7 +603,6 @@ body {
   color: var(--text-sub);
 }
 
-/* Modal khởi tạo */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -651,7 +654,6 @@ body {
   background: rgba(168, 85, 247, 0.24);
 }
 
-/* Thu mở thanh Map & cửa sổ Nhật Kí */
 .collapsible-header-row {
   display: flex;
   align-items: center;
@@ -691,4 +693,27 @@ body {
   max-height: 150px;
   overflow-y: auto;
   font-size: 0.82rem;
+}
+
+/* Thu gọn khung bản đồ và cho phép cuộn mượt bên trong khi danh sách nhiều khu vực */
+#map-zone-collapsible-body.collapsible-body {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+#map-zone-collapsible-body.collapsible-body.is-collapsed {
+  max-height: 0;
+  overflow: hidden;
+  padding-right: 0;
+}
+
+#map-zone-collapsible-body .map-zone-grid {
+  gap: 6px;
+}
+
+#map-zone-collapsible-body .map-zone-card {
+  padding: 8px 10px;
 }
