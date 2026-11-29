@@ -48,7 +48,7 @@ const ELDRITCH_RULES_SYSTEM = {
     ghostLethalIncomingMult: 1.4,
     ghostLethalHallucinationChance: 0.85,
     ghostLethalHallucinationSanityLoss: 10,
-    ghostLethalChance: 0.5,
+    ghostLethalChance: 1,
 
     mutWarnMin: 20,
     mutDangerMin: 45,
@@ -70,7 +70,18 @@ const ELDRITCH_RULES_SYSTEM = {
 
     mutLethalHealMult: 0.4,
     mutLethalIncomingDmgMult: 1.3,
-    mutLethalChance: 0.5
+    mutLethalChance: 1
+  },
+
+  getTaintGainMult(state) {
+    const raw = Number(state?.leylineScoutBuff?.taintGainMult ?? 1);
+    return Number.isFinite(raw) && raw > 0 ? raw : 1;
+  },
+
+  scaleTaintGain(state, delta) {
+    const num = Number(delta || 0);
+    if (num <= 0) return num;
+    return Math.max(1, Math.round(num * this.getTaintGainMult(state)));
   },
 
   getGhostStatus(ghostTaint) {
@@ -80,10 +91,10 @@ const ELDRITCH_RULES_SYSTEM = {
     if (val >= r.ghostLethalMin) {
       return {
         code: "lethal",
-        badge: "Quỷ Xâm Thực 50/50",
-        label: "Quỷ Dị Xâm Thực • 50% Tử Vong",
+        badge: "Quỷ Xâm Thực • Tử Lộ",
+        label: `Quỷ Dị Xâm Thực • Ngưỡng Tử Vong (≥${r.ghostLethalMin})`,
         debuffs: [
-          `50% xác suất Quỷ Dị Xâm Thực bạo tử (ngưỡng ≥${r.ghostLethalMin})`,
+          `Chạm ngưỡng ${r.ghostLethalMin} sẽ kích hoạt tử vong không cứu vãn`,
           `Mất ${r.ghostLethalSanityLossPerTurn} Minh Tâm/lượt + +${Math.round((r.ghostLethalDmgMult - 1) * 100)}% sát thương gây ra`,
           `Nhận +${Math.round((r.ghostLethalIncomingMult - 1) * 100)}% sát thương & 85% ảo giác nặng (-${r.ghostLethalHallucinationSanityLoss} Minh Tâm)`
         ]
@@ -145,12 +156,12 @@ const ELDRITCH_RULES_SYSTEM = {
     if (val >= r.mutLethalMin) {
       return {
         code: "lethal",
-        badge: "Trọc Thể 50/50",
-        label: `Ô Nhiễm Trọc Thể • 50% Tử Vong (≥${r.mutLethalMin})`,
+        badge: "Trọc Thể • Tử Lộ",
+        label: `Ô Nhiễm Trọc Thể • Ngưỡng Tử Vong (≥${r.mutLethalMin})`,
         debuffs: [
-          "50% xác suất Ô Nhiễm Trọc Thể ăn mòn nhục thân mà chết",
+          `Chạm ngưỡng ${r.mutLethalMin} sẽ kích hoạt tử vong, thân thể sụp đổ hoàn toàn`,
           `Hồi máu chỉ còn ${Math.round(r.mutLethalHealMult * 100)}% • Nhận +${Math.round((r.mutLethalIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) khi Dị Hóa ≥ 45`
+          `Chảy máu liên tục mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) từ Dị Hóa 45 trở lên`
         ]
       };
     }
@@ -162,7 +173,7 @@ const ELDRITCH_RULES_SYSTEM = {
         label: `Dị Hóa Cực Hạn (${r.mutCriticalMin}–${r.mutLethalMin - 1})`,
         debuffs: [
           `Hồi máu chỉ còn ${Math.round(r.mutCriticalHealMult * 100)}% • Nhận +${Math.round((r.mutCriticalIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chưa nổ chết đột tử trước ngưỡng ${r.mutLethalMin}`
+          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) vẫn hoạt động`
         ]
       };
     }
@@ -214,8 +225,9 @@ const ELDRITCH_RULES_SYSTEM = {
     state.currentFoe = null;
     state.activeScenario = null;
     state.activeMinigame = null;
+    state.leylineScoutBuff = null;
     if (logFn) {
-      logFn(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu để hồi sinh.`);
+      logFn(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu.`);
     }
     if (typeof saveGameState === "function") {
       saveGameState(state);
@@ -296,6 +308,9 @@ const ELDRITCH_RULES_SYSTEM = {
         }
       }
     }
+
+    ghostGain = this.scaleTaintGain(state, ghostGain);
+    mutGain = this.scaleTaintGain(state, mutGain);
 
     state.ghostTaint = Math.max(0, Math.min(100, Number(state.ghostTaint || 0) + ghostGain));
     state.mutTaint = Math.max(0, Math.min(100, Number(state.mutTaint || 0) + mutGain));
@@ -429,10 +444,8 @@ const ELDRITCH_RULES_SYSTEM = {
           );
         }
       }
-      if (Math.random() < r.ghostLethalChance) {
-        this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực (≥90, xác suất 50/50) mà chết", logFn);
-        return 0;
-      }
+      this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực chạm ngưỡng 90 mà chết", logFn);
+      return 0;
     }
 
     if (m < r.mutWarnMin && Math.random() < r.mutLowWarpChance) {
@@ -481,11 +494,11 @@ const ELDRITCH_RULES_SYSTEM = {
           );
         }
       }
-      if (Math.random() < r.ghostLethalChance) {
-        this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực (≥90, xác suất 50/50) mà chết", logFn);
-        return;
-      }
-    } else if (g >= r.ghostCriticalMin) {
+      this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực chạm ngưỡng 90 mà chết", logFn);
+      return;
+    }
+
+    if (g >= r.ghostCriticalMin) {
       if (Math.random() < r.ghostCriticalHallucinationChance) {
         state.sanity = Number(state.sanity || 0) - r.ghostCriticalHallucinationSanityLoss;
         if (logFn) {
@@ -501,15 +514,11 @@ const ELDRITCH_RULES_SYSTEM = {
     }
 
     if (m >= r.mutLethalMin) {
-      if (Math.random() < r.mutLethalChance) {
-        this.triggerFatalOutcome(state, "Ô Nhiễm Trọc Thể (≥90, xác suất 50/50) mà chết", logFn);
-        return;
-      }
-    } else if (m >= r.mutCriticalMin) {
-      if (r.mutSevereExplodeChance > 0 && Math.random() < r.mutSevereExplodeChance) {
-        this.triggerFatalOutcome(state, "Dị Hóa 75–89 biến dạng nặng — thân thể bạo thể mà chết", logFn);
-        return;
-      }
+      this.triggerFatalOutcome(state, "Ô Nhiễm Trọc Thể chạm ngưỡng 90 mà chết", logFn);
+      return;
+    }
+    if (m >= r.mutCriticalMin && r.mutSevereExplodeChance > 0 && Math.random() < r.mutSevereExplodeChance) {
+      this.triggerFatalOutcome(state, "Dị Hóa 75–89 biến dạng nặng — thân thể bạo thể mà chết", logFn);
     }
   },
 

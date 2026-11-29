@@ -487,17 +487,19 @@ function render() {
   const allItems = getUiSmAndItems();
   const zone = zones[gameState.zoneIndex] || zones[0] || { name: "Vọng Thê Biên Giới" };
   const tr = typeof getZoneTrait === "function" ? getZoneTrait(zone, gameState) : null;
+  const turnInfo = typeof getActiveTurnBuffSummary === "function" ? getActiveTurnBuffSummary(gameState) : null;
 
   const zoneLabel = document.getElementById("zone-label");
   if (zoneLabel) {
     const mutTag = tr?.mutation?.active ? ` [${tr.mutation.name}]` : "";
-    zoneLabel.textContent = tr ? `Khu: ${zone.name} • ${tr.name}${mutTag}` : `Khu: ${zone.name}`;
+    const baseZoneText = tr ? `Khu: ${zone.name} • ${tr.name}${mutTag}` : `Khu: ${zone.name}`;
+    zoneLabel.textContent = turnInfo ? `${baseZoneText} • ${turnInfo.label}` : baseZoneText;
   }
 
   const encounterBadge = document.getElementById("encounter-badge");
   if (encounterBadge) {
     encounterBadge.textContent = gameState.activeMinigame
-      ? "Minigame Trấn Hồn / Phá Cấm"
+      ? gameState.activeMinigame.title || "Minigame"
       : gameState.currentFoe
         ? `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`
         : gameState.activeScenario
@@ -572,10 +574,14 @@ function render() {
     if (titleEl) titleEl.textContent = `Đụng Độ: ${foe.name}`;
     if (descEl) descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`;
   } else {
-    if (eventPanel) eventPanel.style.display = "none";
+    if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
-    if (titleEl) titleEl.textContent = "";
-    if (descEl) descEl.textContent = "";
+    if (titleEl) titleEl.textContent = `Khu Vực: ${zone.name} (Lượt ải #${Number(gameState.stageTurn || 1)})`;
+    if (descEl) {
+      descEl.textContent = turnInfo && turnInfo.hasBuff
+        ? `${turnInfo.label}. Bấm "Tiến Vào Ải" để thăm dò địa mạch hoặc khám phá.`
+        : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`;
+    }
   }
 
   const stageActionBox = document.getElementById("stage-action-bar");
@@ -664,6 +670,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-roll-root")?.addEventListener("click", () => {
     rollRootOnce();
+    render();
+  });
+
+  document.getElementById("btn-roll-trait")?.addEventListener("click", () => {
+    rollInnateTraitOnce();
     render();
   });
 

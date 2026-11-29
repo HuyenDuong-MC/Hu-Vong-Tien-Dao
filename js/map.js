@@ -5,7 +5,7 @@ const MAP_SYSTEM = {
       name: "Vọng Thê Biên Giới",
       minFloor: 1,
       danger: "Thấp",
-      foePower: 1.0,
+      foePower: 0.9,
       trait: {
         name: "Biên Mù Dẫn Khí",
         summary: "+15% Tu Vi khi thắng • Ít ô nhiễm",
@@ -22,7 +22,7 @@ const MAP_SYSTEM = {
       name: "Hư Ảnh Trẫm Lâm",
       minFloor: 1,
       danger: "Trung Bình",
-      foePower: 1.12,
+      foePower: 0.98,
       trait: {
         name: "Cổ Lâm Dị Ảnh",
         summary: "+18% rơi đồ • +8% cơ hội ảo giác",
@@ -36,10 +36,10 @@ const MAP_SYSTEM = {
     },
     {
       id: "u-minh-co-trach",
-      name: "U Minh Cố Trạch",
+      name: "U Minh Cổ Trạch",
       minFloor: 1,
       danger: "Trung Bình",
-      foePower: 1.18,
+      foePower: 1.04,
       trait: {
         name: "Đầm Lầy U Mịch",
         summary: "+15% rơi đồ • +3 Quỷ Hóa khi thắng",
@@ -49,14 +49,14 @@ const MAP_SYSTEM = {
         lootChanceMult: 1.15,
         hallucinationExtraChance: 0.08
       },
-      desc: "Đầm lầy tăm tối bốc hơi lạnh âm ti, bọt khí quỷ dị nổi lên từng đợt."
+      desc: "Đầm lầy cổ u tịch bốc hơi lạnh âm ti, bọt khí quỷ dị nổi lên từng đợt."
     },
     {
       id: "quy-khoc-co-tran",
       name: "Quỷ Khốc Cổ Trận",
       minFloor: 2,
       danger: "Cao",
-      foePower: 1.28,
+      foePower: 1.08,
       trait: {
         name: "Quỷ Khốc Trận Vận",
         summary: "+25% Tu Vi khi thắng • +5 Quỷ Hóa khi thắng",
@@ -73,7 +73,7 @@ const MAP_SYSTEM = {
       name: "Hư Võng Hạch Tâm",
       minFloor: 3,
       danger: "Cao",
-      foePower: 1.38,
+      foePower: 1.12,
       trait: {
         name: "Hạch Tâm Hư Lực",
         summary: "+25% Tu Vi & +15% rơi đồ • +3 Dị Hóa khi thắng",
@@ -90,7 +90,7 @@ const MAP_SYSTEM = {
       name: "Huyết Nguyệt Tế Đàn",
       minFloor: 3,
       danger: "Cao",
-      foePower: 1.42,
+      foePower: 1.15,
       trait: {
         name: "Huyết Nguyệt Tế Khí",
         summary: "+22% rơi đồ • +4 Quỷ Hóa & +3 Dị Hóa khi thắng",
@@ -107,7 +107,7 @@ const MAP_SYSTEM = {
       name: "Cổ Thiên Di Tích",
       minFloor: 4,
       danger: "Rất Cao",
-      foePower: 1.5,
+      foePower: 1.18,
       trait: {
         name: "Di Tích Tàn Văn",
         summary: "+28% Tu Vi & +20% rơi đồ • +10% ảo giác",
@@ -124,7 +124,7 @@ const MAP_SYSTEM = {
       name: "Sương Xám Cổ Thành",
       minFloor: 4,
       danger: "Rất Cao",
-      foePower: 1.56,
+      foePower: 1.2,
       trait: {
         name: "Cổ Thành Mê Vụ",
         summary: "+25% rơi đồ • +4 Quỷ Hóa & +4 Dị Hóa khi thắng",
@@ -138,10 +138,10 @@ const MAP_SYSTEM = {
     },
     {
       id: "vo-gian-hu-hai",
-      name: "Vô Gian Hư Hải",
+      name: "Vô Gián Hư Hải",
       minFloor: 5,
       danger: "Cực Nguy",
-      foePower: 1.65,
+      foePower: 1.22,
       trait: {
         name: "Hư Hải Trọc Triều",
         summary: "+35% Tu Vi & +30% rơi đồ • +4 Quỷ Hóa & +5 Dị Hóa khi thắng",
@@ -158,7 +158,7 @@ const MAP_SYSTEM = {
       name: "Hoàng Tuyền Độ Khẩu",
       minFloor: 6,
       danger: "Cực Nguy",
-      foePower: 1.78,
+      foePower: 1.25,
       trait: {
         name: "Hoàng Tuyền Dẫn Hồn",
         summary: "+40% Tu Vi • +6 Quỷ Hóa & +4 Dị Hóa khi thắng",
@@ -175,7 +175,7 @@ const MAP_SYSTEM = {
       name: "Thi Sơn Huyết Hải",
       minFloor: 7,
       danger: "Cực Nguy",
-      foePower: 1.9,
+      foePower: 1.27,
       trait: {
         name: "Thi Huyết Dị Uẩn",
         summary: "+35% rơi đồ • +5 Quỷ Hóa & +7 Dị Hóa khi thắng",
@@ -189,10 +189,10 @@ const MAP_SYSTEM = {
     },
     {
       id: "phuc-to-than-mieu",
-      name: "Phục Tổ Thần Miếu",
+      name: "Phục Tô Thần Miếu",
       minFloor: 8,
       danger: "Thượng Cổ Nguy",
-      foePower: 2.05,
+      foePower: 1.29,
       trait: {
         name: "Cổ Tổ Uy Áp",
         summary: "+45% Tu Vi & +30% rơi đồ • +6 Quỷ Hóa & +6 Dị Hóa khi thắng",
@@ -209,7 +209,7 @@ const MAP_SYSTEM = {
       name: "Vô Thượng Hư Điện",
       minFloor: 9,
       danger: "Tuyệt Cảnh",
-      foePower: 2.25,
+      foePower: 1.3,
       trait: {
         name: "Vô Thượng Dị Mạch",
         summary: "+55% Tu Vi & +40% rơi đồ • +7 Quỷ Hóa & +7 Dị Hóa khi thắng",
@@ -236,7 +236,73 @@ function getMapZones() {
 function getCurrentMapZone(state = typeof gameState !== "undefined" ? gameState : null) {
   const zones = getMapZones();
   const idx = Math.max(0, Math.min(zones.length - 1, Number(state?.zoneIndex || 0)));
-  return zones[idx] || zones[0] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1, foePower: 1 };
+  return zones[idx] || zones[0] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1, foePower: 0.9 };
+}
+
+function getActiveTurnBuffSummary(state = typeof gameState !== "undefined" ? gameState : null) {
+  const turn = Number(state?.stageTurn || 1);
+  const buff = state?.leylineScoutBuff || null;
+  if (!buff) {
+    return {
+      stageTurn: turn,
+      hasBuff: false,
+      label: `Lượt ải #${turn} • Không có buff lượt ải`
+    };
+  }
+  return {
+    stageTurn: turn,
+    hasBuff: true,
+    label: `Lượt ải #${turn} • ${buff.label} (hết khi sang lượt ải mới)`
+  };
+}
+
+function clearStageTurnBuffs(state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null, reason = "kết thúc lượt ải") {
+  if (!state) return false;
+  const hadBuff = Boolean(state.leylineScoutBuff);
+  state.leylineScoutBuff = null;
+  state.leylineScoutDoneForEntry = false;
+  state.stageTurn = Number(state.stageTurn || 1) + 1;
+  if (hadBuff && logFn) {
+    logFn(`[Lượt ải #${state.stageTurn}] Buff thăm dò lượt trước đã hết hạn (${reason}).`);
+  }
+  return hadBuff;
+}
+
+function getMapZoneAdvisory(zoneOrId, state = typeof gameState !== "undefined" ? gameState : null) {
+  const zones = getMapZones();
+  const zone =
+    typeof zoneOrId === "object" && zoneOrId
+      ? zoneOrId
+      : zones.find((z) => z.id === zoneOrId || z.name === zoneOrId) || getCurrentMapZone(state);
+  const inCombat = Boolean(state && state.currentFoe && Number(state.currentFoe.hp || 0) > 0);
+  const currentFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+  const reqFloor = Number(zone?.minFloor || 1);
+  const power = Number(zone?.foePower || 1);
+  const taintPeak = Math.max(Number(state?.ghostTaint || 0), Number(state?.mutTaint || 0));
+
+  let riskLevel = "Ổn Định";
+  if (power >= 1.24 || taintPeak >= 70 || currentFloor < reqFloor) {
+    riskLevel = "Cực Nguy";
+  } else if (power >= 1.12 || taintPeak >= 45) {
+    riskLevel = "Áp Lực Cao";
+  } else if (power >= 0.98 || taintPeak >= 20) {
+    riskLevel = "Cảnh Giác";
+  }
+
+  return {
+    zoneId: zone?.id || "vong-the-bien-gioi",
+    zoneName: zone?.name || "Vọng Thê Biên Giới",
+    inCombat,
+    canTravel: !inCombat && currentFloor >= reqFloor,
+    lockReason: inCombat
+      ? `Đang giao chiến với ${state.currentFoe.name} — không thể đổi khu (hãy dùng Rút Lui).`
+      : currentFloor < reqFloor
+        ? `Cần đạt Tầng ${reqFloor} (hiện tại Tầng ${currentFloor}).`
+        : "",
+    riskLevel,
+    foePower: power,
+    minFloor: reqFloor
+  };
 }
 
 function getZoneSealInfo(zoneOrId, state = typeof gameState !== "undefined" ? gameState : null) {
@@ -365,7 +431,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
   const lowSanityDisorder = sanity / maxSanity <= 0.4;
 
   if (type === "ghost_tide") {
-    const atkMult = isSevere ? 1.28 : 1.14;
+    const atkMult = isSevere ? 1.24 : 1.12;
     const xpBonus = isSevere ? 0.28 : 0.14;
     const extraGhost = isSevere ? 6 : 3;
     return {
@@ -490,6 +556,13 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   if (targetIndex < 0) return false;
 
   const zone = zones[targetIndex];
+  if (state && state.currentFoe && Number(state.currentFoe.hp || 0) > 0) {
+    if (logFn) {
+      logFn(`Đang giao chiến với ${state.currentFoe.name} — không thể đổi khu (kể cả khu hiện tại), hãy dùng Rút Lui!`);
+    }
+    return false;
+  }
+
   if (!canEnterMapZone(zone, state)) {
     if (logFn) {
       const currentFloor = typeof getCurrentRealm === "function" ? getCurrentRealm().floor : 1;
@@ -521,31 +594,32 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
 function createLeylineScoutMinigame(zone, state = typeof gameState !== "undefined" ? gameState : null) {
   const z = zone || getCurrentMapZone(state);
   const mut = getZoneMutation(z, state);
+  const turn = Number(state?.stageTurn || 1);
   const rhythmHint = mut.active
     ? `Địa mạch đang ${mut.name} — nhịp linh khí dao động mạnh!`
-    : `Địa mạch ${z.name} đang lưu chuyển — chọn hướng dẫn khí và căn nhịp trước khi tiến vào ải.`;
+    : `Địa mạch ${z.name} đang lưu chuyển — chọn hướng dẫn khí cho Lượt ải #${turn} trước khi tiến vào ải.`;
 
   return {
     id: "leyline-scout",
     kind: "leyline_scout",
     zoneId: z.id,
-    title: `Minigame: Thăm Dò Địa Mạch • ${z.name}`,
-    desc: `${rhythmHint} (Không khóa tiến trình — chọn 1 trong 3 hướng để vào ải)`,
+    title: `Minigame: Thăm Dò Địa Mạch • ${z.name} (Lượt #${turn})`,
+    desc: `${rhythmHint} (Hiệu lực chỉ trong Lượt ải #${turn} và tự hết khi sang lượt mới)`,
     choices: [
       {
         id: "guide-calm",
         label: "1. Dẫn Khí Tĩnh Tâm",
-        hint: "Giảm bớt +Quỷ/Dị Hóa ở lượt ải này, đổi lại -15% Tu Vi khởi đầu"
+        hint: "Lượt ải này giảm mức tăng Quỷ/Dị Hóa (x0.55), đổi lại -15% Tu Vi khởi đầu"
       },
       {
         id: "probe-leyline",
         label: "2. Dò Thám Địa Mạch",
-        hint: "+22% tỉ lệ rơi đồ & +10 Tu Vi thăm dò cho lượt ải này"
+        hint: "Lượt ải này +22% tỉ lệ rơi đồ & +10 Tu Vi thăm dò"
       },
       {
         id: "resonance-risk",
         label: "3. Cộng Hưởng Mạo Hiểm",
-        hint: "Căn nhịp chuẩn (hoặc Trí Tuệ/May Mắn cao): +28 Tu Vi & +25% rơi đồ; trượt: -6 Minh Tâm & +3 Quỷ/Dị Hóa, vẫn vào ải"
+        hint: "Lượt ải này căn nhịp chuẩn (Trí Tuệ/May Mắn cao): +28 Tu Vi & +25% rơi đồ; trượt: -6 Minh Tâm & +3 Quỷ/Dị Hóa (x1.1)"
       }
     ]
   };
@@ -619,25 +693,28 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
 
   if (mg.kind === "leyline_scout") {
     state.leylineScoutDoneForEntry = true;
+    const turn = Number(state.stageTurn || 1);
     if (choiceId === "guide-calm") {
       state.leylineScoutBuff = {
         mode: "guide-calm",
+        stageTurn: turn,
         taintGainMult: 0.55,
         xpMultBonus: -0.15,
         lootMultBonus: 0,
-        label: "Dẫn Khí Tĩnh Tâm (giảm tăng ô nhiễm lượt này)"
+        label: `Dẫn Khí Tĩnh Tâm (Lượt #${turn}: ô nhiễm x0.55, -15% Tu Vi)`
       };
-      if (logFn) logFn(`[Thăm Dò Địa Mạch] Chọn Dẫn Khí Tĩnh Tâm: giảm nhẹ mức tăng Quỷ/Dị Hóa lượt ải này, -15% Tu Vi khởi đầu.`);
+      if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} chọn Dẫn Khí Tĩnh Tâm: mức tăng Quỷ/Dị Hóa x0.55, -15% Tu Vi.`);
     } else if (choiceId === "probe-leyline") {
       state.xp = Number(state.xp || 0) + 10;
       state.leylineScoutBuff = {
         mode: "probe-leyline",
+        stageTurn: turn,
         taintGainMult: 1.0,
         xpMultBonus: 0.05,
         lootMultBonus: 0.22,
-        label: "Dò Thám Địa Mạch (+22% rơi đồ, +10 Tu Vi)"
+        label: `Dò Thám Địa Mạch (Lượt #${turn}: +22% rơi đồ, +5% Tu Vi)`
       };
-      if (logFn) logFn(`[Thăm Dò Địa Mạch] Dò thám thành công: +10 Tu Vi và +22% tỉ lệ rơi đồ ở lượt ải này.`);
+      if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} dò thám thành công: +10 Tu Vi, +22% rơi đồ & +5% Tu Vi ở lượt này.`);
     } else {
       const edge = ((Number(state.attrs?.triTue || 10) + Number(state.attrs?.mayMan || 10)) - 20) * 0.015;
       const hit = Math.random() < Math.max(0.25, Math.min(0.85, 0.55 + edge));
@@ -645,31 +722,35 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
         state.xp = Number(state.xp || 0) + 28;
         state.leylineScoutBuff = {
           mode: "resonance-hit",
+          stageTurn: turn,
           taintGainMult: 1.0,
           xpMultBonus: 0.15,
           lootMultBonus: 0.25,
-          label: "Cộng Hưởng Thành Công (+28 Tu Vi & +25% rơi đồ)"
+          label: `Cộng Hưởng Chuẩn (Lượt #${turn}: +15% Tu Vi & +25% rơi đồ)`
         };
-        if (logFn) logFn(`[Thăm Dò Địa Mạch] Cộng hưởng chuẩn xác! Nhận +28 Tu Vi, +15% Tu Vi & +25% rơi đồ cho lượt ải này.`);
+        if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} cộng hưởng chuẩn xác! +28 Tu Vi, +15% Tu Vi & +25% rơi đồ ở lượt này.`);
       } else {
         state.sanity = Math.max(0, Number(state.sanity || 0) - 6);
-        state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 3);
-        state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 3);
+        const gLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3) : 3;
+        const mLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3) : 3;
+        state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + gLoss);
+        state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mLoss);
         state.exposedToSpiritOrGhost = true;
         state.leylineScoutBuff = {
           mode: "resonance-miss",
+          stageTurn: turn,
           taintGainMult: 1.1,
           xpMultBonus: 0,
           lootMultBonus: 0,
-          label: "Cộng Hưởng Lệch Nhịp (-6 Minh Tâm, +3 Quỷ/Dị Hóa)"
+          label: `Cộng Hưởng Lệch Nhịp (Lượt #${turn}: ô nhiễm x1.1)`
         };
-        if (logFn) logFn(`[Thăm Dò Địa Mạch] Lệch nhịp linh khí (-6 Minh Tâm, +3 Quỷ Hóa, +3 Dị Hóa) — vẫn tiến vào ải bình thường.`);
+        if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} lệch nhịp (-6 Minh Tâm, +${gLoss} Quỷ Hóa, +${mLoss} Dị Hóa) — vẫn tiến vào ải.`);
       }
     }
 
     if (!state.isDead && !state.activeScenario && typeof createStageEntryScenario === "function") {
       state.activeScenario = createStageEntryScenario(zone);
-      if (logFn) logFn(`Tiến vào khu vực ${zone.name} — đứng trước hai lựa chọn: Đi tiếp hoặc Nhìn quanh.`);
+      if (logFn) logFn(`Tiến vào khu vực ${zone.name} (Lượt #${turn}) — chọn Đi tiếp hoặc Nhìn quanh.`);
     }
     if (typeof syncTaintThresholds === "function") syncTaintThresholds();
     return true;

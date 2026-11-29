@@ -4,10 +4,28 @@ const EVENT_DATA = {
       "Sương xám giăng kín biên giới, tàn hồn vất vưởng theo bước chân ngươi. Ngươi chọn thẳng tiến sâu vào ải hay dừng lại nhìn quanh dò xét?",
     "hu-anh-tram-lam":
       "Rừng cổ thụ vặn vẹo, tiếng tụng kinh vọng ngược từ tán lá. Bóng cây dịch chuyển mỗi khi ngươi không nhìn thẳng vào chúng.",
+    "u-minh-co-trach":
+      "Đầm lầy cổ u tịch bốc hơi lạnh âm ti, từng chùm bọt khí vỡ ra mang theo mùi bùn mục lẫn linh khí quái dị.",
     "quy-khoc-co-tran":
       "Trận văn cổ rỉ máu dưới chân, tiếng khóc vọng lên từ từng đường khắc. Quỷ khí đặc đến mức có thể nếm được trên đầu lưỡi.",
+    "hu-vong-hach-tam":
+      "Lõi sương mù cuộn xoáy như mắt bão hư võng, nơi ranh giới thật giả bị bẻ cong từng nhịp thở.",
+    "huyet-nguyet-te-dan":
+      "Tế đàn đá cổ nhuốm sắc đỏ trăng khuyết, dư huyết quỷ tu tụ hội quanh bệ thờ vẫn còn hơi ấm quỷ dị.",
+    "co-thien-di-tich":
+      "Tường thành cổ thiên sụp đổ giữa mây mù, khắc đầy tàn văn cấm chế lẫn đạo vận thất truyền.",
+    "suong-xam-co-thanh":
+      "Thành quách hoang phế chìm sâu trong sương xám, mỗi dãy phố đổ nát đều giấu bóng hình dị biến.",
     "vo-gian-hu-hai":
-      "Biển sương hư võng không đáy, sóng vỗ không thành tiếng. Tu sĩ sa đọa và cường địch tụ hội nơi đây, chờ kẻ lạc đường."
+      "Biển sương hư võng không đáy, sóng vỗ không thành tiếng. Tu sĩ sa đọa và cường địch tụ hội nơi đây, chờ kẻ lạc đường.",
+    "hoang-tuyen-do-khau":
+      "Bến đò vàng đục nối liền ranh giới sinh tử, thuyền cô độc lặng lẽ trôi giữa âm phong gào thét.",
+    "thi-son-huyet-hai":
+      "Núi xương biển máu cuộn trào oán niệm ngàn năm, huyết khí đặc quánh đan xen dị hóa từng lớp.",
+    "phuc-to-than-mieu":
+      "Thần miếu cổ xưa thờ phụng tồn tại khó lường, uy áp trầm mặc khiến đạo tâm dễ dao động ngay từ bước đầu.",
+    "vo-thuong-hu-dien":
+      "Đỉnh cao Hư Võng chi Địa — nơi địa mạch vặn xoắn cực hạn cùng cơ duyên vô thượng đang chờ kẻ dám bước tới."
   },
 
   scenarios: [

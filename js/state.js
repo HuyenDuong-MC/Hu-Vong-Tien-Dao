@@ -29,6 +29,7 @@ function createInitialState() {
     activeZoneMutationSig: "none",
     leylineScoutBuff: null,
     leylineScoutDoneForEntry: false,
+    stageTurn: 1,
 
     hp: defaultBranch.baseAttrs.khiHuyet,
     maxHp: defaultBranch.baseAttrs.khiHuyet,
@@ -78,9 +79,7 @@ function saveGameState(state = gameState) {
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 30) : []
     };
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
-  } catch (_) {
-    // Bỏ qua nếu bộ nhớ đầy hoặc bị chặn localStorage
-  }
+  } catch (_) {}
 }
 
 function loadGameState() {
@@ -110,9 +109,7 @@ function clearSavedGameState() {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.removeItem(SAVE_STORAGE_KEY);
-  } catch (_) {
-    // Bỏ qua nếu không truy cập được localStorage
-  }
+  } catch (_) {}
 }
 
 const gameState = loadGameState() || createInitialState();

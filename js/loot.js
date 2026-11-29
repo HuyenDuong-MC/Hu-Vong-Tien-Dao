@@ -40,12 +40,13 @@ function rollLootFromFoe(foe, state = gameState, logFn = typeof addLog === "func
 
   const tier = getLootTier(foe);
   const baseChance = LOOT_SYSTEM.baseChance[tier] ?? LOOT_SYSTEM.baseChance.normal;
-  const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex) : null;
+  const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const lootMult = Number(zoneTrait?.lootChanceMult || 1);
+  const turnLootBonus = Number(state.leylineScoutBuff?.lootMultBonus || 0);
 
   const luck = Number(state.attrs?.mayMan || 10);
   const luckBonus = Math.min(LOOT_SYSTEM.maxLuckBonus, Math.max(0, luck * LOOT_SYSTEM.luckBonusPerPoint));
-  const finalChance = Math.min(1, (baseChance + luckBonus) * lootMult);
+  const finalChance = Math.min(1, Math.max(0, (baseChance + luckBonus) * lootMult + turnLootBonus));
 
   if (Math.random() > finalChance) {
     return null;

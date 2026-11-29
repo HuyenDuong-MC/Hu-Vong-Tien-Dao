@@ -3,22 +3,22 @@ const ELDRITCH_DATA = {
     {
       min: 90,
       code: "lethal",
-      badge: "Quỷ Xâm Thực 50/50",
-      label: "Quỷ Dị Xâm Thực • 50% Tử Vong",
-      note: "50% Quỷ Dị Xâm Thực bạo tử • Mất 6 Minh Tâm/lượt • Nhận +40% sát thương",
+      badge: "Quỷ Xâm Thực • Tử Lộ",
+      label: "Quỷ Dị Xâm Thực • Ngưỡng Tử Vong (≥90)",
+      note: "Chạm ngưỡng 90 gây tử vong • Mất 6 Minh Tâm/lượt • Nhận +40% sát thương",
       debuffs: [
-        "50% xác suất Quỷ Dị Xâm Thực bạo tử trực tiếp",
+        "Đạt ngưỡng 90 sẽ kích hoạt tử vong, không còn cơ hội cứu vãn",
         "Mất 6 Minh Tâm mỗi lượt • Nhận +40% sát thương",
         "Ảo giác & ảo thính nặng (-10 Minh Tâm khi kích hoạt)"
       ],
-      lethalChance: 0.5,
+      lethalChance: 1,
       deathReason: "Bị Quỷ Dị Xâm Thực nuốt chửng thần trí mà chết."
     },
     {
       min: 75,
       code: "critical",
       badge: "Quỷ Khí Tràn Ngập",
-      label: "Quỷ Khí Tràn Ngập • Chưa Chết Đột Tử",
+      label: "Quỷ Khí Tràn Ngập • Sát Ngưỡng Tử",
       note: "Mất 5 Minh Tâm/lượt • +35% sát thương gây ra • Nhận +30% sát thương",
       debuffs: [
         "Mất 5 Minh Tâm mỗi lượt • +35% sát thương gây ra",
@@ -65,15 +65,15 @@ const ELDRITCH_DATA = {
     {
       min: 90,
       code: "lethal",
-      badge: "Trọc Thể 50/50",
-      label: "Ô Nhiễm Trọc Thể • 50% Tử Vong",
-      note: "50% Ô Nhiễm Trọc Thể ăn mòn nhục thân mà chết • Hồi máu 40%",
+      badge: "Trọc Thể • Tử Lộ",
+      label: "Ô Nhiễm Trọc Thể • Ngưỡng Tử Vong (≥90)",
+      note: "Chạm ngưỡng 90 gây tử vong • Hồi máu 40%",
       debuffs: [
-        "50% xác suất Ô Nhiễm Trọc Thể ăn mòn nhục thân mà chết",
+        "Đạt ngưỡng 90 sẽ kích hoạt tử vong, nhục thân sụp đổ hoàn toàn",
         "Hồi máu chỉ còn 40% • Nhận +30% sát thương",
-        "Chảy máu mỗi 0.3s ở vùng 45–75"
+        "Chảy máu liên tục mỗi 0.3s từ Dị Hóa 45 trở lên"
       ],
-      lethalChance: 0.5,
+      lethalChance: 1,
       deathReason: "Bị Ô Nhiễm Trọc Thể làm biến chất hoàn toàn mà chết."
     },
     {
@@ -81,10 +81,10 @@ const ELDRITCH_DATA = {
       code: "critical",
       badge: "Dị Hóa Cực Hạn",
       label: "Dị Hóa Cực Hạn • Khó Hồi Phục",
-      note: "Hồi máu 45% • Nhận +25% sát thương • Chưa nổ đột tử trước 90",
+      note: "Hồi máu 45% • Nhận +25% sát thương • Chảy máu 0.3s vẫn duy trì",
       debuffs: [
         "Hồi máu chỉ còn 45% • Nhận +25% sát thương",
-        "Huyết nhục biến dị nặng, chưa nổ chết đột tử trước mốc 90"
+        "Huyết nhục biến dị nặng, vẫn chảy máu mỗi 0.3s trước ngưỡng 90"
       ],
       lethalChance: 0
     },
