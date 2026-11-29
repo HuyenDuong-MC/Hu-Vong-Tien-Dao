@@ -261,12 +261,12 @@ const ELDRITCH_RULES_SYSTEM = {
       state.xp = Math.max(0, Number(state.xp || 0) - r.devourXpLoss);
       if (logFn) {
         logFn(
-          `QUỶ DỊ THÔN PHỆ (${reason})! -${r.devourSanityLoss} Minh Tâm, -${r.devourHpLoss} Khí Huyết, hao tổn -${r.devourXpLoss} Tu Vi.`
+          `[Ô nhiễm / Phản phệ] QUỶ DỊ THÔN PHỆ (${reason})! -${r.devourSanityLoss} Minh Tâm, -${r.devourHpLoss} Khí Huyết, hao tổn -${r.devourXpLoss} Tu Vi.`
         );
       }
     } else if (logFn) {
       logFn(
-        `QUỶ DỊ THÔN PHỆ (${reason})! -${r.devourSanityLoss} Minh Tâm, -${r.devourHpLoss} Khí Huyết, khóa tạm thời thao tác.`
+        `[Ô nhiễm / Phản phệ] QUỶ DỊ THÔN PHỆ (${reason})! -${r.devourSanityLoss} Minh Tâm, -${r.devourHpLoss} Khí Huyết, khóa tạm thời thao tác.`
       );
     }
 
@@ -353,15 +353,22 @@ const ELDRITCH_RULES_SYSTEM = {
     return Math.max(mutMult, ghostMult);
   },
 
-  applyIncomingDamage(state, rawDmg, sourceLabel = "Sát thương", logFn = typeof addLog === "function" ? addLog : null) {
+  applyIncomingDamage(state, rawDmg, sourceLabel = "Sát thương", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {
     if (!state || state.isDead) return 0;
     const mult = this.getIncomingDamageMultiplier(state);
     const finalDmg = Math.max(1, Math.round(Number(rawDmg || 0) * mult));
     state.hp = Number(state.hp || 0) - finalDmg;
+    const nextHp = Math.max(0, Number(state.hp || 0));
+    const maxHp = Math.max(1, Number(state.maxHp || 100));
+    const tag = mult > 1 ? "Ô nhiễm / Phản phệ" : category;
 
-    if (mult > 1 && logFn) {
-      const pct = Math.round((mult - 1) * 100);
-      logFn(`Ô nhiễm khuếch đại +${pct}% sát thương nhận vào (${sourceLabel}): mất ${finalDmg} Khí Huyết.`);
+    if (logFn) {
+      if (mult > 1) {
+        const pct = Math.round((mult - 1) * 100);
+        logFn(`[${tag}] Ô nhiễm khuếch đại +${pct}% sát thương nhận vào (${sourceLabel}): mất ${finalDmg} Khí Huyết (còn ${nextHp}/${maxHp}).`);
+      } else {
+        logFn(`[${tag}] ${sourceLabel} gây ${finalDmg} sát thương Khí Huyết (còn ${nextHp}/${maxHp}).`);
+      }
     }
     return finalDmg;
   },
@@ -396,11 +403,11 @@ const ELDRITCH_RULES_SYSTEM = {
         state.sanity = Number(state.sanity || 0) - r.ghostDangerHallucinationSanityLoss;
         if (logFn) {
           logFn(
-            `Quỷ Lực Xung Kích (45–74): -${r.ghostDangerHpCost} Khí Huyết & ảo giác -${r.ghostDangerHallucinationSanityLoss} Minh Tâm.`
+            `[Ô nhiễm / Phản phệ] Quỷ Lực Xung Kích (45–74): -${r.ghostDangerHpCost} Khí Huyết & ảo giác -${r.ghostDangerHallucinationSanityLoss} Minh Tâm.`
           );
         }
       } else if (logFn) {
-        logFn(`Quỷ Lực Xung Kích (45–74): hao tổn -${r.ghostDangerHpCost} Khí Huyết khi tu luyện.`);
+        logFn(`[Ô nhiễm / Phản phệ] Quỷ Lực Xung Kích (45–74): hao tổn -${r.ghostDangerHpCost} Khí Huyết khi tu luyện.`);
       }
     } else if (g < r.ghostLethalMin) {
       if (Math.random() < r.ghostCriticalHallucinationChance) {
@@ -457,7 +464,7 @@ const ELDRITCH_RULES_SYSTEM = {
     if (usedSkillOrAction && g >= r.ghostDangerMin && g < r.ghostCriticalMin) {
       state.hp = Number(state.hp || 0) - r.ghostDangerHpCost;
       if (logFn) {
-        logFn(`Quỷ Lực Xung Kích (45–74): trừ -${r.ghostDangerHpCost} Khí Huyết sau khi vận chiêu/hành động.`);
+        logFn(`[Ô nhiễm / Phản phệ] Quỷ Lực Xung Kích (45–74): trừ -${r.ghostDangerHpCost} Khí Huyết sau khi vận chiêu/hành động.`);
       }
       if (Math.random() < r.ghostDangerHallucinationChance) {
         state.sanity = Number(state.sanity || 0) - r.ghostDangerHallucinationSanityLoss;

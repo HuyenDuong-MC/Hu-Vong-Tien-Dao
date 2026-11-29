@@ -388,12 +388,19 @@ function applyGhostSmStreak(baseGhostGain) {
 
 function resolveFoeCounterAttack() {
   if (gameState.isDead || !gameState.currentFoe) return;
+  const foeName = gameState.currentFoe.name || "Yêu Tà";
   const mit = Math.round((gameState.attrs?.canCot || 0) * 0.35);
   const foeDmg = Math.max(4, Number(gameState.currentFoe.atk || 10) - mit);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
-    ELDRITCH_RULES_SYSTEM.applyIncomingDamage(gameState, foeDmg, gameState.currentFoe.name, addLog);
+    const dealt = ELDRITCH_RULES_SYSTEM.applyIncomingDamage(gameState, foeDmg, foeName, addLog, "Đòn đánh");
+    const curHp = Math.max(0, Number(gameState.hp || 0));
+    const maxHp = Math.max(1, Number(gameState.maxHp || 100));
+    addLog(`[Đòn đánh] ${foeName} đánh trả, gây ${dealt} sát thương Khí Huyết (còn ${curHp}/${maxHp}).`);
   } else {
     gameState.hp -= foeDmg;
+    const curHp = Math.max(0, Number(gameState.hp || 0));
+    const maxHp = Math.max(1, Number(gameState.maxHp || 100));
+    addLog(`[Đòn đánh] ${foeName} đánh trả, gây ${foeDmg} sát thương Khí Huyết (còn ${curHp}/${maxHp}).`);
   }
 }
 
@@ -519,7 +526,7 @@ function performBreakthrough() {
     gameState.sanity -= rules.failSanityLoss;
     gameState.ghostTaint += rules.failGhostGain;
     gameState.mutTaint += rules.failMutGain;
-    addLog("ĐỘT PHÁ THẤT BẠI! Nguồn linh/quỷ dị xung kích gây ô nhiễm & phản phệ nặng.");
+    addLog("[Phản phệ] ĐỘT PHÁ THẤT BẠI! Nguồn linh/quỷ dị xung kích gây ô nhiễm & phản phệ nặng.");
   } else {
     gameState.realmIndex += 1;
     const nextRealm = getCurrentRealm();
@@ -601,7 +608,7 @@ function performSmite() {
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
-  addLog(`Phá Tà tiêu hao 12 Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
+  addLog(`[Tự tổn / Chiêu thức] Phá Tà tiêu hao 12 Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
 
   if (!gameState.isDead && gameState.currentFoe) {
     resolveFoeCounterAttack();
