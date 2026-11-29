@@ -15,28 +15,59 @@ const ELDRITCH_RULES_SYSTEM = {
     devourXpLoss: 12,
     lockableButtons: ["btn-ghost", "btn-smite", "btn-explore"],
 
-    // Mốc Quỷ Hóa (0-19, 20-44, 45-75, 76-89, 90-100)
-    ghostMidDmgMult: 1.12,
-    ghostMidHallucinationChance: 0.25,
-    ghostHighDmgMult: 1.32,
-    ghostHighHpCost: 4,
-    ghostHighHallucinationChance: 0.55,
-    ghostSevereHallucinationChance: 0.75,
-    ghostSevereBacklashChance: 0.35,
-    ghostLethalThreshold: 90,
-    ghostLethalChance: 0.5,
-    ghostLethalHallucinationChance: 0.85,
+    // Ngưỡng thống nhất: 0-19, 20-44, 45-74, 75-89, 90-100
+    ghostWarnMin: 20,
+    ghostDangerMin: 45,
+    ghostCriticalMin: 75,
+    ghostLethalMin: 90,
 
-    // Mốc Dị Hóa (0-19, 20-44, 45-75, 76-89, 90-100)
+    ghostLowDisturbChance: 0.18,
+    ghostLowSanityLoss: 2,
+    ghostLowXpMult: 0.9,
+
+    ghostWarnDmgMult: 1.12,
+    ghostWarnHallucinationChance: 0.25,
+    ghostWarnSanityLoss: 5,
+
+    ghostDangerDmgMult: 1.25,
+    ghostDangerHpCost: 4,
+    ghostDangerSanityLossPerTurn: 2,
+    ghostDangerIncomingMult: 1.15,
+    ghostDangerHallucinationChance: 0.55,
+    ghostDangerHallucinationSanityLoss: 6,
+
+    ghostCriticalDmgMult: 1.4,
+    ghostCriticalSanityLossPerTurn: 6,
+    ghostCriticalIncomingMult: 1.4,
+    ghostCriticalHallucinationChance: 0.75,
+    ghostCriticalHallucinationSanityLoss: 8,
+    ghostCriticalBacklashChance: 0.35,
+
+    ghostLethalDmgMult: 1.4,
+    ghostLethalSanityLossPerTurn: 6,
+    ghostLethalIncomingMult: 1.4,
+    ghostLethalHallucinationChance: 0.85,
+    ghostLethalHallucinationSanityLoss: 10,
+    ghostLethalChance: 0.5,
+
+    // Dị Hóa (0-19, 20-44, 45-74, 75-89, 90-100)
+    mutWarnMin: 20,
+    mutDangerMin: 45,
+    mutCriticalMin: 75,
+    mutLethalMin: 90,
+
     mutLowWarpChance: 0.2,
-    mutMidHealMult: 0.75,
-    mutMidIncomingDmgMult: 1.05,
-    mutHighHealMult: 0.5,
-    mutHighIncomingDmgMult: 1.25,
+    mutWarnHealMult: 0.75,
+    mutWarnIncomingDmgMult: 1.05,
+    mutDangerHealMult: 0.5,
+    mutDangerIncomingDmgMult: 1.25,
     mutHighBleedIntervalMs: 300,
     mutHighBleedHpLoss: 1,
+    mutCriticalHealMult: 0.5,
+    mutCriticalIncomingDmgMult: 1.25,
     mutSevereExplodeChance: 0.35,
-    mutLethalThreshold: 90,
+    mutLethalHealMult: 0.5,
+    mutLethalIncomingDmgMult: 1.25,
     mutLethalChance: 0.5
   },
 
@@ -44,53 +75,53 @@ const ELDRITCH_RULES_SYSTEM = {
     const val = Number(ghostTaint || 0);
     const r = this.rules;
 
-    if (val >= r.ghostLethalThreshold) {
+    if (val >= r.ghostLethalMin) {
       return {
         code: "lethal",
         badge: "Quỷ Xâm Thực 50/50",
         label: "Quỷ Dị Xâm Thực • 50% Tử Vong",
         debuffs: [
-          "50% xác suất Quỷ Dị Xâm Thực bạo tử trực tiếp",
-          "85% gặp ảo giác & ảo thính nặng (-14 Minh Tâm)",
-          "Tăng mạnh sát thương chiêu thức, dễ mất kiểm soát đạo tâm"
+          `50% xác suất Quỷ Dị Xâm Thực bạo tử (ngưỡng ≥${r.ghostLethalMin})`,
+          `Mất ${r.ghostLethalSanityLossPerTurn} Minh Tâm/lượt + +${Math.round((r.ghostLethalDmgMult - 1) * 100)}% sát thương gây ra`,
+          `Nhận +${Math.round((r.ghostLethalIncomingMult - 1) * 100)}% sát thương & 85% ảo giác nặng (-${r.ghostLethalHallucinationSanityLoss} Minh Tâm)`
         ]
       };
     }
 
-    if (val >= 76) {
+    if (val >= r.ghostCriticalMin) {
       return {
         code: "critical",
         badge: "Quỷ Khí Tràn Ngập",
-        label: "Quỷ Khí Tràn Ngập • 35% Phản Phệ",
+        label: `Quỷ Khí Tràn Ngập (≥${r.ghostCriticalMin})`,
         debuffs: [
-          "35% nguy cơ phản phệ nặng khi vận lực/hành động",
-          "75% xuất hiện ảo giác dày đặc (-12 Minh Tâm)",
-          "Tăng sát thương gây ra nhưng bào mòn thần thức nhanh"
+          `Mất ${r.ghostCriticalSanityLossPerTurn} Minh Tâm/lượt • +${Math.round((r.ghostCriticalDmgMult - 1) * 100)}% sát thương gây ra`,
+          `Nhận +${Math.round((r.ghostCriticalIncomingMult - 1) * 100)}% sát thương • ${Math.round(r.ghostCriticalBacklashChance * 100)}% phản phệ`,
+          `75% ảo giác (-${r.ghostCriticalHallucinationSanityLoss} Minh Tâm)`
         ]
       };
     }
 
-    if (val >= 45) {
+    if (val >= r.ghostDangerMin) {
       return {
         code: "danger",
         badge: "Xung Kích",
-        label: "Quỷ Lực Xung Kích • -4 HP/lượt",
+        label: `Quỷ Lực Xung Kích (≥${r.ghostDangerMin})`,
         debuffs: [
-          `Mất ${r.ghostHighHpCost} Khí Huyết mỗi lần hành động/vận chiêu`,
-          "55% xuất hiện ảo giác (-7 đến -8 Minh Tâm)",
-          "Tăng sát thương chiêu thức nhưng kinh mạch chịu áp lực cao"
+          `Mất ${r.ghostDangerSanityLossPerTurn} Minh Tâm/lượt • -${r.ghostDangerHpCost} Khí Huyết khi vận chiêu/hành động`,
+          `+${Math.round((r.ghostDangerDmgMult - 1) * 100)}% sát thương gây ra • Nhận +${Math.round((r.ghostDangerIncomingMult - 1) * 100)}% sát thương`,
+          `55% ảo giác (-${r.ghostDangerHallucinationSanityLoss} Minh Tâm)`
         ]
       };
     }
 
-    if (val >= 20) {
+    if (val >= r.ghostWarnMin) {
       return {
         code: "warn",
         badge: "Quỷ Khí Bén",
-        label: "Quỷ Khí Bắt Đầu Bén • 25% Ảo Giác",
+        label: `Quỷ Khí Bắt Đầu Bén (≥${r.ghostWarnMin})`,
         debuffs: [
-          "25% xuất hiện ảo giác khi tu luyện (-5 Minh Tâm)",
-          "+12% sát thương kỹ năng quỷ • Dùng liên tiếp dễ bùng phát"
+          `+${Math.round((r.ghostWarnDmgMult - 1) * 100)}% sát thương kỹ năng quỷ`,
+          `25% ảo giác khi tu luyện (-${r.ghostWarnSanityLoss} Minh Tâm) • Dùng SM quỷ liên tiếp dễ bùng phát`
         ]
       };
     }
@@ -98,9 +129,9 @@ const ELDRITCH_RULES_SYSTEM = {
     return {
       code: "calm",
       badge: "Tâm Ổn",
-      label: "Tạm Ổn • Ít Biến Động",
+      label: "Tạm Ổn (0–19)",
       debuffs: [
-        "18% sao nhãng nhẹ khi tu luyện (-2 Minh Tâm, giảm nhẹ Tu Vi)"
+        `${Math.round(r.ghostLowDisturbChance * 100)}% sao nhãng nhẹ khi tu luyện (-${r.ghostLowSanityLoss} Minh Tâm, Tu Vi x${r.ghostLowXpMult})`
       ]
     };
   },
@@ -109,53 +140,50 @@ const ELDRITCH_RULES_SYSTEM = {
     const val = Number(mutTaint || 0);
     const r = this.rules;
 
-    if (val >= r.mutLethalThreshold) {
+    if (val >= r.mutLethalMin) {
       return {
         code: "lethal",
         badge: "Trọc Thể 50/50",
-        label: "Ô Nhiễm Trọc Thể • 50% Tử Vong",
+        label: `Ô Nhiễm Trọc Thể • 50% Tử Vong (≥${r.mutLethalMin})`,
         debuffs: [
           "50% xác suất Ô Nhiễm Trọc Thể ăn mòn nhục thân mà chết",
-          "Hồi máu chỉ còn 50% • Nhận +25% sát thương",
-          "Chảy máu mỗi 0.3s khi ở vùng biến dị (45–75)"
+          `Hồi máu chỉ còn ${Math.round(r.mutLethalHealMult * 100)}% • Nhận +${Math.round((r.mutLethalIncomingDmgMult - 1) * 100)}% sát thương`,
+          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) ở vùng 45–75`
         ]
       };
     }
 
-    if (val >= 76) {
+    if (val >= r.mutCriticalMin) {
       return {
         code: "critical",
         badge: "Dị Hóa Cực Hạn",
-        label: "Dị Hóa Gần Giới Hạn • 35% Bạo Thể",
+        label: `Dị Hóa Cực Hạn (≥${r.mutCriticalMin})`,
         debuffs: [
-          "35% nguy cơ bạo thể biến dạng nặng nếu không hạ chỉ số",
-          "Hồi máu chỉ còn 50% • Nhận +25% sát thương",
-          "Dễ mất kiểm soát nhục thân, cần tĩnh tâm/giải ô nhiễm sớm"
+          `${Math.round(r.mutSevereExplodeChance * 100)}% nguy cơ bạo thể biến dạng nặng`,
+          `Hồi máu chỉ còn ${Math.round(r.mutCriticalHealMult * 100)}% • Nhận +${Math.round((r.mutCriticalIncomingDmgMult - 1) * 100)}% sát thương`
         ]
       };
     }
 
-    if (val >= 45) {
+    if (val >= r.mutDangerMin) {
       return {
         code: "danger",
         badge: "Biến Dị",
-        label: "Đa Cơ Quan Biến Dị • -50% Hồi Máu",
+        label: `Đa Cơ Quan Biến Dị (≥${r.mutDangerMin})`,
         debuffs: [
-          "Giảm 50% hiệu quả hồi phục Khí Huyết",
-          "Tăng +25% sát thương nhận vào",
-          "Chảy máu mỗi 0.3s (-1 HP/nhịp) khi hoạt động"
+          `Hồi máu chỉ còn ${Math.round(r.mutDangerHealMult * 100)}% • Nhận +${Math.round((r.mutDangerIncomingDmgMult - 1) * 100)}% sát thương`,
+          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP)`
         ]
       };
     }
 
-    if (val >= 20) {
+    if (val >= r.mutWarnMin) {
       return {
         code: "warn",
         badge: "Hơi Biến",
-        label: "Cơ Quan Hơi Biến • -25% Hồi Máu",
+        label: `Cơ Quan Hơi Biến (≥${r.mutWarnMin})`,
         debuffs: [
-          "Giảm 25% hiệu quả hồi phục Khí Huyết",
-          "Tăng +5% sát thương nhận vào"
+          `Hồi máu chỉ còn ${Math.round(r.mutWarnHealMult * 100)}% • Nhận +${Math.round((r.mutWarnIncomingDmgMult - 1) * 100)}% sát thương`
         ]
       };
     }
@@ -163,9 +191,9 @@ const ELDRITCH_RULES_SYSTEM = {
     return {
       code: "calm",
       badge: "Thể Toàn",
-      label: "Khá Bình Thường",
+      label: "Khá Bình Thường (0–19)",
       debuffs: [
-        "20% cơ hội biến dạng vi tế rồi tự tan biến"
+        `${Math.round(r.mutLowWarpChance * 100)}% cơ hội biến dạng vi tế rồi tự tan biến`
       ]
     };
   },
@@ -283,26 +311,40 @@ const ELDRITCH_RULES_SYSTEM = {
   getOutGoingDamageMult(state, isGhostSkill = false) {
     const g = Number((state && state.ghostTaint) || 0);
     const r = this.rules;
-    if (g >= 76) return isGhostSkill ? r.ghostHighDmgMult + 0.15 : r.ghostHighDmgMult;
-    if (g >= 45) return isGhostSkill ? r.ghostHighDmgMult : 1.18;
-    if (g >= 20) return isGhostSkill ? r.ghostMidDmgMult : 1.06;
+    if (g >= r.ghostLethalMin) return isGhostSkill ? r.ghostLethalDmgMult + 0.1 : r.ghostLethalDmgMult;
+    if (g >= r.ghostCriticalMin) return isGhostSkill ? r.ghostCriticalDmgMult + 0.1 : r.ghostCriticalDmgMult;
+    if (g >= r.ghostDangerMin) return isGhostSkill ? r.ghostDangerDmgMult + 0.07 : r.ghostDangerDmgMult;
+    if (g >= r.ghostWarnMin) return isGhostSkill ? r.ghostWarnDmgMult : 1.06;
     return 1;
   },
 
   getHealMultiplier(state) {
     const m = Number((state && state.mutTaint) || 0);
     const r = this.rules;
-    if (m >= 45) return r.mutHighHealMult;
-    if (m >= 20) return r.mutMidHealMult;
+    if (m >= r.mutLethalMin) return r.mutLethalHealMult;
+    if (m >= r.mutCriticalMin) return r.mutCriticalHealMult;
+    if (m >= r.mutDangerMin) return r.mutDangerHealMult;
+    if (m >= r.mutWarnMin) return r.mutWarnHealMult;
     return 1;
   },
 
   getIncomingDamageMultiplier(state) {
     const m = Number((state && state.mutTaint) || 0);
+    const g = Number((state && state.ghostTaint) || 0);
     const r = this.rules;
-    if (m >= 45) return r.mutHighIncomingDmgMult;
-    if (m >= 20) return r.mutMidIncomingDmgMult;
-    return 1;
+
+    let mutMult = 1;
+    if (m >= r.mutLethalMin) mutMult = r.mutLethalIncomingDmgMult;
+    else if (m >= r.mutCriticalMin) mutMult = r.mutCriticalIncomingDmgMult;
+    else if (m >= r.mutDangerMin) mutMult = r.mutDangerIncomingDmgMult;
+    else if (m >= r.mutWarnMin) mutMult = r.mutWarnIncomingDmgMult;
+
+    let ghostMult = 1;
+    if (g >= r.ghostLethalMin) ghostMult = r.ghostLethalIncomingMult;
+    else if (g >= r.ghostCriticalMin) ghostMult = r.ghostCriticalIncomingMult;
+    else if (g >= r.ghostDangerMin) ghostMult = r.ghostDangerIncomingMult;
+
+    return Math.max(mutMult, ghostMult);
   },
 
   applyIncomingDamage(state, rawDmg, sourceLabel = "Sát thương", logFn = typeof addLog === "function" ? addLog : null) {
@@ -313,7 +355,7 @@ const ELDRITCH_RULES_SYSTEM = {
 
     if (mult > 1 && logFn) {
       const pct = Math.round((mult - 1) * 100);
-      logFn(`Dị Hóa khuếch đại +${pct}% sát thương nhận vào (${sourceLabel}): mất ${finalDmg} Khí Huyết.`);
+      logFn(`Ô nhiễm khuếch đại +${pct}% sát thương nhận vào (${sourceLabel}): mất ${finalDmg} Khí Huyết.`);
     }
     return finalDmg;
   },
@@ -325,42 +367,56 @@ const ELDRITCH_RULES_SYSTEM = {
     const r = this.rules;
     let xpGain = baseXpGain;
 
-    if (g < 20) {
-      if (Math.random() < 0.18) {
-        xpGain = Math.max(1, Math.round(xpGain * 0.9));
-        state.sanity = Number(state.sanity || 0) - 2;
-        if (logFn) logFn("Quỷ Hóa nhẹ (0–19): lâu lâu sao nhãng nhẹ, -2 Minh Tâm, Tu Vi giảm nhẹ.");
-      }
-    } else if (g < 45) {
-      if (Math.random() < r.ghostMidHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 5;
-        if (logFn) logFn("Ảo giác quỷ khí (20–44): bóng mờ lướt qua thức hải, -5 Minh Tâm.");
-      }
-    } else if (g <= 75) {
-      state.hp = Number(state.hp || 0) - r.ghostHighHpCost;
-      if (Math.random() < r.ghostHighHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 8;
+    if (g < r.ghostWarnMin) {
+      if (Math.random() < r.ghostLowDisturbChance) {
+        xpGain = Math.max(1, Math.round(xpGain * r.ghostLowXpMult));
+        state.sanity = Number(state.sanity || 0) - r.ghostLowSanityLoss;
         if (logFn) {
           logFn(
-            `Quỷ Lực Xung Kích (45–75): -${r.ghostHighHpCost} Khí Huyết mỗi lần hành động, ảo giác xuất hiện thường xuyên (-8 Minh Tâm).`
+            `Quỷ Hóa nhẹ (0–19): sao nhãng nhẹ, -${r.ghostLowSanityLoss} Minh Tâm, Tu Vi x${r.ghostLowXpMult}.`
+          );
+        }
+      }
+    } else if (g < r.ghostDangerMin) {
+      if (Math.random() < r.ghostWarnHallucinationChance) {
+        state.sanity = Number(state.sanity || 0) - r.ghostWarnSanityLoss;
+        if (logFn) {
+          logFn(`Ảo giác quỷ khí (20–44): bóng mờ lướt qua thức hải, -${r.ghostWarnSanityLoss} Minh Tâm.`);
+        }
+      }
+    } else if (g < r.ghostCriticalMin) {
+      state.hp = Number(state.hp || 0) - r.ghostDangerHpCost;
+      if (Math.random() < r.ghostDangerHallucinationChance) {
+        state.sanity = Number(state.sanity || 0) - r.ghostDangerHallucinationSanityLoss;
+        if (logFn) {
+          logFn(
+            `Quỷ Lực Xung Kích (45–74): -${r.ghostDangerHpCost} Khí Huyết & ảo giác -${r.ghostDangerHallucinationSanityLoss} Minh Tâm.`
           );
         }
       } else if (logFn) {
-        logFn(`Quỷ Lực Xung Kích (45–75): hao tổn -${r.ghostHighHpCost} Khí Huyết do quỷ lực va chạm kinh mạch.`);
+        logFn(`Quỷ Lực Xung Kích (45–74): hao tổn -${r.ghostDangerHpCost} Khí Huyết khi tu luyện.`);
       }
-    } else if (g < r.ghostLethalThreshold) {
-      if (Math.random() < r.ghostSevereHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 12;
-        if (logFn) logFn("Quỷ Khí Tràn Ngập (76–89): ảo giác & ảo thính dồn dập (-12 Minh Tâm).");
+    } else if (g < r.ghostLethalMin) {
+      if (Math.random() < r.ghostCriticalHallucinationChance) {
+        state.sanity = Number(state.sanity || 0) - r.ghostCriticalHallucinationSanityLoss;
+        if (logFn) {
+          logFn(
+            `Quỷ Khí Tràn Ngập (75–89): ảo giác & ảo thính dồn dập (-${r.ghostCriticalHallucinationSanityLoss} Minh Tâm).`
+          );
+        }
       }
-      if (Math.random() < r.ghostSevereBacklashChance) {
-        this.triggerFatalOutcome(state, "Quỷ Hóa 76–89 phản phệ nặng mà chết", logFn);
+      if (Math.random() < r.ghostCriticalBacklashChance) {
+        this.triggerFatalOutcome(state, "Quỷ Hóa 75–89 phản phệ nặng mà chết", logFn);
         return 0;
       }
     } else {
       if (Math.random() < r.ghostLethalHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 14;
-        if (logFn) logFn("Quỷ Dị Xâm Thực (≥90): thần trí rạn nứt dữ dội (-14 Minh Tâm)!");
+        state.sanity = Number(state.sanity || 0) - r.ghostLethalHallucinationSanityLoss;
+        if (logFn) {
+          logFn(
+            `Quỷ Dị Xâm Thực (≥90): thần trí rạn nứt dữ dội (-${r.ghostLethalHallucinationSanityLoss} Minh Tâm)!`
+          );
+        }
       }
       if (Math.random() < r.ghostLethalChance) {
         this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực (≥90, xác suất 50/50) mà chết", logFn);
@@ -368,7 +424,7 @@ const ELDRITCH_RULES_SYSTEM = {
       }
     }
 
-    if (m < 20 && Math.random() < r.mutLowWarpChance) {
+    if (m < r.mutWarnMin && Math.random() < r.mutLowWarpChance) {
       if (logFn) logFn("Dị Hóa vi diệu (0–19): vài khớp xương hơi biến dạng rồi lập tức tan biến.");
     }
 
@@ -381,45 +437,67 @@ const ELDRITCH_RULES_SYSTEM = {
     const m = Number(state.mutTaint || 0);
     const r = this.rules;
 
-    if (usedSkillOrAction && g >= 45 && g <= 75) {
-      state.hp = Number(state.hp || 0) - r.ghostHighHpCost;
+    // Áp dụng debuff Minh Tâm/lượt theo đúng ngưỡng Quỷ Hóa hiện tại
+    if (g >= r.ghostLethalMin) {
+      state.sanity = Number(state.sanity || 0) - r.ghostLethalSanityLossPerTurn;
+      if (logFn) logFn(`Quỷ Dị Xâm Thực (≥90): mất -${r.ghostLethalSanityLossPerTurn} Minh Tâm/lượt.`);
+    } else if (g >= r.ghostCriticalMin) {
+      state.sanity = Number(state.sanity || 0) - r.ghostCriticalSanityLossPerTurn;
+      if (logFn) logFn(`Quỷ Khí Tràn Ngập (75–89): mất -${r.ghostCriticalSanityLossPerTurn} Minh Tâm/lượt.`);
+    } else if (g >= r.ghostDangerMin) {
+      state.sanity = Number(state.sanity || 0) - r.ghostDangerSanityLossPerTurn;
+      if (logFn) logFn(`Quỷ Lực Xung Kích (45–74): mất -${r.ghostDangerSanityLossPerTurn} Minh Tâm/lượt.`);
+    }
+
+    if (usedSkillOrAction && g >= r.ghostDangerMin && g < r.ghostCriticalMin) {
+      state.hp = Number(state.hp || 0) - r.ghostDangerHpCost;
       if (logFn) {
-        logFn(`Quỷ Lực Xung Kích (45–75): trừ -${r.ghostHighHpCost} Khí Huyết sau khi vận chiêu/hành động.`);
+        logFn(`Quỷ Lực Xung Kích (45–74): trừ -${r.ghostDangerHpCost} Khí Huyết sau khi vận chiêu/hành động.`);
       }
-      if (Math.random() < r.ghostHighHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 7;
-        if (logFn) logFn("Ảo giác quỷ đạo ập đến thường xuyên (-7 Minh Tâm).");
+      if (Math.random() < r.ghostDangerHallucinationChance) {
+        state.sanity = Number(state.sanity || 0) - r.ghostDangerHallucinationSanityLoss;
+        if (logFn) {
+          logFn(`Ảo giác quỷ đạo ập đến (-${r.ghostDangerHallucinationSanityLoss} Minh Tâm).`);
+        }
       }
     }
 
-    if (g >= r.ghostLethalThreshold) {
+    if (g >= r.ghostLethalMin) {
       if (Math.random() < r.ghostLethalHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 14;
-        if (logFn) logFn("Quỷ Dị Xâm Thực (≥90): ảo giác & ảo thính cực hạn (-14 Minh Tâm)!");
+        state.sanity = Number(state.sanity || 0) - r.ghostLethalHallucinationSanityLoss;
+        if (logFn) {
+          logFn(
+            `Quỷ Dị Xâm Thực (≥90): ảo giác & ảo thính cực hạn (-${r.ghostLethalHallucinationSanityLoss} Minh Tâm)!`
+          );
+        }
       }
       if (Math.random() < r.ghostLethalChance) {
         this.triggerFatalOutcome(state, "Quỷ Dị Xâm Thực (≥90, xác suất 50/50) mà chết", logFn);
         return;
       }
-    } else if (g >= 76) {
-      if (Math.random() < r.ghostSevereHallucinationChance) {
-        state.sanity = Number(state.sanity || 0) - 12;
-        if (logFn) logFn("Quỷ Khí Tràn Ngập (76–89): thần trí rạn nứt (-12 Minh Tâm)!");
+    } else if (g >= r.ghostCriticalMin) {
+      if (Math.random() < r.ghostCriticalHallucinationChance) {
+        state.sanity = Number(state.sanity || 0) - r.ghostCriticalHallucinationSanityLoss;
+        if (logFn) {
+          logFn(
+            `Quỷ Khí Tràn Ngập (75–89): thần trí rạn nứt (-${r.ghostCriticalHallucinationSanityLoss} Minh Tâm)!`
+          );
+        }
       }
-      if (Math.random() < r.ghostSevereBacklashChance) {
-        this.triggerFatalOutcome(state, "Quỷ Hóa 76–89 phản phệ nặng mà chết", logFn);
+      if (Math.random() < r.ghostCriticalBacklashChance) {
+        this.triggerFatalOutcome(state, "Quỷ Hóa 75–89 phản phệ nặng mà chết", logFn);
         return;
       }
     }
 
-    if (m >= r.mutLethalThreshold) {
+    if (m >= r.mutLethalMin) {
       if (Math.random() < r.mutLethalChance) {
         this.triggerFatalOutcome(state, "Ô Nhiễm Trọc Thể (≥90, xác suất 50/50) mà chết", logFn);
         return;
       }
-    } else if (m >= 76) {
+    } else if (m >= r.mutCriticalMin) {
       if (Math.random() < r.mutSevereExplodeChance) {
-        this.triggerFatalOutcome(state, "Dị Hóa 76–89 biến dạng nặng — thân thể bạo thể mà chết", logFn);
+        this.triggerFatalOutcome(state, "Dị Hóa 75–89 biến dạng nặng — thân thể bạo thể mà chết", logFn);
         return;
       }
     }

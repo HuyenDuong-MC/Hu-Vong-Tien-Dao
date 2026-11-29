@@ -136,10 +136,10 @@ function syncTaintThresholds() {
     return;
   }
 
-  if (gameState.ghostTaint >= 76 && gameState.sanity <= 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
+  if (gameState.ghostTaint >= 75 && gameState.sanity <= 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(
       gameState,
-      "Quỷ Hóa 76–100 lấn át thần thức — phản phệ tất tử",
+      "Quỷ Hóa 75–100 lấn át thần thức — phản phệ tất tử",
       addLog
     );
     return;
@@ -157,6 +157,12 @@ function syncTaintThresholds() {
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
+}
+
+function getAttrStepValue(key) {
+  if (key === "khiHuyet") return 10;
+  if (key === "minhTam") return 5;
+  return 1;
 }
 
 function applyInnateTraitBonus(state, trait) {
@@ -182,6 +188,27 @@ function applyInnateTraitBonus(state, trait) {
   }
 }
 
+function rebuildAttributesForCurrentBranch(branch) {
+  const base = branch.baseAttrs || {};
+  const allocated = gameState.allocatedAttrs || {};
+  const nextAttrs = { ...base };
+
+  Object.keys(nextAttrs).forEach((key) => {
+    const extraPoints = Number(allocated[key] || 0);
+    nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * getAttrStepValue(key);
+  });
+
+  gameState.attrs = nextAttrs;
+  gameState.maxHp = Number(nextAttrs.khiHuyet || 100);
+  gameState.hp = gameState.maxHp;
+  gameState.maxSanity = Number(nextAttrs.minhTam || 100);
+  gameState.sanity = gameState.maxSanity;
+
+  if (gameState.hasRolledTrait && gameState.innateTrait) {
+    applyInnateTraitBonus(gameState, gameState.innateTrait);
+  }
+}
+
 function selectBranch(branchId) {
   const branches = (typeof GAME_DATA !== "undefined" && GAME_DATA.branches) || [];
   const branch = branches.find((b) => b.id === branchId);
@@ -196,19 +223,10 @@ function selectBranch(branchId) {
   gameState.realmIndex = 0;
   gameState.branchMaxCore = branch.maxCore;
   gameState.branchCore = branch.maxCore;
-  gameState.attrs = { ...branch.baseAttrs };
-  gameState.maxHp = branch.baseAttrs.khiHuyet;
-  gameState.hp = branch.baseAttrs.khiHuyet;
-  gameState.maxSanity = branch.baseAttrs.minhTam;
-  gameState.sanity = branch.baseAttrs.minhTam;
-  gameState.freeAttrPoints = 5;
   gameState.ghostTaint = specialRoot ? specialRoot.ghostDelta || 0 : 0;
   gameState.mutTaint = specialRoot ? specialRoot.mutDelta || 0 : 0;
 
-  if (gameState.hasRolledTrait && gameState.innateTrait) {
-    applyInnateTraitBonus(gameState, gameState.innateTrait);
-  }
-
+  rebuildAttributesForCurrentBranch(branch);
   syncTaintThresholds();
 }
 
@@ -272,8 +290,14 @@ function adjustFreeAttr(key, delta) {
   if (key === "ghostTaint" || key === "mutTaint") return;
   if (!(key in gameState.attrs)) return;
 
+  if (!gameState.allocatedAttrs || typeof gameState.allocatedAttrs !== "object") {
+    gameState.allocatedAttrs = {};
+  }
+  const currentAlloc = Number(gameState.allocatedAttrs[key] || 0);
+  const step = getAttrStepValue(key);
+
   if (delta > 0 && gameState.freeAttrPoints > 0) {
-    const step = key === "khiHuyet" ? 10 : key === "minhTam" ? 5 : 1;
+    gameState.allocatedAttrs[key] = currentAlloc + 1;
     gameState.attrs[key] += step;
     gameState.freeAttrPoints -= 1;
     if (key === "khiHuyet") {
@@ -283,19 +307,16 @@ function adjustFreeAttr(key, delta) {
       gameState.maxSanity += step;
       gameState.sanity += step;
     }
-  } else if (delta < 0 && gameState.attrs[key] > 0) {
-    const step = key === "khiHuyet" ? 10 : key === "minhTam" ? 5 : 1;
-    const branchBase = getCurrentBranch().baseAttrs[key];
-    if (gameState.attrs[key] - step >= branchBase) {
-      gameState.attrs[key] -= step;
-      gameState.freeAttrPoints += 1;
-      if (key === "khiHuyet") {
-        gameState.maxHp = Math.max(50, gameState.maxHp - step);
-        gameState.hp = Math.min(gameState.hp, gameState.maxHp);
-      } else if (key === "minhTam") {
-        gameState.maxSanity = Math.max(50, gameState.maxSanity - step);
-        gameState.sanity = Math.min(gameState.sanity, gameState.maxSanity);
-      }
+  } else if (delta < 0 && currentAlloc > 0) {
+    gameState.allocatedAttrs[key] = currentAlloc - 1;
+    gameState.attrs[key] -= step;
+    gameState.freeAttrPoints += 1;
+    if (key === "khiHuyet") {
+      gameState.maxHp = Math.max(50, gameState.maxHp - step);
+      gameState.hp = Math.min(gameState.hp, gameState.maxHp);
+    } else if (key === "minhTam") {
+      gameState.maxSanity = Math.max(50, gameState.maxSanity - step);
+      gameState.sanity = Math.min(gameState.sanity, gameState.maxSanity);
     }
   }
   if (typeof saveGameState === "function") {
@@ -506,6 +527,12 @@ function performBreakthrough() {
 
 function performGhostAttack() {
   if (gameState.isDead) return;
+  if (!gameState.currentFoe) {
+    addLog("Chưa có mục tiêu để Dẫn Quỷ.");
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
   const baseDmg = 20 + Math.round(gameState.attrs.sucManh * 0.8 + gameState.attrs.linhLuc * 0.5);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
@@ -545,6 +572,12 @@ function performCalm() {
 
 function performSmite() {
   if (gameState.isDead) return;
+  if (!gameState.currentFoe) {
+    addLog("Chưa có mục tiêu để Phá Tà.");
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
   const baseDmg = 24 + Math.round(gameState.attrs.linhLuc * 0.9);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
