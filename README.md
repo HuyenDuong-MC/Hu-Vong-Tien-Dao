@@ -35,5 +35,6 @@
 
 ---
 
-## ⚙ Ghi Chú Vận Hành
-- Nếu chạy trên thiết bị Android với VSCodroid, nên đóng bớt các tiến trình nền/terminal dư thừa khi cảnh báo **phantom processes** xuất hiện để tránh hệ thống can thiệp ngang lúc đang sửa code[span_4](start_span)[span_4](end_span).
+## ⚙ Ghi Chú 
+- Đây vẫn là bản closer beta , chưa công khai rộng rãi nên vẫn còn nhiều "Lỗi" 
+- Nếu phát hiện hãy báo cho admin ! 
