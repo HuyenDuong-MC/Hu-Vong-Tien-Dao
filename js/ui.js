@@ -722,11 +722,16 @@ function renderDeathRestartBanner() {
   }
 
   const reasonText = gameState.deathReason || "Thân đạo sụp đổ giữa hư võng.";
+  const recentLogs = Array.isArray(gameState.logs) ? gameState.logs.slice(0, 6) : [];
   banner.innerHTML = `
-    <div class="event-title">Đạo Tiêu Thân Tàn • Làm Lại Từ Đầu</div>
-    <p class="event-desc">${reasonText}</p>
+    <div class="event-title">[TỬ VONG] Đạo Tiêu Thân Tàn • Làm Lại Từ Đầu</div>
+    <p class="event-desc"><strong>Nguyên nhân:</strong> ${reasonText}</p>
     <div class="option-list">
       <button id="btn-restart-perm" type="button" class="option-btn">Làm Lại Từ Đầu</button>
+      <button id="btn-toggle-death-log" type="button" class="option-btn">Xem Lại Nhật Kí Tử Trận</button>
+    </div>
+    <div id="nv-death-log-box" class="event-desc" style="display: none; margin-top: 8px;">
+      ${recentLogs.length ? recentLogs.map((l) => `<div>• ${l}</div>`).join("") : "Chưa có nhật kí gần nhất."}
     </div>
   `;
 
@@ -740,6 +745,18 @@ function renderDeathRestartBanner() {
         resetGameToStart();
       }
       render();
+    });
+  }
+
+  const logToggleBtn = document.getElementById("btn-toggle-death-log");
+  if (logToggleBtn && !logToggleBtn.dataset.bound) {
+    logToggleBtn.dataset.bound = "1";
+    logToggleBtn.addEventListener("click", () => {
+      const box = document.getElementById("nv-death-log-box");
+      if (!box) return;
+      const isHidden = box.style.display === "none";
+      box.style.display = isHidden ? "" : "none";
+      logToggleBtn.textContent = isHidden ? "Ẩn Nhật Kí Tử Trận" : "Xem Lại Nhật Kí Tử Trận";
     });
   }
 }

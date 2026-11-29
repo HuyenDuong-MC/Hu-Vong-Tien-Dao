@@ -146,12 +146,24 @@ function syncTaintThresholds() {
   }
 
   if (gameState.hp <= 0 || gameState.sanity <= 0) {
-    addLog("Đạo tâm tan vỡ hoặc khí huyết cạn kiệt — ngươi ngã xuống trong Hư Võng chi Địa!");
-    gameState.hp = Math.max(gameState.hp, 15);
-    gameState.sanity = Math.max(gameState.sanity, 20);
-    gameState.zoneIndex = 0;
+    const foeName = gameState.currentFoe && gameState.currentFoe.name ? ` (${gameState.currentFoe.name})` : "";
+    const deathCause = gameState.hp <= 0
+      ? `Khí huyết cạn kiệt${foeName} — thân đạo sụp đổ`
+      : `Minh tâm suy sụp${foeName} — thần trí tan rã`;
+    if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
+      ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, deathCause, addLog);
+      return;
+    }
+    gameState.hp = 0;
+    gameState.isDead = true;
+    gameState.deathReason = deathCause;
     gameState.currentFoe = null;
     gameState.activeScenario = null;
+    addLog(`TỬ VONG: ${deathCause} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu để hồi sinh.`);
+    if (typeof saveGameState === "function") {
+      saveGameState(gameState);
+    }
+    return;
   }
 
   if (typeof saveGameState === "function") {

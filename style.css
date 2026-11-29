@@ -8,7 +8,6 @@
   --text-muted: #94a3b8;
   --text-sub: #cbd5e1;
 
-  /* Màu thanh chỉ số đúng theo ảnh 8571 */
   --hp-color: #e05252;
   --sanity-color: #4f8ef7;
   --xp-color: #d99b26;
@@ -95,7 +94,6 @@ body {
   border: 1px solid transparent;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #fa0d0d;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.15s ease;
   text-align: center;
