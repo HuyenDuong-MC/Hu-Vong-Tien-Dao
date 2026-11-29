@@ -562,7 +562,7 @@ function render() {
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 
     titleEl.textContent = `Đụng Độ: ${foe.name}`;
-    descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Phá Tà, Dẫn Quỷ hoặc Vật Phẩm để ứng chiến.`;
+    descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ hoặc Vật Phẩm để ứng chiến.`;
   } else {
     if (eventPanel) eventPanel.style.display = "none";
     if (foeHud) foeHud.style.display = "none";
@@ -570,12 +570,24 @@ function render() {
     descEl.textContent = "";
   }
 
+  const stageActionBox = document.getElementById("stage-action-bar");
+  if (stageActionBox && typeof renderStageActionBar === "function") {
+    renderStageActionBar(stageActionBox, gameState);
+  }
+
   const btBtn = document.getElementById("btn-breakthrough");
   const canBreak = gameState.xp >= realm.xpReq && gameState.realmIndex < branchRealms.length - 1;
   btBtn.classList.toggle("is-locked", !canBreak);
   btBtn.classList.toggle("is-ready", canBreak);
 
-  document.querySelectorAll(".controls .btn").forEach((btn) => {
+  document.querySelectorAll(".controls .btn, #stage-action-bar .stage-action-btn").forEach((btn) => {
+    if (btn.id === "btn-normal-atk" || btn.id === "btn-smite" || btn.id === "btn-ghost") {
+      const noFoe = !gameState.currentFoe;
+      const lockedByDevour = Boolean(gameState.isDead) || gameState.lockedButtonIds.includes(btn.id);
+      btn.disabled = noFoe || lockedByDevour;
+      btn.classList.toggle("is-locked", lockedByDevour);
+      return;
+    }
     const lockedByDevour = Boolean(gameState.isDead) || gameState.lockedButtonIds.includes(btn.id);
     btn.disabled = lockedByDevour;
     if (btn.id !== "btn-breakthrough") {
@@ -711,6 +723,7 @@ function renderDeathRestartBanner() {
     });
   }
 }
+
 function renderStageActionBar(containerEl, state) {
   if (!containerEl || !state) return;
   const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];

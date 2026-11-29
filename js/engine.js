@@ -655,6 +655,39 @@ function useSmOrItem(itemId) {
   syncTaintThresholds();
 }
 
+function performNormalAttack() {
+  if (gameState.isDead) return;
+  if (!gameState.currentFoe) {
+    addLog("Chưa có mục tiêu để Đánh Thường.");
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
+  const str = Number(gameState.attrs?.sucManh || 0);
+  const body = Number(gameState.attrs?.canCot || 0);
+  const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
+  const outMult =
+    typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+      ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
+      : 1;
+  const dmg = Math.max(5, Math.round(baseDmg * outMult));
+
+  gameState.lastActionWasGhostSm = false;
+  gameState.ghostSmStreakTurns = 0;
+
+  damageCurrentFoe(dmg);
+
+  if (!gameState.isDead && gameState.currentFoe) {
+    resolveFoeCounterAttack();
+  }
+
+  tickDevourTurn();
+  if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
+    ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
+  }
+  syncTaintThresholds();
+}
+
 function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const realm = getCurrentRealm();
   const isOverleveled = forceOverleveled || Math.random() < 0.08 + gameState.attrs.mayMan * 0.002;
@@ -870,36 +903,4 @@ if (typeof window !== "undefined") {
       }
     }
   }, 300);
-}
-function performNormalAttack() {
-  if (gameState.isDead) return;
-  if (!gameState.currentFoe) {
-    addLog("Chưa có mục tiêu để Đánh Thường.");
-    if (typeof saveGameState === "function") saveGameState(gameState);
-    return;
-  }
-
-  const str = Number(gameState.attrs?.sucManh || 0);
-  const body = Number(gameState.attrs?.canCot || 0);
-  const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
-  const outMult =
-    typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-      ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
-      : 1;
-  const dmg = Math.max(5, Math.round(baseDmg * outMult));
-
-  gameState.lastActionWasGhostSm = false;
-  gameState.ghostSmStreakTurns = 0;
-
-  damageCurrentFoe(dmg);
-
-  if (!gameState.isDead && gameState.currentFoe) {
-    resolveFoeCounterAttack();
-  }
-
-  tickDevourTurn();
-  if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
-    ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
-  }
-  syncTaintThresholds();
 }
