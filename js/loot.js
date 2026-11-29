@@ -7,9 +7,9 @@ const LOOT_SYSTEM = {
   luckBonusPerPoint: 0.005,
   maxLuckBonus: 0.2,
   pools: {
-    normal: ["linh-hon-thach", "quy-van-cot", "u-minh-tinh"],
-    elite: ["quy-van-cot", "u-minh-tinh", "huyet-ngoc-dan"],
-    overleveled: ["huyet-ngoc-dan", "u-minh-tinh", "linh-hon-thach"]
+    normal: ["vp-thanh-tam-phu", "sm-quy-trao"],
+    elite: ["vp-huyet-hoan", "sm-am-ngam", "tran-ma-phu"],
+    overleveled: ["thanh-tam-dan", "sm-am-ngam", "vp-huyet-hoan"]
   }
 };
 
@@ -61,7 +61,7 @@ function rollLootFromFoe(foe, state = gameState, logFn = typeof addLog === "func
   state.inventory.push(dropped.id);
 
   if (logFn) {
-    logFn(`Loot: ${foe.name} rơi ra [${dropped.name}] — đã thêm vào Kho Đồ.`);
+    logFn(`Chiến lợi phẩm: ${foe.name} rơi ra [${dropped.name}] — đã thêm vào Kho Đồ.`);
   }
 
   return dropped;

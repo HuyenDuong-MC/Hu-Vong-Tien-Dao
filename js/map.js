@@ -32,15 +32,18 @@ const MAP_SYSTEM = {
 };
 
 function getMapZones() {
+  if (Array.isArray(MAP_SYSTEM.zones) && MAP_SYSTEM.zones.length > 0) {
+    return MAP_SYSTEM.zones;
+  }
   if (typeof EVENT_DATA !== "undefined" && Array.isArray(EVENT_DATA.zones) && EVENT_DATA.zones.length > 0) {
     return EVENT_DATA.zones;
   }
-  return MAP_SYSTEM.zones;
+  return (typeof GAME_DATA !== "undefined" && GAME_DATA.zones) || [];
 }
 
 function getCurrentMapZone(state = gameState) {
   const zones = getMapZones();
-  const idx = Number(state?.zoneIndex || 0);
+  const idx = Math.max(0, Math.min(zones.length - 1, Number(state?.zoneIndex || 0)));
   return zones[idx] || zones[0] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1 };
 }
 
@@ -53,7 +56,7 @@ function canEnterMapZone(zone, state = gameState) {
 
 function travelToMapZone(zoneId, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   const zones = getMapZones();
-  const targetIndex = zones.findIndex((z) => z.id === zoneId || z.name === zoneId);
+  const targetIndex = zones.findIndex((z) => z.id === zoneId || z.name === zoneId || String(z.id) === String(zoneId));
   if (targetIndex < 0) return false;
 
   const zone = zones[targetIndex];
@@ -71,6 +74,9 @@ function travelToMapZone(zoneId, state = gameState, logFn = typeof addLog === "f
 
   if (logFn) {
     logFn(`Bản đồ: đã di chuyển tới ${zone.name}. Bấm "Tiến Vào Ải" để bắt đầu khám phá.`);
+  }
+  if (typeof saveGameState === "function") {
+    saveGameState(state);
   }
   return true;
 }

@@ -1,4 +1,5 @@
 const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+const SAVE_STORAGE_KEY = "hu_vong_tien_dao_save_v1";
 
 function getInitialScenario() {
   if (typeof EVENT_DATA !== "undefined" && Array.isArray(EVENT_DATA.scenarios) && EVENT_DATA.scenarios.length > 0) {
@@ -29,6 +30,8 @@ function createInitialState() {
 
   return {
     started: false,
+    isDead: false,
+    deathReason: "",
     realmIndex: 0,
     zoneIndex: 0,
 
@@ -70,4 +73,43 @@ function createInitialState() {
   };
 }
 
-const gameState = createInitialState();
+function saveGameState(state = gameState) {
+  if (typeof localStorage === "undefined" || !state) return;
+  try {
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(state));
+  } catch (_) {
+    // Bỏ qua nếu bộ nhớ đầy hoặc bị chặn localStorage
+  }
+}
+
+function loadGameState() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const base = createInitialState();
+    return {
+      ...base,
+      ...parsed,
+      attrs: { ...base.attrs, ...(parsed.attrs || {}) },
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+      lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
+      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs : base.logs
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearSavedGameState() {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(SAVE_STORAGE_KEY);
+  } catch (_) {
+    // Bỏ qua nếu không truy cập được localStorage
+  }
+}
+
+const gameState = loadGameState() || createInitialState();

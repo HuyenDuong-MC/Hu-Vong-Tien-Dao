@@ -54,37 +54,146 @@ function setActiveTab(tabName) {
 }
 
 function getGhostStateLabel(val) {
+  const num = Number(val || 0);
   if (typeof getGhostStatus === "function") {
-    const st = getGhostStatus(val);
+    const st = getGhostStatus(num);
     const clsMap = {
+      lethal: "state-lethal",
       critical: "state-critical",
       danger: "state-danger",
       warn: "state-warn",
       calm: "state-calm"
     };
-    return { text: st.label, cls: clsMap[st.code] || "state-calm" };
+    return {
+      text: st.badge || st.label,
+      cls: clsMap[st.code] || "state-calm",
+      debuffs: Array.isArray(st.debuffs) ? st.debuffs : st.note ? [st.note] : []
+    };
   }
-  if (val >= 75) return { text: "Quỷ Khí Tràn Ngập • Suýt Mất Ngã", cls: "state-critical" };
-  if (val >= 45) return { text: "Quỷ Lực Xung Kích • Tâm Thần Dao Động", cls: "state-danger" };
-  if (val >= 20) return { text: "Quỷ Khí Bắt Đầu Bén • Cần Cẩn Trọng", cls: "state-warn" };
-  return { text: "Tạm Ổn • Quỷ khí chưa bén", cls: "state-calm" };
+  if (num >= 90) {
+    return {
+      text: "Quỷ Xâm Thực 50/50",
+      cls: "state-lethal",
+      debuffs: ["50% Quỷ Dị Xâm Thực bạo tử • Mất 6 Minh Tâm/lượt • Nhận +40% sát thương"]
+    };
+  }
+  if (num >= 75) {
+    return {
+      text: "Quỷ Khí Tràn Ngập",
+      cls: "state-critical",
+      debuffs: ["Mất 4 Minh Tâm/lượt • Đột phá +35% rủi ro • Nhận +25% sát thương"]
+    };
+  }
+  if (num >= 45) {
+    return {
+      text: "Xung Kích",
+      cls: "state-danger",
+      debuffs: ["Mất 2 Minh Tâm/lượt • Đột phá +15% rủi ro • Nhận +15% sát thương"]
+    };
+  }
+  if (num >= 20) {
+    return {
+      text: "Quỷ Khí Bén",
+      cls: "state-warn",
+      debuffs: ["Tu luyện -10% hiệu suất • Mất 1 Minh Tâm/lượt • 25% ảo giác"]
+    };
+  }
+  return { text: "Tâm Ổn", cls: "state-calm", debuffs: [] };
 }
 
 function getMutStateLabel(val) {
+  const num = Number(val || 0);
   if (typeof getMutStatus === "function") {
-    const st = getMutStatus(val);
+    const st = getMutStatus(num);
     const clsMap = {
+      lethal: "state-lethal",
       critical: "state-critical",
       danger: "state-danger",
       warn: "state-warn",
       calm: "state-calm"
     };
-    return { text: st.label, cls: clsMap[st.code] || "state-calm" };
+    return {
+      text: st.badge || st.label,
+      cls: clsMap[st.code] || "state-calm",
+      debuffs: Array.isArray(st.debuffs) ? st.debuffs : st.note ? [st.note] : []
+    };
   }
-  if (val >= 75) return { text: "Dị Hóa Sâu Sắc • Khó Hồi Phục", cls: "state-critical" };
-  if (val >= 45) return { text: "Cốt Nhục Biến Dị • Dị Tướng Hiện Rõ", cls: "state-danger" };
-  if (val >= 20) return { text: "Huyết Nhục Hơi Biến • Chú Ý Ô Nhiễm", cls: "state-warn" };
-  return { text: "Chưa Biến Dạng • Huyết nhục nguyên vẹn", cls: "state-calm" };
+  if (num >= 90) {
+    return {
+      text: "Trọc Thể 50/50",
+      cls: "state-lethal",
+      debuffs: ["50% Ô Nhiễm Trọc Thể hóa quái mà chết • -50% hồi máu • +25% sát thương nhận"]
+    };
+  }
+  if (num >= 75) {
+    return {
+      text: "Dị Hóa Sâu Sắc",
+      cls: "state-critical",
+      debuffs: ["-50% hồi máu • +25% sát thương nhận • Chảy máu 0.3s"]
+    };
+  }
+  if (num >= 45) {
+    return {
+      text: "Biến Dị",
+      cls: "state-danger",
+      debuffs: ["-50% hồi máu • +25% sát thương nhận • Chảy máu 0.3s"]
+    };
+  }
+  if (num >= 20) {
+    return {
+      text: "Hơi Biến",
+      cls: "state-warn",
+      debuffs: ["-25% hồi máu • +5% sát thương nhận"]
+    };
+  }
+  return { text: "Thể Toàn", cls: "state-calm", debuffs: [] };
+}
+
+function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
+  const mutBarEl = document.getElementById("mut-taint-bar");
+  const mutBlock = mutBarEl ? mutBarEl.closest(".stat-block") || mutBarEl.parentElement : null;
+  if (!mutBlock || !mutBlock.parentElement) return;
+
+  let box = document.getElementById("corruption-debuff-panel");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "corruption-debuff-panel";
+    box.className = "corruption-debuff-panel";
+    mutBlock.insertAdjacentElement("afterend", box);
+  }
+
+  const rows = [
+    ...gState.debuffs.map((d) => ({
+      kind: "ghost",
+      tag: `Quỷ Hóa ${gVal}% • ${gState.text}`,
+      text: d
+    })),
+    ...mState.debuffs.map((d) => ({
+      kind: "mut",
+      tag: `Dị Hóa ${mVal}% • ${mState.text}`,
+      text: d
+    }))
+  ];
+
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="debuff-empty">Hiện chưa có debuff ô nhiễm đáng kể.</div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="debuff-list">
+      ${rows
+        .map(
+          (r) => `
+        <div class="debuff-item debuff-${r.kind}">
+          <span class="debuff-tag">${r.tag}</span>
+          <span class="debuff-desc">${r.text}</span>
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+  `;
 }
 
 function renderInitModal() {
@@ -166,8 +275,8 @@ function renderInitModal() {
     row.innerHTML = `
       <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
       <span>
-        <button type="button" class="choice-chip" data-attr="${key}" data-d="-1">-</button>
-        <button type="button" class="choice-chip" data-attr="${key}" data-d="1">+</button>
+        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="-1">-</button>
+        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="1">+</button>
       </span>
     `;
     attrList.appendChild(row);
@@ -360,32 +469,41 @@ function render() {
 
   document.getElementById("realm-badge").textContent = `${realm.name} • Tầng ${realm.floor}`;
   document.getElementById("hp-text").textContent = `${gameState.hp} / ${gameState.maxHp}`;
-  document.getElementById("hp-bar").style.width = `${(gameState.hp / gameState.maxHp) * 100}%`;
+  document.getElementById("hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.hp / gameState.maxHp) * 100))}%`;
 
   document.getElementById("sanity-text").textContent = `${gameState.sanity} / ${gameState.maxSanity}`;
-  document.getElementById("sanity-bar").style.width = `${(gameState.sanity / gameState.maxSanity) * 100}%`;
+  document.getElementById("sanity-bar").style.width = `${Math.max(0, Math.min(100, (gameState.sanity / gameState.maxSanity) * 100))}%`;
 
   document.getElementById("xp-text").textContent = `${gameState.xp} / ${realm.xpReq}`;
-  document.getElementById("xp-bar").style.width = `${Math.min(100, (gameState.xp / realm.xpReq) * 100)}%`;
+  document.getElementById("xp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.xp / realm.xpReq) * 100))}%`;
 
-  document.getElementById("ghost-taint-text").textContent = `${gameState.ghostTaint} / 100`;
-  document.getElementById("ghost-taint-bar").style.width = `${gameState.ghostTaint}%`;
-  const gState = getGhostStateLabel(gameState.ghostTaint);
+  const gVal = Number(gameState.ghostTaint || 0);
+  const mVal = Number(gameState.mutTaint || 0);
+
+  document.getElementById("ghost-taint-text").textContent = `${gVal} / 100`;
+  document.getElementById("ghost-taint-bar").style.width = `${Math.max(0, Math.min(100, gVal))}%`;
+  const gState = getGhostStateLabel(gVal);
   const gEl = document.getElementById("ghost-taint-state");
-  gEl.textContent = gState.text;
-  gEl.className = `taint-state ${gState.cls}`;
+  if (gEl) {
+    gEl.textContent = gState.text;
+    gEl.className = `taint-state ${gState.cls}`;
+  }
 
-  document.getElementById("mut-taint-text").textContent = `${gameState.mutTaint} / 100`;
-  document.getElementById("mut-taint-bar").style.width = `${gameState.mutTaint}%`;
-  const mState = getMutStateLabel(gameState.mutTaint);
+  document.getElementById("mut-taint-text").textContent = `${mVal} / 100`;
+  document.getElementById("mut-taint-bar").style.width = `${Math.max(0, Math.min(100, mVal))}%`;
+  const mState = getMutStateLabel(mVal);
   const mEl = document.getElementById("mut-taint-state");
-  mEl.textContent = mState.text;
-  mEl.className = `taint-state ${mState.cls}`;
+  if (mEl) {
+    mEl.textContent = mState.text;
+    mEl.className = `taint-state ${mState.cls}`;
+  }
+
+  renderCorruptionDebuffBox(gState, mState, gVal, mVal);
 
   document.getElementById("enemy-hp-text").textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
   document.getElementById("enemy-name").textContent = branch.name;
   document.getElementById("enemy-desc").textContent = branch.desc;
-  document.getElementById("enemy-hp-bar").style.width = `${(gameState.branchCore / gameState.branchMaxCore) * 100}%`;
+  document.getElementById("enemy-hp-bar").style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / gameState.branchMaxCore) * 100))}%`;
 
   const coreCard = document.querySelector("#pane-cultivate .enemy-card");
   if (coreCard) {
@@ -458,7 +576,7 @@ function render() {
   btBtn.classList.toggle("is-ready", canBreak);
 
   document.querySelectorAll(".controls .btn").forEach((btn) => {
-    const lockedByDevour = gameState.lockedButtonIds.includes(btn.id);
+    const lockedByDevour = Boolean(gameState.isDead) || gameState.lockedButtonIds.includes(btn.id);
     btn.disabled = lockedByDevour;
     if (btn.id !== "btn-breakthrough") {
       btn.classList.toggle("is-locked", lockedByDevour);
@@ -473,7 +591,7 @@ function render() {
     gameState.inventory.forEach((itemId) => {
       const item = allItems.find((i) => i.id === itemId);
       if (!item) return;
-      const unlocked = item.canUse(gameState) && gameState.devouredTurnsLeft === 0;
+      const unlocked = !gameState.isDead && item.canUse(gameState) && gameState.devouredTurnsLeft === 0;
       const b = document.createElement("button");
       b.type = "button";
       b.className = `btn ${unlocked ? "" : "is-locked"}`;
@@ -529,7 +647,7 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   });
 
-    document.getElementById("btn-nourish")?.addEventListener("click", () => {
+  document.getElementById("btn-nourish")?.addEventListener("click", () => {
     if (typeof performNourish === "function") {
       performNourish();
       render();
@@ -586,6 +704,8 @@ function renderDeathRestartBanner() {
     restartBtn.addEventListener("click", () => {
       if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.restartFromScratch === "function") {
         ELDRITCH_RULES_SYSTEM.restartFromScratch(gameState, typeof addLog === "function" ? addLog : null);
+      } else if (typeof resetGameToStart === "function") {
+        resetGameToStart();
       }
       render();
     });
