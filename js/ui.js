@@ -711,3 +711,59 @@ function renderDeathRestartBanner() {
     });
   }
 }
+function renderStageActionBar(containerEl, state) {
+  if (!containerEl || !state) return;
+  const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
+  const hasFoe = Boolean(state.currentFoe);
+  const dead = Boolean(state.isDead);
+
+  containerEl.className = "stage-action-grid";
+  containerEl.innerHTML = `
+    <button id="btn-explore" type="button" class="stage-action-btn stage-action-primary" ${dead || lockedIds.includes("btn-explore") ? "disabled" : ""}>
+      <span class="stage-action-name">Tiến Vào Ải</span>
+      <span class="stage-action-sub">Khám phá khu hiện tại • Gặp địch / biến cố</span>
+    </button>
+    <button id="btn-normal-atk" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-normal-atk") ? "disabled" : ""}>
+      <span class="stage-action-name">Đánh Thường</span>
+      <span class="stage-action-sub">Đòn cơ bản • Không tăng ô nhiễm${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+    </button>
+    <button id="btn-smite" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-smite") ? "disabled" : ""}>
+      <span class="stage-action-name">Phá Tà</span>
+      <span class="stage-action-sub">-12 Khí huyết • Sát thương chuẩn${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+    </button>
+    <button id="btn-ghost" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
+      <span class="stage-action-name">Dẫn Quỷ</span>
+      <span class="stage-action-sub">Đánh mạnh • +Quỷ hóa${!hasFoe ? " (Chưa có mục tiêu)" : ""}</span>
+    </button>
+  `;
+
+  const btnExplore = containerEl.querySelector("#btn-explore");
+  const btnNormal = containerEl.querySelector("#btn-normal-atk");
+  const btnSmite = containerEl.querySelector("#btn-smite");
+  const btnGhost = containerEl.querySelector("#btn-ghost");
+
+  if (btnExplore && typeof exploreStage === "function") {
+    btnExplore.addEventListener("click", () => {
+      exploreStage();
+      if (typeof render === "function") render();
+    });
+  }
+  if (btnNormal && typeof performNormalAttack === "function") {
+    btnNormal.addEventListener("click", () => {
+      performNormalAttack();
+      if (typeof render === "function") render();
+    });
+  }
+  if (btnSmite && typeof performSmite === "function") {
+    btnSmite.addEventListener("click", () => {
+      performSmite();
+      if (typeof render === "function") render();
+    });
+  }
+  if (btnGhost && typeof performGhostAttack === "function") {
+    btnGhost.addEventListener("click", () => {
+      performGhostAttack();
+      if (typeof render === "function") render();
+    });
+  }
+}

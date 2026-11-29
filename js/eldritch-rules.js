@@ -36,13 +36,15 @@ const ELDRITCH_RULES_SYSTEM = {
     ghostDangerHallucinationChance: 0.55,
     ghostDangerHallucinationSanityLoss: 6,
 
-    ghostCriticalDmgMult: 1.4,
-    ghostCriticalSanityLossPerTurn: 6,
-    ghostCriticalIncomingMult: 1.4,
-    ghostCriticalHallucinationChance: 0.75,
-    ghostCriticalHallucinationSanityLoss: 8,
-    ghostCriticalBacklashChance: 0.35,
+    // Vùng 75-89: debuff nặng nhưng không chết đột tử ngay
+    ghostCriticalDmgMult: 1.35,
+    ghostCriticalSanityLossPerTurn: 5,
+    ghostCriticalIncomingMult: 1.3,
+    ghostCriticalHallucinationChance: 0.65,
+    ghostCriticalHallucinationSanityLoss: 7,
+    ghostCriticalBacklashChance: 0,
 
+    // Vùng 90-100: mới có cửa tử 50/50
     ghostLethalDmgMult: 1.4,
     ghostLethalSanityLossPerTurn: 6,
     ghostLethalIncomingMult: 1.4,
@@ -63,11 +65,15 @@ const ELDRITCH_RULES_SYSTEM = {
     mutDangerIncomingDmgMult: 1.25,
     mutHighBleedIntervalMs: 300,
     mutHighBleedHpLoss: 1,
-    mutCriticalHealMult: 0.5,
+
+    // Vùng 75-89: giảm hồi phục & tăng sát thương nhận, không nổ chết đột tử
+    mutCriticalHealMult: 0.45,
     mutCriticalIncomingDmgMult: 1.25,
-    mutSevereExplodeChance: 0.35,
-    mutLethalHealMult: 0.5,
-    mutLethalIncomingDmgMult: 1.25,
+    mutSevereExplodeChance: 0,
+
+    // Vùng 90-100: mới có cửa tử 50/50
+    mutLethalHealMult: 0.4,
+    mutLethalIncomingDmgMult: 1.3,
     mutLethalChance: 0.5
   },
 
@@ -92,11 +98,11 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "critical",
         badge: "Quỷ Khí Tràn Ngập",
-        label: `Quỷ Khí Tràn Ngập (≥${r.ghostCriticalMin})`,
+        label: `Quỷ Khí Tràn Ngập (${r.ghostCriticalMin}–${r.ghostLethalMin - 1})`,
         debuffs: [
           `Mất ${r.ghostCriticalSanityLossPerTurn} Minh Tâm/lượt • +${Math.round((r.ghostCriticalDmgMult - 1) * 100)}% sát thương gây ra`,
-          `Nhận +${Math.round((r.ghostCriticalIncomingMult - 1) * 100)}% sát thương • ${Math.round(r.ghostCriticalBacklashChance * 100)}% phản phệ`,
-          `75% ảo giác (-${r.ghostCriticalHallucinationSanityLoss} Minh Tâm)`
+          `Nhận +${Math.round((r.ghostCriticalIncomingMult - 1) * 100)}% sát thương • Chưa chết đột tử trước ngưỡng ${r.ghostLethalMin}`,
+          `${Math.round(r.ghostCriticalHallucinationChance * 100)}% ảo giác (-${r.ghostCriticalHallucinationSanityLoss} Minh Tâm)`
         ]
       };
     }
@@ -105,7 +111,7 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "danger",
         badge: "Xung Kích",
-        label: `Quỷ Lực Xung Kích (≥${r.ghostDangerMin})`,
+        label: `Quỷ Lực Xung Kích (${r.ghostDangerMin}–${r.ghostCriticalMin - 1})`,
         debuffs: [
           `Mất ${r.ghostDangerSanityLossPerTurn} Minh Tâm/lượt • -${r.ghostDangerHpCost} Khí Huyết khi vận chiêu/hành động`,
           `+${Math.round((r.ghostDangerDmgMult - 1) * 100)}% sát thương gây ra • Nhận +${Math.round((r.ghostDangerIncomingMult - 1) * 100)}% sát thương`,
@@ -118,7 +124,7 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "warn",
         badge: "Quỷ Khí Bén",
-        label: `Quỷ Khí Bắt Đầu Bén (≥${r.ghostWarnMin})`,
+        label: `Quỷ Khí Bắt Đầu Bén (${r.ghostWarnMin}–${r.ghostDangerMin - 1})`,
         debuffs: [
           `+${Math.round((r.ghostWarnDmgMult - 1) * 100)}% sát thương kỹ năng quỷ`,
           `25% ảo giác khi tu luyện (-${r.ghostWarnSanityLoss} Minh Tâm) • Dùng SM quỷ liên tiếp dễ bùng phát`
@@ -157,10 +163,10 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "critical",
         badge: "Dị Hóa Cực Hạn",
-        label: `Dị Hóa Cực Hạn (≥${r.mutCriticalMin})`,
+        label: `Dị Hóa Cực Hạn (${r.mutCriticalMin}–${r.mutLethalMin - 1})`,
         debuffs: [
-          `${Math.round(r.mutSevereExplodeChance * 100)}% nguy cơ bạo thể biến dạng nặng`,
-          `Hồi máu chỉ còn ${Math.round(r.mutCriticalHealMult * 100)}% • Nhận +${Math.round((r.mutCriticalIncomingDmgMult - 1) * 100)}% sát thương`
+          `Hồi máu chỉ còn ${Math.round(r.mutCriticalHealMult * 100)}% • Nhận +${Math.round((r.mutCriticalIncomingDmgMult - 1) * 100)}% sát thương`,
+          `Chưa nổ chết đột tử trước ngưỡng ${r.mutLethalMin}`
         ]
       };
     }
@@ -169,7 +175,7 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "danger",
         badge: "Biến Dị",
-        label: `Đa Cơ Quan Biến Dị (≥${r.mutDangerMin})`,
+        label: `Đa Cơ Quan Biến Dị (${r.mutDangerMin}–${r.mutCriticalMin - 1})`,
         debuffs: [
           `Hồi máu chỉ còn ${Math.round(r.mutDangerHealMult * 100)}% • Nhận +${Math.round((r.mutDangerIncomingDmgMult - 1) * 100)}% sát thương`,
           `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP)`
@@ -181,7 +187,7 @@ const ELDRITCH_RULES_SYSTEM = {
       return {
         code: "warn",
         badge: "Hơi Biến",
-        label: `Cơ Quan Hơi Biến (≥${r.mutWarnMin})`,
+        label: `Cơ Quan Hơi Biến (${r.mutWarnMin}–${r.mutDangerMin - 1})`,
         debuffs: [
           `Hồi máu chỉ còn ${Math.round(r.mutWarnHealMult * 100)}% • Nhận +${Math.round((r.mutWarnIncomingDmgMult - 1) * 100)}% sát thương`
         ]
@@ -405,7 +411,7 @@ const ELDRITCH_RULES_SYSTEM = {
           );
         }
       }
-      if (Math.random() < r.ghostCriticalBacklashChance) {
+      if (r.ghostCriticalBacklashChance > 0 && Math.random() < r.ghostCriticalBacklashChance) {
         this.triggerFatalOutcome(state, "Quỷ Hóa 75–89 phản phệ nặng mà chết", logFn);
         return 0;
       }
@@ -437,7 +443,6 @@ const ELDRITCH_RULES_SYSTEM = {
     const m = Number(state.mutTaint || 0);
     const r = this.rules;
 
-    // Áp dụng debuff Minh Tâm/lượt theo đúng ngưỡng Quỷ Hóa hiện tại
     if (g >= r.ghostLethalMin) {
       state.sanity = Number(state.sanity || 0) - r.ghostLethalSanityLossPerTurn;
       if (logFn) logFn(`Quỷ Dị Xâm Thực (≥90): mất -${r.ghostLethalSanityLossPerTurn} Minh Tâm/lượt.`);
@@ -484,7 +489,7 @@ const ELDRITCH_RULES_SYSTEM = {
           );
         }
       }
-      if (Math.random() < r.ghostCriticalBacklashChance) {
+      if (r.ghostCriticalBacklashChance > 0 && Math.random() < r.ghostCriticalBacklashChance) {
         this.triggerFatalOutcome(state, "Quỷ Hóa 75–89 phản phệ nặng mà chết", logFn);
         return;
       }
@@ -496,7 +501,7 @@ const ELDRITCH_RULES_SYSTEM = {
         return;
       }
     } else if (m >= r.mutCriticalMin) {
-      if (Math.random() < r.mutSevereExplodeChance) {
+      if (r.mutSevereExplodeChance > 0 && Math.random() < r.mutSevereExplodeChance) {
         this.triggerFatalOutcome(state, "Dị Hóa 75–89 biến dạng nặng — thân thể bạo thể mà chết", logFn);
         return;
       }
