@@ -799,3 +799,43 @@ function renderStageActionBar(containerEl, state) {
     });
   }
 }
+
+(function syncBranchChipV131() {
+  const chip = document.getElementById("inline-branch-chip");
+  const enemyNameEl = document.getElementById("enemy-name");
+  const enemyHpTextEl = document.getElementById("enemy-hp-text");
+  const enemyBarWrap = document.getElementById("inline-branch-bar-wrap");
+
+  if (enemyHpTextEl) {
+    enemyHpTextEl.textContent = "";
+    enemyHpTextEl.style.display = "none";
+  }
+
+  if (enemyBarWrap) {
+    enemyBarWrap.style.display = "none";
+  }
+
+  function refreshBranchBadge() {
+    if (!enemyNameEl) return;
+    const rawBranch =
+      (window.gameState && (window.gameState.branchName || window.gameState.branch)) ||
+      enemyNameEl.textContent ||
+      "Chủ Tu";
+    enemyNameEl.textContent = String(rawBranch).trim() || "Chủ Tu";
+    if (chip) {
+      chip.title = `Nhánh chủ tu hiện tại: ${enemyNameEl.textContent}`;
+    }
+  }
+
+  refreshBranchBadge();
+
+  if (typeof window.renderStats === "function" && !window.renderStats.__v131BranchPatched) {
+    const origRenderStats = window.renderStats;
+    window.renderStats = function (...args) {
+      const res = origRenderStats.apply(this, args);
+      refreshBranchBadge();
+      return res;
+    };
+    window.renderStats.__v131BranchPatched = true;
+  }
+})();
