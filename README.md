@@ -15,6 +15,28 @@
 ---
 
 ## ❖ Nhật Ký Cập Nhật
+HƯ VÕNG TIÊN ĐẠO — BIG UPDATE v1.2.3
+
+Bản v1.2.3 mang tới nâng cấp toàn diện hơn cho trải nghiệm ở tab Hồ Sơ cùng quái/boss và vật phẩm mới, giúp thao tác gọn tay và giữ nhịp đi ải căng thẳng, cuốn hút hơn.
+
+1. Bố cục Hồ Sơ 2 cột (2-column layout)
+* Chỉ Số Thuộc Tính: Chuyển từ danh sách dài một cột sang lưới 2 cột cân đối (Khí Huyết, Căn Cốt, Linh Lực, Trí Tuệ, Sức Mạnh, Minh Tâm, Tốc Độ, May Mắn), dễ bao quát toàn bộ nền tảng nhân vật trên màn hình dọc mà không cần cuộn nhiều.
+* Trang Bị Đang Dùng: Dàn ngang 2 cột rõ ràng cho hai ô Vũ Khí và Pháp Bảo, giữ kích thước và khoảng cách đồng đều.
+
+2. Nhận diện nhanh, hiển thị chỉ số & tháo đồ tức thì
+* Huy hiệu loại & phẩm chất: Gắn badge phân biệt nhanh loại trang bị (Vũ Khí / Pháp Bảo) kèm phẩm chất ngay trên góc thẻ để liếc mắt là nhận ra khi cầm nhiều đồ.
+* Badge chỉ số cộng thêm: Bóc tách và hiển thị rõ chỉ số cộng thêm của món đang dùng ngay trên thẻ để tiện cân nhắc giữ đồ hay đổi món.
+* Nút Tháo nhanh: Thêm nút Tháo trực tiếp trên trang bị đang mang, xử lý cập nhật trạng thái/nhật ký và vẽ lại giao diện ngay lập tức.
+
+3. Quái / Boss & Vật Phẩm mới
+* Quái / Boss mới: Bổ sung thêm mục tiêu đối đầu mới ([điền tên quái/boss]) với kiểu tấn công và nhịp áp lực riêng, tăng thử thách khi khám phá và chiến đấu.
+* Vật phẩm mới: Thêm vật phẩm mới ([điền tên vật phẩm]) hỗ trợ xoay tua tình huống, trụ vững hoặc bứt phá trước các biến cố.
+
+4. Ổn định luồng chạy & đồng bộ bản chính
+* Sắp xếp lại thứ tự nạp script/CSS trong index.html, móc nối sau vòng render() và gộp hoàn chỉnh từ bản test sang bản chính trước khi đẩy lên GitHub cho v1.2.3.
+
+Lên v1.2.3 rồi — vào game trải nghiệm giao diện mới, thử đồ mới và chạm trán quái mới thôi!
+
 ## Update Log — v1.2.2
 
 ### 1. Giao Diện & Lượt Ải (`ui.js`)
