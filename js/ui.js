@@ -290,11 +290,13 @@ function renderInitModal() {
 
   document.getElementById("attr-points").textContent = String(gameState.freeAttrPoints);
   const attrList = document.getElementById("attr-list");
+  attrList.className = "option-list nv-grid-2col attr-grid";
+  attrList.setAttribute("data-attr-grid", "1");
   attrList.innerHTML = "";
 
   Object.keys(GAME_DATA.attrLabels).forEach((key) => {
     const row = document.createElement("div");
-    row.className = "stat-row";
+    row.className = "stat-row nv-attr-cell";
     row.innerHTML = `
       <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
       <span>

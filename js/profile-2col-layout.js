@@ -229,7 +229,6 @@
         display: none !important;
       }
       @media (max-width: 340px) {
-        .nv-grid-2col,
         .nv-equip-grid-2col {
           grid-template-columns: 1fr !important;
         }

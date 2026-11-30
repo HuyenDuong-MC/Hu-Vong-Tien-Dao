@@ -593,10 +593,17 @@ body {
   color: var(--text-muted);
 }
 
+#profile-tab-content .profile-stat-grid,
+#attr-list.nv-grid-2col,
 .attr-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+#profile-tab-content .profile-stat-row,
+#attr-list.nv-grid-2col .nv-attr-cell {
+  min-width: 0;
 }
 
 .attr-pill {

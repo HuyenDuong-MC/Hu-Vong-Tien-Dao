@@ -80,9 +80,6 @@
 }
 
 @media (max-width: 400px) {
-  #profile-tab-content .attr-grid,
-  #profile-tab-content .stats-grid-2col,
-  #profile-tab-content [data-attr-grid="1"],
   #profile-tab-content .equip-grid-2col,
   #profile-tab-content .equipped-grid,
   #profile-tab-content [data-equipped-grid="1"] {
