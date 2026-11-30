@@ -1,4 +1,7 @@
 (function () {
+  if (window.__nvForce2ColLayoutV3) return;
+  window.__nvForce2ColLayoutV3 = true;
+
   function norm(s) {
     return String(s || "")
       .normalize("NFD")
@@ -150,17 +153,20 @@
     const existing = document.querySelector(".nv-equip-grid-2col");
     if (existing && existing.children.length >= 2) return existing;
 
-    const allEls = Array.from(document.querySelectorAll("div, section, article, li"));
+    const profilePane = document.getElementById("pane-profile") || document.body;
+    const allEls = Array.from(profilePane.querySelectorAll("div, section, article, li"));
+
     const isLeafSlotCard = (el) => {
       if (el.closest(".nv-equip-grid-2col")) return false;
       const t = norm(el.textContent);
       const hasSlotWord = t.includes("VU KHI") || t.includes("PHAP BAO");
       if (!hasSlotWord) return false;
-      // Không chọn container bọc cả kho đồ hay toàn bộ hồ sơ
-      if (t.includes("KHO TRANG BI") || t.includes("CAN CO & TINH TRANG") || t.length > 180) return false;
+      if (t.includes("KHO TRANG BI") || t.includes("CAN CO & TINH TRANG") || t.includes("TRANG BI DANG DUNG") || t.length > 220) {
+        return false;
+      }
       const nestedSlotCards = Array.from(el.querySelectorAll("div, section, article, li")).filter((sub) => {
         const st = norm(sub.textContent);
-        return (st.includes("VU KHI") || st.includes("PHAP BAO")) && st.length <= 180;
+        return (st.includes("VU KHI") || st.includes("PHAP BAO")) && st.length <= 220;
       });
       return nestedSlotCards.length === 0;
     };
@@ -219,25 +225,18 @@
     return out;
   }
 
-  function unequipSlot(slotKey, eqId, eqObj) {
+  function triggerUnequip(slotKey, eqId, eqObj) {
     const state = typeof gameState !== "undefined" ? gameState : null;
     if (!state) return;
 
-    const fnNames = ["unequipItem", "unequipSlot", "removeEquipment", "unequipGear", "handleUnequip"];
-    for (const name of fnNames) {
-      if (typeof window[name] === "function") {
-        window[name](slotKey, eqId);
-        return;
-      }
+    if (typeof unequipSlot === "function") {
+      unequipSlot(slotKey);
+      return;
     }
 
-    if (typeof EQUIPMENT_SYSTEM !== "undefined" && EQUIPMENT_SYSTEM) {
-      for (const m of ["unequip", "unequipItem", "unequipSlot", "remove"]) {
-        if (typeof EQUIPMENT_SYSTEM[m] === "function") {
-          EQUIPMENT_SYSTEM[m](slotKey, eqId);
-          return;
-        }
-      }
+    if (typeof EQUIPMENT_SYSTEM !== "undefined" && EQUIPMENT_SYSTEM && typeof EQUIPMENT_SYSTEM.unequipSlot === "function") {
+      EQUIPMENT_SYSTEM.unequipSlot(slotKey);
+      return;
     }
 
     if (state.equipped && slotKey && state.equipped[slotKey]) {
@@ -283,7 +282,7 @@
         const isEmpty = txt.includes("TRONG") || txt.includes("CHUA TRANG BI");
 
         const slotKey = txt.includes("PHAP BAO") ? "artifact" : slotKeys[idx] || "weapon";
-        const eqId = eqIds[idx] || null;
+        const eqId = state && state.equipped ? state.equipped[slotKey] || null : eqIds[idx] || null;
         const eqObj =
           !isEmpty &&
           ((eqId && typeof getEquipmentById === "function" && getEquipmentById(eqId)) ||
@@ -321,8 +320,9 @@
           btn.textContent = "Tháo";
           btn.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            unequipSlot(slotKey);
+            triggerUnequip(slotKey, eqId, eqObj);
             if (typeof render === "function") render();
+            setTimeout(runLayoutSync, 20);
           });
           headerRow.appendChild(btn);
         }
@@ -340,19 +340,6 @@
     }
   }
 
-  if (typeof render === "function" && !window.__nvForce2ColWrappedV2) {
-    window.__nvForce2ColWrappedV2 = true;
-    const origRender = render;
-    render = function (...args) {
-      const r = origRender.apply(this, args);
-      applyProfileTwoColNow();
-      return r;
-    };
-  }
-
-  document.addEventListener("DOMContentLoaded", applyProfileTwoColNow);
-  setTimeout(applyProfileTwoColNow, 120);
-    // --- Toggle Ẩn / Hiện Nhật Kí Tử Trận ---
   let __nvDeathLogExpanded = true;
 
   function normPlain(s) {
@@ -403,8 +390,21 @@
     return { toggleBtn, panel };
   }
 
-  function syncDeathLogVisibility() {
+  function applyDeathLogState() {
     const { toggleBtn, panel } = findDeathLogToggleAndPanel();
+    if (!toggleBtn) return;
+
+    toggleBtn.textContent = __nvDeathLogExpanded
+      ? "Ẩn Nhật Kí Tử Trận"
+      : "Xem Lại Nhật Kí Tử Trận";
+
+    if (panel) {
+      panel.style.setProperty("display", __nvDeathLogExpanded ? "" : "none", "important");
+    }
+  }
+
+  function syncDeathLogVisibility() {
+    const { toggleBtn } = findDeathLogToggleAndPanel();
     if (!toggleBtn) return;
 
     if (!toggleBtn.dataset.nvDeathBound) {
@@ -427,21 +427,40 @@
     applyDeathLogState();
   }
 
-  function applyDeathLogState() {
-    const { toggleBtn, panel } = findDeathLogToggleAndPanel();
-    if (!toggleBtn) return;
-
-    toggleBtn.textContent = __nvDeathLogExpanded
-      ? "Ẩn Nhật Kí Tử Trận"
-      : "Xem Lại Nhật Kí Tử Trận";
-
-    if (panel) {
-      panel.style.setProperty(
-        "display",
-        __nvDeathLogExpanded ? "" : "none",
-        "important"
-      );
-    }
+  let syncTimer = null;
+  function runLayoutSync() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      applyProfileTwoColNow();
+      syncDeathLogVisibility();
+    }, 30);
   }
 
+  if (typeof render === "function" && !window.__nvForce2ColWrappedV3) {
+    window.__nvForce2ColWrappedV3 = true;
+    const origRender = render;
+    render = function (...args) {
+      const r = origRender.apply(this, args);
+      runLayoutSync();
+      return r;
+    };
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", runLayoutSync);
+    } else {
+      runLayoutSync();
+    }
+
+    if (typeof MutationObserver !== "undefined") {
+      const observer = new MutationObserver(() => {
+        runLayoutSync();
+      });
+      const targetRoot = document.getElementById("pane-profile") || document.body;
+      if (targetRoot) {
+        observer.observe(targetRoot, { childList: true, subtree: true });
+      }
+    }
+  }
 })();
