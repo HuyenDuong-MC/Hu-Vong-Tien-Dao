@@ -29,8 +29,8 @@ Bản v1.2.3 mang tới nâng cấp toàn diện hơn cho trải nghiệm ở ta
 * Nút Tháo nhanh: Thêm nút Tháo trực tiếp trên trang bị đang mang, xử lý cập nhật trạng thái/nhật ký và vẽ lại giao diện ngay lập tức.
 
 3. Quái / Boss & Vật Phẩm mới
-* Quái / Boss mới: Bổ sung thêm mục tiêu đối đầu mới ([điền tên quái/boss]) với kiểu tấn công và nhịp áp lực riêng, tăng thử thách khi khám phá và chiến đấu.
-* Vật phẩm mới: Thêm vật phẩm mới ([điền tên vật phẩm]) hỗ trợ xoay tua tình huống, trụ vững hoặc bứt phá trước các biến cố.
+* Quái / Boss mới: Bổ sung thêm mục tiêu đối đầu mới  với kiểu tấn công và nhịp áp lực riêng, tăng thử thách khi khám phá và chiến đấu.
+* Vật phẩm mới: Thêm vật phẩm mới  hỗ trợ xoay tua tình huống, trụ vững hoặc bứt phá trước các biến cố.
 
 4. Ổn định luồng chạy & đồng bộ bản chính
 * Sắp xếp lại thứ tự nạp script/CSS trong index.html, móc nối sau vòng render() và gộp hoàn chỉnh từ bản test sang bản chính trước khi đẩy lên GitHub cho v1.2.3.
