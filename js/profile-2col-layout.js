@@ -1,6 +1,6 @@
 (function () {
-  if (window.__nvForce2ColLayoutV6) return;
-  window.__nvForce2ColLayoutV6 = true;
+  if (window.__nvForce2ColLayoutV7) return;
+  window.__nvForce2ColLayoutV7 = true;
 
   function norm(s) {
     return String(s || "")
@@ -135,11 +135,11 @@
         grid-column: 1 / -1 !important;
         display: flex !important;
         flex-direction: column !important;
-        gap: 5px !important;
+        gap: 6px !important;
         padding: 8px !important;
         border-radius: 10px !important;
-        background: rgba(15, 23, 42, 0.92) !important;
-        border: 1px solid rgba(56, 189, 248, 0.42) !important;
+        background: rgba(15, 23, 42, 0.95) !important;
+        border: 1px solid rgba(56, 189, 248, 0.45) !important;
       }
       .nv-slot-picker-head {
         display: flex !important;
@@ -150,41 +150,65 @@
         color: #e2e8f0 !important;
       }
       .nv-slot-picker-close {
-        padding: 1px 6px !important;
+        padding: 2px 7px !important;
         border-radius: 6px !important;
-        font-size: 0.65rem !important;
+        font-size: 0.66rem !important;
         color: #cbd5e1 !important;
-        background: rgba(148, 163, 184, 0.16) !important;
-        border: 1px solid rgba(148, 163, 184, 0.3) !important;
+        background: rgba(148, 163, 184, 0.18) !important;
+        border: 1px solid rgba(148, 163, 184, 0.32) !important;
         cursor: pointer !important;
       }
       .nv-slot-picker-list {
         display: flex !important;
         flex-direction: column !important;
-        gap: 4px !important;
+        gap: 5px !important;
       }
       .nv-slot-pick-item {
         display: flex !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 8px !important;
-        padding: 6px 8px !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 3px !important;
+        padding: 7px 9px !important;
         border-radius: 8px !important;
         background: rgba(255, 255, 255, 0.05) !important;
-        border: 1px solid rgba(148, 163, 184, 0.2) !important;
+        border: 1px solid rgba(148, 163, 184, 0.22) !important;
         color: #f8fafc !important;
-        font-size: 0.74rem !important;
         text-align: left !important;
         cursor: pointer !important;
       }
       .nv-slot-pick-item:hover {
-        border-color: rgba(52, 211, 153, 0.55) !important;
-        background: rgba(16, 185, 129, 0.14) !important;
+        border-color: rgba(52, 211, 153, 0.58) !important;
+        background: rgba(16, 185, 129, 0.15) !important;
       }
-      .nv-slot-pick-meta {
-        font-size: 0.66rem !important;
-        color: #a7f3d0 !important;
+      .nv-slot-pick-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        font-size: 0.76rem !important;
+        line-height: 1.25 !important;
+      }
+      .nv-slot-pick-name {
+        font-weight: 700 !important;
+        color: #f8fafc !important;
+        word-break: break-word !important;
+      }
+      .nv-slot-pick-rarity {
+        flex-shrink: 0 !important;
+        font-size: 0.64rem !important;
+        font-weight: 700 !important;
+        color: #bae6fd !important;
+        background: rgba(14, 165, 233, 0.16) !important;
+        border: 1px solid rgba(56, 189, 248, 0.32) !important;
+        padding: 1px 6px !important;
+        border-radius: 5px !important;
         white-space: nowrap !important;
+      }
+      .nv-slot-pick-stats {
+        font-size: 0.68rem !important;
+        line-height: 1.25 !important;
+        color: #a7f3d0 !important;
+        word-break: break-word !important;
       }
       .nv-slot-picker-empty {
         font-size: 0.72rem !important;
@@ -453,8 +477,30 @@
         btn.className = "nv-slot-pick-item";
         const pills = buildBonusPills(eqObj);
         const rarity = getRarityLabel(eqObj);
-        const metaText = [rarity, pills.slice(0, 3).join(" • ")].filter(Boolean).join(" | ");
-        btn.innerHTML = `<span><strong>${eqObj.name || id}</strong></span><span class="nv-slot-pick-meta">${metaText || "Trang bị"}</span>`;
+        const statsLine = pills.join(" • ") || (eqObj.desc || eqObj.summary || "Trang bị");
+
+        const topRow = document.createElement("div");
+        topRow.className = "nv-slot-pick-top";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "nv-slot-pick-name";
+        nameSpan.textContent = eqObj.name || id;
+        topRow.appendChild(nameSpan);
+
+        if (rarity) {
+          const rarSpan = document.createElement("span");
+          rarSpan.className = "nv-slot-pick-rarity";
+          rarSpan.textContent = rarity;
+          topRow.appendChild(rarSpan);
+        }
+
+        const statsDiv = document.createElement("div");
+        statsDiv.className = "nv-slot-pick-stats";
+        statsDiv.textContent = statsLine;
+
+        btn.appendChild(topRow);
+        btn.appendChild(statsDiv);
+
         btn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           triggerEquipItem(slotKey, id, eqObj);
@@ -677,8 +723,8 @@
     }, 30);
   }
 
-  if (typeof render === "function" && !window.__nvForce2ColWrappedV6) {
-    window.__nvForce2ColWrappedV6 = true;
+  if (typeof render === "function" && !window.__nvForce2ColWrappedV7) {
+    window.__nvForce2ColWrappedV7 = true;
     const origRender = render;
     render = function (...args) {
       const r = origRender.apply(this, args);
