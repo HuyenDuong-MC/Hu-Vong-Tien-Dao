@@ -199,8 +199,15 @@ function renderVitals() {
   const enemyName = document.getElementById("enemy-name");
   const enemyDesc = document.getElementById("enemy-desc");
   const enemyHpBar = document.getElementById("enemy-hp-bar");
-  if (enemyHpText) enemyHpText.textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
+  const showBranchCore = isGoldenCoreUnlocked(realm);
+
   if (enemyName) enemyName.textContent = branch.name;
+  if (enemyHpText) {
+    enemyHpText.textContent = showBranchCore
+      ? `${gameState.branchCore} / ${gameState.branchMaxCore}`
+      : "";
+    enemyHpText.style.display = showBranchCore ? "" : "none";
+  }
   if (enemyDesc) enemyDesc.textContent = branch.desc || "";
   if (enemyHpBar) {
     enemyHpBar.style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / Math.max(1, gameState.branchMaxCore)) * 100))}%`;
@@ -208,7 +215,7 @@ function renderVitals() {
 
   const branchBarWrap = document.getElementById("inline-branch-bar-wrap");
   if (branchBarWrap) {
-    branchBarWrap.style.display = isGoldenCoreUnlocked(realm) ? "" : "none";
+    branchBarWrap.style.display = showBranchCore ? "" : "none";
   }
 }
 
@@ -799,131 +806,3 @@ function renderStageActionBar(containerEl, state) {
     });
   }
 }
-
-(function syncBranchChipV131() {
-  const chip = document.getElementById("inline-branch-chip");
-  const enemyNameEl = document.getElementById("enemy-name");
-  const enemyHpTextEl = document.getElementById("enemy-hp-text");
-  const enemyBarWrap = document.getElementById("inline-branch-bar-wrap");
-
-  if (enemyHpTextEl) {
-    enemyHpTextEl.textContent = "";
-    enemyHpTextEl.style.display = "none";
-  }
-
-  if (enemyBarWrap) {
-    enemyBarWrap.style.display = "none";
-  }
-
-  function refreshBranchBadge() {
-    if (!enemyNameEl) return;
-    const rawBranch =
-      (window.gameState && (window.gameState.branchName || window.gameState.branch)) ||
-      enemyNameEl.textContent ||
-      "Chủ Tu";
-    enemyNameEl.textContent = String(rawBranch).trim() || "Chủ Tu";
-    if (chip) {
-      chip.title = `Nhánh chủ tu hiện tại: ${enemyNameEl.textContent}`;
-    }
-  }
-
-  refreshBranchBadge();
-
-  if (typeof window.renderStats === "function" && !window.renderStats.__v131BranchPatched) {
-    const origRenderStats = window.renderStats;
-    window.renderStats = function (...args) {
-      const res = origRenderStats.apply(this, args);
-      refreshBranchBadge();
-      return res;
-    };
-    window.renderStats.__v131BranchPatched = true;
-  }
-})();
-
-(function addReviveButtonV131() {
-  function triggerRevive() {
-    const fnNames = [
-      "revivePlayer",
-      "performRevive",
-      "respawnPlayer",
-      "restartGame",
-      "resetGame",
-      "startNewRun"
-    ];
-    for (const name of fnNames) {
-      if (typeof window[name] === "function") {
-        window[name]();
-        if (typeof window.render === "function") window.render();
-        return;
-      }
-    }
-
-    if (window.gameState) {
-      window.gameState.isDead = false;
-      window.gameState.dead = false;
-      if (typeof window.gameState.maxHp === "number") {
-        window.gameState.hp = window.gameState.maxHp;
-      } else {
-        window.gameState.hp = 100;
-      }
-      if (typeof window.gameState.maxSanity === "number") {
-        window.gameState.sanity = window.gameState.maxSanity;
-      } else {
-        window.gameState.sanity = 100;
-      }
-      window.gameState.ghostTaint = 0;
-      window.gameState.mutTaint = 0;
-    }
-
-    if (typeof window.render === "function") window.render();
-    if (typeof window.renderStats === "function") window.renderStats();
-  }
-
-  function injectReviveButton() {
-    const allEls = document.querySelectorAll("div, section, article");
-    allEls.forEach((box) => {
-      if (box.closest(".modal-card")) return;
-      const txt = (box.textContent || "").trim();
-      if (!txt.includes("[TỬ VONG]") && !txt.includes("Xem Lại Nhật Kí Tử Trận")) return;
-      if (box.querySelector('[data-v131-revive="1"]')) return;
-
-      const btns = Array.from(box.querySelectorAll("button"));
-      const logBtn = btns.find((b) => (b.textContent || "").includes("Xem Lại Nhật Kí Tử Trận"));
-      const reviveBtn = document.createElement("button");
-      reviveBtn.type = "button";
-      reviveBtn.dataset.v131Revive = "1";
-      reviveBtn.textContent = "Hồi Sinh";
-      reviveBtn.className = logBtn ? logBtn.className : "option-btn";
-      reviveBtn.style.marginLeft = "8px";
-      reviveBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerRevive();
-      });
-
-      if (logBtn && logBtn.parentNode) {
-        logBtn.parentNode.insertBefore(reviveBtn, logBtn.nextSibling);
-      } else {
-        box.appendChild(reviveBtn);
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", injectReviveButton, { once: true });
-  } else {
-    injectReviveButton();
-  }
-
-  ["render", "renderStats", "renderDeath", "renderGameOver"].forEach((fnName) => {
-    const fn = window[fnName];
-    if (typeof fn === "function" && !fn.__v131RevivePatched) {
-      window[fnName] = function (...args) {
-        const res = fn.apply(this, args);
-        injectReviveButton();
-        return res;
-      };
-      window[fnName].__v131RevivePatched = true;
-    }
-  });
-})();
