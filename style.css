@@ -160,6 +160,29 @@ body {
   border: 1px solid var(--border-subtle);
 }
 
+.nv-death-restart-banner {
+  position: relative;
+  z-index: 51;
+  display: block;
+  width: 100%;
+  border-color: rgba(244, 63, 94, 0.75);
+  background: rgba(19, 24, 35, 0.98);
+  pointer-events: auto;
+}
+
+.nv-death-restart-banner .option-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nv-death-restart-banner .option-btn,
+.nv-death-restart-banner button {
+  position: relative;
+  z-index: 52;
+  pointer-events: auto;
+}
+
 .stats-top-row {
   display: flex;
   align-items: center;

@@ -63,6 +63,8 @@ function createInitialState() {
     leylineScoutBuff: null,
     leylineScoutDoneForEntry: false,
     stageTurn: 1,
+    activeZoneMutation: null,
+    activeZoneMutationSig: "none",
     exposedToSpiritOrGhost: false,
     lastActionWasGhostSm: false,
     ghostSmStreakTurns: 0,
@@ -120,6 +122,17 @@ function loadGameState() {
     if (typeof clampLegacyBreakthrough === "function") {
       clampLegacyBreakthrough(merged);
     }
+
+    merged.ghostTaint = clamp(Number(merged.ghostTaint || 0), 0, 100);
+    merged.mutTaint = clamp(Number(merged.mutTaint || 0), 0, 100);
+    merged.maxHp = Math.max(50, Number(merged.maxHp || 100));
+    merged.hp = clamp(Number(merged.hp ?? merged.maxHp), 0, merged.maxHp);
+    merged.maxSanity = Math.max(50, Number(merged.maxSanity || 100));
+    merged.sanity = clamp(Number(merged.sanity ?? merged.maxSanity), 0, merged.maxSanity);
+    merged.branchMaxCore = Math.max(10, Number(merged.branchMaxCore || 80));
+    merged.branchCore = clamp(Number(merged.branchCore ?? merged.branchMaxCore), 0, merged.branchMaxCore);
+    if (merged.isDead) merged.hp = 0;
+
     return merged;
   } catch (_) {
     return base;

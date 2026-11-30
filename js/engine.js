@@ -194,7 +194,17 @@ function resetGameToStart() {
   gameState.started = false;
   gameState.isDead = false;
   gameState.deathReason = "";
+  gameState.activeScenario = null;
+  gameState.currentFoe = null;
   gameState.activeMinigame = null;
+  gameState.activeZoneMutation = null;
+  gameState.activeZoneMutationSig = "none";
+  gameState.leylineScoutBuff = null;
+  gameState.leylineScoutDoneForEntry = false;
+  gameState.lockedButtonIds = [];
+  gameState.devouredTurnsLeft = 0;
+  gameState.lastActionWasGhostSm = false;
+  gameState.ghostSmStreakTurns = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -272,6 +282,12 @@ function syncTaintThresholds() {
   }
 }
 
+function syncAndCheckDeath() {
+  if (typeof syncTaintThresholds !== "function") return false;
+  syncTaintThresholds();
+  return Boolean(gameState.isDead);
+}
+
 function getAttrStepValue(key) {
   if (key === "khiHuyet") return 10;
   if (key === "minhTam") return 5;
@@ -332,19 +348,12 @@ function selectBranch(branchId) {
   const branch = branches.find((b) => b.id === branchId);
   if (!branch) return;
 
-  const specialRoot =
-    gameState.hasRolledRoot && gameState.root && Array.isArray(GAME_DATA.specialRoots)
-      ? GAME_DATA.specialRoots.find((r) => r.name === gameState.root.name)
-      : null;
-
   gameState.branchId = branch.id;
   gameState.realmIndex = 0;
   gameState.breakthroughBonusHp = 0;
   gameState.breakthroughBonusCore = 0;
   gameState.branchMaxCore = branch.maxCore;
   gameState.branchCore = branch.maxCore;
-  gameState.ghostTaint = specialRoot ? specialRoot.ghostDelta || 0 : 0;
-  gameState.mutTaint = specialRoot ? specialRoot.mutDelta || 0 : 0;
 
   rebuildAttributesForCurrentBranch(branch);
   syncTaintThresholds();
@@ -465,6 +474,8 @@ function startGame(customName) {
   gameState.leylineScoutBuff = null;
   gameState.leylineScoutDoneForEntry = false;
   gameState.stageTurn = 1;
+  gameState.activeZoneMutation = null;
+  gameState.activeZoneMutationSig = "none";
 
   if (typeof applyEquipmentStatsAndSync === "function") {
     applyEquipmentStatsAndSync(gameState, false);
@@ -604,6 +615,7 @@ function foeRetaliate() {
   const curHp = Math.max(0, Number(gameState.hp || 0));
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
   addLog(`[Đòn đánh] ${foe.name} phản công, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${amp}.`);
+  if (curHp <= 0 && syncAndCheckDeath()) return 0;
   return dmg;
 }
 
@@ -781,6 +793,7 @@ function performCultivate() {
     );
   }
 
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -811,6 +824,7 @@ function performNourish() {
     addLog(`Dưỡng khí điều tức: hồi +${healHp} Khí Huyết, ổn định căn cơ.`);
   }
 
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -874,6 +888,7 @@ function performBreakthrough() {
     addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}.`);
   }
 
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -902,6 +917,7 @@ function performGhostAttack() {
   damageCurrentFoe(dmg);
   applyGhostSmStreak(11);
   applyTurnEquipmentEffects(gameState, { usedGhostAtk: true, usedAttackTurn: true });
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
 
   tickDevourTurn();
@@ -921,6 +937,7 @@ function performCalm() {
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   addLog("Tĩnh tâm điều tức: -10 Quỷ Hóa, -8 Dị Hóa, +12 Minh Tâm.");
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -950,6 +967,7 @@ function performSmite() {
   const selfCost = getSmiteSelfCost();
 
   gameState.hp -= selfCost;
+  if (syncAndCheckDeath()) return;
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
@@ -1029,6 +1047,7 @@ function useSmOrItem(itemId) {
   }
 
   addLog(`Sử dụng [${item.name}]${isConsumable ? " (đã tiêu hao)" : ""}.`);
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
 
   tickDevourTurn();
@@ -1060,6 +1079,7 @@ function performNormalAttack() {
 
   damageCurrentFoe(dmg);
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
+  if (syncAndCheckDeath()) return;
   foeRetaliate();
 
   tickDevourTurn();
@@ -1432,9 +1452,11 @@ if (typeof window !== "undefined") {
             "Chảy máu dị hóa liên tục (≥45) cạn kiệt khí huyết",
             addLog
           );
+        } else {
+          syncAndCheckDeath();
         }
-      } else if (typeof saveGameState === "function") {
-        saveGameState(gameState);
+      } else if (typeof syncTaintThresholds === "function") {
+        syncTaintThresholds();
       }
       if (gameState.isDead) {
         if (typeof render === "function") render();

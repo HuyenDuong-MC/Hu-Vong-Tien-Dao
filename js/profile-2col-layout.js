@@ -647,6 +647,14 @@
   }
 
   function findDeathLogToggleAndPanel() {
+    const exactToggleBtn = document.getElementById("btn-toggle-death-log");
+    if (exactToggleBtn) {
+      return {
+        toggleBtn: exactToggleBtn,
+        panel: document.getElementById("nv-death-log-box")
+      };
+    }
+
     const allEls = Array.from(document.querySelectorAll("button, div, a, span"));
     const toggleBtn =
       allEls.find((el) => {
@@ -704,19 +712,11 @@
 
     if (!toggleBtn.dataset.nvDeathBound) {
       toggleBtn.dataset.nvDeathBound = "1";
-      toggleBtn.addEventListener(
-        "click",
-        (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (typeof ev.stopImmediatePropagation === "function") {
-            ev.stopImmediatePropagation();
-          }
-          __nvDeathLogExpanded = !__nvDeathLogExpanded;
-          applyDeathLogState();
-        },
-        true
-      );
+      toggleBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        __nvDeathLogExpanded = !__nvDeathLogExpanded;
+        applyDeathLogState();
+      });
     }
 
     applyDeathLogState();
@@ -750,7 +750,11 @@
 
     if (typeof MutationObserver !== "undefined") {
       const observer = new MutationObserver(() => {
+        observer.disconnect();
         runLayoutSync();
+        setTimeout(() => {
+          observer.observe(targetRoot, { childList: true, subtree: true, attributes: false });
+        }, 40);
       });
       const targetRoot = document.getElementById("pane-profile") || document.body;
       if (targetRoot) {

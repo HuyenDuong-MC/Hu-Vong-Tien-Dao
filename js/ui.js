@@ -222,7 +222,7 @@ function renderVitals() {
 function renderInitModal() {
   const modal = document.getElementById("init-modal");
   if (!modal) return;
-  modal.classList.toggle("is-open", !gameState.started);
+  modal.classList.toggle("is-open", !gameState.started && !gameState.isDead);
   if (gameState.started) return;
 
   const branchBox = document.getElementById("branch-choices");
@@ -695,8 +695,11 @@ function renderDeathRestartBanner() {
   if (!banner) {
     banner = document.createElement("section");
     banner.id = "nv-death-restart-banner";
-    banner.className = "event-panel";
+    banner.className = "event-panel nv-death-restart-banner";
+    banner.setAttribute("role", "alertdialog");
     shell.prepend(banner);
+  } else {
+    banner.classList.add("nv-death-restart-banner");
   }
 
   const reasonText = gameState.deathReason || "Thân đạo sụp đổ giữa hư võng.";
