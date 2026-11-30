@@ -839,3 +839,91 @@ function renderStageActionBar(containerEl, state) {
     window.renderStats.__v131BranchPatched = true;
   }
 })();
+
+(function addReviveButtonV131() {
+  function triggerRevive() {
+    const fnNames = [
+      "revivePlayer",
+      "performRevive",
+      "respawnPlayer",
+      "restartGame",
+      "resetGame",
+      "startNewRun"
+    ];
+    for (const name of fnNames) {
+      if (typeof window[name] === "function") {
+        window[name]();
+        if (typeof window.render === "function") window.render();
+        return;
+      }
+    }
+
+    if (window.gameState) {
+      window.gameState.isDead = false;
+      window.gameState.dead = false;
+      if (typeof window.gameState.maxHp === "number") {
+        window.gameState.hp = window.gameState.maxHp;
+      } else {
+        window.gameState.hp = 100;
+      }
+      if (typeof window.gameState.maxSanity === "number") {
+        window.gameState.sanity = window.gameState.maxSanity;
+      } else {
+        window.gameState.sanity = 100;
+      }
+      window.gameState.ghostTaint = 0;
+      window.gameState.mutTaint = 0;
+    }
+
+    if (typeof window.render === "function") window.render();
+    if (typeof window.renderStats === "function") window.renderStats();
+  }
+
+  function injectReviveButton() {
+    const allEls = document.querySelectorAll("div, section, article");
+    allEls.forEach((box) => {
+      if (box.closest(".modal-card")) return;
+      const txt = (box.textContent || "").trim();
+      if (!txt.includes("[TỬ VONG]") && !txt.includes("Xem Lại Nhật Kí Tử Trận")) return;
+      if (box.querySelector('[data-v131-revive="1"]')) return;
+
+      const btns = Array.from(box.querySelectorAll("button"));
+      const logBtn = btns.find((b) => (b.textContent || "").includes("Xem Lại Nhật Kí Tử Trận"));
+      const reviveBtn = document.createElement("button");
+      reviveBtn.type = "button";
+      reviveBtn.dataset.v131Revive = "1";
+      reviveBtn.textContent = "Hồi Sinh";
+      reviveBtn.className = logBtn ? logBtn.className : "option-btn";
+      reviveBtn.style.marginLeft = "8px";
+      reviveBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerRevive();
+      });
+
+      if (logBtn && logBtn.parentNode) {
+        logBtn.parentNode.insertBefore(reviveBtn, logBtn.nextSibling);
+      } else {
+        box.appendChild(reviveBtn);
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", injectReviveButton, { once: true });
+  } else {
+    injectReviveButton();
+  }
+
+  ["render", "renderStats", "renderDeath", "renderGameOver"].forEach((fnName) => {
+    const fn = window[fnName];
+    if (typeof fn === "function" && !fn.__v131RevivePatched) {
+      window[fnName] = function (...args) {
+        const res = fn.apply(this, args);
+        injectReviveButton();
+        return res;
+      };
+      window[fnName].__v131RevivePatched = true;
+    }
+  });
+})();
