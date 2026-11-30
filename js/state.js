@@ -12,6 +12,7 @@ function createInitialState() {
     characterName: "",
     activeTab: "profile",
     branchId: "luyen-khi",
+    cultivationVersion: 2,
     realmIndex: 0,
     xp: 0,
     hp: 100,
@@ -118,6 +119,20 @@ function loadGameState() {
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
     };
+
+    if (Number(parsed.cultivationVersion || 1) < 2) {
+      const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);
+      merged.realmIndex = Math.floor(previousIndex / 3) * 9 + (previousIndex % 3) * 3;
+      merged.cultivationVersion = 2;
+    }
+    merged.realmIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 80);
+    merged.freeAttrPoints = Math.max(0, Math.floor(Number(merged.freeAttrPoints) || 0));
+    Object.keys(base.attrs).forEach((key) => {
+      const attrValue = Number(merged.attrs[key]);
+      const allocatedValue = Number(merged.allocatedAttrs[key]);
+      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, 100);
+      merged.allocatedAttrs[key] = Math.max(0, Math.floor(Number.isFinite(allocatedValue) ? allocatedValue : 0));
+    });
 
     if (typeof clampLegacyBreakthrough === "function") {
       clampLegacyBreakthrough(merged);

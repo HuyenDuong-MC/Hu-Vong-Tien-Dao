@@ -39,7 +39,7 @@ function getUiBranchRealms() {
 function isGoldenCoreUnlocked(realm) {
   const realmName = String((realm && realm.name) || "").toLowerCase();
   if (realmName.includes("kim đan")) return true;
-  if (typeof gameState.realmIndex === "number" && gameState.realmIndex >= 2) return true;
+  if (typeof gameState.realmIndex === "number" && gameState.realmIndex >= 6) return true;
   return false;
 }
 
@@ -297,11 +297,12 @@ function renderInitModal() {
   Object.keys(GAME_DATA.attrLabels).forEach((key) => {
     const row = document.createElement("div");
     row.className = "stat-row nv-attr-cell";
+    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < 100;
     row.innerHTML = `
       <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
       <span>
         <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="-1">-</button>
-        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="1">+</button>
+        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="1" ${canSpend ? "" : "disabled"}>+</button>
       </span>
     `;
     attrList.appendChild(row);

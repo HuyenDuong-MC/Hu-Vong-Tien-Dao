@@ -18,6 +18,36 @@
   gap: 8px;
 }
 
+#profile-tab-content .profile-attr-points {
+  margin: 0 0 8px;
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.82rem;
+}
+
+#profile-tab-content .profile-attr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 3px 4px;
+}
+
+#profile-tab-content .profile-attr-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+#profile-tab-content .profile-attr-row > strong {
+  white-space: nowrap;
+}
+
+#profile-tab-content .profile-attr-add {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
 .equip-slot-card {
   display: flex;
   flex-direction: column;

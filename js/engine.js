@@ -304,16 +304,18 @@ function applyInnateTraitBonus(state, trait) {
     state.mutTaint += 8;
     state.exposedToSpiritOrGhost = true;
   } else if (trait.id === "may-man") {
-    state.attrs.mayMan += 2;
+    state.attrs.mayMan = clamp(Number(state.attrs.mayMan || 0) + 2, 0, 100);
   } else if (trait.id === "thong-minh") {
-    state.attrs.triTue += 2;
+    state.attrs.triTue = clamp(Number(state.attrs.triTue || 0) + 2, 0, 100);
   } else if (trait.id === "cuong-trang") {
-    state.attrs.canCot += 2;
-    state.attrs.khiHuyet += 10;
-    state.maxHp += 10;
-    state.hp = state.maxHp;
+    state.attrs.canCot = clamp(Number(state.attrs.canCot || 0) + 2, 0, 100);
+    const previousHpAttr = Number(state.attrs.khiHuyet || 0);
+    state.attrs.khiHuyet = clamp(previousHpAttr + 10, 0, 100);
+    const hpGain = state.attrs.khiHuyet - previousHpAttr;
+    state.maxHp += hpGain;
+    state.hp = Math.min(state.maxHp, state.hp + hpGain);
   } else if (trait.id === "dan-linh") {
-    state.attrs.linhLuc += 2;
+    state.attrs.linhLuc = clamp(Number(state.attrs.linhLuc || 0) + 2, 0, 100);
   }
 }
 
@@ -417,37 +419,36 @@ function rollInnateTraitOnce() {
 
 function adjustFreeAttr(key, delta) {
   if (key === "ghostTaint" || key === "mutTaint") return;
-  if (!(key in gameState.attrs)) return;
+  if (!gameState.attrs || !(key in gameState.attrs)) return;
 
   if (!gameState.allocatedAttrs || typeof gameState.allocatedAttrs !== "object") {
     gameState.allocatedAttrs = {};
   }
   const currentAlloc = Number(gameState.allocatedAttrs[key] || 0);
-  const step = getAttrStepValue(key);
+  const currentValue = Number(gameState.attrs[key] || 0);
+  let changed = false;
 
-  if (delta > 0 && gameState.freeAttrPoints > 0) {
+  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < 100) {
     gameState.allocatedAttrs[key] = currentAlloc + 1;
-    gameState.attrs[key] += step;
     gameState.freeAttrPoints -= 1;
-    if (key === "khiHuyet") {
-      gameState.maxHp += step;
-      gameState.hp += step;
-    } else if (key === "minhTam") {
-      gameState.maxSanity += step;
-      gameState.sanity += step;
-    }
+    changed = true;
   } else if (delta < 0 && currentAlloc > 0) {
     gameState.allocatedAttrs[key] = currentAlloc - 1;
-    gameState.attrs[key] -= step;
     gameState.freeAttrPoints += 1;
-    if (key === "khiHuyet") {
-      gameState.maxHp = Math.max(50, gameState.maxHp - step);
-      gameState.hp = Math.min(gameState.hp, gameState.maxHp);
-    } else if (key === "minhTam") {
-      gameState.maxSanity = Math.max(50, gameState.maxSanity - step);
-      gameState.sanity = Math.min(gameState.sanity, gameState.maxSanity);
-    }
+    changed = true;
   }
+
+  if (!changed) return;
+  if (typeof applyEquipmentStatsAndSync === "function") {
+    applyEquipmentStatsAndSync(gameState, true);
+  } else {
+    const step = getAttrStepValue(key);
+    const change = clamp(currentValue + (delta > 0 ? step : -step), 0, 100) - currentValue;
+    gameState.attrs[key] += change;
+    if (key === "khiHuyet") gameState.maxHp = Math.max(50, gameState.maxHp + change);
+    if (key === "minhTam") gameState.maxSanity = Math.max(50, gameState.maxSanity + change);
+  }
+
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
@@ -875,6 +876,8 @@ function performBreakthrough() {
   } else {
     gameState.realmIndex += 1;
     const nextRealm = getCurrentRealm();
+    const awardedAttrPoints = nextRealm.floor > realm.floor ? 3 : 1;
+    gameState.freeAttrPoints = Number(gameState.freeAttrPoints || 0) + awardedAttrPoints;
     gameState.breakthroughBonusHp = Number(gameState.breakthroughBonusHp || 0) + rules.successMaxHpGain;
     gameState.breakthroughBonusCore = Number(gameState.breakthroughBonusCore || 0) + rules.successBranchCoreGain;
     if (typeof applyEquipmentStatsAndSync === "function") {
@@ -885,7 +888,7 @@ function performBreakthrough() {
       gameState.branchMaxCore += rules.successBranchCoreGain;
       gameState.branchCore = gameState.branchMaxCore;
     }
-    addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}.`);
+    addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}, nhận +${awardedAttrPoints} điểm thuộc tính.`);
   }
 
   if (syncAndCheckDeath()) return;

@@ -122,3 +122,36 @@ const CULTIVATION_DATA = {
     successBranchCoreGain: 15
   }
 };
+
+function expandCultivationGrades(realms) {
+  const gradesPerSubRank = CULTIVATION_DATA.nineGrades.length / CULTIVATION_DATA.subRanks.length;
+  const expanded = [];
+
+  realms.forEach((realm, index) => {
+    const subRankIndex = index % CULTIVATION_DATA.subRanks.length;
+    const subRank = CULTIVATION_DATA.subRanks[subRankIndex];
+    const realmName = realm.name.split(" • ")[0];
+    const grades = CULTIVATION_DATA.nineGrades.slice(
+      subRankIndex * gradesPerSubRank,
+      (subRankIndex + 1) * gradesPerSubRank
+    );
+
+    grades.forEach((grade, gradeOffset) => {
+      expanded.push({
+        ...realm,
+        name: `${realmName} • ${subRank} • ${grade}`,
+        subRank,
+        grade,
+        gradeIndex: subRankIndex * gradesPerSubRank + gradeOffset + 1
+      });
+    });
+  });
+
+  return expanded;
+}
+
+Object.keys(CULTIVATION_DATA.realmsByBranch).forEach((branchId) => {
+  CULTIVATION_DATA.realmsByBranch[branchId] = expandCultivationGrades(
+    CULTIVATION_DATA.realmsByBranch[branchId]
+  );
+});

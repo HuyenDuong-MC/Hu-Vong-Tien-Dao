@@ -93,6 +93,10 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     });
   });
 
+  Object.keys(nextAttrs).forEach((key) => {
+    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 100);
+  });
+
   const btHp = Math.max(0, Math.min(240, Number(state.breakthroughBonusHp || 0)));
   const btCore = Math.max(0, Math.min(180, Number(state.breakthroughBonusCore || 0)));
   const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));

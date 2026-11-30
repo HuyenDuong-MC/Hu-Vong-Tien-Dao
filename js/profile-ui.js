@@ -80,18 +80,31 @@ function renderProfileStatsBox(state) {
     const totalVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr(key, state) : baseVal;
     const bonus = Math.max(0, totalVal - baseVal);
     const bonusText = bonus > 0 ? ` <small class="stat-bonus">(+${bonus})</small>` : "";
+    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < 100;
     return `
-      <div class="profile-stat-row">
+      <div class="profile-stat-row profile-attr-row">
         <span>${attrLabels[key]}</span>
         <strong>${totalVal}${bonusText}</strong>
+        <button type="button" class="choice-chip profile-attr-add" data-profile-attr="${key}" aria-label="Tăng ${attrLabels[key]}" title="Tăng ${attrLabels[key]}" ${canSpend ? "" : "disabled"}>+</button>
       </div>
     `;
   });
 
   box.innerHTML = `
     <div class="section-label">Chỉ Số Thuộc Tính</div>
+    <div class="profile-attr-points">Điểm thuộc tính: <strong>${Number(state.freeAttrPoints || 0)}</strong></div>
     <div class="profile-stat-grid">${rows.join("")}</div>
   `;
+
+  box.querySelectorAll("button[data-profile-attr]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (typeof adjustFreeAttr === "function") {
+        adjustFreeAttr(button.dataset.profileAttr, 1);
+      }
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  });
 }
 
 function renderProfileEquipmentBox(state) {
