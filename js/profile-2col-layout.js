@@ -1,6 +1,6 @@
 (function () {
-  if (window.__nvForce2ColLayoutV3) return;
-  window.__nvForce2ColLayoutV3 = true;
+  if (window.__nvForce2ColLayoutV4) return;
+  window.__nvForce2ColLayoutV4 = true;
 
   function norm(s) {
     return String(s || "")
@@ -19,36 +19,37 @@
       .nv-grid-2col {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
+        gap: 6px !important;
         align-items: stretch !important;
       }
       .nv-equip-grid-2col {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
+        gap: 6px !important;
         align-items: stretch !important;
         margin-top: 6px !important;
-        margin-bottom: 8px !important;
+        margin-bottom: 6px !important;
       }
       .nv-attr-cell {
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
         gap: 6px !important;
-        padding: 8px 10px !important;
-        border-radius: 10px !important;
+        padding: 6px 8px !important;
+        border-radius: 9px !important;
         background: rgba(255, 255, 255, 0.03) !important;
         border: 1px solid rgba(148, 163, 184, 0.14) !important;
         min-width: 0 !important;
+        font-size: 0.84rem !important;
       }
       .nv-equip-card {
         position: relative !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: space-between !important;
-        gap: 6px !important;
-        padding: 10px !important;
-        border-radius: 11px !important;
+        gap: 4px !important;
+        padding: 8px !important;
+        border-radius: 10px !important;
         background: rgba(255, 255, 255, 0.04) !important;
         border: 1px solid rgba(148, 163, 184, 0.18) !important;
         min-width: 0 !important;
@@ -58,21 +59,21 @@
         align-items: center !important;
         justify-content: space-between !important;
         gap: 4px !important;
-        flex-wrap: wrap !important;
+        flex-wrap: nowrap !important;
       }
       .nv-equip-badges {
         display: inline-flex !important;
         align-items: center !important;
-        gap: 4px !important;
+        gap: 3px !important;
         flex-wrap: wrap !important;
         min-width: 0 !important;
       }
       .nv-equip-corner-badge {
         display: inline-flex !important;
         align-items: center !important;
-        padding: 2px 6px !important;
-        border-radius: 6px !important;
-        font-size: 0.66rem !important;
+        padding: 1px 5px !important;
+        border-radius: 5px !important;
+        font-size: 0.62rem !important;
         font-weight: 700 !important;
         line-height: 1.15 !important;
         white-space: nowrap !important;
@@ -94,11 +95,11 @@
       }
       .nv-unequip-btn {
         flex-shrink: 0 !important;
-        padding: 2px 7px !important;
-        border-radius: 7px !important;
-        font-size: 0.68rem !important;
+        padding: 1px 6px !important;
+        border-radius: 6px !important;
+        font-size: 0.64rem !important;
         font-weight: 700 !important;
-        line-height: 1.2 !important;
+        line-height: 1.15 !important;
         white-space: nowrap !important;
         color: #fecaca !important;
         background: rgba(239, 68, 68, 0.16) !important;
@@ -108,19 +109,20 @@
       .nv-equip-bonus-wrap {
         display: flex !important;
         flex-wrap: wrap !important;
-        gap: 4px !important;
-        margin-top: 2px !important;
+        gap: 3px !important;
+        margin-top: 1px !important;
       }
       .nv-equip-bonus-pill {
         display: inline-flex !important;
         align-items: center !important;
-        padding: 2px 7px !important;
-        border-radius: 999px !important;
-        font-size: 0.7rem !important;
+        padding: 1px 5px !important;
+        border-radius: 6px !important;
+        font-size: 0.65rem !important;
         font-weight: 700 !important;
+        line-height: 1.2 !important;
         color: #a7f3d0 !important;
-        background: rgba(16, 185, 129, 0.16) !important;
-        border: 1px solid rgba(52, 211, 153, 0.35) !important;
+        background: rgba(16, 185, 129, 0.15) !important;
+        border: 1px solid rgba(52, 211, 153, 0.32) !important;
       }
       @media (max-width: 340px) {
         .nv-grid-2col,
@@ -204,7 +206,7 @@
   function buildBonusPills(eqObj) {
     if (!eqObj || typeof eqObj !== "object") return [];
     const labels = (typeof GAME_DATA !== "undefined" && GAME_DATA.attrLabels) || {
-      khiHuyet: "Khí Huyết",
+      khiHuyet: "HP",
       canCot: "Căn Cốt",
       linhLuc: "Linh Lực",
       triTue: "Trí Tuệ",
@@ -219,7 +221,8 @@
       Object.keys(src).forEach((k) => {
         const n = Number(src[k]);
         if (!Number.isFinite(n) || n === 0) return;
-        out.push(`${n > 0 ? "+" : ""}${n} ${labels[k] || k}`);
+        const shortLabel = k === "khiHuyet" ? "HP" : labels[k] || k;
+        out.push(`${n > 0 ? "+" : ""}${n} ${shortLabel}`);
       });
     });
     return out;
@@ -436,8 +439,8 @@
     }, 30);
   }
 
-  if (typeof render === "function" && !window.__nvForce2ColWrappedV3) {
-    window.__nvForce2ColWrappedV3 = true;
+  if (typeof render === "function" && !window.__nvForce2ColWrappedV4) {
+    window.__nvForce2ColWrappedV4 = true;
     const origRender = render;
     render = function (...args) {
       const r = origRender.apply(this, args);
