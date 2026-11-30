@@ -352,8 +352,7 @@
 
   document.addEventListener("DOMContentLoaded", applyProfileTwoColNow);
   setTimeout(applyProfileTwoColNow, 120);
-})();
-  // --- Toggle Ẩn / Hiện Nhật Kí Tử Trận ---
+    // --- Toggle Ẩn / Hiện Nhật Kí Tử Trận ---
   let __nvDeathLogExpanded = true;
 
   function normPlain(s) {
@@ -444,4 +443,5 @@
       );
     }
   }
-  
+
+})();
