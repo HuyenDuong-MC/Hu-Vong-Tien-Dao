@@ -40,21 +40,32 @@ function getEffectiveAttr(key, state = gameState) {
 
 function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   if (!state || !state.attrs) return;
-  const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { baseAttrs: state.baseAttrsSnapshot || {}, maxCore: 80 };
-  const base = state.baseAttrsSnapshot && Object.keys(state.baseAttrsSnapshot).length
-    ? state.baseAttrsSnapshot
-    : (branch.baseAttrs || {});
+  const branch =
+    typeof getCurrentBranch === "function"
+      ? getCurrentBranch()
+      : { baseAttrs: state.baseAttrsSnapshot || {}, maxCore: 80 };
+  const base =
+    state.baseAttrsSnapshot && Object.keys(state.baseAttrsSnapshot).length
+      ? state.baseAttrsSnapshot
+      : branch.baseAttrs || {};
   const allocated = state.allocatedAttrs || {};
 
   const prevMaxHp = Math.max(1, Number(state.maxHp || 100));
   const prevMaxSanity = Math.max(1, Number(state.maxSanity || 100));
-  const hpRatio = clamp(Number(state.hp || prevMaxHp) / prevMaxHp, 0, 1);
-  const sanRatio = clamp(Number(state.sanity || prevMaxSanity) / prevMaxSanity, 0, 1);
+  const hpRatio = clamp(Number(state.hp ?? prevMaxHp) / prevMaxHp, 0, 1);
+  const sanRatio = clamp(Number(state.sanity ?? prevMaxSanity) / prevMaxSanity, 0, 1);
 
   const nextAttrs = { ...base };
   Object.keys(nextAttrs).forEach((key) => {
     const extraPoints = Number(allocated[key] || 0);
-    const step = typeof getAttrStepValue === "function" ? getAttrStepValue(key) : (key === "khiHuyet" ? 10 : key === "minhTam" ? 5 : 1);
+    const step =
+      typeof getAttrStepValue === "function"
+        ? getAttrStepValue(key)
+        : key === "khiHuyet"
+        ? 10
+        : key === "minhTam"
+        ? 5
+        : 1;
     nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * step;
   });
 
@@ -78,15 +89,18 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     });
   });
 
-  const btHp = Math.max(0, Number(state.breakthroughBonusHp || 0));
-  const btCore = Math.max(0, Number(state.breakthroughBonusCore || 0));
+  const btHp = Math.max(0, Math.min(240, Number(state.breakthroughBonusHp || 0)));
+  const btCore = Math.max(0, Math.min(180, Number(state.breakthroughBonusCore || 0)));
   const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));
 
+  const computedMaxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;
+
   state.attrs = nextAttrs;
-  state.maxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  state.maxHp = Math.max(computedMaxHp, safeFloorHp);
   state.maxSanity = Math.max(50, Number(nextAttrs.minhTam || 100));
   state.branchMaxCore = baseCore + btCore;
-  state.branchCore = clamp(Number(state.branchCore || state.branchMaxCore), 0, state.branchMaxCore);
+  state.branchCore = clamp(Number(state.branchCore ?? state.branchMaxCore), 0, state.branchMaxCore);
 
   if (keepHpRatio) {
     state.hp = clamp(Math.round(hpRatio * state.maxHp), 0, state.maxHp);
@@ -136,19 +150,35 @@ function equipItem(itemId, state = gameState, logFn = typeof addLog === "functio
 const equipItemFromInventory = equipItem;
 
 function unequipSlot(slot, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || state.isDead || !state.equipped) return false;
+  const validState = state && typeof state === "object" && state.equipped ? state : gameState;
+  const validLogFn = typeof logFn === "function" ? logFn : (typeof addLog === "function" ? addLog : null);
+  if (!validState || validState.isDead || !validState.equipped) return false;
+
   const key = slot === "artifact" ? "artifact" : "weapon";
-  const equippedId = state.equipped[key];
+  const equippedId = validState.equipped[key];
   if (!equippedId) return false;
 
   const item = typeof getEquipmentById === "function" ? getEquipmentById(equippedId) : null;
-  state.equipped[key] = null;
-  if (!Array.isArray(state.inventory)) state.inventory = [];
-  state.inventory.push(equippedId);
+  validState.equipped[key] = null;
+  if (!Array.isArray(validState.inventory)) validState.inventory = [];
+  validState.inventory.push(equippedId);
 
-  applyEquipmentStatsAndSync(state, true);
-  if (logFn) logFn(`Đã tháo [${item ? item.name : equippedId}] cất vào Kho Đồ.`);
+  applyEquipmentStatsAndSync(validState, true);
+  if (validLogFn) validLogFn(`Đã tháo [${item ? item.name : equippedId}] cất vào Kho Đồ.`);
   if (typeof syncTaintThresholds === "function") syncTaintThresholds();
-  if (typeof saveGameState === "function") saveGameState(state);
+  if (typeof saveGameState === "function") saveGameState(validState);
   return true;
+}
+
+if (typeof window !== "undefined") {
+  window.EQUIPMENT_SYSTEM = {
+    getEquippedItems,
+    canEquipItem,
+    getEffectiveAttr,
+    applyEquipmentStatsAndSync,
+    equip: equipItem,
+    equipItem,
+    unequip: unequipSlot,
+    unequipSlot
+  };
 }

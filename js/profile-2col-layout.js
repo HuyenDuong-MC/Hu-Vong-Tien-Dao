@@ -321,7 +321,7 @@
           btn.textContent = "Tháo";
           btn.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            unequipSlot(slotKey, eqId, eqObj);
+            unequipSlot(slotKey);
             if (typeof render === "function") render();
           });
           headerRow.appendChild(btn);
@@ -340,8 +340,8 @@
     }
   }
 
-  if (typeof render === "function" && !window.__nvForce2ColWrapped) {
-    window.__nvForce2ColWrapped = true;
+  if (typeof render === "function" && !window.__nvForce2ColWrappedV2) {
+    window.__nvForce2ColWrappedV2 = true;
     const origRender = render;
     render = function (...args) {
       const r = origRender.apply(this, args);

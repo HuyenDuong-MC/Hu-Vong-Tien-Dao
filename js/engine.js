@@ -1,3 +1,49 @@
+
+function getEquippedCombatEffects(state = gameState) {
+  const result = {
+    dmgMultBonus: 0,
+    ghostGainOnTurn: 0,
+    ghostGainOnGhostAtk: 0,
+    mutGainOnTurn: 0,
+    sanityRegenBonus: 0,
+    ghostTaintDiscount: 0
+  };
+  if (!state || !state.equipped || typeof getEquipmentById !== "function") {
+    return result;
+  }
+  const ghostVal = Number(state.ghostTaint || 0);
+  const eqList = [
+    state.equipped.weapon ? getEquipmentById(state.equipped.weapon) : null,
+    state.equipped.artifact ? getEquipmentById(state.equipped.artifact) : null
+  ];
+  eqList.forEach((item) => {
+    if (!item || typeof item !== "object") return;
+    result.dmgMultBonus += Number(item.dmgMultBonus || 0) || 0;
+    if (
+      item.dmgMultBonusWhenGhostAbove &&
+      ghostVal >= Number(item.dmgMultBonusWhenGhostAbove.threshold || 0)
+    ) {
+      result.dmgMultBonus += Number(item.dmgMultBonusWhenGhostAbove.bonus || 0) || 0;
+    }
+    result.ghostGainOnTurn += Number(item.ghostGainOnTurn || 0) || 0;
+    result.ghostGainOnGhostAtk += Number(item.ghostGainOnGhostAtk || 0) || 0;
+    result.mutGainOnTurn += Number(item.mutGainOnTurn || 0) || 0;
+    result.sanityRegenBonus += Number(item.sanityRegenBonus || 0) || 0;
+    if (state.branchId === "quy-tu" && item.favoredBranch === "quy-tu") {
+      result.ghostTaintDiscount += 1;
+    }
+  });
+  return result;
+}
+
+function clampLegacyBreakthrough(state = gameState) {
+  if (!state) return;
+  const maxHpCap = 240;
+  const maxCoreCap = 180;
+  state.breakthroughBonusHp = clamp(Number(state.breakthroughBonusHp || 0), 0, maxHpCap);
+  state.breakthroughBonusCore = clamp(Number(state.breakthroughBonusCore || 0), 0, maxCoreCap);
+}
+
 function getBranchRealms() {
   if (typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.realmsByBranch) {
     return (

@@ -63,7 +63,7 @@ function createInitialState() {
       weapon: null,
       artifact: null
     },
-    inventory: [],
+    inventory: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam"],
 
     exposedToSpiritOrGhost: false,
     ghostSmStreakTurns: 0,
@@ -76,7 +76,7 @@ function createInitialState() {
     activeScenario: null,
     activeMinigame: null,
     logs: [
-      "Hư Võng chi Địa mở ra. Kho đồ mở đầu trống rỗng; hãy đặt tên, chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
+      "Hư Võng chi Địa mở ra. Đã chuẩn bị trang bị khởi đầu trong Kho Đồ; hãy đặt tên, chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
     ]
   };
 }
