@@ -353,3 +353,95 @@
   document.addEventListener("DOMContentLoaded", applyProfileTwoColNow);
   setTimeout(applyProfileTwoColNow, 120);
 })();
+  // --- Toggle Ẩn / Hiện Nhật Kí Tử Trận ---
+  let __nvDeathLogExpanded = true;
+
+  function normPlain(s) {
+    return String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function findDeathLogToggleAndPanel() {
+    const allEls = Array.from(document.querySelectorAll("button, div, a, span"));
+    const toggleBtn =
+      allEls.find((el) => {
+        const t = normPlain(el.textContent);
+        if (!t.includes("NHAT KI TU TRAN")) return false;
+        const isClickable =
+          el.tagName === "BUTTON" ||
+          typeof el.onclick === "function" ||
+          el.getAttribute("role") === "button" ||
+          el.classList.contains("btn") ||
+          t.length <= 45;
+        return isClickable;
+      }) || null;
+
+    if (!toggleBtn) return { toggleBtn: null, panel: null };
+
+    let panel = null;
+    let cur = toggleBtn.nextElementSibling;
+    while (cur) {
+      const t = normPlain(cur.textContent);
+      if (t.includes("TU VONG") || t.includes("SAT THUONG") || t.includes("RUT LUI") || cur.children.length >= 2) {
+        panel = cur;
+        break;
+      }
+      cur = cur.nextElementSibling;
+    }
+
+    if (!panel && toggleBtn.parentElement) {
+      const parentKids = Array.from(toggleBtn.parentElement.children);
+      const idx = parentKids.indexOf(toggleBtn);
+      if (idx >= 0 && parentKids[idx + 1]) {
+        panel = parentKids[idx + 1];
+      }
+    }
+
+    return { toggleBtn, panel };
+  }
+
+  function syncDeathLogVisibility() {
+    const { toggleBtn, panel } = findDeathLogToggleAndPanel();
+    if (!toggleBtn) return;
+
+    if (!toggleBtn.dataset.nvDeathBound) {
+      toggleBtn.dataset.nvDeathBound = "1";
+      toggleBtn.addEventListener(
+        "click",
+        (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (typeof ev.stopImmediatePropagation === "function") {
+            ev.stopImmediatePropagation();
+          }
+          __nvDeathLogExpanded = !__nvDeathLogExpanded;
+          applyDeathLogState();
+        },
+        true
+      );
+    }
+
+    applyDeathLogState();
+  }
+
+  function applyDeathLogState() {
+    const { toggleBtn, panel } = findDeathLogToggleAndPanel();
+    if (!toggleBtn) return;
+
+    toggleBtn.textContent = __nvDeathLogExpanded
+      ? "Ẩn Nhật Kí Tử Trận"
+      : "Xem Lại Nhật Kí Tử Trận";
+
+    if (panel) {
+      panel.style.setProperty(
+        "display",
+        __nvDeathLogExpanded ? "" : "none",
+        "important"
+      );
+    }
+  }
+  
