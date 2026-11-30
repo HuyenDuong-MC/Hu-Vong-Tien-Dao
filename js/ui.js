@@ -297,7 +297,7 @@ function renderInitModal() {
   Object.keys(GAME_DATA.attrLabels).forEach((key) => {
     const row = document.createElement("div");
     row.className = "stat-row nv-attr-cell";
-    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < 100;
+    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < 550;
     row.innerHTML = `
       <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
       <span>
@@ -350,6 +350,7 @@ function renderWorldMap() {
             <span class="map-zone-sub">${reqText}</span>
           </div>
           <div class="map-zone-sub">${isCurrent ? "Đang ở đây • " : ""}Nguy hiểm: ${dangerText}${tr?.seal && tr.seal.rank > 0 ? ` • ${tr.seal.title}` : ""}</div>
+          <div class="map-zone-sub">Nguồn: ${z.origin || z.name}</div>
           ${tr ? `<div class="map-zone-sub">Địa mạch: <strong>${tr.name}</strong> — ${tr.summary}</div>` : ""}
           ${isCurrent && tr?.mutation?.active ? `<div class="map-zone-sub" style="color:#f472b6;"><strong>Dị Biến:</strong> ${tr.mutation.name} — ${tr.mutation.summary}</div>` : ""}
         </button>
@@ -525,7 +526,7 @@ function render() {
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 
     if (titleEl) titleEl.textContent = `Đụng Độ: ${foe.name}`;
-    if (descEl) descEl.textContent = `Loại: ${foe.kind} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`;
+    if (descEl) descEl.textContent = `Loại: ${foe.kind} • Nguồn: ${foe.origin || zone.origin || zone.name} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`;
   } else {
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
@@ -586,7 +587,11 @@ function render() {
         b.className = `btn ${unlocked ? "" : "is-locked"}`;
         b.disabled = !unlocked;
         const branchNote = allowedBranch ? "" : " • Khác nhánh";
-        b.innerHTML = `<strong>${item.name}</strong><span>${item.tag} • ${item.condText}${branchNote}</span>`;
+        const rarityClass = typeof getItemRarityBandClass === "function"
+          ? getItemRarityBandClass(item.rarity)
+          : "nv-rarity-band-ground";
+        const capNotice = item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : "";
+        b.innerHTML = `<strong>${item.name}</strong><span class="item-rarity-badge ${rarityClass}">${item.rarity || "Phàm"}</span>${capNotice}<span>${item.tag} • ${item.condText}${branchNote}</span><small class="item-origin-tag">Nguồn: ${item.origin || "Cơ Duyên Hư Võng"}</small>`;
         b.addEventListener("click", () => {
           useSmOrItem(item.id);
           render();

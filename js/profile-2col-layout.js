@@ -100,6 +100,58 @@
         background: rgba(14, 165, 233, 0.15) !important;
         border: 1px solid rgba(56, 189, 248, 0.32) !important;
       }
+      .nv-badge-origin {
+        color: #e2e8f0 !important;
+        background: rgba(148, 163, 184, 0.12) !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+      }
+      .item-rarity-badge,
+      .loot-rarity-badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        padding: 1px 5px !important;
+        border: 1px solid transparent !important;
+        border-radius: 5px !important;
+        font-size: 0.68rem !important;
+        font-weight: 700 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+      }
+      .item-origin-tag {
+        color: #94a3b8 !important;
+        font-size: 0.7rem !important;
+        line-height: 1.3 !important;
+      }
+      .rarity-cap-notice {
+        color: #fde68a !important;
+        font-size: 0.7rem !important;
+        font-weight: 700 !important;
+      }
+      .nv-rarity-band-ground {
+        color: #bbf7d0 !important;
+        background: rgba(34, 197, 94, 0.13) !important;
+        border-color: rgba(74, 222, 128, 0.38) !important;
+      }
+      .nv-rarity-band-spirit {
+        color: #bae6fd !important;
+        background: rgba(14, 165, 233, 0.15) !important;
+        border-color: rgba(56, 189, 248, 0.38) !important;
+      }
+      .nv-rarity-band-celestial {
+        color: #fde68a !important;
+        background: rgba(245, 158, 11, 0.16) !important;
+        border-color: rgba(251, 191, 36, 0.42) !important;
+      }
+      .nv-slot-pick-meta,
+      .equip-item-meta {
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 4px !important;
+      }
       .nv-unequip-btn {
         flex-shrink: 0 !important;
         padding: 1px 6px !important;
@@ -323,6 +375,12 @@
     return String(raw || "").trim();
   }
 
+  function getRarityBandClass(rarity) {
+    return typeof getItemRarityBandClass === "function"
+      ? getItemRarityBandClass(rarity)
+      : "nv-rarity-band-ground";
+  }
+
   function buildBonusPills(eqObj) {
     if (!eqObj || typeof eqObj !== "object") return [];
     const labels = (typeof GAME_DATA !== "undefined" && GAME_DATA.attrLabels) || {
@@ -487,18 +545,40 @@
 
         const pills = buildBonusPills(eqObj);
         const rarity = getRarityLabel(eqObj);
-        const nameWithRarity = rarity ? `${eqObj.name || id} • ${rarity}` : (eqObj.name || id);
+        const nameWithRarity = eqObj.name || id;
         const statsLine = pills.join(" • ") || (eqObj.desc || eqObj.summary || "Trang bị");
 
         const nameEl = document.createElement("div");
         nameEl.className = "nv-slot-pick-name";
         nameEl.textContent = nameWithRarity;
 
+        const metaEl = document.createElement("div");
+        metaEl.className = "nv-slot-pick-meta";
+        if (rarity) {
+          const rarityBadge = document.createElement("span");
+          rarityBadge.className = `item-rarity-badge ${getRarityBandClass(rarity)}`;
+          rarityBadge.textContent = rarity;
+          metaEl.appendChild(rarityBadge);
+          if (rarity === "Siêu Thoát") {
+            const capNotice = document.createElement("span");
+            capNotice.className = "rarity-cap-notice";
+            capNotice.textContent = "Phẩm chất cao nhất";
+            metaEl.appendChild(capNotice);
+          }
+        }
+        if (eqObj.origin) {
+          const originEl = document.createElement("span");
+          originEl.className = "item-origin-tag";
+          originEl.textContent = `Nguồn: ${eqObj.origin}`;
+          metaEl.appendChild(originEl);
+        }
+
         const statsEl = document.createElement("div");
         statsEl.className = "nv-slot-pick-stats";
         statsEl.textContent = statsLine;
 
         info.appendChild(nameEl);
+        info.appendChild(metaEl);
         info.appendChild(statsEl);
 
         const actionBtn = document.createElement("button");
@@ -546,7 +626,7 @@
 
       cardNodes.forEach((card, idx) => {
         card.classList.add("nv-equip-card");
-        card.querySelectorAll(".nv-equip-bonus-wrap, .nv-unequip-btn, .nv-equip-header-row").forEach((el) =>
+        card.querySelectorAll(".nv-equip-bonus-wrap, .nv-unequip-btn, .nv-equip-header-row, .nv-rarity-cap-notice").forEach((el) =>
           el.remove()
         );
 
@@ -592,9 +672,16 @@
 
         if (rarityText) {
           const rarityBadge = document.createElement("span");
-          rarityBadge.className = "nv-equip-corner-badge nv-badge-rarity";
+          rarityBadge.className = `nv-equip-corner-badge nv-badge-rarity ${getRarityBandClass(rarityText)}`;
           rarityBadge.textContent = rarityText;
           badgesWrap.appendChild(rarityBadge);
+        }
+
+        if (eqObj && eqObj.origin) {
+          const originBadge = document.createElement("span");
+          originBadge.className = "nv-equip-corner-badge nv-badge-origin";
+          originBadge.textContent = `Nguồn: ${eqObj.origin}`;
+          badgesWrap.appendChild(originBadge);
         }
 
         headerRow.appendChild(badgesWrap);
@@ -614,6 +701,13 @@
         }
 
         card.prepend(headerRow);
+
+        if (rarityText === "Siêu Thoát") {
+          const capNotice = document.createElement("div");
+          capNotice.className = "nv-rarity-cap-notice rarity-cap-notice";
+          capNotice.textContent = "Đã đạt phẩm chất cao nhất: Siêu Thoát.";
+          card.appendChild(capNotice);
+        }
 
         const pills = buildBonusPills(eqObj);
         if (pills.length > 0) {

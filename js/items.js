@@ -210,6 +210,117 @@ const ITEM_DATA = {
       ghostGainOnTurn: 0,
       mutGainOnTurn: 2,
       sanityRegenBonus: 0
+    },
+    {
+      id: "vk-tang-vuc-bach-thiet",
+      name: "Táng Vực Bạch Thiết Kích",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Hạ",
+      tag: "Cổ Kích • Thiên Ngoại",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+8 Sức Mạnh, +12 May Mắn. Vũ khí tiên phong của đội khai quật Táng Vực.",
+      statBonus: { sucManh: 8, mayMan: 12 },
+      dmgMultBonus: 0.1,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "pb-thien-khuyet-ho-tam",
+      name: "Thiên Khuyết Hộ Tâm Phù",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Trung",
+      tag: "Hộ Tâm • Cổ Thiên",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+18 Khí Huyết tối đa, +12 Minh Tâm tối đa.",
+      statBonus: { khiHuyet: 18, minhTam: 12 },
+      sanityRegenBonus: 3,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "vk-huyet-nguyet-tang-hon",
+      name: "Huyết Nguyệt Táng Hồn Đao",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thượng",
+      tag: "Táng Hồn • Huyết Nguyệt",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+14 Sức Mạnh, +10 Tốc Độ. Đòn đánh tăng 16% sát thương.",
+      statBonus: { sucManh: 14, tocDo: 10 },
+      dmgMultBonus: 0.16,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "pb-co-thien-tang-tinh-chau",
+      name: "Cổ Thiên Táng Tinh Châu",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Thiên",
+      tag: "Táng Tinh • Cổ Thiên",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+24 Linh Lực, +18 May Mắn. Tĩnh tâm hồi thêm 6 Minh Tâm.",
+      statBonus: { linhLuc: 24, mayMan: 18 },
+      sanityRegenBonus: 6,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "vk-vo-gian-tram-nguyet",
+      name: "Vô Gián Trảm Nguyệt Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Tiên",
+      tag: "Trảm Nguyệt • Vô Gián",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+28 Linh Lực, +22 Sức Mạnh. Đòn đánh tăng 22% sát thương.",
+      statBonus: { linhLuc: 28, sucManh: 22 },
+      dmgMultBonus: 0.22,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "pb-tang-vuc-thanh-cot-an",
+      name: "Táng Vực Thánh Cốt Ấn",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Thánh",
+      tag: "Thánh Cốt • Táng Vực",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+35 Căn Cốt, +28 Khí Huyết tối đa.",
+      statBonus: { canCot: 35, khiHuyet: 28 },
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "vk-thien-ngoai-than-khuyet",
+      name: "Thiên Ngoại Thần Khuyết Thương",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thần",
+      tag: "Thần Khuyết • Thiên Ngoại",
+      origin: "Thiên Ngoại Táng Vực",
+      desc: "+42 Sức Mạnh, +36 May Mắn. Đòn đánh tăng 30% sát thương.",
+      statBonus: { sucManh: 42, mayMan: 36 },
+      dmgMultBonus: 0.3,
+      favoredBranch: null,
+      branchOnly: null
+    },
+    {
+      id: "pb-sieu-thoat-hu-nguyen-luan",
+      name: "Siêu Thoát Hư Nguyên Luân",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Siêu Thoát",
+      tag: "Hư Nguyên • Siêu Thoát",
+      origin: "Thiên Ngoại Táng Vực • Boss Thiên Táng Vực Chủ",
+      desc: "+55 May Mắn, +45 Linh Lực. Phẩm chất tối cao, không có bậc cao hơn.",
+      statBonus: { mayMan: 55, linhLuc: 45 },
+      dmgMultBonus: 0.35,
+      favoredBranch: null,
+      branchOnly: null
     }
   ],
 
@@ -594,9 +705,74 @@ const ITEM_DATA = {
       desc: "Hồi +22 Minh Tâm & +16 Khí Huyết, giảm -6 Dị Hóa.",
       canUse: () => true,
       effect: { sanityGain: 22, hpGain: 16, mut: -6 }
+    },
+    {
+      id: "vp-thien-tang-huyen-tinh",
+      name: "VP: Thiên Táng Huyền Tinh",
+      tag: "Cổ Vật • Táng Vực",
+      rarity: "Thần",
+      origin: "Thiên Ngoại Táng Vực • Boss Thiên Táng Vực Chủ",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Hồi +70 Khí Huyết, +60 Minh Tâm; giảm -14 Quỷ Hóa và -14 Dị Hóa.",
+      canUse: () => true,
+      effect: { hpGain: 70, sanityGain: 60, ghost: -14, mut: -14 }
     }
   ]
 };
+
+const ITEM_RARITY_ORDER = ["Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên", "Tiên", "Thánh", "Thần", "Siêu Thoát"];
+const ITEM_RARITY_BAND_CLASSES = [
+  "nv-rarity-band-ground",
+  "nv-rarity-band-spirit",
+  "nv-rarity-band-celestial"
+];
+
+function getItemRarityBandClass(rarity) {
+  const index = ITEM_RARITY_ORDER.indexOf(String(rarity || ""));
+  if (index < 0) return ITEM_RARITY_BAND_CLASSES[0];
+  if (index <= 3) return ITEM_RARITY_BAND_CLASSES[0];
+  if (index <= 6) return ITEM_RARITY_BAND_CLASSES[1];
+  return ITEM_RARITY_BAND_CLASSES[2];
+}
+
+function inferItemOrigin(item) {
+  if (item.origin) return item.origin;
+  const group = String(item.tag || "").split(" • ")[0];
+  if (item.slot) {
+    const branchNames = {
+      "luyen-khi": "Lò rèn Luyện Khí",
+      "luyen-the": "Tông môn Luyện Thể",
+      "quy-tu": "Cấm địa Quỷ Tu"
+    };
+    return branchNames[item.favoredBranch] || "Cổ Khí Các Hư Võng";
+  }
+  const originByGroup = {
+    "Đạo Quỷ": "Quỷ Tu Hư Võng",
+    "Thần Bí": "Di Tích Hư Võng",
+    "Đan Dược": "Đan Sư Du Phương",
+    "Phù Lục": "Phù Sư Hư Võng",
+    "Luyện Khí": "Lò Luyện Khí Hư Võng",
+    "Luyện Thể": "Tông Môn Luyện Thể",
+    "Quỷ Tu": "Cấm Địa Quỷ Tu",
+    "Phụ Trợ": "Dược Sư Du Phương",
+    "Cổ Vật": "Thiên Ngoại Táng Vực"
+  };
+  return originByGroup[group] || "Cơ Duyên Hư Võng";
+}
+
+const LEGACY_ITEM_RARITIES = {
+  "Phàm Phẩm": "Phàm",
+  "Linh Phẩm": "Linh",
+  "Huyền Phẩm": "Địa"
+};
+
+[...ITEM_DATA.equipment, ...ITEM_DATA.smAndItems].forEach((item) => {
+  item.rarity = LEGACY_ITEM_RARITIES[item.rarity] || (ITEM_RARITY_ORDER.includes(item.rarity) ? item.rarity : "Phàm");
+  item.origin = inferItemOrigin(item);
+});
 
 function getEquipmentList() {
   return Array.isArray(ITEM_DATA.equipment) ? ITEM_DATA.equipment : [];

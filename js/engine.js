@@ -304,18 +304,18 @@ function applyInnateTraitBonus(state, trait) {
     state.mutTaint += 8;
     state.exposedToSpiritOrGhost = true;
   } else if (trait.id === "may-man") {
-    state.attrs.mayMan = clamp(Number(state.attrs.mayMan || 0) + 2, 0, 100);
+    state.attrs.mayMan = clamp(Number(state.attrs.mayMan || 0) + 2, 0, 550);
   } else if (trait.id === "thong-minh") {
-    state.attrs.triTue = clamp(Number(state.attrs.triTue || 0) + 2, 0, 100);
+    state.attrs.triTue = clamp(Number(state.attrs.triTue || 0) + 2, 0, 550);
   } else if (trait.id === "cuong-trang") {
-    state.attrs.canCot = clamp(Number(state.attrs.canCot || 0) + 2, 0, 100);
+    state.attrs.canCot = clamp(Number(state.attrs.canCot || 0) + 2, 0, 550);
     const previousHpAttr = Number(state.attrs.khiHuyet || 0);
-    state.attrs.khiHuyet = clamp(previousHpAttr + 10, 0, 100);
+    state.attrs.khiHuyet = clamp(previousHpAttr + 10, 0, 550);
     const hpGain = state.attrs.khiHuyet - previousHpAttr;
     state.maxHp += hpGain;
     state.hp = Math.min(state.maxHp, state.hp + hpGain);
   } else if (trait.id === "dan-linh") {
-    state.attrs.linhLuc = clamp(Number(state.attrs.linhLuc || 0) + 2, 0, 100);
+    state.attrs.linhLuc = clamp(Number(state.attrs.linhLuc || 0) + 2, 0, 550);
   }
 }
 
@@ -328,6 +328,10 @@ function rebuildAttributesForCurrentBranch(branch) {
   Object.keys(nextAttrs).forEach((key) => {
     const extraPoints = Number(allocated[key] || 0);
     nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * getAttrStepValue(key);
+  });
+
+  Object.keys(nextAttrs).forEach((key) => {
+    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 550);
   });
 
   gameState.attrs = nextAttrs;
@@ -428,7 +432,7 @@ function adjustFreeAttr(key, delta) {
   const currentValue = Number(gameState.attrs[key] || 0);
   let changed = false;
 
-  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < 100) {
+  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < 550) {
     gameState.allocatedAttrs[key] = currentAlloc + 1;
     gameState.freeAttrPoints -= 1;
     changed = true;
@@ -443,7 +447,7 @@ function adjustFreeAttr(key, delta) {
     applyEquipmentStatsAndSync(gameState, true);
   } else {
     const step = getAttrStepValue(key);
-    const change = clamp(currentValue + (delta > 0 ? step : -step), 0, 100) - currentValue;
+    const change = clamp(currentValue + (delta > 0 ? step : -step), 0, 550) - currentValue;
     gameState.attrs[key] += change;
     if (key === "khiHuyet") gameState.maxHp = Math.max(50, gameState.maxHp + change);
     if (key === "minhTam") gameState.maxSanity = Math.max(50, gameState.maxSanity + change);
@@ -1049,7 +1053,10 @@ function useSmOrItem(itemId) {
     gameState.ghostSmStreakTurns = 0;
   }
 
-  addLog(`Sử dụng [${item.name}]${isConsumable ? " (đã tiêu hao)" : ""}.`);
+  const rarityNote = item.rarity ? ` • ${item.rarity}` : "";
+  const originNote = item.origin ? ` • Nguồn: ${item.origin}` : "";
+  const capNotice = item.rarity === "Siêu Thoát" ? " — Phẩm chất cao nhất." : "";
+  addLog(`Sử dụng [${item.name}]${rarityNote}${originNote}${capNotice}${isConsumable ? " (đã tiêu hao)" : ""}.`);
   if (syncAndCheckDeath()) return;
   foeRetaliate();
 
@@ -1120,9 +1127,10 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     if (pick) {
       gameState.currentFoe = {
         ...pick,
+        origin: pick.origin || zone.origin || zone.name || "Hư Võng Chi Địa",
         maxHp: pick.hp
       };
-      addLog(`PHÚ QUÝ HIỂM TRUNG CẦU! Chạm trán ${pick.name} vượt cấp — phần thưởng lớn nhưng sát khí ngập trời!`);
+      addLog(`PHÚ QUÝ HIỂM TRUNG CẦU! Chạm trán ${pick.name} vượt cấp • Nguồn: ${gameState.currentFoe.origin} — phần thưởng lớn nhưng sát khí ngập trời!`);
       return true;
     }
   }
@@ -1147,12 +1155,13 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const atkScale = (1 + (floor - 1) * Number(combat.atkScalePerFloor || 0.08)) * power;
   gameState.currentFoe = {
     ...pick,
+    origin: pick.origin || zone.origin || zone.name || "Hư Võng Chi Địa",
     maxHp: Math.max(10, Math.round(pick.hp * hpScale)),
     hp: Math.max(10, Math.round(pick.hp * hpScale)),
     atk: Math.max(3, Math.round(pick.atk * atkScale)),
     xp: Math.max(1, Math.round(pick.xp * hpScale))
   };
-  addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP).`);
+  addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} • Nguồn: ${gameState.currentFoe.origin} (${gameState.currentFoe.hp} HP).`);
   return true;
 }
 

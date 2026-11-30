@@ -80,7 +80,7 @@ function renderProfileStatsBox(state) {
     const totalVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr(key, state) : baseVal;
     const bonus = Math.max(0, totalVal - baseVal);
     const bonusText = bonus > 0 ? ` <small class="stat-bonus">(+${bonus})</small>` : "";
-    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < 100;
+    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < 550;
     return `
       <div class="profile-stat-row profile-attr-row">
         <span>${attrLabels[key]}</span>
@@ -159,10 +159,14 @@ function renderProfileEquipmentBox(state) {
             const isEquipped = state.equipped[item.slot] === item.id;
             const branchOk = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
             const favoredNote = item.favoredBranch === state.branchId ? " • Hợp Nhánh" : "";
+            const rarityClass = typeof getItemRarityBandClass === "function"
+              ? getItemRarityBandClass(item.rarity)
+              : "nv-rarity-band-ground";
             return `
               <div class="equip-item-row ${isEquipped ? "is-equipped" : ""}">
                 <div class="equip-item-main">
                   <div><strong>${item.name}</strong> <small>(${item.slotLabel}${favoredNote})</small></div>
+                  <div class="equip-item-meta"><span class="item-rarity-badge ${rarityClass}">${item.rarity}</span>${item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : ""}<span class="item-origin-tag">Nguồn: ${item.origin || "Cổ Khí Các Hư Võng"}</span></div>
                   <div class="equip-desc">${item.desc || ""}</div>
                 </div>
                 <button

@@ -96,6 +96,45 @@ const MONSTER_DATA = {
       atk: 46,
       xp: 125,
       lootPool: ["ho-than-dan", "vp-hoang-tuyen-chieu-linh-phu", "sm-bach-quy-da-hanh"]
+    },
+    {
+      id: "tang-vuc-bach-thi",
+      name: "Táng Vực Bạch Thi",
+      kind: "Táng Thi • Thiên Ngoại",
+      minFloor: 7,
+      maxFloor: 9,
+      zones: ["thien-ngoai-tang-vuc"],
+      origin: "Thiên Ngoại Táng Vực",
+      hp: 360,
+      atk: 68,
+      xp: 176,
+      lootPool: ["vp-thien-tang-huyen-tinh", "vp-thanh-minh-dan-lo", "vp-hon-dang-dan-dan"]
+    },
+    {
+      id: "thien-khuyet-tran-linh",
+      name: "Thiên Khuyết Trấn Linh",
+      kind: "Cấm Vệ • Cổ Thiên",
+      minFloor: 7,
+      maxFloor: 9,
+      zones: ["thien-ngoai-tang-vuc"],
+      origin: "Thiên Ngoại Táng Vực",
+      hp: 420,
+      atk: 74,
+      xp: 205,
+      lootPool: ["vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "tran-ma-phu"]
+    },
+    {
+      id: "thien-tang-vuc-chu",
+      name: "Thiên Táng Vực Chủ",
+      kind: "Boss",
+      minFloor: 8,
+      maxFloor: 9,
+      zones: ["thien-ngoai-tang-vuc"],
+      origin: "Thiên Ngoại Táng Vực",
+      hp: 760,
+      atk: 108,
+      xp: 420,
+      lootPool: ["vp-thien-tang-huyen-tinh", "vp-hon-dang-dan-dan", "sm-bach-quy-da-hanh"]
     }
   ],
 
@@ -105,7 +144,7 @@ const MONSTER_DATA = {
       name: "Cổ Môn Dị Ma (Vượt Cấp)",
       kind: "Dị Ma • Vượt Cấp",
       minFloor: 2,
-      zones: ["quy-khoc-co-tran", "co-thien-di-tich", "suong-xam-co-thanh"],
+      zones: ["quy-khoc-co-tran", "co-thien-di-tich", "suong-xam-co-thanh", "thien-ngoai-tang-vuc"],
       hp: 260,
       atk: 52,
       xp: 110,
@@ -116,7 +155,7 @@ const MONSTER_DATA = {
       name: "Hư Võng Kiếp Chủ (Vượt Cấp)",
       kind: "Kiếp Chủ • Vượt Cấp",
       minFloor: 3,
-      zones: ["hu-vong-hach-tam", "vo-gian-hu-hai", "phuc-to-than-mieu", "vo-thuong-hu-dien"],
+      zones: ["hu-vong-hach-tam", "vo-gian-hu-hai", "phuc-to-than-mieu", "vo-thuong-hu-dien", "thien-ngoai-tang-vuc"],
       hp: 340,
       atk: 64,
       xp: 150,

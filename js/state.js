@@ -130,7 +130,7 @@ function loadGameState() {
     Object.keys(base.attrs).forEach((key) => {
       const attrValue = Number(merged.attrs[key]);
       const allocatedValue = Number(merged.allocatedAttrs[key]);
-      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, 100);
+      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, 550);
       merged.allocatedAttrs[key] = Math.max(0, Math.floor(Number.isFinite(allocatedValue) ? allocatedValue : 0));
     });
 

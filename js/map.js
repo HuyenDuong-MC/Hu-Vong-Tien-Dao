@@ -220,6 +220,24 @@ const MAP_SYSTEM = {
         hallucinationExtraChance: 0.24
       },
       desc: "Đỉnh cao Hư Võng chi Địa — nơi địa mạch vặn xoắn cực hạn cùng cơ duyên vô thượng."
+    },
+    {
+      id: "thien-ngoai-tang-vuc",
+      name: "Thiên Ngoại Táng Vực",
+      minFloor: 7,
+      danger: "Tuyệt Cảnh",
+      foePower: 1.34,
+      origin: "Thiên Ngoại Táng Vực",
+      trait: {
+        name: "Táng Vực Thiên Nguyên",
+        summary: "+48% Tu Vi & +45% rơi đồ • +6 Quỷ Hóa, +8 Dị Hóa khi thắng",
+        xpMult: 1.48,
+        ghostOnWin: 6,
+        mutOnWin: 8,
+        lootChanceMult: 1.45,
+        hallucinationExtraChance: 0.24
+      },
+      desc: "Vùng trời ngoài Hư Võng, nơi cổ chiến trường bị chôn vùi dưới thiên thạch và tàn niệm."
     }
   ],
 
@@ -582,7 +600,7 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   const tr = getZoneTrait(zone, state);
   if (logFn) {
     const clearedMsg = hadMutationBefore ? " (Dị Biến khu cũ đã gỡ khi đổi khu)" : "";
-    logFn(`Bản đồ: đã di chuyển tới ${zone.name}${clearedMsg} [Địa mạch: ${tr.name} — ${tr.summary}].`);
+    logFn(`Bản đồ: đã di chuyển tới ${zone.name} • Nguồn: ${zone.origin || zone.name}${clearedMsg} [Địa mạch: ${tr.name} — ${tr.summary}].`);
   }
   syncZoneMutationState(state, logFn);
   if (typeof saveGameState === "function") {

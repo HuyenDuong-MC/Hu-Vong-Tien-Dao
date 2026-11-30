@@ -32,7 +32,7 @@ function canEquipItem(item, state = gameState) {
 
 function getEffectiveAttr(key, state = gameState) {
   if (!state) return 0;
-  const attrVal = Number((state.attrs && state.attrs[key]) || 0);
+  const attrVal = clamp(Number((state.attrs && state.attrs[key]) || 0), 0, 550);
   if (key === "khiHuyet") {
     return Math.max(50, attrVal || Number(state.maxHp || 100));
   }
@@ -94,7 +94,7 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   });
 
   Object.keys(nextAttrs).forEach((key) => {
-    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 100);
+    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 550);
   });
 
   const btHp = Math.max(0, Math.min(240, Number(state.breakthroughBonusHp || 0)));
@@ -149,7 +149,9 @@ function equipItem(itemId, state = gameState, logFn = typeof addLog === "functio
 
   applyEquipmentStatsAndSync(state, true);
   const synNote = item.favoredBranch === state.branchId ? " (Cộng hưởng nhánh chủ tu!)" : "";
-  if (logFn) logFn(`Đã trang bị [${item.slotLabel}] ${item.name}${synNote}.`);
+  const rarityNote = item.rarity ? ` • ${item.rarity}` : "";
+  const originNote = item.origin ? ` • Nguồn: ${item.origin}` : "";
+  if (logFn) logFn(`Đã trang bị [${item.slotLabel}] ${item.name}${rarityNote}${originNote}${synNote}.`);
   if (typeof syncTaintThresholds === "function") syncTaintThresholds();
   if (typeof saveGameState === "function") saveGameState(state);
   return true;
@@ -172,7 +174,9 @@ function unequipSlot(slot, state = gameState, logFn = typeof addLog === "functio
   validState.inventory.push(equippedId);
 
   applyEquipmentStatsAndSync(validState, true);
-  if (validLogFn) validLogFn(`Đã tháo [${item ? item.name : equippedId}] cất vào Kho Đồ.`);
+  const rarityNote = item && item.rarity ? ` • ${item.rarity}` : "";
+  const originNote = item && item.origin ? ` • Nguồn: ${item.origin}` : "";
+  if (validLogFn) validLogFn(`Đã tháo [${item ? item.name : equippedId}]${rarityNote}${originNote}, cất vào Kho Đồ.`);
   if (typeof syncTaintThresholds === "function") syncTaintThresholds();
   if (typeof saveGameState === "function") saveGameState(validState);
   return true;
