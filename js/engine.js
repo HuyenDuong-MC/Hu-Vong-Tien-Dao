@@ -1,4 +1,3 @@
-
 function getEquippedCombatEffects(state = gameState) {
   const result = {
     dmgMultBonus: 0,
@@ -34,6 +33,40 @@ function getEquippedCombatEffects(state = gameState) {
     }
   });
   return result;
+}
+
+function applyTurnEquipmentEffects(state = gameState, opts = {}) {
+  if (!state || state.isDead || typeof getEquippedCombatEffects !== "function") return;
+  const eqEff = getEquippedCombatEffects(state);
+  const usedGhostAtk = Boolean(opts.usedGhostAtk);
+  const usedAttackTurn = Boolean(opts.usedAttackTurn);
+  const usedCultivateOrCalm = Boolean(opts.usedCultivateOrCalm);
+
+  let ghostDelta = Number(eqEff.ghostGainOnTurn || 0);
+  if (usedGhostAtk) {
+    ghostDelta += Number(eqEff.ghostGainOnGhostAtk || 0);
+  }
+  if (ghostDelta !== 0) {
+    if (ghostDelta > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function") {
+      ghostDelta = ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, ghostDelta);
+    }
+    const discount = ghostDelta > 0 ? Number(eqEff.ghostTaintDiscount || 0) : 0;
+    const finalGhost = ghostDelta > 0 ? Math.max(1, ghostDelta - discount) : ghostDelta;
+    state.ghostTaint = clamp(Number(state.ghostTaint || 0) + finalGhost, 0, 100);
+  }
+
+  if (usedAttackTurn && Number(eqEff.mutGainOnTurn || 0) !== 0) {
+    let mutDelta = Number(eqEff.mutGainOnTurn || 0);
+    if (mutDelta > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function") {
+      mutDelta = ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, mutDelta);
+    }
+    state.mutTaint = clamp(Number(state.mutTaint || 0) + mutDelta, 0, 100);
+  }
+
+  if (usedCultivateOrCalm && Number(eqEff.sanityRegenBonus || 0) !== 0) {
+    const sanBonus = Number(eqEff.sanityRegenBonus || 0);
+    state.sanity = clamp(Number(state.sanity || 0) + sanBonus, 0, Number(state.maxSanity || 100));
+  }
 }
 
 function clampLegacyBreakthrough(state = gameState) {
@@ -145,7 +178,7 @@ function getCurrentBranch() {
 function addLog(text) {
   if (!Array.isArray(gameState.logs)) gameState.logs = [];
   gameState.logs.unshift(text);
-  if (gameState.logs.length > 30) {
+  if (gameState.logs.length > 80) {
     gameState.logs.pop();
   }
 }
@@ -520,7 +553,9 @@ function getFloorScale(perFloor) {
 }
 
 function scalePlayerDamage(dmg) {
-  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor)));
+  const eqEff = getEquippedCombatEffects(gameState);
+  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0);
+  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult));
 }
 
 function getSmiteSelfCost() {
@@ -702,6 +737,7 @@ function performCultivate() {
 
   gameState.hp += hpGain;
   gameState.sanity += rules.sanityRegenOnCultivate;
+  applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
 
@@ -862,6 +898,7 @@ function performGhostAttack() {
 
   damageCurrentFoe(dmg);
   applyGhostSmStreak(11);
+  applyTurnEquipmentEffects(gameState, { usedGhostAtk: true, usedAttackTurn: true });
   foeRetaliate();
 
   tickDevourTurn();
@@ -877,6 +914,7 @@ function performCalm() {
   gameState.mutTaint -= 8;
   gameState.sanity += 12;
   gameState.branchCore += 8;
+  applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   addLog("Tĩnh tâm điều tức: -10 Quỷ Hóa, -8 Dị Hóa, +12 Minh Tâm.");
@@ -912,6 +950,7 @@ function performSmite() {
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
+  applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
   addLog(`[Tự tổn / Chiêu thức] Phá Tà tiêu hao ${selfCost} Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
   foeRetaliate();
 
@@ -1017,6 +1056,7 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
   foeRetaliate();
 
   tickDevourTurn();
@@ -1044,8 +1084,13 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const isOverleveled = (forceOverleveled && floor >= minOverFloor) || Math.random() < overChance;
 
   if (isOverleveled) {
-    const overPool = getMonsterPool(true).filter((f) => Number(f.minFloor || 1) <= floor);
-    const pick = overPool[Math.floor(Math.random() * overPool.length)];
+    const overPool = getMonsterPool(true).filter((f) => {
+      const minF = Number(f.minFloor || 1);
+      const inZone = !Array.isArray(f.zones) || f.zones.length === 0 || !zone.id || f.zones.includes(zone.id);
+      return minF <= floor && inZone;
+    });
+    const fallbackOverPool = overPool.length > 0 ? overPool : getMonsterPool(true).filter((f) => Number(f.minFloor || 1) <= floor);
+    const pick = fallbackOverPool[Math.floor(Math.random() * fallbackOverPool.length)];
     if (pick) {
       gameState.currentFoe = {
         ...pick,

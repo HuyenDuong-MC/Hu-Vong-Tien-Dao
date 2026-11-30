@@ -32,10 +32,14 @@ function canEquipItem(item, state = gameState) {
 
 function getEffectiveAttr(key, state = gameState) {
   if (!state) return 0;
-  const baseAttrVal = Number((state.attrs && state.attrs[key]) || 0);
-  if (key === "khiHuyet") return Math.max(50, Number(state.maxHp || baseAttrVal || 100));
-  if (key === "minhTam") return Math.max(50, Number(state.maxSanity || baseAttrVal || 100));
-  return baseAttrVal;
+  const attrVal = Number((state.attrs && state.attrs[key]) || 0);
+  if (key === "khiHuyet") {
+    return Math.max(50, attrVal || Number(state.maxHp || 100));
+  }
+  if (key === "minhTam") {
+    return Math.max(50, attrVal || Number(state.maxSanity || 100));
+  }
+  return attrVal;
 }
 
 function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {

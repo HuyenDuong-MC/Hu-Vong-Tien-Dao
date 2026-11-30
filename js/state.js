@@ -1,12 +1,46 @@
-const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
-const SAVE_STORAGE_KEY = "hu_vong_tien_dao_save_v1";
+const SAVE_STORAGE_KEY = "tu_tien_hu_vong_save_v1";
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
 
 function createInitialState() {
-  const branches = (typeof GAME_DATA !== "undefined" && GAME_DATA.branches) || [];
-  const defaultBranch = branches[0] || {
-    id: "luyen-khi",
-    maxCore: 80,
-    baseAttrs: {
+  return {
+    started: false,
+    isDead: false,
+    deathReason: "",
+    characterName: "",
+    activeTab: "profile",
+    branchId: "luyen-khi",
+    realmIndex: 0,
+    xp: 0,
+    hp: 100,
+    maxHp: 100,
+    sanity: 100,
+    maxSanity: 100,
+    ghostTaint: 0,
+    mutTaint: 0,
+    branchCore: 80,
+    branchMaxCore: 80,
+    breakthroughBonusHp: 0,
+    breakthroughBonusCore: 0,
+    freeAttrPoints: 5,
+    allocatedAttrs: {
+      khiHuyet: 0,
+      canCot: 0,
+      linhLuc: 0,
+      triTue: 0,
+      sucManh: 0,
+      minhTam: 0,
+      tocDo: 0,
+      mayMan: 0
+    },
+    baseAttrsSnapshot: null,
+    hasRolledRoot: false,
+    hasRolledTrait: false,
+    root: null,
+    innateTrait: null,
+    attrs: {
       khiHuyet: 100,
       canCot: 10,
       linhLuc: 14,
@@ -15,111 +49,80 @@ function createInitialState() {
       minhTam: 100,
       tocDo: 11,
       mayMan: 10
-    }
-  };
-
-  return {
-    started: false,
-    isDead: false,
-    deathReason: "",
-    characterName: "",
-
-    realmIndex: 0,
-    zoneIndex: 0,
-    zoneConquests: {},
-    activeZoneMutation: null,
-    activeZoneMutationSig: "none",
-    leylineScoutBuff: null,
-    leylineScoutDoneForEntry: false,
-    stageTurn: 1,
-
-    hp: defaultBranch.baseAttrs.khiHuyet,
-    maxHp: defaultBranch.baseAttrs.khiHuyet,
-    sanity: defaultBranch.baseAttrs.minhTam,
-    maxSanity: defaultBranch.baseAttrs.minhTam,
-    ghostTaint: 0,
-    mutTaint: 0,
-    xp: 0,
-
-    breakthroughBonusHp: 0,
-    breakthroughBonusCore: 0,
-
-    branchId: defaultBranch.id,
-    branchCore: defaultBranch.maxCore,
-    branchMaxCore: defaultBranch.maxCore,
-
-    freeAttrPoints: 5,
-    allocatedAttrs: {},
-    baseAttrsSnapshot: { ...defaultBranch.baseAttrs },
-    attrs: { ...defaultBranch.baseAttrs },
-
-    hasRolledRoot: false,
-    root: null,
-
-    hasRolledTrait: false,
-    innateTrait: null,
-
+    },
+    inventory: [],
     equipped: {
       weapon: null,
       artifact: null
     },
-    inventory: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam"],
-
+    zoneIndex: 0,
+    zoneStates: {},
+    activeScenario: null,
+    currentFoe: null,
+    activeMinigame: null,
+    leylineScoutBuff: null,
+    leylineScoutDoneForEntry: false,
+    stageTurn: 1,
     exposedToSpiritOrGhost: false,
-    ghostSmStreakTurns: 0,
     lastActionWasGhostSm: false,
-
+    ghostSmStreakTurns: 0,
     devouredTurnsLeft: 0,
     lockedButtonIds: [],
-
-    currentFoe: null,
-    activeScenario: null,
-    activeMinigame: null,
     logs: [
-      "Hư Võng chi Địa mở ra. Đã chuẩn bị trang bị khởi đầu trong Kho Đồ; hãy đặt tên, chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
+      "Chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, sau đó bấm Nhập Đạo."
     ]
   };
 }
+
+let gameState = createInitialState();
 
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
     const compact = {
       ...state,
-      logs: Array.isArray(state.logs) ? state.logs.slice(0, 30) : []
+      logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
   } catch (_) {}
 }
 
 function loadGameState() {
-  if (typeof localStorage === "undefined") return null;
+  const base = createInitialState();
+  if (typeof localStorage === "undefined") return base;
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) return base;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    const base = createInitialState();
-    return {
+    if (!parsed || typeof parsed !== "object") return base;
+
+    const merged = {
       ...base,
       ...parsed,
-      characterName: typeof parsed.characterName === "string" ? parsed.characterName : "",
-      breakthroughBonusHp: Number(parsed.breakthroughBonusHp || 0),
-      breakthroughBonusCore: Number(parsed.breakthroughBonusCore || 0),
-      attrs: { ...base.attrs, ...(parsed.attrs || {}) },
-      baseAttrsSnapshot: { ...base.baseAttrsSnapshot, ...(parsed.baseAttrsSnapshot || {}) },
-      allocatedAttrs: { ...(parsed.allocatedAttrs || {}) },
-      equipped: {
-        weapon: parsed.equipped?.weapon || null,
-        artifact: parsed.equipped?.artifact || null
+      attrs: {
+        ...base.attrs,
+        ...(parsed.attrs && typeof parsed.attrs === "object" ? parsed.attrs : {})
       },
-      zoneConquests: { ...(parsed.zoneConquests || {}) },
-      inventory: Array.isArray(parsed.inventory) ? parsed.inventory.slice(0, 60) : [],
+      allocatedAttrs: {
+        ...base.allocatedAttrs,
+        ...(parsed.allocatedAttrs && typeof parsed.allocatedAttrs === "object" ? parsed.allocatedAttrs : {})
+      },
+      equipped: {
+        ...base.equipped,
+        ...(parsed.equipped && typeof parsed.equipped === "object" ? parsed.equipped : {})
+      },
+      zoneStates: parsed.zoneStates && typeof parsed.zoneStates === "object" ? parsed.zoneStates : {},
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
-      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 30) : base.logs
+      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
     };
+
+    if (typeof clampLegacyBreakthrough === "function") {
+      clampLegacyBreakthrough(merged);
+    }
+    return merged;
   } catch (_) {
-    return null;
+    return base;
   }
 }
 
@@ -130,4 +133,4 @@ function clearSavedGameState() {
   } catch (_) {}
 }
 
-const gameState = loadGameState() || createInitialState();
+gameState = loadGameState();
