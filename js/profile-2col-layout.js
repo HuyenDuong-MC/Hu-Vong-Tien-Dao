@@ -1,6 +1,6 @@
 (function () {
-  if (window.__nvForce2ColLayoutV4) return;
-  window.__nvForce2ColLayoutV4 = true;
+  if (window.__nvForce2ColLayoutV6) return;
+  window.__nvForce2ColLayoutV6 = true;
 
   function norm(s) {
     return String(s || "")
@@ -53,6 +53,13 @@
         background: rgba(255, 255, 255, 0.04) !important;
         border: 1px solid rgba(148, 163, 184, 0.18) !important;
         min-width: 0 !important;
+        cursor: pointer !important;
+        transition: border-color 0.15s ease, background 0.15s ease !important;
+      }
+      .nv-equip-card:hover,
+      .nv-equip-card.is-picker-open {
+        border-color: rgba(56, 189, 248, 0.55) !important;
+        background: rgba(56, 189, 248, 0.07) !important;
       }
       .nv-equip-header-row {
         display: flex !important;
@@ -124,6 +131,69 @@
         background: rgba(16, 185, 129, 0.15) !important;
         border: 1px solid rgba(52, 211, 153, 0.32) !important;
       }
+      .nv-slot-picker-box {
+        grid-column: 1 / -1 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 5px !important;
+        padding: 8px !important;
+        border-radius: 10px !important;
+        background: rgba(15, 23, 42, 0.92) !important;
+        border: 1px solid rgba(56, 189, 248, 0.42) !important;
+      }
+      .nv-slot-picker-head {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        font-size: 0.72rem !important;
+        font-weight: 700 !important;
+        color: #e2e8f0 !important;
+      }
+      .nv-slot-picker-close {
+        padding: 1px 6px !important;
+        border-radius: 6px !important;
+        font-size: 0.65rem !important;
+        color: #cbd5e1 !important;
+        background: rgba(148, 163, 184, 0.16) !important;
+        border: 1px solid rgba(148, 163, 184, 0.3) !important;
+        cursor: pointer !important;
+      }
+      .nv-slot-picker-list {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 4px !important;
+      }
+      .nv-slot-pick-item {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        padding: 6px 8px !important;
+        border-radius: 8px !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(148, 163, 184, 0.2) !important;
+        color: #f8fafc !important;
+        font-size: 0.74rem !important;
+        text-align: left !important;
+        cursor: pointer !important;
+      }
+      .nv-slot-pick-item:hover {
+        border-color: rgba(52, 211, 153, 0.55) !important;
+        background: rgba(16, 185, 129, 0.14) !important;
+      }
+      .nv-slot-pick-meta {
+        font-size: 0.66rem !important;
+        color: #a7f3d0 !important;
+        white-space: nowrap !important;
+      }
+      .nv-slot-picker-empty {
+        font-size: 0.72rem !important;
+        color: #94a3b8 !important;
+        padding: 2px 0 !important;
+      }
+      .nv-hide-dup-unequip {
+        display: none !important;
+      }
       @media (max-width: 340px) {
         .nv-grid-2col,
         .nv-equip-grid-2col {
@@ -132,6 +202,20 @@
       }
     `;
     document.head.appendChild(style);
+  }
+
+  let activePickerSlot = null;
+
+  function hideDuplicateLegacyUnequipButtons() {
+    const profilePane = document.getElementById("pane-profile") || document.body;
+    const btns = Array.from(profilePane.querySelectorAll("button"));
+    btns.forEach((btn) => {
+      if (btn.classList.contains("nv-unequip-btn") || btn.closest(".nv-slot-picker-box")) return;
+      const t = norm(btn.textContent);
+      if (t === "THAO VU KHI" || t === "THAO PHAP BAO") {
+        btn.classList.add("nv-hide-dup-unequip");
+      }
+    });
   }
 
   function findAttrContainer() {
@@ -153,7 +237,10 @@
 
   function findOrCreateEquipGrid() {
     const existing = document.querySelector(".nv-equip-grid-2col");
-    if (existing && existing.children.length >= 2) return existing;
+    if (existing) {
+      const cardKids = Array.from(existing.children).filter((c) => !c.classList.contains("nv-slot-picker-box"));
+      if (cardKids.length >= 2) return existing;
+    }
 
     const profilePane = document.getElementById("pane-profile") || document.body;
     const allEls = Array.from(profilePane.querySelectorAll("div, section, article, li"));
@@ -191,7 +278,7 @@
 
   function getSlotKindLabel(slotKey, eqObj, rawText) {
     const k = String((eqObj && (eqObj.slot || eqObj.type || eqObj.kind)) || slotKey || "").toLowerCase();
-    if (k.includes("artifact") || k.includes("phap") || norm(rawText).includes("PHAP BAO")) {
+    if (slotKey === "artifact" || k.includes("artifact") || k.includes("phap") || norm(rawText).includes("PHAP BAO")) {
       return { text: "Pháp Bảo", cls: "nv-badge-kind-artifact" };
     }
     return { text: "Vũ Khí", cls: "nv-badge-kind-weapon" };
@@ -228,6 +315,77 @@
     return out;
   }
 
+  function getMatchingInventoryEquips(slotKey, eqList) {
+    const state = typeof gameState !== "undefined" ? gameState : null;
+    if (!state) return [];
+
+    const invRaw = Array.isArray(state.inventory)
+      ? state.inventory
+      : Array.isArray(state.bag)
+        ? state.bag
+        : [];
+
+    const currentEquippedId = state.equipped && state.equipped[slotKey] ? state.equipped[slotKey] : null;
+    const isWantedSlot = (eqObj) => {
+      if (!eqObj) return false;
+      const rawSlot = String(eqObj.slot || eqObj.type || eqObj.kind || eqObj.category || "").toLowerCase();
+      if (slotKey === "artifact") {
+        return rawSlot.includes("artifact") || rawSlot.includes("phap") || rawSlot.includes("bao");
+      }
+      return rawSlot.includes("weapon") || rawSlot.includes("vu") || rawSlot.includes("khi") || !rawSlot;
+    };
+
+    const items = [];
+    invRaw.forEach((entry) => {
+      const id = typeof entry === "string" ? entry : entry && (entry.id || entry.itemId || entry.eqId);
+      if (!id || id === currentEquippedId) return;
+      const eqObj =
+        (typeof getEquipmentById === "function" && getEquipmentById(id)) ||
+        eqList.find((it) => it && it.id === id) ||
+        (typeof entry === "object" && entry && entry.name ? entry : null);
+      if (eqObj && isWantedSlot(eqObj)) {
+        items.push({ id, eqObj });
+      }
+    });
+    return items;
+  }
+
+  function triggerEquipItem(slotKey, eqId, eqObj) {
+    const state = typeof gameState !== "undefined" ? gameState : null;
+    if (!state || !eqId) return;
+
+    const tryFns = ["equipItem", "equipEquipment", "wearEquipment", "useEquipment"];
+    for (const fnName of tryFns) {
+      if (typeof window[fnName] === "function") {
+        window[fnName](eqId, slotKey);
+        activePickerSlot = null;
+        return;
+      }
+    }
+
+    if (typeof EQUIPMENT_SYSTEM !== "undefined" && EQUIPMENT_SYSTEM) {
+      for (const m of ["equipItem", "equip", "equipSlot", "wear"]) {
+        if (typeof EQUIPMENT_SYSTEM[m] === "function") {
+          EQUIPMENT_SYSTEM[m](eqId, slotKey);
+          activePickerSlot = null;
+          return;
+        }
+      }
+    }
+
+    if (!state.equipped) state.equipped = {};
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    const prevId = state.equipped[slotKey];
+    const idx = state.inventory.indexOf(eqId);
+    if (idx >= 0) state.inventory.splice(idx, 1);
+    if (prevId) state.inventory.push(prevId);
+    state.equipped[slotKey] = eqId;
+    if (typeof addLog === "function") {
+      addLog(`Đã trang bị: ${(eqObj && eqObj.name) || eqId}.`);
+    }
+    activePickerSlot = null;
+  }
+
   function triggerUnequip(slotKey, eqId, eqObj) {
     const state = typeof gameState !== "undefined" ? gameState : null;
     if (!state) return;
@@ -254,6 +412,63 @@
     }
   }
 
+  function renderSlotPicker(equipBox, slotKey, eqList) {
+    equipBox.querySelectorAll(".nv-slot-picker-box").forEach((el) => el.remove());
+    if (!slotKey) return;
+
+    const candidates = getMatchingInventoryEquips(slotKey, eqList);
+    const slotTitle = slotKey === "artifact" ? "Pháp Bảo" : "Vũ Khí";
+
+    const picker = document.createElement("div");
+    picker.className = "nv-slot-picker-box";
+
+    const head = document.createElement("div");
+    head.className = "nv-slot-picker-head";
+    head.innerHTML = `<span>Chọn ${slotTitle} trong kho để trang bị</span>`;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "nv-slot-picker-close";
+    closeBtn.textContent = "Đóng";
+    closeBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      activePickerSlot = null;
+      runLayoutSync();
+    });
+    head.appendChild(closeBtn);
+    picker.appendChild(head);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "nv-slot-picker-list";
+
+    if (candidates.length === 0) {
+      const emptyMsg = document.createElement("div");
+      emptyMsg.className = "nv-slot-picker-empty";
+      emptyMsg.textContent = `Không còn ${slotTitle.toLowerCase()} nào khác trong kho đồ.`;
+      listWrap.appendChild(emptyMsg);
+    } else {
+      candidates.forEach(({ id, eqObj }) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nv-slot-pick-item";
+        const pills = buildBonusPills(eqObj);
+        const rarity = getRarityLabel(eqObj);
+        const metaText = [rarity, pills.slice(0, 3).join(" • ")].filter(Boolean).join(" | ");
+        btn.innerHTML = `<span><strong>${eqObj.name || id}</strong></span><span class="nv-slot-pick-meta">${metaText || "Trang bị"}</span>`;
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          triggerEquipItem(slotKey, id, eqObj);
+          if (typeof render === "function") render();
+          setTimeout(runLayoutSync, 20);
+        });
+        listWrap.appendChild(btn);
+      });
+    }
+
+    picker.appendChild(listWrap);
+    equipBox.appendChild(picker);
+  }
+
   function applyProfileTwoColNow() {
     ensureGridStyle();
 
@@ -274,7 +489,9 @@
           ? getEquipmentList()
           : (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.equipment) && ITEM_DATA.equipment) || [];
 
-      Array.from(equipBox.children).forEach((card, idx) => {
+      const cardNodes = Array.from(equipBox.children).filter((el) => !el.classList.contains("nv-slot-picker-box"));
+
+      cardNodes.forEach((card, idx) => {
         card.classList.add("nv-equip-card");
         card.querySelectorAll(".nv-equip-bonus-wrap, .nv-unequip-btn, .nv-equip-header-row").forEach((el) =>
           el.remove()
@@ -292,6 +509,19 @@
             (eqId && list.find((it) => it && it.id === eqId)) ||
             list.find((it) => it && it.name && txt.includes(norm(it.name))) ||
             null);
+
+        card.classList.toggle("is-picker-open", activePickerSlot === slotKey);
+
+        if (!card.dataset.nvSlotClickBound) {
+          card.dataset.nvSlotClickBound = "1";
+          card.addEventListener("click", (ev) => {
+            if (ev.target && ev.target.closest && ev.target.closest(".nv-unequip-btn")) return;
+            const currentSlot = card.dataset.nvSlotKey || slotKey;
+            activePickerSlot = activePickerSlot === currentSlot ? null : currentSlot;
+            runLayoutSync();
+          });
+        }
+        card.dataset.nvSlotKey = slotKey;
 
         const kindInfo = getSlotKindLabel(slotKey, eqObj, rawText);
         const rarityText = getRarityLabel(eqObj);
@@ -340,7 +570,15 @@
           card.appendChild(wrap);
         }
       });
+
+      if (activePickerSlot) {
+        renderSlotPicker(equipBox, activePickerSlot, list);
+      } else {
+        equipBox.querySelectorAll(".nv-slot-picker-box").forEach((el) => el.remove());
+      }
     }
+
+    hideDuplicateLegacyUnequipButtons();
   }
 
   let __nvDeathLogExpanded = true;
@@ -439,8 +677,8 @@
     }, 30);
   }
 
-  if (typeof render === "function" && !window.__nvForce2ColWrappedV4) {
-    window.__nvForce2ColWrappedV4 = true;
+  if (typeof render === "function" && !window.__nvForce2ColWrappedV6) {
+    window.__nvForce2ColWrappedV6 = true;
     const origRender = render;
     render = function (...args) {
       const r = origRender.apply(this, args);
