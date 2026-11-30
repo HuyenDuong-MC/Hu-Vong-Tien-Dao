@@ -1,0 +1,91 @@
+/* ============================================================================
+ * Hư Võng Tiên Đạo - Bố Cục 2 Cột & Chỉ Số Cộng Thêm Trên Ô Trang Bị Đang Dùng
+ * ============================================================================ */
+
+#profile-tab-content .attr-grid,
+#profile-tab-content .stats-grid-2col,
+#profile-tab-content [data-attr-grid="1"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#profile-tab-content .equip-grid-2col,
+#profile-tab-content .equipped-grid,
+#profile-tab-content [data-equipped-grid="1"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.equip-slot-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 10px 12px;
+  min-width: 0;
+  border-radius: 11px;
+  background: var(--bg-elevated, #19202e);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.16));
+}
+
+.equip-slot-card.is-empty {
+  border-style: dashed;
+  opacity: 0.88;
+}
+
+.equip-slot-type {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted, #94a3b8);
+}
+
+.equip-slot-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main, #f1f5f9);
+}
+
+.equip-slot-desc {
+  font-size: 0.76rem;
+  color: var(--text-sub, #cbd5e1);
+}
+
+.equip-bonus-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.equip-bonus-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.equip-bonus-pill.is-negative {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+@media (max-width: 400px) {
+  #profile-tab-content .attr-grid,
+  #profile-tab-content .stats-grid-2col,
+  #profile-tab-content [data-attr-grid="1"],
+  #profile-tab-content .equip-grid-2col,
+  #profile-tab-content .equipped-grid,
+  #profile-tab-content [data-equipped-grid="1"] {
+    grid-template-columns: 1fr;
+  }
+}

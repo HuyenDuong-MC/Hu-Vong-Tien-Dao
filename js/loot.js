@@ -4,12 +4,18 @@ const LOOT_SYSTEM = {
     elite: 0.58,
     overleveled: 0.85
   },
+  equipDropChance: 0.32,
   luckBonusPerPoint: 0.005,
   maxLuckBonus: 0.2,
   pools: {
     normal: ["vp-thanh-tam-phu", "sm-quy-trao", "tran-ma-phu"],
     elite: ["vp-huyet-hoan", "sm-am-ngam", "tran-ma-phu"],
     overleveled: ["thanh-tam-dan", "sm-am-ngam", "vp-huyet-hoan"]
+  },
+  equipPools: {
+    normal: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam"],
+    elite: ["vk-huyet-lan-kiem", "pb-u-minh-phan"],
+    overleveled: ["vk-huyet-lan-kiem", "pb-u-minh-phan", "pb-ngoc-gian-tran-tam"]
   }
 };
 
@@ -30,15 +36,45 @@ function getAllAvailableLootItems() {
   return [];
 }
 
+function rollEquipmentLootFromFoe(foe, tier, state, logFn) {
+  if (typeof getEquipmentList !== "function") return null;
+  const eqList = getEquipmentList().filter(
+    (eq) => typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(eq, state)
+  );
+  if (eqList.length === 0) return null;
+
+  const chance = tier === "overleveled" ? 0.55 : tier === "elite" ? 0.42 : LOOT_SYSTEM.equipDropChance;
+  if (Math.random() > chance) return null;
+
+  const targetIds = LOOT_SYSTEM.equipPools[tier] || LOOT_SYSTEM.equipPools.normal;
+  const matched = eqList.filter((eq) => targetIds.includes(eq.id));
+  const pool = matched.length > 0 ? matched : eqList;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  if (!picked) return null;
+
+  if (!Array.isArray(state.inventory)) state.inventory = [];
+  const equippedIds = [state.equipped?.weapon, state.equipped?.artifact].filter(Boolean);
+  if (!state.inventory.includes(picked.id) && !equippedIds.includes(picked.id)) {
+    state.inventory.push(picked.id);
+    if (logFn) {
+      logFn(`Chiến lợi phẩm [${picked.slotLabel}]: ${foe.name} rơi ra [${picked.name}] — vào Kho Đồ / Trang Bị.`);
+    }
+    return picked;
+  }
+  return null;
+}
+
 function rollLootFromFoe(foe, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   if (!foe || !state) return null;
+
+  const tier = getLootTier(foe);
+  rollEquipmentLootFromFoe(foe, tier, state, logFn);
 
   const allItems = getAllAvailableLootItems().filter(
     (it) => typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(it, state)
   );
   if (allItems.length === 0) return null;
 
-  const tier = getLootTier(foe);
   const baseChance = LOOT_SYSTEM.baseChance[tier] ?? LOOT_SYSTEM.baseChance.normal;
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const lootMult = Number(zoneTrait?.lootChanceMult || 1);

@@ -22,6 +22,8 @@ function createInitialState() {
     started: false,
     isDead: false,
     deathReason: "",
+    characterName: "",
+
     realmIndex: 0,
     zoneIndex: 0,
     zoneConquests: {},
@@ -39,12 +41,16 @@ function createInitialState() {
     mutTaint: 0,
     xp: 0,
 
+    breakthroughBonusHp: 0,
+    breakthroughBonusCore: 0,
+
     branchId: defaultBranch.id,
     branchCore: defaultBranch.maxCore,
     branchMaxCore: defaultBranch.maxCore,
 
     freeAttrPoints: 5,
     allocatedAttrs: {},
+    baseAttrsSnapshot: { ...defaultBranch.baseAttrs },
     attrs: { ...defaultBranch.baseAttrs },
 
     hasRolledRoot: false,
@@ -53,6 +59,10 @@ function createInitialState() {
     hasRolledTrait: false,
     innateTrait: null,
 
+    equipped: {
+      weapon: null,
+      artifact: null
+    },
     inventory: [],
 
     exposedToSpiritOrGhost: false,
@@ -66,7 +76,7 @@ function createInitialState() {
     activeScenario: null,
     activeMinigame: null,
     logs: [
-      "Hư Võng chi Địa mở ra. Kho đồ mở đầu trống rỗng; hãy chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
+      "Hư Võng chi Địa mở ra. Kho đồ mở đầu trống rỗng; hãy đặt tên, chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, cộng 5 điểm thuộc tính tự do."
     ]
   };
 }
@@ -93,10 +103,18 @@ function loadGameState() {
     return {
       ...base,
       ...parsed,
+      characterName: typeof parsed.characterName === "string" ? parsed.characterName : "",
+      breakthroughBonusHp: Number(parsed.breakthroughBonusHp || 0),
+      breakthroughBonusCore: Number(parsed.breakthroughBonusCore || 0),
       attrs: { ...base.attrs, ...(parsed.attrs || {}) },
+      baseAttrsSnapshot: { ...base.baseAttrsSnapshot, ...(parsed.baseAttrsSnapshot || {}) },
       allocatedAttrs: { ...(parsed.allocatedAttrs || {}) },
+      equipped: {
+        weapon: parsed.equipped?.weapon || null,
+        artifact: parsed.equipped?.artifact || null
+      },
       zoneConquests: { ...(parsed.zoneConquests || {}) },
-      inventory: Array.isArray(parsed.inventory) ? parsed.inventory.slice(0, 40) : [],
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory.slice(0, 60) : [],
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 30) : base.logs
     };

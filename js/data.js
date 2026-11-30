@@ -109,5 +109,35 @@ const GAME_DATA = {
     minhTam: "Minh Tâm",
     tocDo: "Tốc Độ",
     mayMan: "May Mắn"
+  },
+
+  namePresets: {
+    surnames: [
+      "Lâm", "Trần", "Lý", "Chu", "Diệp", "Tống", "Mộ", "Hàn",
+      "Lục", "Tạ", "Thẩm", "Cố", "Vân", "Bạch", "Khương", "Đỗ"
+    ],
+    commonTitles: [
+      "Vô Danh Đạo Nhân", "Thanh Phong Tán Nhân", "Vọng Nguyệt Khách",
+      "Hành Giả Sương Mù", "Lữ Nhân Hư Võng", "Cô Đăng Đạo Tử",
+      "U Minh Lữ Khách", "Thính Vũ Tiên Đồ"
+    ],
+    byBranch: {
+      "luyen-khi": ["Ngự Phong", "Vấn Kiếm", "Minh Khí", "Hành Vân", "Linh Khuyết"],
+      "luyen-the": ["Thiết Cốt", "Bất Hoại", "Trấn Nhạc", "Huyết Lô", "Kim Thân"],
+      "quy-tu": ["Minh Hồn", "Ám Ảnh", "Dẫn Quỷ", "U Hồn", "Hoàng Tuyền"]
+    },
+    byRootKeyword: [
+      { match: "Quỷ Dị", titles: ["Quỷ Dị Hành Giả", "Vong Hồn Chi Chủ", "Sát Ý Đạo Nhân"] },
+      { match: "Ô Nhiễm", titles: ["Uế Khí Lữ Khách", "Tà Ảnh Đạo Đồ", "Trọc Khí Hành Giả"] },
+      { match: "Hỏa", titles: ["Xích Diễm Đạo Nhân", "Hỏa Ảnh Tán Nhân"] },
+      { match: "Thủy", titles: ["Hàn Thủy Khách", "Thương Hải Lữ Nhân"] },
+      { match: "Thổ", titles: ["Hậu Thổ Đạo Tử", "Nham Tích Hành Giả"] },
+      { match: "Mộc", titles: ["Thanh Mộc Tán Nhân", "Linh Thảo Khách"] },
+      { match: "Kim", titles: ["Canh Kim Kiếm Khách", "Bạch Mang Đạo Nhân"] },
+      { match: "Lôi", titles: ["Dẫn Lôi Khách", "Lôi Phạt Đạo Tử"] },
+      { match: "Băng", titles: ["Hàn Băng Tán Nhân", "Vạn Cổ Băng Khách"] },
+      { match: "Ám", titles: ["U Ám Hành Giả", "Hắc Vụ Lữ Nhân"] },
+      { match: "Quang", titles: ["Minh Quang Đạo Nhân", "Hi Quang Lữ Khách"] }
+    ]
   }
 };

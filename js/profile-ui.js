@@ -1,0 +1,260 @@
+function getProfileState() {
+  return typeof gameState !== "undefined" ? gameState : null;
+}
+
+function getProfileEquipmentList() {
+  if (typeof getEquipmentList === "function") return getEquipmentList();
+  if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.equipment)) return ITEM_DATA.equipment;
+  return [];
+}
+
+function getProfileEquipmentById(id) {
+  if (!id) return null;
+  if (typeof getEquipmentById === "function") return getEquipmentById(id);
+  return getProfileEquipmentList().find((item) => item.id === id) || null;
+}
+
+function getProfileBranchName(state) {
+  const branchId = (state && state.branchId) || "luyen-khi";
+  if (typeof GAME_DATA !== "undefined" && Array.isArray(GAME_DATA.branches)) {
+    const found = GAME_DATA.branches.find((b) => b.id === branchId);
+    if (found) return found.name;
+  }
+  const map = {
+    "luyen-khi": "Luyện Khí Chủ Tu",
+    "luyen-the": "Luyện Thể Chủ Tu",
+    "quy-tu": "Quỷ Tu Chủ Tu"
+  };
+  return map[branchId] || "Luyện Khí Chủ Tu";
+}
+
+function renderProfileHeaderBox(state) {
+  const box = document.getElementById("profile-header-box");
+  if (!box || !state) return;
+
+  const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1 };
+  const branchName = getProfileBranchName(state);
+  const rootName = state.root ? `${state.root.name} • ${state.root.quality}` : "Chưa quay";
+  const traitName = state.innateTrait ? state.innateTrait.name : "Chưa quay";
+  const displayName = typeof getDisplayCharacterName === "function"
+    ? getDisplayCharacterName(state)
+    : (state.characterName || "Vô Danh Đạo Nhân");
+
+  box.innerHTML = `
+    <div class="profile-hero-card">
+      <div class="profile-hero-top">
+        <div>
+          <div class="profile-hero-title">Đạo Hiệu: ${displayName}</div>
+          <div class="profile-hero-sub">${branchName} • ${realm.name} (Tầng ${realm.floor})</div>
+        </div>
+        <span class="profile-pill">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
+      </div>
+      <div class="profile-meta-grid">
+        <div><span>Linh Căn:</span> <strong>${rootName}</strong></div>
+        <div><span>Tính Trạng:</span> <strong>${traitName}</strong></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderProfileStatsBox(state) {
+  const box = document.getElementById("profile-stats-box");
+  if (!box || !state) return;
+
+  const attrLabels =
+    typeof GAME_DATA !== "undefined" && GAME_DATA.attrLabels
+      ? GAME_DATA.attrLabels
+      : {
+          khiHuyet: "Khí Huyết",
+          canCot: "Căn Cốt",
+          linhLuc: "Linh Lực",
+          triTue: "Trí Tuệ",
+          sucManh: "Sức Mạnh",
+          minhTam: "Minh Tâm",
+          tocDo: "Tốc Độ",
+          mayMan: "May Mắn"
+        };
+
+  const rows = Object.keys(attrLabels).map((key) => {
+    const baseVal = Number((state.attrs && state.attrs[key]) || 0);
+    const totalVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr(key, state) : baseVal;
+    const bonus = Math.max(0, totalVal - baseVal);
+    const bonusText = bonus > 0 ? ` <small class="stat-bonus">(+${bonus})</small>` : "";
+    return `
+      <div class="profile-stat-row">
+        <span>${attrLabels[key]}</span>
+        <strong>${totalVal}${bonusText}</strong>
+      </div>
+    `;
+  });
+
+  box.innerHTML = `
+    <div class="section-label">Chỉ Số Thuộc Tính</div>
+    <div class="profile-stat-grid">${rows.join("")}</div>
+  `;
+}
+
+function renderProfileEquipmentBox(state) {
+  const box = document.getElementById("profile-equipment-box");
+  if (!box || !state) return;
+
+  if (!state.equipped || typeof state.equipped !== "object") {
+    state.equipped = { weapon: null, artifact: null };
+  }
+
+  const allEquip = getProfileEquipmentList();
+  const invIds = Array.isArray(state.inventory) ? state.inventory : [];
+  const equippedIds = [state.equipped.weapon, state.equipped.artifact].filter(Boolean);
+  const ownedIds = Array.from(new Set([...invIds, ...equippedIds]));
+
+  const weapon = getProfileEquipmentById(state.equipped.weapon);
+  const artifact = getProfileEquipmentById(state.equipped.artifact);
+
+  const renderSlotCard = (slotKey, slotLabel, eqObj) => {
+    if (!eqObj) {
+      return `
+        <div class="equip-slot-card is-empty">
+          <div class="equip-slot-head">
+            <span>${slotLabel}</span>
+            <small>Trống</small>
+          </div>
+          <div class="equip-empty-text">Chưa trang bị ${slotLabel.toLowerCase()}.</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="equip-slot-card">
+        <div class="equip-slot-head">
+          <span>${slotLabel}</span>
+          <span class="equip-tag">${eqObj.tag || ""}</span>
+        </div>
+        <div class="equip-name">${eqObj.name}</div>
+        <div class="equip-desc">${eqObj.desc || ""}</div>
+        <button type="button" class="option-btn equip-action-btn" data-unequip-slot="${slotKey}">
+          Tháo ${slotLabel}
+        </button>
+      </div>
+    `;
+  };
+
+  const availableItems = allEquip.filter((item) => ownedIds.includes(item.id));
+  const listHtml =
+    availableItems.length === 0
+      ? `<div class="event-desc">Chưa sở hữu trang bị nào trong kho đồ.</div>`
+      : availableItems
+          .map((item) => {
+            const isEquipped = state.equipped[item.slot] === item.id;
+            const branchOk = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
+            const favoredNote = item.favoredBranch === state.branchId ? " • Hợp Nhánh" : "";
+            return `
+              <div class="equip-item-row ${isEquipped ? "is-equipped" : ""}">
+                <div class="equip-item-main">
+                  <div><strong>${item.name}</strong> <small>(${item.slotLabel}${favoredNote})</small></div>
+                  <div class="equip-desc">${item.desc || ""}</div>
+                </div>
+                <button
+                  type="button"
+                  class="choice-chip equip-toggle-btn"
+                  data-equip-id="${item.id}"
+                  ${isEquipped || !branchOk ? "disabled" : ""}
+                >
+                  ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : "Sai Nhánh"}
+                </button>
+              </div>
+            `;
+          })
+          .join("");
+
+  box.innerHTML = `
+    <div class="section-label">Trang Bị Đang Dùng</div>
+    <div class="equip-slots-grid">
+      ${renderSlotCard("weapon", "Vũ Khí", weapon)}
+      ${renderSlotCard("artifact", "Pháp Bảo", artifact)}
+    </div>
+    <div class="section-label" style="margin-top: 10px;">Kho Trang Bị</div>
+    <div class="equip-inventory-list">${listHtml}</div>
+  `;
+
+  box.querySelectorAll("button[data-equip-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof equipItem === "function") {
+        equipItem(btn.dataset.equipId, state, typeof addLog === "function" ? addLog : null);
+      }
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  });
+
+  box.querySelectorAll("button[data-unequip-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof unequipSlot === "function") {
+        unequipSlot(btn.dataset.unequipSlot, state, typeof addLog === "function" ? addLog : null);
+      }
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  });
+}
+
+function renderProfileFoundationBox(state) {
+  const box = document.getElementById("profile-foundation-box");
+  if (!box || !state) return;
+
+  const displayName = typeof getDisplayCharacterName === "function"
+    ? getDisplayCharacterName(state)
+    : (state.characterName || "Vô Danh Đạo Nhân");
+  const branchName = getProfileBranchName(state);
+
+  const rootText = state.root
+    ? `<strong>${state.root.name}</strong> (${state.root.quality} • ${state.root.category}) — Hệ số tu vi <strong>x${state.root.xpMult}</strong>`
+    : "Chưa quay Linh Căn.";
+
+  const traitText = state.innateTrait
+    ? `<strong>${state.innateTrait.name}</strong> (${state.innateTrait.special ? "Đặc Biệt" : "Thường"}) — ${state.innateTrait.desc}`
+    : "Chưa quay Thiên Sinh Tính Trạng.";
+
+  box.innerHTML = `
+    <div class="section-label">Căn Cơ &amp; Tính Trạng</div>
+    <div class="profile-foundation-card">
+      <div class="profile-foundation-line"><span>Đạo Hiệu:</span> <div><strong>${displayName}</strong> • ${branchName}</div></div>
+      <div class="profile-foundation-line"><span>Linh Căn:</span> <div>${rootText}</div></div>
+      <div class="profile-foundation-line"><span>Tính Trạng:</span> <div>${traitText}</div></div>
+    </div>
+  `;
+}
+
+function renderProfileTab() {
+  const state = getProfileState();
+  if (!state) return;
+
+  const host = document.getElementById("profile-tab-content");
+  if (host && !document.getElementById("profile-stats-box")) {
+    host.innerHTML = `
+      <div class="profile-stack">
+        <section id="profile-stats-box" class="profile-card"></section>
+        <section id="profile-equipment-box" class="profile-card"></section>
+        <section id="profile-foundation-box" class="profile-card"></section>
+        <section id="profile-corruption-box" class="profile-card"></section>
+      </div>
+    `;
+  }
+
+  renderProfileHeaderBox(state);
+  renderProfileStatsBox(state);
+  renderProfileEquipmentBox(state);
+  renderProfileFoundationBox(state);
+
+  const corrBox = document.getElementById("profile-corruption-box");
+  if (corrBox) {
+    const gVal = Number(state.ghostTaint || 0);
+    const mVal = Number(state.mutTaint || 0);
+    const gBadge = typeof getGhostStatus === "function" ? getGhostStatus(gVal).badge : "";
+    const mBadge = typeof getMutStatus === "function" ? getMutStatus(mVal).badge : "";
+    corrBox.innerHTML = `
+      <div class="section-label">Tình Trạng Ô Nhiễm</div>
+      <div class="event-desc" style="margin-bottom: 0;">
+        Quỷ Hóa: <strong>${gVal}</strong> / 100${gBadge ? ` (${gBadge})` : ""} • Dị Hóa: <strong>${mVal}</strong> / 100${mBadge ? ` (${mBadge})` : ""}
+      </div>
+    `;
+  }
+}

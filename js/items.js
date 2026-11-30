@@ -1,4 +1,206 @@
+const RANDOM_CULTIVATOR_NAMES = [
+  "Vô Danh Đạo Nhân",
+  "Lục Huyền U",
+  "Trần Vong Khế",
+  "Tạ Cửu Âm",
+  "Cố Hư Võng",
+  "Đoàn Thiềm Ảnh",
+  "Bùi Quỷ Mệnh",
+  "Hứa Diễn Tà",
+  "Kỷ Minh Sương",
+  "Mạc Cổ Tích",
+  "Thẩm Vong Xuyên",
+  "Vân Diễm Hồn"
+];
+
+function rollRandomCharacterName() {
+  return RANDOM_CULTIVATOR_NAMES[Math.floor(Math.random() * RANDOM_CULTIVATOR_NAMES.length)];
+}
+
 const ITEM_DATA = {
+  equipment: [
+    {
+      id: "vk-huyet-lan-kiem",
+      name: "Huyết Lân Phán Quyết Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Kiếm Khí • Dẫn Quỷ",
+      branchOnly: null,
+      favoredBranch: "quy-tu",
+      desc: "+4 Sức Mạnh, +2 Linh Lực. Đòn đánh & Dẫn Quỷ tăng 12% sát thương; Dẫn Quỷ +3 Quỷ Hóa.",
+      statBonus: { sucManh: 4, linhLuc: 2 },
+      dmgMultBonus: 0.12,
+      ghostGainOnGhostAtk: 3,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "vk-thanh-phong-dao",
+      name: "Thanh Phong Trấn Ma Đao",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Đao Pháp • Tịnh Tâm",
+      branchOnly: null,
+      favoredBranch: "luyen-khi",
+      desc: "+3 Sức Mạnh, +3 Tốc Độ, +2 Trí Tuệ. Tăng 8% sát thương đòn thường/phá tà, +2 Minh Tâm khi tu luyện/tĩnh tâm.",
+      statBonus: { sucManh: 3, tocDo: 3, triTue: 2 },
+      dmgMultBonus: 0.08,
+      ghostGainOnGhostAtk: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 2
+    },
+    {
+      id: "vk-huyen-thiet-trong-chuỳ",
+      name: "Huyền Thiết Trấn Nhục Chùy",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Trọng Binh • Luyện Thể",
+      branchOnly: "luyen-the",
+      favoredBranch: "luyen-the",
+      desc: "+6 Sức Mạnh, +4 Căn Cốt, +15 Khí Huyết tối đa. Tăng 14% sát thương đánh thường.",
+      statBonus: { sucManh: 6, canCot: 4, khiHuyet: 15 },
+      dmgMultBonus: 0.14,
+      ghostGainOnGhostAtk: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "vk-thai-at-ngoc-kiem",
+      name: "Thái Ất Dẫn Linh Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Tiên Kiếm • Luyện Khí",
+      branchOnly: "luyen-khi",
+      favoredBranch: "luyen-khi",
+      desc: "+5 Linh Lực, +3 Trí Tuệ, +2 Tốc Độ. Tăng 13% sát thương kỹ năng & phá tà.",
+      statBonus: { linhLuc: 5, triTue: 3, tocDo: 2 },
+      dmgMultBonus: 0.13,
+      ghostGainOnGhostAtk: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 2
+    },
+    {
+      id: "vk-minh-ha-cot-dao",
+      name: "Minh Hà Tế Hồn Đao",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Quỷ Binh • Quỷ Tu",
+      branchOnly: "quy-tu",
+      favoredBranch: "quy-tu",
+      desc: "+5 Sức Mạnh, +4 Linh Lực. Tăng 16% sát thương Dẫn Quỷ nhưng +4 Quỷ Hóa khi Dẫn Quỷ.",
+      statBonus: { sucManh: 5, linhLuc: 4 },
+      dmgMultBonus: 0.16,
+      ghostGainOnGhostAtk: 4,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "vk-vong-xuyen-trien-thuong",
+      name: "Vong Xuyên Đoạt Mệnh Thương",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      tag: "Trường Thương • Phá Trận",
+      branchOnly: null,
+      favoredBranch: null,
+      desc: "+4 Sức Mạnh, +4 Tốc Độ. Tăng 10% sát thương tấn công, +1 Dị Hóa mỗi lượt đánh.",
+      statBonus: { sucManh: 4, tocDo: 4 },
+      dmgMultBonus: 0.1,
+      ghostGainOnGhostAtk: 0,
+      mutGainOnTurn: 1,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "pb-u-minh-phan",
+      name: "U Minh Dẫn Hồn Phiên",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Quỷ Hóa Cộng Sinh",
+      branchOnly: null,
+      favoredBranch: "quy-tu",
+      desc: "+4 Linh Lực, +15 Minh Tâm tối đa. Quỷ Hóa ≥ 20 tăng 10% sát thương; +2 Quỷ Hóa mỗi lượt hành động.",
+      statBonus: { linhLuc: 4, minhTam: 15 },
+      dmgMultBonusWhenGhostAbove: { threshold: 20, bonus: 0.1 },
+      ghostGainOnTurn: 2,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "pb-ngoc-gian-tran-tam",
+      name: "Trấn Hồn Cổ Ngọc Giản",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Hộ Thể",
+      branchOnly: null,
+      favoredBranch: "luyen-the",
+      desc: "+25 Khí Huyết tối đa, +3 Căn Cốt, +2 May Mắn. +3 Minh Tâm khi tu luyện/tĩnh tâm.",
+      statBonus: { khiHuyet: 25, canCot: 3, mayMan: 2 },
+      dmgMultBonus: 0.04,
+      ghostGainOnTurn: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 3
+    },
+    {
+      id: "pb-cuu-tieu-linh-chau",
+      name: "Cửu Tiêu Tụ Linh Châu",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Luyện Khí",
+      branchOnly: "luyen-khi",
+      favoredBranch: "luyen-khi",
+      desc: "+5 Linh Lực, +4 Trí Tuệ, +10 Minh Tâm tối đa. Tăng 9% sát thương & +2 Minh Tâm khi tĩnh tâm.",
+      statBonus: { linhLuc: 5, triTue: 4, minhTam: 10 },
+      dmgMultBonus: 0.09,
+      ghostGainOnTurn: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 2
+    },
+    {
+      id: "pb-kim-cang-bo-de-thap",
+      name: "Kim Cang Bồ Đề Tháp",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Luyện Thể",
+      branchOnly: "luyen-the",
+      favoredBranch: "luyen-the",
+      desc: "+35 Khí Huyết tối đa, +5 Căn Cốt, +15 Minh Tâm tối đa. Giảm áp lực tâm thần khi tịnh tâm.",
+      statBonus: { khiHuyet: 35, canCot: 5, minhTam: 15 },
+      dmgMultBonus: 0.06,
+      ghostGainOnTurn: 0,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 4
+    },
+    {
+      id: "pb-bach-cot-quy-ngoc",
+      name: "Bạch Cốt U Quỷ Ngọc",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Quỷ Tu",
+      branchOnly: "quy-tu",
+      favoredBranch: "quy-tu",
+      desc: "+4 Linh Lực, +3 Sức Mạnh, +10 Minh Tâm tối đa. Quỷ Hóa ≥ 25 tăng 14% sát thương; +2 Quỷ Hóa/lượt.",
+      statBonus: { linhLuc: 4, sucManh: 3, minhTam: 10 },
+      dmgMultBonusWhenGhostAbove: { threshold: 25, bonus: 0.14 },
+      ghostGainOnTurn: 2,
+      mutGainOnTurn: 0,
+      sanityRegenBonus: 0
+    },
+    {
+      id: "pb-di-thai-hu-lo",
+      name: "Dị Thai Hư Võng Lô",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      tag: "Pháp Bảo • Dị Hóa Cộng Sinh",
+      branchOnly: null,
+      favoredBranch: null,
+      desc: "+20 Khí Huyết tối đa, +3 Linh Lực, +3 May Mắn. Tăng 11% sát thương nhưng +2 Dị Hóa mỗi lượt đánh.",
+      statBonus: { khiHuyet: 20, linhLuc: 3, mayMan: 3 },
+      dmgMultBonus: 0.11,
+      ghostGainOnTurn: 0,
+      mutGainOnTurn: 2,
+      sanityRegenBonus: 0
+    }
+  ],
+
   smAndItems: [
     {
       id: "sm-quy-trao",
@@ -10,7 +212,7 @@ const ITEM_DATA = {
       condText: "Không điều kiện • Nhánh Quỷ Tu",
       desc: "Gây sát thương, +12 Quỷ Hóa (dùng liên tục 2 lượt chạm 20% sẽ bùng phát mạnh & Dị Hóa).",
       canUse: () => true,
-      effect: { dmg: 26, ghost: 12, mut: 0, sanityLoss: 8, hpLoss: 0 }
+      effect: { dmg: 28, ghost: 12, mut: 0, sanityLoss: 9, hpLoss: 0 }
     },
     {
       id: "sm-am-ngam",
@@ -22,7 +224,7 @@ const ITEM_DATA = {
       condText: "Quỷ Hóa >= 10 • Nhánh Quỷ Tu",
       desc: "Gây sát thương lớn, +14 Quỷ Hóa, hao 12 Minh Tâm.",
       canUse: (s) => s.ghostTaint >= 10,
-      effect: { dmg: 34, ghost: 14, mut: 2, sanityLoss: 12, hpLoss: 4 }
+      effect: { dmg: 38, ghost: 14, mut: 2, sanityLoss: 13, hpLoss: 5 }
     },
     {
       id: "vp-huyet-hoan",
@@ -32,9 +234,9 @@ const ITEM_DATA = {
       consumable: true,
       requiresCondition: true,
       condText: "Cần Khí Huyết <= 70",
-      desc: "Hồi 32 Khí Huyết, nhưng +10 Quỷ Hóa và +8 Dị Hóa.",
+      desc: "Hồi 34 Khí Huyết, nhưng +10 Quỷ Hóa và +8 Dị Hóa.",
       canUse: (s) => s.hp <= 70,
-      effect: { dmg: 0, hpGain: 32, ghost: 10, mut: 8, sanityLoss: 7, hpLoss: 0 }
+      effect: { dmg: 0, hpGain: 34, ghost: 10, mut: 8, sanityLoss: 8, hpLoss: 0 }
     },
     {
       id: "vp-thanh-tam-phu",
@@ -47,6 +249,23 @@ const ITEM_DATA = {
       desc: "+18 Minh Tâm, -10 Quỷ Hóa, -6 Dị Hóa.",
       canUse: () => true,
       effect: { dmg: 0, sanityGain: 18, ghost: -10, mut: -6, sanityLoss: 0, hpLoss: 0 }
+    },
+    {
+      id: "ho-than-dan",
+      name: "Hộ Thần Trấn U Đan",
+      tag: "Đan Dược • Trấn Hồn",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Giảm -18 Quỷ Hóa, -14 Dị Hóa, hồi +24 Minh Tâm & +14 Khí Huyết.",
+      canUse: () => true,
+      effect: {
+        hpGain: 14,
+        sanityGain: 24,
+        ghost: -18,
+        mut: -14
+      }
     },
     {
       id: "thanh-tam-dan",
@@ -64,16 +283,316 @@ const ITEM_DATA = {
       id: "tran-ma-phu",
       name: "Hư Võng Trấn Ma Phù",
       tag: "Phù Lục • Phá Tà",
+      branchOnly: null,
       isGhostSm: false,
       consumable: true,
       requiresCondition: true,
       condText: "Dùng khi đang chạm trán",
-      desc: "Gây 38 sát thương chuẩn và hồi +15 Khí Huyết.",
+      desc: "Gây 42 sát thương chuẩn và hồi +15 Khí Huyết.",
       canUse: (s) => Boolean(s && s.currentFoe),
-      effect: { dmg: 38, hpGain: 15 }
+      effect: { dmg: 42, hpGain: 15 }
+    },
+    {
+      id: "sm-nguc-loi-kiem-quyet",
+      name: "SM: Ngự Lôi Kiếm Quyết",
+      tag: "Luyện Khí • Lôi Kiếm",
+      branchOnly: "luyen-khi",
+      isGhostSm: false,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Luyện Khí",
+      desc: "Dẫn lôi kiếm đánh thẳng vào địch (36 sát thương), tiêu hao 6 Minh Tâm.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 36, sanityLoss: 6 }
+    },
+    {
+      id: "sm-thanh-tieu-phong-trao",
+      name: "SM: Thanh Tiêu Phong Trảo",
+      tag: "Luyện Khí • Phong Linh",
+      branchOnly: "luyen-khi",
+      isGhostSm: false,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Luyện Khí",
+      desc: "Gây 32 sát thương linh lực, hồi nhẹ +6 Minh Tâm.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 32, sanityGain: 6 }
+    },
+    {
+      id: "vp-tu-linh-ngoc-dich",
+      name: "VP: Tụ Linh Ngọc Dịch",
+      tag: "Luyện Khí • Linh Dịch",
+      branchOnly: "luyen-khi",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Luyện Khí",
+      desc: "Hồi +22 Minh Tâm, +14 Khí Huyết, giảm -6 Quỷ Hóa.",
+      canUse: () => true,
+      effect: { sanityGain: 22, hpGain: 14, ghost: -6 }
+    },
+    {
+      id: "vp-loi-dan-pha-cam-phu",
+      name: "VP: Lôi Đan Phá Cấm Phù",
+      tag: "Luyện Khí • Lôi Phù",
+      branchOnly: "luyen-khi",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Luyện Khí",
+      desc: "Gây 48 sát thương lôi pháp chuẩn vào mục tiêu hiện tại.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 48, sanityLoss: 5 }
+    },
+    {
+      id: "vp-dao-tam-thanh-tuy",
+      name: "VP: Đạo Tâm Thanh Tủy Hoàn",
+      tag: "Luyện Khí • Tịnh Tâm",
+      branchOnly: "luyen-khi",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Luyện Khí",
+      desc: "Hồi +26 Minh Tâm, tẩy -12 Quỷ Hóa & -8 Dị Hóa.",
+      canUse: () => true,
+      effect: { sanityGain: 26, ghost: -12, mut: -8 }
+    },
+    {
+      id: "sm-ba-the-thiet-quyen",
+      name: "SM: Bá Thể Thiết Quyền",
+      tag: "Luyện Thể • Quyền Pháp",
+      branchOnly: "luyen-the",
+      isGhostSm: false,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Luyện Thể",
+      desc: "Quyền kình chấn nát địch (37 sát thương), hao 8 Khí Huyết.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 37, hpLoss: 8 }
+    },
+    {
+      id: "sm-huyet-sat-tran-nhuc",
+      name: "SM: Huyết Sát Trấn Nhục Công",
+      tag: "Luyện Thể • Huyết Kình",
+      branchOnly: "luyen-the",
+      isGhostSm: false,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Luyện Thể",
+      desc: "Gây 44 sát thương nặng, +6 Dị Hóa, hao 10 Khí Huyết.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 44, hpLoss: 10, mut: 6 }
+    },
+    {
+      id: "vp-huyen-cot-hoan-dan",
+      name: "VP: Huyền Cốt Hoàn Nguyên Đan",
+      tag: "Luyện Thể • Hồi Huyết",
+      branchOnly: "luyen-the",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Luyện Thể",
+      desc: "Hồi +38 Khí Huyết, giảm -8 Dị Hóa.",
+      canUse: () => true,
+      effect: { hpGain: 38, mut: -8 }
+    },
+    {
+      id: "vp-kim-than-ho-mach-cao",
+      name: "VP: Kim Thân Hộ Mạch Cao",
+      tag: "Luyện Thể • Dưỡng Thể",
+      branchOnly: "luyen-the",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Luyện Thể",
+      desc: "Hồi +28 Khí Huyết, +12 Minh Tâm, tẩy -14 Dị Hóa.",
+      canUse: () => true,
+      effect: { hpGain: 28, sanityGain: 12, mut: -14 }
+    },
+    {
+      id: "vp-nhuc-than-ban-nhuoc-dan",
+      name: "VP: Nhục Thân Bát Nhã Đan",
+      tag: "Luyện Thể • Tịnh Hóa",
+      branchOnly: "luyen-the",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Luyện Thể",
+      desc: "Hồi +30 Khí Huyết, tẩy -12 Quỷ Hóa & -14 Dị Hóa.",
+      canUse: () => true,
+      effect: { hpGain: 30, ghost: -12, mut: -14 }
+    },
+    {
+      id: "sm-bach-quy-da-hanh",
+      name: "SM: Bách Quỷ Dạ Hành Chú",
+      tag: "Quỷ Tu • Quỷ Đạo",
+      branchOnly: "quy-tu",
+      isGhostSm: true,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Quỷ Tu",
+      desc: "Triệu quỷ tập sát (42 sát thương), +15 Quỷ Hóa, hao 11 Minh Tâm.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 42, ghost: 15, sanityLoss: 11 }
+    },
+    {
+      id: "sm-u-hon-thuc-phach",
+      name: "SM: U Hồn Thực Phách Thuật",
+      tag: "Quỷ Tu • Quỷ Đạo",
+      branchOnly: "quy-tu",
+      isGhostSm: true,
+      consumable: false,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Quỷ Tu",
+      desc: "Gây 35 sát thương & hồi +14 Khí Huyết, +11 Quỷ Hóa, hao 9 Minh Tâm.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 35, hpGain: 14, ghost: 11, sanityLoss: 9 }
+    },
+    {
+      id: "vp-minh-hon-ngung-thach",
+      name: "VP: Minh Hồn Ngưng Thạch",
+      tag: "Quỷ Tu • Tế Quỷ",
+      branchOnly: "quy-tu",
+      isGhostSm: true,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Quỷ Tu",
+      desc: "Hồi +24 Minh Tâm, +10 Quỷ Hóa, +4 Dị Hóa.",
+      canUse: () => true,
+      effect: { sanityGain: 24, ghost: 10, mut: 4 }
+    },
+    {
+      id: "vp-quy-am-tinh-hon-dan",
+      name: "VP: Quỷ Âm Tĩnh Hồn Đan",
+      tag: "Quỷ Tu • Áp Chế",
+      branchOnly: "quy-tu",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào • Quỷ Tu",
+      desc: "Áp chế Quỷ Hóa (-16), hồi +20 Minh Tâm.",
+      canUse: () => true,
+      effect: { ghost: -16, sanityGain: 20 }
+    },
+    {
+      id: "vp-hoang-tuyen-chieu-linh-phu",
+      name: "VP: Hoàng Tuyền Chiêu Linh Phù",
+      tag: "Quỷ Tu • Quỷ Phù",
+      branchOnly: "quy-tu",
+      isGhostSm: true,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Đang chạm trán • Quỷ Tu",
+      desc: "Gây 52 sát thương âm quỷ, +16 Quỷ Hóa, hao 12 Minh Tâm.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 52, ghost: 16, sanityLoss: 12 }
+    },
+    {
+      id: "vp-hoi-xuan-linh-tieu",
+      name: "VP: Hồi Xuân Linh Tiêu",
+      tag: "Phụ Trợ • Hồi Phục",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Hồi +30 Khí Huyết, +10 Minh Tâm.",
+      canUse: () => true,
+      effect: { hpGain: 30, sanityGain: 10 }
+    },
+    {
+      id: "vp-tinh-tran-ngoc-lo",
+      name: "VP: Tịnh Trần Ngọc Lộ",
+      tag: "Phụ Trợ • Khử Ô Nhiễm",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Tẩy -14 Quỷ Hóa & -14 Dị Hóa, hồi +15 Minh Tâm.",
+      canUse: () => true,
+      effect: { ghost: -14, mut: -14, sanityGain: 15 }
+    },
+    {
+      id: "vp-ho-tam-ngoc-bich",
+      name: "VP: Hộ Tâm Ngọc Bích",
+      tag: "Phụ Trợ • An Thần",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Hồi +25 Minh Tâm, giảm -8 Quỷ Hóa.",
+      canUse: () => true,
+      effect: { sanityGain: 25, ghost: -8 }
+    },
+    {
+      id: "vp-thien-lo-giai-doc-hoan",
+      name: "VP: Thiên Lộ Giải Độc Hoàn",
+      tag: "Phụ Trợ • Giải Dị",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Giảm -16 Dị Hóa, hồi +20 Khí Huyết.",
+      canUse: () => true,
+      effect: { mut: -16, hpGain: 20 }
+    },
+    {
+      id: "vp-pha-giap-thu-loi-phu",
+      name: "VP: Phá Giáp Thư Lôi Phù",
+      tag: "Phụ Trợ • Công Kích",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Dùng khi đang chạm trán",
+      desc: "Gây 40 sát thương lên kẻ địch đang giao chiến.",
+      canUse: (s) => Boolean(s && s.currentFoe),
+      effect: { dmg: 40 }
+    },
+    {
+      id: "vp-cuu-menh-huyet-ngoc",
+      name: "VP: Cửu Mệnh Huyết Ngọc",
+      tag: "Phụ Trợ • Cứu Nguy",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Cần Khí Huyết <= 65",
+      desc: "Hồi +42 Khí Huyết, +14 Minh Tâm khi lâm nguy.",
+      canUse: (s) => s.hp <= 65,
+      effect: { hpGain: 42, sanityGain: 14 }
+    },
+    {
+      id: "vp-thanh-minh-dan-lo",
+      name: "VP: Thanh Minh Đan Lộ",
+      tag: "Phụ Trợ • Thanh Lọc",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Giảm -10 Quỷ Hóa & -10 Dị Hóa, hồi +18 Khí Huyết & +12 Minh Tâm.",
+      canUse: () => true,
+      effect: { ghost: -10, mut: -10, hpGain: 18, sanityGain: 12 }
+    },
+    {
+      id: "vp-hon-dang-dan-dan",
+      name: "VP: Hồn Đăng Dẫn Đan",
+      tag: "Phụ Trợ • Dẫn Đạo",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Hồi +22 Minh Tâm & +16 Khí Huyết, giảm -6 Dị Hóa.",
+      canUse: () => true,
+      effect: { sanityGain: 22, hpGain: 16, mut: -6 }
     }
   ]
 };
+
+function getEquipmentList() {
+  return Array.isArray(ITEM_DATA.equipment) ? ITEM_DATA.equipment : [];
+}
+
+function getEquipmentById(equipId) {
+  return getEquipmentList().find((eq) => eq.id === equipId) || null;
+}
 
 function isItemAllowedForBranch(item, state = typeof gameState !== "undefined" ? gameState : null) {
   if (!item || !item.branchOnly) return true;

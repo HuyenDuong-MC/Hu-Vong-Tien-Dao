@@ -221,6 +221,7 @@ function applyInnateTraitBonus(state, trait) {
 
 function rebuildAttributesForCurrentBranch(branch) {
   const base = branch.baseAttrs || {};
+  gameState.baseAttrsSnapshot = { ...base };
   const allocated = gameState.allocatedAttrs || {};
   const nextAttrs = { ...base };
 
@@ -238,6 +239,10 @@ function rebuildAttributesForCurrentBranch(branch) {
   if (gameState.hasRolledTrait && gameState.innateTrait) {
     applyInnateTraitBonus(gameState, gameState.innateTrait);
   }
+
+  if (typeof applyEquipmentStatsAndSync === "function") {
+    applyEquipmentStatsAndSync(gameState, false);
+  }
 }
 
 function selectBranch(branchId) {
@@ -252,6 +257,8 @@ function selectBranch(branchId) {
 
   gameState.branchId = branch.id;
   gameState.realmIndex = 0;
+  gameState.breakthroughBonusHp = 0;
+  gameState.breakthroughBonusCore = 0;
   gameState.branchMaxCore = branch.maxCore;
   gameState.branchCore = branch.maxCore;
   gameState.ghostTaint = specialRoot ? specialRoot.ghostDelta || 0 : 0;
@@ -355,7 +362,16 @@ function adjustFreeAttr(key, delta) {
   }
 }
 
-function startGame() {
+function startGame(customName) {
+  if (typeof customName === "string") {
+    gameState.characterName = customName.trim().slice(0, 28);
+  } else if (typeof document !== "undefined") {
+    const nameInput = document.getElementById("input-char-name");
+    if (nameInput) {
+      gameState.characterName = String(nameInput.value || "").trim().slice(0, 28);
+    }
+  }
+
   if (!gameState.hasRolledRoot) rollRootOnce();
   if (!gameState.hasRolledTrait) rollInnateTraitOnce();
   gameState.started = true;
@@ -367,9 +383,19 @@ function startGame() {
   gameState.leylineScoutBuff = null;
   gameState.leylineScoutDoneForEntry = false;
   gameState.stageTurn = 1;
+
+  if (typeof applyEquipmentStatsAndSync === "function") {
+    applyEquipmentStatsAndSync(gameState, false);
+  }
+
   const branch = getCurrentBranch();
+  const displayName =
+    typeof getDisplayCharacterName === "function"
+      ? getDisplayCharacterName(gameState)
+      : (gameState.characterName || "Vô Danh Đạo Nhân");
+
   addLog(
-    `Nhập đạo: ${branch.name} | ${gameState.root.name} (${gameState.root.quality}) | Tính trạng: ${gameState.innateTrait.name}. Kho đồ hiện trống.`
+    `Nhập đạo (${displayName}): ${branch.name} | ${gameState.root.name} (${gameState.root.quality}) | Tính trạng: ${gameState.innateTrait.name}. Kho đồ hiện trống.`
   );
   syncTaintThresholds();
 }
@@ -477,7 +503,8 @@ function foeRetaliate() {
   const foe = gameState.currentFoe;
   if (!foe || foe.hp <= 0 || gameState.isDead) return 0;
   const c = getCombatRules();
-  const mit = Math.round(gameState.attrs.canCot * c.mitigationPerCanCot);
+  const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
+  const mit = Math.round(canCotVal * c.mitigationPerCanCot);
   const zoneMutAtk = typeof getZoneMutation === "function" ? Number(getZoneMutation(gameState.zoneIndex, gameState)?.foeAtkMult || 1) : 1;
   const raw = Math.max(c.minDamage, Math.round(foe.atk * c.retaliateMult * zoneMutAtk) - mit);
 
@@ -505,10 +532,12 @@ function performFlee() {
   }
   const f = getCombatRules().flee;
   const fails = Number(foe.fleeFails || 0);
+  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs.tocDo || 0);
+  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs.mayMan || 0);
   let chance =
     f.baseChance +
-    gameState.attrs.tocDo * f.perToc +
-    gameState.attrs.mayMan * f.perLuck +
+    tocVal * f.perToc +
+    luckVal * f.perLuck +
     fails * (f.perFailBonus || 0);
   if (String(foe.kind).includes("Vượt Cấp")) chance -= f.overleveledPenalty;
   else if (foe.kind === "Boss") chance -= f.bossPenalty;
@@ -617,8 +646,11 @@ function performCultivate() {
   const healMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
 
+  const linhLucVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const triTueVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("triTue", gameState) : Number(gameState.attrs.triTue || 0);
+
   let gain = Math.round(
-    (rules.baseCultivateXp + gameState.attrs.linhLuc * 0.5 + gameState.attrs.triTue * 0.4) * mult
+    (rules.baseCultivateXp + linhLucVal * 0.5 + triTueVal * 0.4) * mult
   );
   const hpGain = Math.max(1, Math.round(rules.hpRegenOnCultivate * healMult));
 
@@ -679,7 +711,8 @@ function performNourish() {
   if (gameState.isDead) return;
   const healMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
-  const rawHeal = 18 + Math.round(gameState.attrs.canCot * 0.6);
+  const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
+  const rawHeal = 18 + Math.round(canCotVal * 0.6);
   const healHp = Math.max(2, Math.round(rawHeal * healMult));
 
   gameState.hp += healHp;
@@ -743,10 +776,16 @@ function performBreakthrough() {
   } else {
     gameState.realmIndex += 1;
     const nextRealm = getCurrentRealm();
-    gameState.maxHp += rules.successMaxHpGain;
-    gameState.hp = gameState.maxHp;
-    gameState.branchMaxCore += rules.successBranchCoreGain;
-    gameState.branchCore = gameState.branchMaxCore;
+    gameState.breakthroughBonusHp = Number(gameState.breakthroughBonusHp || 0) + rules.successMaxHpGain;
+    gameState.breakthroughBonusCore = Number(gameState.breakthroughBonusCore || 0) + rules.successBranchCoreGain;
+    if (typeof applyEquipmentStatsAndSync === "function") {
+      applyEquipmentStatsAndSync(gameState, false);
+    } else {
+      gameState.maxHp += rules.successMaxHpGain;
+      gameState.hp = gameState.maxHp;
+      gameState.branchMaxCore += rules.successBranchCoreGain;
+      gameState.branchCore = gameState.branchMaxCore;
+    }
     addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}.`);
   }
 
@@ -766,7 +805,9 @@ function performGhostAttack() {
     return;
   }
 
-  const baseDmg = 20 + Math.round(gameState.attrs.sucManh * 0.8 + gameState.attrs.linhLuc * 0.5);
+  const strVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs.sucManh || 0);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const baseDmg = 20 + Math.round(strVal * 0.8 + linhVal * 0.5);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, true)
@@ -812,7 +853,8 @@ function performSmite() {
     return;
   }
 
-  const baseDmg = 24 + Math.round(gameState.attrs.linhLuc * 0.9);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const baseDmg = 24 + Math.round(linhVal * 0.9);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
@@ -916,8 +958,8 @@ function performNormalAttack() {
     return;
   }
 
-  const str = Number(gameState.attrs?.sucManh || 0);
-  const body = Number(gameState.attrs?.canCot || 0);
+  const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
+  const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
   const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
   const outMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
@@ -947,10 +989,11 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const zone = (typeof getCurrentMapZone === "function" && getCurrentMapZone(gameState)) || {};
   const combat = getCombatRules();
   const minOverFloor = Number(combat.overleveledMinFloor || 2);
+  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs?.mayMan || 10);
   const overChance =
     floor >= minOverFloor
       ? Number(combat.overleveledBaseChance || 0.04) +
-        Number(gameState.attrs?.mayMan || 10) * Number(combat.overleveledPerLuck || 0.0015)
+        luckVal * Number(combat.overleveledPerLuck || 0.0015)
       : 0;
   const isOverleveled = (forceOverleveled && floor >= minOverFloor) || Math.random() < overChance;
 
@@ -1143,10 +1186,14 @@ function chooseScenarioOption(optionIndex) {
   const opt = scenario.options[optionIndex];
   if (!opt) return;
 
+  const triVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("triTue", gameState) : Number(gameState.attrs.triTue || 0);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs.tocDo || 0);
+  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs.mayMan || 0);
+
   if (scenario.step === 0) {
     if (opt.type === "scout") {
-      const scoutRoll =
-        Math.random() + (gameState.attrs.triTue + gameState.attrs.linhLuc + gameState.attrs.mayMan) * 0.01;
+      const scoutRoll = Math.random() + (triVal + linhVal + luckVal) * 0.01;
       gameState.xp += 8;
       if (scoutRoll >= 0.72) {
         addLog("Nhìn quanh kỹ lưỡng, ngươi phát hiện dư linh tích tụ (+8 Tu Vi) và nắm bắt trước động tĩnh.");
@@ -1196,8 +1243,7 @@ function chooseScenarioOption(optionIndex) {
     return;
   }
 
-  const logicScore =
-    gameState.attrs.triTue + gameState.attrs.linhLuc + gameState.attrs.tocDo + gameState.attrs.mayMan;
+  const logicScore = triVal + linhVal + tocVal + luckVal;
   const roll = Math.random() + logicScore * 0.008;
 
   if (opt.type === "eldritch") {

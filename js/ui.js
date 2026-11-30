@@ -306,65 +306,6 @@ function renderInitModal() {
   });
 }
 
-function renderProfileTab() {
-  const container = document.getElementById("profile-tab-content");
-  if (!container) return;
-
-  const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : null;
-  const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : null;
-
-  const rootText = gameState.root
-    ? `${gameState.root.name} (${gameState.root.quality} • ${gameState.root.category} • Tu Vi x${gameState.root.xpMult})`
-    : "Chưa rõ";
-
-  const traitText = gameState.innateTrait
-    ? `${gameState.innateTrait.name}${gameState.innateTrait.desc ? ` — ${gameState.innateTrait.desc}` : ""}`
-    : "Chưa rõ";
-
-  const attrCards = Object.keys((GAME_DATA && GAME_DATA.attrLabels) || {})
-    .map(
-      (k) => `
-      <div class="attr-pill">
-        <span>${GAME_DATA.attrLabels[k]}</span>
-        <strong>${gameState.attrs[k]}</strong>
-      </div>
-    `
-    )
-    .join("");
-
-  container.innerHTML = `
-    <div class="profile-stack">
-      <section class="profile-card">
-        <div class="section-label">Căn Cơ &amp; Bản Mệnh</div>
-        <div class="profile-row-item">
-          <span class="profile-row-label">Nhánh &amp; Cảnh Giới</span>
-          <div><strong>${branch ? branch.name : "Chưa rõ"}</strong>${realm ? ` • ${realm.name} (Tầng ${realm.floor})` : ""}</div>
-        </div>
-        <div class="profile-row-item">
-          <span class="profile-row-label">Linh Căn</span>
-          <div><strong>${rootText}</strong></div>
-        </div>
-        <div class="profile-row-item">
-          <span class="profile-row-label">Thiên Sinh Tính Trạng</span>
-          <div><strong>${traitText}</strong></div>
-        </div>
-      </section>
-
-      <section class="profile-card">
-        <div class="section-label">Thuộc Tính Nhân Vật</div>
-        <div class="attr-grid">${attrCards}</div>
-      </section>
-
-      <section class="profile-card">
-        <div class="section-label">Tình Trạng Ô Nhiễm</div>
-        <div class="event-desc" style="margin-bottom: 0;">
-          Quỷ Hóa: <strong>${gameState.ghostTaint}</strong> / 100 • Dị Hóa: <strong>${gameState.mutTaint}</strong> / 100
-        </div>
-      </section>
-    </div>
-  `;
-}
-
 function renderWorldMap() {
   const zoneList = document.getElementById("map-zone-list");
   if (!zoneList) return;
@@ -476,7 +417,9 @@ function renderCraftingInInventoryTab() {
 function render() {
   renderInitModal();
   setActiveTab(activeTab);
-  renderProfileTab();
+  if (typeof renderProfileTab === "function") {
+    renderProfileTab();
+  }
   renderWorldMap();
   renderCraftingInInventoryTab();
   renderVitals();

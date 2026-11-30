@@ -1,0 +1,154 @@
+function getDisplayCharacterName(state = gameState) {
+  const raw = String((state && state.characterName) || "").trim();
+  return raw || "Vô Danh Đạo Nhân";
+}
+
+function setCharacterName(name, state = gameState) {
+  if (!state) return "";
+  const cleaned = String(name || "").trim().slice(0, 28);
+  state.characterName = cleaned;
+  if (typeof saveGameState === "function") saveGameState(state);
+  return getDisplayCharacterName(state);
+}
+
+function getEquippedItems(state = gameState) {
+  if (!state || !state.equipped || typeof getEquipmentById !== "function") {
+    return { weapon: null, artifact: null };
+  }
+  return {
+    weapon: state.equipped.weapon ? getEquipmentById(state.equipped.weapon) : null,
+    artifact: state.equipped.artifact ? getEquipmentById(state.equipped.artifact) : null
+  };
+}
+
+function canEquipItem(item, state = gameState) {
+  if (!item) return { ok: false, reason: "Không tìm thấy trang bị." };
+  if (!state || state.isDead) return { ok: false, reason: "Không khả dụng." };
+  if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, state)) {
+    return { ok: false, reason: "Không đúng Nhánh Chủ Tu." };
+  }
+  return { ok: true, reason: "" };
+}
+
+function getEffectiveAttr(key, state = gameState) {
+  if (!state) return 0;
+  const baseAttrVal = Number((state.attrs && state.attrs[key]) || 0);
+  if (key === "khiHuyet") return Math.max(50, Number(state.maxHp || baseAttrVal || 100));
+  if (key === "minhTam") return Math.max(50, Number(state.maxSanity || baseAttrVal || 100));
+  return baseAttrVal;
+}
+
+function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
+  if (!state || !state.attrs) return;
+  const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { baseAttrs: state.baseAttrsSnapshot || {}, maxCore: 80 };
+  const base = state.baseAttrsSnapshot && Object.keys(state.baseAttrsSnapshot).length
+    ? state.baseAttrsSnapshot
+    : (branch.baseAttrs || {});
+  const allocated = state.allocatedAttrs || {};
+
+  const prevMaxHp = Math.max(1, Number(state.maxHp || 100));
+  const prevMaxSanity = Math.max(1, Number(state.maxSanity || 100));
+  const hpRatio = clamp(Number(state.hp || prevMaxHp) / prevMaxHp, 0, 1);
+  const sanRatio = clamp(Number(state.sanity || prevMaxSanity) / prevMaxSanity, 0, 1);
+
+  const nextAttrs = { ...base };
+  Object.keys(nextAttrs).forEach((key) => {
+    const extraPoints = Number(allocated[key] || 0);
+    const step = typeof getAttrStepValue === "function" ? getAttrStepValue(key) : (key === "khiHuyet" ? 10 : key === "minhTam" ? 5 : 1);
+    nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * step;
+  });
+
+  if (state.hasRolledTrait && state.innateTrait) {
+    const t = state.innateTrait;
+    if (t.id === "may-man") nextAttrs.mayMan += 2;
+    else if (t.id === "thong-minh") nextAttrs.triTue += 2;
+    else if (t.id === "cuong-trang") {
+      nextAttrs.canCot += 2;
+      nextAttrs.khiHuyet += 10;
+    } else if (t.id === "dan-linh") nextAttrs.linhLuc += 2;
+  }
+
+  const eq = getEquippedItems(state);
+  [eq.weapon, eq.artifact].forEach((item) => {
+    if (!item || !item.statBonus) return;
+    Object.keys(item.statBonus).forEach((k) => {
+      if (k in nextAttrs) {
+        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(item.statBonus[k] || 0);
+      }
+    });
+  });
+
+  const btHp = Math.max(0, Number(state.breakthroughBonusHp || 0));
+  const btCore = Math.max(0, Number(state.breakthroughBonusCore || 0));
+  const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));
+
+  state.attrs = nextAttrs;
+  state.maxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  state.maxSanity = Math.max(50, Number(nextAttrs.minhTam || 100));
+  state.branchMaxCore = baseCore + btCore;
+  state.branchCore = clamp(Number(state.branchCore || state.branchMaxCore), 0, state.branchMaxCore);
+
+  if (keepHpRatio) {
+    state.hp = clamp(Math.round(hpRatio * state.maxHp), 0, state.maxHp);
+    state.sanity = clamp(Math.round(sanRatio * state.maxSanity), 0, state.maxSanity);
+  } else {
+    state.hp = state.maxHp;
+    state.sanity = state.maxSanity;
+  }
+}
+
+function equipItem(itemId, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
+  if (!state || state.isDead || typeof getEquipmentById !== "function") return false;
+  const item = getEquipmentById(itemId);
+  if (!item) return false;
+
+  const check = canEquipItem(item, state);
+  if (!check.ok) {
+    if (logFn) logFn(`[${item.name}] ${check.reason}`);
+    return false;
+  }
+
+  if (!Array.isArray(state.inventory)) state.inventory = [];
+  const invIdx = state.inventory.indexOf(itemId);
+  if (invIdx < 0) {
+    if (logFn) logFn(`Không tìm thấy [${item.name}] trong Kho Đồ.`);
+    return false;
+  }
+
+  if (!state.equipped) state.equipped = { weapon: null, artifact: null };
+  const slot = item.slot === "artifact" ? "artifact" : "weapon";
+  const oldEquippedId = state.equipped[slot];
+
+  state.inventory.splice(invIdx, 1);
+  if (oldEquippedId) {
+    state.inventory.push(oldEquippedId);
+  }
+  state.equipped[slot] = item.id;
+
+  applyEquipmentStatsAndSync(state, true);
+  const synNote = item.favoredBranch === state.branchId ? " (Cộng hưởng nhánh chủ tu!)" : "";
+  if (logFn) logFn(`Đã trang bị [${item.slotLabel}] ${item.name}${synNote}.`);
+  if (typeof syncTaintThresholds === "function") syncTaintThresholds();
+  if (typeof saveGameState === "function") saveGameState(state);
+  return true;
+}
+
+const equipItemFromInventory = equipItem;
+
+function unequipSlot(slot, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
+  if (!state || state.isDead || !state.equipped) return false;
+  const key = slot === "artifact" ? "artifact" : "weapon";
+  const equippedId = state.equipped[key];
+  if (!equippedId) return false;
+
+  const item = typeof getEquipmentById === "function" ? getEquipmentById(equippedId) : null;
+  state.equipped[key] = null;
+  if (!Array.isArray(state.inventory)) state.inventory = [];
+  state.inventory.push(equippedId);
+
+  applyEquipmentStatsAndSync(state, true);
+  if (logFn) logFn(`Đã tháo [${item ? item.name : equippedId}] cất vào Kho Đồ.`);
+  if (typeof syncTaintThresholds === "function") syncTaintThresholds();
+  if (typeof saveGameState === "function") saveGameState(state);
+  return true;
+}
