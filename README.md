@@ -15,7 +15,8 @@
 ---
 
 ## ❖ Nhật Ký Cập Nhật
-HƯ VÕNG TIÊN ĐẠO — BIG UPDATE v1.2.3
+
+## HƯ VÕNG TIÊN ĐẠO — BIG UPDATE v1.2.3
 
 Bản v1.2.3 mang tới nâng cấp toàn diện hơn cho trải nghiệm ở tab Hồ Sơ cùng quái/boss và vật phẩm mới, giúp thao tác gọn tay và giữ nhịp đi ải căng thẳng, cuốn hút hơn.
 
