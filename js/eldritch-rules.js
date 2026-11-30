@@ -232,6 +232,9 @@ const ELDRITCH_RULES_SYSTEM = {
     if (typeof saveGameState === "function") {
       saveGameState(state);
     }
+    if (typeof render === "function") {
+      render();
+    }
   },
 
   restartFromScratch(state, logFn = typeof addLog === "function" ? addLog : null) {

@@ -218,6 +218,9 @@ function killPlayer(reason) {
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
+  if (typeof render === "function") {
+    render();
+  }
 }
 
 function syncTaintThresholds() {
