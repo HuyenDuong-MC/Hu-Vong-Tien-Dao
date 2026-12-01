@@ -606,6 +606,10 @@ function foeRetaliate() {
   const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
   const mit = Math.round(canCotVal * c.mitigationPerCanCot);
   const zoneMutAtk = typeof getZoneMutation === "function" ? Number(getZoneMutation(gameState.zoneIndex, gameState)?.foeAtkMult || 1) : 1;
+  const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(gameState.zoneIndex, gameState) : null;
+  const leylineImpact = zoneTrait?.leylineRank
+    ? ` [${zoneTrait.leylineLabel}: công địch +${zoneTrait.leylinePressurePct}%]`
+    : "";
   const raw = Math.max(c.minDamage, Math.round(foe.atk * c.retaliateMult * zoneMutAtk) - mit);
 
   let dmg = raw;
@@ -619,7 +623,7 @@ function foeRetaliate() {
   }
   const curHp = Math.max(0, Number(gameState.hp || 0));
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
-  addLog(`[Đòn đánh] ${foe.name} phản công, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${amp}.`);
+  addLog(`[Đòn đánh] ${foe.name} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${amp}.`);
   if (curHp <= 0 && syncAndCheckDeath()) return 0;
   return dmg;
 }
@@ -699,8 +703,11 @@ function applyZoneVictoryTrait(defeatedFoe) {
     gameState.mutTaint += mutGain;
     gameState.exposedToSpiritOrGhost = true;
   }
+  const leylineLog = tr.leylineRank
+    ? ` [${tr.leylineLabel}: áp lực +${tr.leylinePressurePct}%, Tu Vi +${tr.leylineXpPct}%, loot +${tr.leylineLootPct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}]`
+    : "";
   addLog(
-    `[Địa mạch ${tr.name}] ${bonusXp > 0 ? `+${bonusXp} Tu Vi` : "Tu Vi chuẩn"}${ghostGain ? `, +${ghostGain} Quỷ Hóa` : ""}${mutGain ? `, +${mutGain} Dị Hóa` : ""}.`
+    `[Địa mạch ${tr.name}]${leylineLog} ${bonusXp > 0 ? `+${bonusXp} Tu Vi` : "Tu Vi chuẩn"}${ghostGain ? `, +${ghostGain} Quỷ Hóa` : ""}${mutGain ? `, +${mutGain} Dị Hóa` : ""}.`
   );
 }
 

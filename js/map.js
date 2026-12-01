@@ -257,6 +257,19 @@ function getCurrentMapZone(state = typeof gameState !== "undefined" ? gameState 
   return zones[idx] || zones[0] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1, foePower: 0.9 };
 }
 
+function getLeylineAdvancement(zone) {
+  const floor = Math.max(1, Number(zone?.minFloor || 1));
+  const rank = Math.max(0, Math.min(3, floor - 6));
+  return {
+    rank,
+    label: rank ? `Thăng Cấp Địa Mạch • Tầng ${floor}` : "Địa Mạch Cơ Bản",
+    xpBonus: rank * 0.05,
+    lootBonus: rank * 0.05,
+    pressureMult: 1 + rank * 0.03,
+    taintMult: 1 + rank * 0.1
+  };
+}
+
 function getActiveTurnBuffSummary(state = typeof gameState !== "undefined" ? gameState : null) {
   const turn = Number(state?.stageTurn || 1);
   const buff = state?.leylineScoutBuff || null;
@@ -381,9 +394,16 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
     lootChanceMult: 1,
     hallucinationExtraChance: 0
   };
+  const advancement = getLeylineAdvancement(zone);
+  const applyAdvancementPressure = (mutation) => ({
+    ...mutation,
+    foeAtkMult: Number(mutation.foeAtkMult || 1) * advancement.pressureMult,
+    ghostOnWin: mutation.ghostOnWin > 0 ? Math.ceil(mutation.ghostOnWin * advancement.taintMult) + advancement.rank : 0,
+    mutOnWin: mutation.mutOnWin > 0 ? Math.ceil(mutation.mutOnWin * advancement.taintMult) + advancement.rank : 0
+  });
 
   if (!state) {
-    return {
+    return applyAdvancementPressure({
       active: false,
       type: "none",
       tier: "none",
@@ -396,7 +416,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
       mutOnWin: baseTrait.mutOnWin || 0,
       hallucinationExtraChance: baseTrait.hallucinationExtraChance || 0,
       lowSanityDisorder: false
-    };
+    });
   }
 
   const minorTh = MAP_SYSTEM.mutationThresholds?.minor ?? 50;
@@ -426,7 +446,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
   }
 
   if (type === "none") {
-    return {
+    return applyAdvancementPressure({
       active: false,
       type: "none",
       tier: "none",
@@ -439,7 +459,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
       mutOnWin: baseTrait.mutOnWin || 0,
       hallucinationExtraChance: baseTrait.hallucinationExtraChance || 0,
       lowSanityDisorder: false
-    };
+    });
   }
 
   const isSevere = tier === "severe";
@@ -452,7 +472,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
     const atkMult = isSevere ? 1.24 : 1.12;
     const xpBonus = isSevere ? 0.28 : 0.14;
     const extraGhost = isSevere ? 6 : 3;
-    return {
+    return applyAdvancementPressure({
       active: true,
       type,
       tier,
@@ -466,13 +486,13 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
       mutOnWin: baseTrait.mutOnWin || 0,
       hallucinationExtraChance: (baseTrait.hallucinationExtraChance || 0) + (lowSanityDisorder ? 0.22 : 0.08),
       lowSanityDisorder
-    };
+    });
   }
 
   const lootBonus = isSevere ? 0.35 : 0.18;
   const extraMut = isSevere ? 6 : 3;
   const warpXpBonus = isSevere ? 0.18 : 0.08;
-  return {
+  return applyAdvancementPressure({
     active: true,
     type,
     tier,
@@ -486,7 +506,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
     mutOnWin: (baseTrait.mutOnWin || 0) + extraMut,
     hallucinationExtraChance: (baseTrait.hallucinationExtraChance || 0) + (isSevere ? 0.2 : 0.1),
     lowSanityDisorder
-  };
+  });
 }
 
 function syncZoneMutationState(state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
@@ -547,15 +567,23 @@ function getZoneTrait(zoneOrIndex, state = typeof gameState !== "undefined" ? ga
 
   const mut = getZoneMutation(zone, state);
   const seal = getZoneSealInfo(zone, state);
+  const advancement = getLeylineAdvancement(zone);
 
   return {
     ...base,
-    xpMult: Number(((base.xpMult || 1) + (mut.active ? mut.xpMult - (base.xpMult || 1) : 0) + seal.xpBonusMult).toFixed(3)),
-    lootChanceMult: Number(((base.lootChanceMult || 1) + (mut.active ? mut.lootChanceMult - (base.lootChanceMult || 1) : 0) + seal.lootBonusMult).toFixed(3)),
+    xpMult: Number(((base.xpMult || 1) + (mut.active ? mut.xpMult - (base.xpMult || 1) : 0) + seal.xpBonusMult + advancement.xpBonus).toFixed(3)),
+    lootChanceMult: Number(((base.lootChanceMult || 1) + (mut.active ? mut.lootChanceMult - (base.lootChanceMult || 1) : 0) + seal.lootBonusMult + advancement.lootBonus).toFixed(3)),
     ghostOnWin: mut.ghostOnWin ?? base.ghostOnWin ?? 0,
     mutOnWin: mut.mutOnWin ?? base.mutOnWin ?? 0,
     foeAtkMult: mut.foeAtkMult || 1,
     hallucinationExtraChance: mut.hallucinationExtraChance ?? base.hallucinationExtraChance ?? 0,
+    leylineRank: advancement.rank,
+    leylineLabel: advancement.label,
+    leylinePressurePct: Math.round((advancement.pressureMult - 1) * 100),
+    leylineTaintPct: Math.round((advancement.taintMult - 1) * 100),
+    leylineTaintFlat: advancement.rank,
+    leylineXpPct: Math.round(advancement.xpBonus * 100),
+    leylineLootPct: Math.round(advancement.lootBonus * 100),
     mutation: mut,
     seal
   };

@@ -117,9 +117,10 @@ function getLuckDropBonus(state) {
   return Math.min(0.25, (luck / 550) * 0.25);
 }
 
-function getLuckAdjustedDropChance(baseChance, state) {
+function getLuckAdjustedDropChance(baseChance, state, zoneMultiplier = 1) {
   const chance = Math.max(0, Math.min(1, Number(baseChance) || 0));
-  return Math.max(0, Math.min(1, chance * (1 + getLuckDropBonus(state))));
+  const zoneAdjustedChance = Math.max(0, Math.min(1, chance * Math.max(1, Number(zoneMultiplier) || 1)));
+  return Math.max(0, Math.min(1, zoneAdjustedChance * (1 + getLuckDropBonus(state))));
 }
 
 function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
@@ -161,8 +162,13 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const cfg = getLootConfig();
   const kind = String(foe.kind || "");
   const isSpecialFoe = kind.includes("Vượt Cấp") || kind === "Boss";
-  const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state);
+  const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
+  const zoneLootMultiplier = Math.max(1, Number(zoneTrait?.lootChanceMult) || 1);
+  const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state, zoneLootMultiplier);
   const luckBonus = getLuckDropBonus(state);
+  const leylineLootLog = zoneTrait?.leylineRank
+    ? ` [${zoneTrait.leylineLabel}: rơi đồ +${zoneTrait.leylineLootPct}%]`
+    : "";
 
   if (Math.random() < equipDropChance) {
     const eqId = rollEquipmentDropId(foe, state, luckBonus);
@@ -171,7 +177,7 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
       const equipment = getEquipmentById(eqId);
       const eqName = getItemNameById(eqId);
       if (logFn) {
-        logFn(`Chiến lợi phẩm [${foe.name}]: nhặt được trang bị [${eqName}]${formatLootItemMetadata(equipment)} vào Kho Đồ!`);
+        logFn(`Chiến lợi phẩm [${foe.name}]${leylineLootLog}: nhặt được trang bị [${eqName}]${formatLootItemMetadata(equipment)} vào Kho Đồ!`);
       }
       if (typeof triggerGameFeedback === "function") {
         triggerGameFeedback("loot", `Nhặt được: ${eqName}${equipment?.rarity ? ` • ${equipment.rarity}` : ""}`);
@@ -200,7 +206,7 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const itemName = getItemNameById(chosenId);
   const item = getAllItemEntries().find((entry) => entry.id === chosenId);
   if (logFn) {
-    logFn(`Chiến lợi phẩm [${foe.name}]: thu được [${itemName}]${formatLootItemMetadata(item)} vào Kho Đồ.`);
+    logFn(`Chiến lợi phẩm [${foe.name}]${leylineLootLog}: thu được [${itemName}]${formatLootItemMetadata(item)} vào Kho Đồ.`);
   }
   if (typeof triggerGameFeedback === "function") {
     triggerGameFeedback("loot", `Nhặt được: ${itemName}${item?.rarity ? ` • ${item.rarity}` : ""}`);

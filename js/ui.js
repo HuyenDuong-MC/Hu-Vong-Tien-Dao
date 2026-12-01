@@ -328,8 +328,10 @@ function renderWorldMap() {
 
   const currentRealm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 1 };
   zoneList.innerHTML = zones
-    .map((z, idx) => {
-      const isCurrent = idx === gameState.zoneIndex;
+    .map((z, originalIndex) => ({ z, originalIndex }))
+    .sort((a, b) => Number(a.z.minFloor || 1) - Number(b.z.minFloor || 1) || a.originalIndex - b.originalIndex)
+    .map(({ z, originalIndex }) => {
+      const isCurrent = originalIndex === gameState.zoneIndex;
       const canEnter =
         typeof canEnterMapZone === "function"
           ? canEnterMapZone(z, gameState)
@@ -337,21 +339,24 @@ function renderWorldMap() {
       const reqText = z.minFloor ? `Tầng ${z.minFloor}+` : "Tầng 1+";
       const dangerText = z.danger || z.dangerLabel || "Không rõ";
       const tr = typeof getZoneTrait === "function" ? getZoneTrait(z, gameState) : null;
+      const statusText = isCurrent ? "Đang chọn" : canEnter ? "Đang mở" : "Cảnh giới cao";
+      const statusClass = isCurrent ? "is-current" : canEnter ? "is-open" : "is-locked";
 
       return `
         <button
           type="button"
           class="map-zone-card ${isCurrent ? "is-current" : ""} ${!canEnter ? "is-locked" : ""}"
-          data-map-zone="${z.id || idx}"
+          data-map-zone="${z.id || originalIndex}"
           ${!canEnter ? "disabled" : ""}
         >
           <div class="map-zone-top">
-            <span>${z.name}</span>
-            <span class="map-zone-sub">${reqText}</span>
+            <span class="map-zone-name">${z.name}</span>
+            <span class="map-zone-status ${statusClass}">${statusText}</span>
           </div>
-          <div class="map-zone-sub">${isCurrent ? "Đang ở đây • " : ""}Nguy hiểm: ${dangerText}${tr?.seal && tr.seal.rank > 0 ? ` • ${tr.seal.title}` : ""}</div>
+          <div class="map-zone-sub">${reqText} • Nguy hiểm: ${dangerText}${tr?.seal && tr.seal.rank > 0 ? ` • ${tr.seal.title}` : ""}</div>
           <div class="map-zone-sub">Nguồn: ${z.origin || z.name}</div>
           ${tr ? `<div class="map-zone-sub">Địa mạch: <strong>${tr.name}</strong> — ${tr.summary}</div>` : ""}
+          ${tr?.leylineRank ? `<div class="map-zone-sub map-zone-scaling"><strong>${tr.leylineLabel}:</strong> áp lực +${tr.leylinePressurePct}% • Tu Vi +${tr.leylineXpPct}% • rơi đồ +${tr.leylineLootPct}% • Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}</div>` : ""}
           ${isCurrent && tr?.mutation?.active ? `<div class="map-zone-sub" style="color:#f472b6;"><strong>Dị Biến:</strong> ${tr.mutation.name} — ${tr.mutation.summary}</div>` : ""}
         </button>
       `;
@@ -447,7 +452,10 @@ function render() {
   if (zoneLabel) {
     const mutTag = tr?.mutation?.active ? ` [${tr.mutation.name}]` : "";
     const baseZoneText = tr ? `Khu: ${zone.name} • ${tr.name}${mutTag}` : `Khu: ${zone.name}`;
-    zoneLabel.textContent = turnInfo ? `${baseZoneText} • ${turnInfo.label}` : baseZoneText;
+    const leylineText = tr?.leylineRank
+      ? ` • ${tr.leylineLabel}: áp lực +${tr.leylinePressurePct}%, Tu Vi +${tr.leylineXpPct}%, loot +${tr.leylineLootPct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}`
+      : "";
+    zoneLabel.textContent = `${baseZoneText}${leylineText}${turnInfo ? ` • ${turnInfo.label}` : ""}`;
   }
 
   const encounterBadge = document.getElementById("encounter-badge");
@@ -539,9 +547,12 @@ function render() {
     if (foeHud) foeHud.style.display = "none";
     if (titleEl) titleEl.textContent = `Khu Vực: ${zone.name} (Lượt ải #${Number(gameState.stageTurn || 1)})`;
     if (descEl) {
-      descEl.textContent = turnInfo && turnInfo.hasBuff
+      const leylineText = tr?.leylineRank
+        ? `${tr.leylineLabel} đang vận hành: áp lực chiến đấu +${tr.leylinePressurePct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}, Tu Vi +${tr.leylineXpPct}%, rơi đồ +${tr.leylineLootPct}%. `
+        : "";
+      descEl.textContent = `${leylineText}${turnInfo && turnInfo.hasBuff
         ? `${turnInfo.label}. Bấm "Tiến Vào Ải" để thăm dò địa mạch hoặc khám phá.`
-        : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`;
+        : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`}`;
     }
   }
 
