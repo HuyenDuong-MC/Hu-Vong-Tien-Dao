@@ -14,6 +14,35 @@ function getProfileEquipmentById(id) {
   return getProfileEquipmentList().find((item) => item.id === id) || null;
 }
 
+let profileEquipmentDescriptionsExpanded = false;
+
+function getProfileEquipmentCoreStats(item) {
+  const labels = typeof GAME_DATA !== "undefined" && GAME_DATA.attrLabels ? GAME_DATA.attrLabels : {};
+  return Object.entries(item?.statBonus || {})
+    .filter(([, value]) => Number(value) !== 0)
+    .map(([key, value]) => `${Number(value) > 0 ? "+" : ""}${value} ${labels[key] || key}`);
+}
+
+function getProfileEquipmentSummary(item) {
+  const description = String(item?.desc || "").trim();
+  const firstSentenceEnd = description.indexOf(". ");
+  const effectText = description.startsWith("+")
+    ? (firstSentenceEnd >= 0 ? description.slice(firstSentenceEnd + 2) : "")
+    : description;
+  return effectText.split(/[.!?](?:\s|$)/, 1)[0].trim() || item?.tag || "Thuộc tính cơ bản.";
+}
+
+function getProfileEquipmentRoleTags(item, state) {
+  const tags = [];
+  const stats = item?.statBonus || {};
+  if (item?.favoredBranch && item.favoredBranch === state?.branchId) tags.push({ label: "Hợp nhánh", kind: "offense" });
+  if (Number(item?.dmgMultBonus || 0) > 0 || item?.dmgMultBonusWhenGhostAbove) tags.push({ label: "Phá tà", kind: "offense" });
+  if (Number(stats.khiHuyet || 0) > 0 || Number(stats.canCot || 0) > 0) tags.push({ label: "Hộ thể", kind: "defense" });
+  if (Number(item?.sanityRegenBonus || 0) > 0 || Number(stats.minhTam || 0) > 0) tags.push({ label: "Tĩnh tâm", kind: "recovery" });
+  if (Number(stats.mayMan || 0) > 0 || Number(item?.lootChanceBonus || 0) > 0) tags.push({ label: "Rơi đồ", kind: "farming" });
+  return tags;
+}
+
 function getProfileBranchName(state) {
   const branchId = (state && state.branchId) || "luyen-khi";
   if (typeof GAME_DATA !== "undefined" && Array.isArray(GAME_DATA.branches)) {
@@ -142,7 +171,6 @@ function renderProfileEquipmentBox(state) {
           <span class="equip-tag">${eqObj.tag || ""}</span>
         </div>
         <div class="equip-name">${eqObj.name}</div>
-        <div class="equip-desc">${eqObj.desc || ""}</div>
         <button type="button" class="option-btn equip-action-btn" data-unequip-slot="${slotKey}">
           Tháo ${slotLabel}
         </button>
@@ -158,16 +186,20 @@ function renderProfileEquipmentBox(state) {
           .map((item) => {
             const isEquipped = state.equipped[item.slot] === item.id;
             const branchOk = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
-            const favoredNote = item.favoredBranch === state.branchId ? " • Hợp Nhánh" : "";
             const rarityClass = typeof getItemRarityBandClass === "function"
               ? getItemRarityBandClass(item.rarity)
               : "nv-rarity-band-ground";
+            const coreStats = getProfileEquipmentCoreStats(item);
+            const roleTags = getProfileEquipmentRoleTags(item, state);
             return `
-              <div class="equip-item-row ${isEquipped ? "is-equipped" : ""}">
+              <article class="equip-item-row ${isEquipped ? "is-equipped" : ""}">
                 <div class="equip-item-main">
-                  <div><strong>${item.name}</strong> <small>(${item.slotLabel}${favoredNote})</small></div>
+                  <div><strong>${item.name}</strong> <small>(${item.slotLabel})</small></div>
                   <div class="equip-item-meta"><span class="item-rarity-badge ${rarityClass}">${item.rarity}</span>${item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : ""}<span class="item-origin-tag">Nguồn: ${item.origin || "Cổ Khí Các Hư Võng"}</span></div>
-                  <div class="equip-desc">${item.desc || ""}</div>
+                  ${coreStats.length ? `<div class="equip-item-stats">${coreStats.map((stat) => `<span>${stat}</span>`).join("")}</div>` : ""}
+                  <div class="equip-item-summary" title="${getProfileEquipmentSummary(item)}">${getProfileEquipmentSummary(item)}</div>
+                  ${roleTags.length ? `<div class="equip-item-tags">${roleTags.map((tag) => `<span class="equip-role-tag is-${tag.kind}">${tag.label}</span>`).join("")}</div>` : ""}
+                  ${profileEquipmentDescriptionsExpanded ? `<div class="equip-item-full-desc">${item.desc || ""}</div>` : ""}
                 </div>
                 <button
                   type="button"
@@ -177,7 +209,7 @@ function renderProfileEquipmentBox(state) {
                 >
                   ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : "Sai Nhánh"}
                 </button>
-              </div>
+              </article>
             `;
           })
           .join("");
@@ -188,9 +220,20 @@ function renderProfileEquipmentBox(state) {
       ${renderSlotCard("weapon", "Vũ Khí", weapon)}
       ${renderSlotCard("artifact", "Pháp Bảo", artifact)}
     </div>
-    <div class="section-label" style="margin-top: 10px;">Kho Trang Bị</div>
+    <div class="equip-inventory-heading">
+      <div class="section-label" style="margin-top: 10px;">Kho Trang Bị</div>
+      ${availableItems.length ? `<button type="button" class="equip-desc-toggle" aria-expanded="${profileEquipmentDescriptionsExpanded}">${profileEquipmentDescriptionsExpanded ? "Thu gọn mô tả" : "Mở mô tả"}</button>` : ""}
+    </div>
     <div class="equip-inventory-list">${listHtml}</div>
   `;
+
+  const descToggle = box.querySelector(".equip-desc-toggle");
+  if (descToggle) {
+    descToggle.addEventListener("click", () => {
+      profileEquipmentDescriptionsExpanded = !profileEquipmentDescriptionsExpanded;
+      renderProfileEquipmentBox(state);
+    });
+  }
 
   box.querySelectorAll("button[data-equip-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
