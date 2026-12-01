@@ -74,7 +74,8 @@ const ELDRITCH_RULES_SYSTEM = {
 
   getTaintGainMult(state) {
     const raw = Number(state?.leylineScoutBuff?.taintGainMult ?? 1);
-    return Number.isFinite(raw) && raw > 0 ? raw : 1;
+    const scoutMultiplier = Number.isFinite(raw) && raw > 0 ? raw : 1;
+    return scoutMultiplier * (state?.branchId === "kiem-tu" ? 0.8 : 1);
   },
 
   scaleTaintGain(state, delta) {
@@ -219,6 +220,7 @@ const ELDRITCH_RULES_SYSTEM = {
   triggerFatalOutcome(state, reason, logFn = typeof addLog === "function" ? addLog : null) {
     if (!state || state.isDead) return;
     state.hp = 0;
+    state.kiemKhi = 0;
     state.isDead = true;
     state.deathReason = reason;
     state.currentFoe = null;
@@ -248,6 +250,7 @@ const ELDRITCH_RULES_SYSTEM = {
       const fresh = createInitialState();
       Object.keys(state).forEach((k) => delete state[k]);
       Object.assign(state, fresh);
+      state.kiemKhi = 0;
       state.started = false;
       state.isDead = false;
       state.deathReason = "";

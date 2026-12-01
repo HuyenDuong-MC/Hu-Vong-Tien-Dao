@@ -625,6 +625,7 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   state.activeMinigame = null;
   state.leylineScoutBuff = null;
   state.leylineScoutDoneForEntry = false;
+  state.kiemKhi = 0;
 
   const tr = getZoneTrait(zone, state);
   if (logFn) {

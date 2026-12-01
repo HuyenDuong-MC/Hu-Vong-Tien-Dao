@@ -62,7 +62,8 @@ function getProfileBranchName(state) {
   const map = {
     "luyen-khi": "Luyện Khí Chủ Tu",
     "luyen-the": "Luyện Thể Chủ Tu",
-    "quy-tu": "Quỷ Tu Chủ Tu"
+    "quy-tu": "Quỷ Tu Chủ Tu",
+    "kiem-tu": "Kiếm Tu Chủ Tu"
   };
   return map[branchId] || "Luyện Khí Chủ Tu";
 }
@@ -73,6 +74,12 @@ function renderProfileHeaderBox(state) {
 
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1 };
   const branchName = getProfileBranchName(state);
+  const realmTitle = state.branchId === "kiem-tu"
+    ? String(realm.name || "").split(" • ").slice(0, 2).join(" • ")
+    : realm.name;
+  const realmSubtitle = state.branchId === "kiem-tu"
+    ? realmTitle
+    : `${branchName} • ${realm.name} (Tầng ${realm.floor})`;
   const rootName = state.root ? `${state.root.name} • ${state.root.quality}` : "Chưa quay";
   const traitName = state.innateTrait ? state.innateTrait.name : "Chưa quay";
   const displayName = typeof getDisplayCharacterName === "function"
@@ -85,7 +92,7 @@ function renderProfileHeaderBox(state) {
       <div class="profile-hero-top">
         <div>
           <div class="profile-hero-title">Đạo Hiệu: ${safeDisplayName}</div>
-          <div class="profile-hero-sub">${branchName} • ${realm.name} (Tầng ${realm.floor})</div>
+          <div class="profile-hero-sub">${realmSubtitle}</div>
         </div>
         <span class="profile-pill">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
       </div>

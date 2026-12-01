@@ -1,0 +1,642 @@
+diff --git a/js/cultivation.js b/js/cultivation.js
+index d65731f..2655b57 100644
+--- a/js/cultivation.js
++++ b/js/cultivation.js
+@@ -101,6 +101,36 @@ const CULTIVATION_DATA = {
+       { name: "Vô Gian • Hạ", floor: 9, xpReq: 1295, riskBase: 0.78 },
+       { name: "Vô Gian • Trung", floor: 9, xpReq: 1415, riskBase: 0.81 },
+       { name: "Vô Gian • Thượng", floor: 9, xpReq: 1550, riskBase: 0.85 }
++    ],
++
++    "kiem-tu": [
++      { name: "Nhất Chuyển • Hạ", floor: 1, xpReq: 45, riskBase: 0.04 },
++      { name: "Nhất Chuyển • Trung", floor: 1, xpReq: 55, riskBase: 0.05 },
++      { name: "Nhất Chuyển • Thượng", floor: 1, xpReq: 65, riskBase: 0.06 },
++      { name: "Nhị Chuyển • Hạ", floor: 2, xpReq: 85, riskBase: 0.1 },
++      { name: "Nhị Chuyển • Trung", floor: 2, xpReq: 100, riskBase: 0.12 },
++      { name: "Nhị Chuyển • Thượng", floor: 2, xpReq: 120, riskBase: 0.15 },
++      { name: "Tam Chuyển • Hạ", floor: 3, xpReq: 145, riskBase: 0.18 },
++      { name: "Tam Chuyển • Trung", floor: 3, xpReq: 170, riskBase: 0.21 },
++      { name: "Tam Chuyển • Thượng", floor: 3, xpReq: 200, riskBase: 0.24 },
++      { name: "Tứ Chuyển • Hạ", floor: 4, xpReq: 235, riskBase: 0.27 },
++      { name: "Tứ Chuyển • Trung", floor: 4, xpReq: 270, riskBase: 0.3 },
++      { name: "Tứ Chuyển • Thượng", floor: 4, xpReq: 310, riskBase: 0.34 },
++      { name: "Ngũ Chuyển • Hạ", floor: 5, xpReq: 355, riskBase: 0.37 },
++      { name: "Ngũ Chuyển • Trung", floor: 5, xpReq: 405, riskBase: 0.4 },
++      { name: "Ngũ Chuyển • Thượng", floor: 5, xpReq: 460, riskBase: 0.44 },
++      { name: "Lục Chuyển • Hạ", floor: 6, xpReq: 520, riskBase: 0.47 },
++      { name: "Lục Chuyển • Trung", floor: 6, xpReq: 585, riskBase: 0.5 },
++      { name: "Lục Chuyển • Thượng", floor: 6, xpReq: 655, riskBase: 0.54 },
++      { name: "Kiếm Tiên • Hạ", floor: 7, xpReq: 730, riskBase: 0.57 },
++      { name: "Kiếm Tiên • Trung", floor: 7, xpReq: 810, riskBase: 0.6 },
++      { name: "Kiếm Tiên • Thượng", floor: 7, xpReq: 895, riskBase: 0.64 },
++      { name: "Kiếm Thánh • Hạ", floor: 8, xpReq: 985, riskBase: 0.67 },
++      { name: "Kiếm Thánh • Trung", floor: 8, xpReq: 1080, riskBase: 0.7 },
++      { name: "Kiếm Thánh • Thượng", floor: 8, xpReq: 1180, riskBase: 0.73 },
++      { name: "Kiếm Đế • Hạ", floor: 9, xpReq: 1290, riskBase: 0.76 },
++      { name: "Kiếm Đế • Trung", floor: 9, xpReq: 1410, riskBase: 0.79 },
++      { name: "Kiếm Đế • Thượng", floor: 9, xpReq: 1550, riskBase: 0.82 }
+     ]
+   },
+ 
+diff --git a/js/data.js b/js/data.js
+index 3f6b714..5a77cfb 100644
+--- a/js/data.js
++++ b/js/data.js
+@@ -50,6 +50,23 @@ const GAME_DATA = {
+         tocDo: 12,
+         mayMan: 10
+       }
++    },
++    {
++      id: "kiem-tu",
++      name: "Kiếm Tu Chủ Tu",
++      coreLabel: "Kiếm Ý",
++      maxCore: 75,
++      desc: "Lấy kiếm làm đạo, sát thương và tốc độ vượt trội nhưng khí huyết mỏng, thủ yếu.",
++      baseAttrs: {
++        khiHuyet: 90,
++        canCot: 9,
++        linhLuc: 12,
++        triTue: 11,
++        sucManh: 13,
++        minhTam: 105,
++        tocDo: 15,
++        mayMan: 10
++      }
+     }
+   ],
+ 
+diff --git a/js/eldritch-rules.js b/js/eldritch-rules.js
+index ce3c9be..ac56b46 100644
+--- a/js/eldritch-rules.js
++++ b/js/eldritch-rules.js
+@@ -74,7 +74,8 @@ const ELDRITCH_RULES_SYSTEM = {
+ 
+   getTaintGainMult(state) {
+     const raw = Number(state?.leylineScoutBuff?.taintGainMult ?? 1);
+-    return Number.isFinite(raw) && raw > 0 ? raw : 1;
++    const scoutMultiplier = Number.isFinite(raw) && raw > 0 ? raw : 1;
++    return scoutMultiplier * (state?.branchId === "kiem-tu" ? 0.8 : 1);
+   },
+ 
+   scaleTaintGain(state, delta) {
+@@ -219,6 +220,7 @@ const ELDRITCH_RULES_SYSTEM = {
+   triggerFatalOutcome(state, reason, logFn = typeof addLog === "function" ? addLog : null) {
+     if (!state || state.isDead) return;
+     state.hp = 0;
++    state.kiemKhi = 0;
+     state.isDead = true;
+     state.deathReason = reason;
+     state.currentFoe = null;
+@@ -248,6 +250,7 @@ const ELDRITCH_RULES_SYSTEM = {
+       const fresh = createInitialState();
+       Object.keys(state).forEach((k) => delete state[k]);
+       Object.assign(state, fresh);
++      state.kiemKhi = 0;
+       state.started = false;
+       state.isDead = false;
+       state.deathReason = "";
+diff --git a/js/engine.js b/js/engine.js
+index b05c515..8a8edcd 100644
+--- a/js/engine.js
++++ b/js/engine.js
+@@ -5,7 +5,8 @@ function getEquippedCombatEffects(state = gameState) {
+     ghostGainOnGhostAtk: 0,
+     mutGainOnTurn: 0,
+     sanityRegenBonus: 0,
+-    ghostTaintDiscount: 0
++    ghostTaintDiscount: 0,
++    kiemKhiGain: 0
+   };
+   if (!state || !state.equipped || typeof getEquipmentById !== "function") {
+     return result;
+@@ -28,6 +29,7 @@ function getEquippedCombatEffects(state = gameState) {
+     result.ghostGainOnGhostAtk += Number(item.ghostGainOnGhostAtk || 0) || 0;
+     result.mutGainOnTurn += Number(item.mutGainOnTurn || 0) || 0;
+     result.sanityRegenBonus += Number(item.sanityRegenBonus || 0) || 0;
++    result.kiemKhiGain += Number(item.kiemKhiGain || 0) || 0;
+     if (state.branchId === "quy-tu" && item.favoredBranch === "quy-tu") {
+       result.ghostTaintDiscount += 1;
+     }
+@@ -201,6 +203,7 @@ function resetGameToStart() {
+   gameState.activeZoneMutationSig = "none";
+   gameState.leylineScoutBuff = null;
+   gameState.leylineScoutDoneForEntry = false;
++  gameState.kiemKhi = 0;
+   gameState.lockedButtonIds = [];
+   gameState.devouredTurnsLeft = 0;
+   gameState.lastActionWasGhostSm = false;
+@@ -213,6 +216,7 @@ function resetGameToStart() {
+ 
+ function killPlayer(reason) {
+   if (gameState.isDead) return;
++  gameState.kiemKhi = 0;
+   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
+     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
+     return;
+@@ -527,8 +531,13 @@ function tickDevourTurn() {
+   const bleed =
+     (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && ELDRITCH_RULES_SYSTEM.rules.mutHighBleedHpLoss) || 1;
+   gameState.hp = Math.max(0, Number(gameState.hp || 0) - bleed);
+-  if (gameState.hp <= 0 && typeof syncTaintThresholds === "function") {
+-    syncTaintThresholds();
++  if (gameState.hp <= 0) {
++    const reason = "Chảy máu dị hóa liên tục (≥45) cạn kiệt khí huyết";
++    if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
++      ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
++    } else {
++      killPlayer(reason);
++    }
+   }
+ }
+ 
+@@ -661,6 +670,7 @@ function performFlee() {
+ 
+   if (Math.random() < chance) {
+     gameState.sanity -= f.sanityCost;
++    gameState.kiemKhi = 0;
+     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${f.sanityCost} Minh Tâm.`);
+     gameState.currentFoe = null;
+     if (typeof clearStageTurnBuffs === "function") {
+@@ -974,7 +984,8 @@ function performCalm() {
+ function performSmite() {
+   if (gameState.isDead) return;
+   if (!gameState.currentFoe) {
+-    addLog("Chưa có mục tiêu để Phá Tà.");
++    const actionName = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
++    addLog(`Chưa có mục tiêu để ${actionName}.`);
+     if (typeof saveGameState === "function") saveGameState(gameState);
+     return;
+   }
+@@ -985,16 +996,23 @@ function performSmite() {
+     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
+       : 1;
+-  const dmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
+-  const selfCost = getSmiteSelfCost();
+-
++  const isKiemTu = gameState.branchId === "kiem-tu";
++  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, 100) : 0;
++  const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
++  const normalSmiteDmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
++  const dmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
++  const selfCost = isKiemTu ? Math.max(1, Math.round(getSmiteSelfCost() / 2)) : getSmiteSelfCost();
++
++  if (isKiemTu) gameState.kiemKhi = 0;
+   gameState.hp -= selfCost;
+   if (syncAndCheckDeath()) return;
+   gameState.lastActionWasGhostSm = false;
+   gameState.ghostSmStreakTurns = 0;
+   damageCurrentFoe(dmg);
+   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
+-  addLog(`[Tự tổn / Chiêu thức] Phá Tà tiêu hao ${selfCost} Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
++  const actionName = isKiemTu ? "Xuất Kiếm" : "Phá Tà";
++  const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
++  addLog(`[Tự tổn / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${kiemKhiNote}, giáng ${dmg} sát thương chuẩn.`);
+   foeRetaliate();
+ 
+   tickDevourTurn();
+@@ -1103,6 +1121,13 @@ function performNormalAttack() {
+   gameState.ghostSmStreakTurns = 0;
+ 
+   damageCurrentFoe(dmg);
++  if (gameState.branchId === "kiem-tu") {
++    const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, 100);
++    const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;
++    gameState.kiemKhi = Math.min(100, previousKiemKhi + kiemKhiGain);
++    const gained = gameState.kiemKhi - previousKiemKhi;
++    if (gained > 0) addLog(`Đánh Thường tích lũy +${gained} Kiếm Khí (${gameState.kiemKhi}/100).`);
++  }
+   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
+   if (syncAndCheckDeath()) return;
+   foeRetaliate();
+diff --git a/js/items.js b/js/items.js
+index d7bf06a..69a93c5 100644
+--- a/js/items.js
++++ b/js/items.js
+@@ -321,6 +321,202 @@ const ITEM_DATA = {
+       dmgMultBonus: 0.35,
+       favoredBranch: null,
+       branchOnly: null
++    },
++    {
++      id: "vk-kiem-thanh-phong-linh",
++      name: "Thanh Phong Linh Kiếm",
++      slot: "weapon",
++      slotLabel: "Vũ Khí",
++      rarity: "Phàm",
++      tag: "Kiếm Khí • Thanh Phong",
++      branchOnly: "kiem-tu",
++      favoredBranch: "kiem-tu",
++      desc: "+3 Sức Mạnh, +3 Tốc Độ, +1 Linh Lực. Tăng 6% sát thương đòn đánh.",
++      statBonus: { sucManh: 3, tocDo: 3, linhLuc: 1 },
++      dmgMultBonus: 0.06,
++      kiemKhiGain: 0
++    },
++    {
++      id: "vk-kiem-han-suong-pha-van",
++      name: "Hàn Sương Phá Vân Kiếm",
++      slot: "weapon",
++      slotLabel: "Vũ Khí",
++      rarity: "Thượng",
++      tag: "Kiếm Khí • Hàn Sương",
++      branchOnly: "kiem-tu",
++      favoredBranch: "kiem-tu",
++      desc: "+6 Sức Mạnh, +6 Tốc Độ, +2 Trí Tuệ. Tăng 12% sát thương, +2 Kiếm Khí mỗi Đánh Thường, +2 Minh Tâm khi tu luyện/tĩnh tâm.",
++      statBonus: { sucManh: 6, tocDo: 6, triTue: 2 },
++      dmgMultBonus: 0.12,
++      sanityRegenBonus: 2,
++      kiemKhiGain: 2
++    },
++    {
++      id: "vk-kiem-liet-diem-trong",
++      name: "Liệt Diễm Trọng Kiếm",
++      slot: "weapon",
++      slotLabel: "Vũ Khí",
++      rarity: "Địa",
++      tag: "Kiếm Khí • Liệt Diễm",
++      branchOnly: "kiem-tu",
++      favoredBranch: "kiem-tu",
++      desc: "+10 Sức Mạnh, +4 Linh Lực, +3 Căn Cốt. Tăng 17% sát thương, +3 Kiếm Khí mỗi Đánh Thường và +1 Dị Hóa mỗi lượt đánh.",
++      statBonus: { sucManh: 10, linhLuc: 4, canCot: 3 },
++      dmgMultBonus: 0.17,
++      mutGainOnTurn: 1,
++      kiemKhiGain: 3
++    },
++    {
++      id: "vk-kiem-vong-nguyet-doan-hon",
++      name: "Vọng Nguyệt Đoạn Hồn Kiếm",
++      slot: "weapon",
++      slotLabel: "Vũ Khí",
++      rarity: "Tiên",
++      tag: "Kiếm Khí • Vọng Nguyệt",
++      branchOnly: "kiem-tu",
++      favoredBranch: "kiem-tu",
++      desc: "+9 Sức Mạnh, +11 Tốc Độ, +8 Linh Lực. Tăng 22% sát thương, +4 Kiếm Khí mỗi Đánh Thường, +3 Minh Tâm khi tu luyện/tĩnh tâm.",
++      statBonus: { sucManh: 9, tocDo: 11, linhLuc: 8 },
++      dmgMultBonus: 0.22,
++      sanityRegenBonus: 3,
++      kiemKhiGain: 4
++    },
++    {
++      id: "vk-kiem-thien-dao-vo-song",
++      name: "Thiên Đạo Vô Song Kiếm",
++      slot: "weapon",
++      slotLabel: "Vũ Khí",
++      rarity: "Siêu Thoát",
++      tag: "Kiếm Khí • Thiên Đạo",
++      branchOnly: "kiem-tu",
++      favoredBranch: "kiem-tu",
++      desc: "+14 Sức Mạnh, +14 Tốc Độ, +10 Linh Lực, +6 Trí Tuệ. Tăng 30% sát thương, +6 Kiếm Khí mỗi Đánh Thường, +3 Minh Tâm khi tu luyện/tĩnh tâm.",
++      statBonus: { sucManh: 14, tocDo: 14, linhLuc: 10, triTue: 6 },
++      dmgMultBonus: 0.3,
++      sanityRegenBonus: 3,
++      kiemKhiGain: 6
++    },
++    {
++      id: "pb-kiem-y-thanh-phong",
++      name: "Thanh Phong Kiếm Y",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Phàm",
++      tag: "Giáp • Kiếm Tu Hộ Thân",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+10 Khí Huyết tối đa, +2 Căn Cốt. Kiếm y nhẹ giúp hộ thể mà không cản trở thân pháp.",
++      statBonus: { khiHuyet: 10, canCot: 2 }
++    },
++    {
++      id: "pb-kiem-boi-tu-linh",
++      name: "Tụ Linh Kiếm Bội",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Hạ",
++      tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+3 Tốc Độ, +5 Minh Tâm. Ngọc bội dẫn khí giúp kiếm tu giữ nhịp vận kiếm.",
++      statBonus: { tocDo: 3, minhTam: 5 }
++    },
++    {
++      id: "pb-giap-han-thiet-ho-tam",
++      name: "Hàn Thiết Hộ Tâm Giáp",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Trung",
++      tag: "Giáp • Kiếm Tu Hộ Thân",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+20 Khí Huyết tối đa, +4 Căn Cốt. Giáp hàn thiết che chở tâm mạch khi áp sát giao phong.",
++      statBonus: { khiHuyet: 20, canCot: 4 }
++    },
++    {
++      id: "pb-boi-pha-van-huyen-ngoc",
++      name: "Phá Vân Huyền Ngọc Bội",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Thượng",
++      tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+5 Tốc Độ, +3 Trí Tuệ, +10 Minh Tâm. Ngọc bội tăng khả năng điều tức và hồi +2 Minh Tâm khi tĩnh tâm.",
++      statBonus: { tocDo: 5, triTue: 3, minhTam: 10 },
++      sanityRegenBonus: 2
++    },
++    {
++      id: "pb-giap-liet-diem-kiem",
++      name: "Liệt Diễm Kiếm Giáp",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Linh",
++      tag: "Giáp • Kiếm Tu Hộ Thân",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+30 Khí Huyết tối đa, +7 Căn Cốt, +2 Sức Mạnh. Kiếm giáp giữ vững thế công khi giao chiến cận thân.",
++      statBonus: { khiHuyet: 30, canCot: 7, sucManh: 2 }
++    },
++    {
++      id: "pb-hoan-doan-nguyet",
++      name: "Đoạn Nguyệt Kiếm Hoàn",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Địa",
++      tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+8 Tốc Độ, +4 May Mắn, +15 Minh Tâm. Kiếm hoàn trợ thân pháp và giữ thần trí sáng suốt.",
++      statBonus: { tocDo: 8, mayMan: 4, minhTam: 15 }
++    },
++    {
++      id: "pb-giap-thien-kiem-chien",
++      name: "Thiên Kiếm Chiến Giáp",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Thiên",
++      tag: "Giáp • Kiếm Tu Hộ Thân",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+40 Khí Huyết tối đa, +9 Căn Cốt, +10 Minh Tâm. Chiến giáp bảo vệ kinh mạch trong những trận chiến dài.",
++      statBonus: { khiHuyet: 40, canCot: 9, minhTam: 10 }
++    },
++    {
++      id: "pb-quan-tien-kiem-ngoc",
++      name: "Tiên Kiếm Ngọc Quan",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Tiên",
++      tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+8 Trí Tuệ, +6 Linh Lực, +20 Minh Tâm. Ngọc quan tăng khả năng dẫn khí và hồi +3 Minh Tâm khi tĩnh tâm.",
++      statBonus: { triTue: 8, linhLuc: 6, minhTam: 20 },
++      sanityRegenBonus: 3
++    },
++    {
++      id: "pb-giap-kiem-thanh-tran-vuc",
++      name: "Kiếm Thánh Trấn Vực Giáp",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Thánh",
++      tag: "Giáp • Kiếm Tu Hộ Thân",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+55 Khí Huyết tối đa, +12 Căn Cốt, +25 Minh Tâm. Thánh giáp giữ vững căn cơ trước kiếm áp cường địch.",
++      statBonus: { khiHuyet: 55, canCot: 12, minhTam: 25 }
++    },
++    {
++      id: "pb-an-kiem-de-chi-ton",
++      name: "Kiếm Đế Chí Tôn Ấn",
++      slot: "artifact",
++      slotLabel: "Pháp Bảo",
++      rarity: "Thần",
++      tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
++      branchOnly: null,
++      favoredBranch: "kiem-tu",
++      desc: "+12 Tốc Độ, +8 May Mắn, +6 Sức Mạnh, +35 Minh Tâm. Đế ấn gia trì thân pháp và ý chí của kiếm tu.",
++      statBonus: { tocDo: 12, mayMan: 8, sucManh: 6, minhTam: 35 }
+     }
+   ],
+ 
+@@ -745,7 +941,8 @@ function inferItemOrigin(item) {
+     const branchNames = {
+       "luyen-khi": "Lò rèn Luyện Khí",
+       "luyen-the": "Tông môn Luyện Thể",
+-      "quy-tu": "Cấm địa Quỷ Tu"
++      "quy-tu": "Cấm địa Quỷ Tu",
++      "kiem-tu": "Kiếm Trủng Kiếm Tu"
+     };
+     return branchNames[item.favoredBranch] || "Cổ Khí Các Hư Võng";
+   }
+diff --git a/js/loot.js b/js/loot.js
+index fe99466..274dc87 100644
+--- a/js/loot.js
++++ b/js/loot.js
+@@ -18,16 +18,19 @@ const LOOT_DATA = {
+   equipPools: {
+     pham: [
+       "vk-thanh-phong-dao",
+-      "pb-ngoc-gian-tran-tam"
++      "pb-ngoc-gian-tran-tam",
++      "vk-kiem-thanh-phong-linh",
++      "pb-kiem-y-thanh-phong"
+     ],
+-    ha: ["vk-tang-vuc-bach-thiet"],
+-    trung: ["pb-thien-khuyet-ho-tam"],
+-    thuong: ["vk-huyet-nguyet-tang-hon"],
++    ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh"],
++    trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam"],
++    thuong: ["vk-huyet-nguyet-tang-hon", "vk-kiem-han-suong-pha-van", "pb-boi-pha-van-huyen-ngoc"],
+     linh: [
+       "vk-huyen-thiet-trong-chuy",
+       "vk-thai-at-ngoc-kiem",
+       "pb-cuu-tieu-linh-chau",
+-      "pb-kim-cang-bo-de-thap"
++      "pb-kim-cang-bo-de-thap",
++      "pb-giap-liet-diem-kiem"
+     ],
+     dia: [
+       "vk-huyet-lan-kiem",
+@@ -35,13 +38,15 @@ const LOOT_DATA = {
+       "vk-vong-xuyen-trien-thuong",
+       "pb-u-minh-phan",
+       "pb-bach-cot-quy-ngoc",
+-      "pb-di-thai-hu-lo"
++      "pb-di-thai-hu-lo",
++      "vk-kiem-liet-diem-trong",
++      "pb-hoan-doan-nguyet"
+     ],
+-    thien: ["pb-co-thien-tang-tinh-chau"],
+-    tien: ["vk-vo-gian-tram-nguyet"],
+-    thanh: ["pb-tang-vuc-thanh-cot-an"],
+-    than: ["vk-thien-ngoai-than-khuyet"],
+-    "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan"]
++    thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien"],
++    tien: ["vk-vo-gian-tram-nguyet", "vk-kiem-vong-nguyet-doan-hon", "pb-quan-tien-kiem-ngoc"],
++    thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc"],
++    than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton"],
++    "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan", "vk-kiem-thien-dao-vo-song"]
+   }
+ };
+ 
+@@ -52,17 +57,17 @@ function getLootConfig() {
+   return {
+     commonPool: ["vp-thanh-tam-phu", "vp-huyet-hoan", "thanh-tam-dan", "tran-ma-phu", "ho-than-dan"],
+     equipPools: {
+-      pham: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam"],
+-      ha: ["vk-tang-vuc-bach-thiet"],
+-      trung: ["pb-thien-khuyet-ho-tam"],
+-      thuong: ["vk-huyet-nguyet-tang-hon"],
+-      linh: ["vk-huyen-thiet-trong-chuy", "vk-thai-at-ngoc-kiem"],
+-      dia: ["vk-huyet-lan-kiem", "pb-u-minh-phan"],
+-      thien: ["pb-co-thien-tang-tinh-chau"],
+-      tien: ["vk-vo-gian-tram-nguyet"],
+-      thanh: ["pb-tang-vuc-thanh-cot-an"],
+-      than: ["vk-thien-ngoai-than-khuyet"],
+-      "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan"]
++      pham: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam", "vk-kiem-thanh-phong-linh", "pb-kiem-y-thanh-phong"],
++      ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh"],
++      trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam"],
++      thuong: ["vk-huyet-nguyet-tang-hon", "vk-kiem-han-suong-pha-van", "pb-boi-pha-van-huyen-ngoc"],
++      linh: ["vk-huyen-thiet-trong-chuy", "vk-thai-at-ngoc-kiem", "pb-giap-liet-diem-kiem"],
++      dia: ["vk-huyet-lan-kiem", "pb-u-minh-phan", "vk-kiem-liet-diem-trong", "pb-hoan-doan-nguyet"],
++      thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien"],
++      tien: ["vk-vo-gian-tram-nguyet", "vk-kiem-vong-nguyet-doan-hon", "pb-quan-tien-kiem-ngoc"],
++      thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc"],
++      than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton"],
++      "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan", "vk-kiem-thien-dao-vo-song"]
+     }
+   };
+ }
+diff --git a/js/map.js b/js/map.js
+index 4bdedb7..51bc12e 100644
+--- a/js/map.js
++++ b/js/map.js
+@@ -625,6 +625,7 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
+   state.activeMinigame = null;
+   state.leylineScoutBuff = null;
+   state.leylineScoutDoneForEntry = false;
++  state.kiemKhi = 0;
+ 
+   const tr = getZoneTrait(zone, state);
+   if (logFn) {
+diff --git a/js/profile-ui.js b/js/profile-ui.js
+index cd6d637..ae7ee26 100644
+--- a/js/profile-ui.js
++++ b/js/profile-ui.js
+@@ -62,7 +62,8 @@ function getProfileBranchName(state) {
+   const map = {
+     "luyen-khi": "Luyện Khí Chủ Tu",
+     "luyen-the": "Luyện Thể Chủ Tu",
+-    "quy-tu": "Quỷ Tu Chủ Tu"
++    "quy-tu": "Quỷ Tu Chủ Tu",
++    "kiem-tu": "Kiếm Tu Chủ Tu"
+   };
+   return map[branchId] || "Luyện Khí Chủ Tu";
+ }
+@@ -73,6 +74,12 @@ function renderProfileHeaderBox(state) {
+ 
+   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1 };
+   const branchName = getProfileBranchName(state);
++  const realmTitle = state.branchId === "kiem-tu"
++    ? String(realm.name || "").split(" • ").slice(0, 2).join(" • ")
++    : realm.name;
++  const realmSubtitle = state.branchId === "kiem-tu"
++    ? realmTitle
++    : `${branchName} • ${realm.name} (Tầng ${realm.floor})`;
+   const rootName = state.root ? `${state.root.name} • ${state.root.quality}` : "Chưa quay";
+   const traitName = state.innateTrait ? state.innateTrait.name : "Chưa quay";
+   const displayName = typeof getDisplayCharacterName === "function"
+@@ -85,7 +92,7 @@ function renderProfileHeaderBox(state) {
+       <div class="profile-hero-top">
+         <div>
+           <div class="profile-hero-title">Đạo Hiệu: ${safeDisplayName}</div>
+-          <div class="profile-hero-sub">${branchName} • ${realm.name} (Tầng ${realm.floor})</div>
++          <div class="profile-hero-sub">${realmSubtitle}</div>
+         </div>
+         <span class="profile-pill">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
+       </div>
+diff --git a/js/state.js b/js/state.js
+index a215a5d..f6428b7 100644
+--- a/js/state.js
++++ b/js/state.js
+@@ -21,6 +21,7 @@ function createInitialState() {
+     maxSanity: 100,
+     ghostTaint: 0,
+     mutTaint: 0,
++    kiemKhi: 0,
+     branchCore: 80,
+     branchMaxCore: 80,
+     breakthroughBonusHp: 0,
+@@ -120,6 +121,8 @@ function loadGameState() {
+       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
+     };
+ 
++    merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
++
+     if (Number(parsed.cultivationVersion || 1) < 2) {
+       const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);
+       merged.realmIndex = Math.floor(previousIndex / 3) * 9 + (previousIndex % 3) * 3;
+diff --git a/js/ui.js b/js/ui.js
+index 7d025f1..d4171ec 100644
+--- a/js/ui.js
++++ b/js/ui.js
+@@ -36,6 +36,11 @@ function getUiBranchRealms() {
+   return (typeof GAME_DATA !== "undefined" && GAME_DATA.realms) || [];
+ }
+ 
++function getUiRealmTitle(realm) {
++  const name = String((realm && realm.name) || "");
++  return gameState.branchId === "kiem-tu" ? name.split(" • ").slice(0, 2).join(" • ") : name;
++}
++
+ function isGoldenCoreUnlocked(realm) {
+   const realmName = String((realm && realm.name) || "").toLowerCase();
+   if (realmName.includes("kim đan")) return true;
+@@ -144,12 +149,13 @@ function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
+ function renderVitals() {
+   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1, xpReq: 50 };
+   const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { name: "Luyện Khí Chủ Tu", desc: "" };
++  const realmTitle = getUiRealmTitle(realm);
+ 
+   const realmBadge = document.getElementById("realm-badge");
+-  if (realmBadge) realmBadge.textContent = `${realm.name} • Tầng ${realm.floor}`;
++  if (realmBadge) realmBadge.textContent = `${realmTitle} • Tầng ${realm.floor}`;
+ 
+   const tuviRealmSub = document.getElementById("tuvi-realm-sub");
+-  if (tuviRealmSub) tuviRealmSub.textContent = `(${realm.name} • Tầng ${realm.floor})`;
++  if (tuviRealmSub) tuviRealmSub.textContent = `(${realmTitle} • Tầng ${realm.floor})`;
+ 
+   const hpText = document.getElementById("hp-text");
+   const hpBar = document.getElementById("hp-bar");
+@@ -540,7 +546,8 @@ function render() {
+       const originTag = document.createElement("span");
+       originTag.className = "item-origin-tag";
+       originTag.textContent = `Nguồn: ${foe.origin || zone.origin || zone.name}`;
+-      descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
++      const smiteLabel = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
++      descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, ${smiteLabel}, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
+     }
+   } else {
+     if (eventPanel) eventPanel.style.display = "";
+@@ -776,6 +783,9 @@ function renderStageActionBar(containerEl, state) {
+   const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
+   const hasFoe = Boolean(state.currentFoe);
+   const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
++  const isKiemTu = state.branchId === "kiem-tu";
++  const smiteLabel = isKiemTu ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})` : "Phá Tà";
++  const smiteSub = isKiemTu ? "Tiêu hao toàn bộ • Tốn nửa HP" : "Tốn HP • Chuẩn";
+ 
+   containerEl.className = "stage-action-grid";
+   containerEl.innerHTML = `
+@@ -788,8 +798,8 @@ function renderStageActionBar(containerEl, state) {
+       <span class="stage-action-sub">Không ô nhiễm</span>
+     </button>
+     <button id="btn-smite" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-smite") ? "disabled" : ""}>
+-      <span class="stage-action-name">Phá Tà</span>
+-      <span class="stage-action-sub">Tốn HP • Chuẩn</span>
++      <span class="stage-action-name">${smiteLabel}</span>
++      <span class="stage-action-sub">${smiteSub}</span>
+     </button>
+     <button id="btn-ghost" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
+       <span class="stage-action-name">Dẫn Quỷ</span>

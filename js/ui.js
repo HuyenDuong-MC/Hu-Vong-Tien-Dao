@@ -36,6 +36,11 @@ function getUiBranchRealms() {
   return (typeof GAME_DATA !== "undefined" && GAME_DATA.realms) || [];
 }
 
+function getUiRealmTitle(realm) {
+  const name = String((realm && realm.name) || "");
+  return gameState.branchId === "kiem-tu" ? name.split(" • ").slice(0, 2).join(" • ") : name;
+}
+
 function isGoldenCoreUnlocked(realm) {
   const realmName = String((realm && realm.name) || "").toLowerCase();
   if (realmName.includes("kim đan")) return true;
@@ -144,12 +149,13 @@ function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
 function renderVitals() {
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1, xpReq: 50 };
   const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { name: "Luyện Khí Chủ Tu", desc: "" };
+  const realmTitle = getUiRealmTitle(realm);
 
   const realmBadge = document.getElementById("realm-badge");
-  if (realmBadge) realmBadge.textContent = `${realm.name} • Tầng ${realm.floor}`;
+  if (realmBadge) realmBadge.textContent = `${realmTitle} • Tầng ${realm.floor}`;
 
   const tuviRealmSub = document.getElementById("tuvi-realm-sub");
-  if (tuviRealmSub) tuviRealmSub.textContent = `(${realm.name} • Tầng ${realm.floor})`;
+  if (tuviRealmSub) tuviRealmSub.textContent = `(${realmTitle} • Tầng ${realm.floor})`;
 
   const hpText = document.getElementById("hp-text");
   const hpBar = document.getElementById("hp-bar");
@@ -540,7 +546,8 @@ function render() {
       const originTag = document.createElement("span");
       originTag.className = "item-origin-tag";
       originTag.textContent = `Nguồn: ${foe.origin || zone.origin || zone.name}`;
-      descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
+      const smiteLabel = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
+      descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, ${smiteLabel}, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
     }
   } else {
     if (eventPanel) eventPanel.style.display = "";
@@ -776,6 +783,9 @@ function renderStageActionBar(containerEl, state) {
   const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
   const hasFoe = Boolean(state.currentFoe);
   const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
+  const isKiemTu = state.branchId === "kiem-tu";
+  const smiteLabel = isKiemTu ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})` : "Phá Tà";
+  const smiteSub = isKiemTu ? "Tiêu hao toàn bộ • Tốn nửa HP" : "Tốn HP • Chuẩn";
 
   containerEl.className = "stage-action-grid";
   containerEl.innerHTML = `
@@ -788,8 +798,8 @@ function renderStageActionBar(containerEl, state) {
       <span class="stage-action-sub">Không ô nhiễm</span>
     </button>
     <button id="btn-smite" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-smite") ? "disabled" : ""}>
-      <span class="stage-action-name">Phá Tà</span>
-      <span class="stage-action-sub">Tốn HP • Chuẩn</span>
+      <span class="stage-action-name">${smiteLabel}</span>
+      <span class="stage-action-sub">${smiteSub}</span>
     </button>
     <button id="btn-ghost" type="button" class="stage-action-btn" ${dead || !hasFoe || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
       <span class="stage-action-name">Dẫn Quỷ</span>

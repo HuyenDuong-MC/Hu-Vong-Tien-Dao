@@ -50,6 +50,23 @@ const GAME_DATA = {
         tocDo: 12,
         mayMan: 10
       }
+    },
+    {
+      id: "kiem-tu",
+      name: "Kiếm Tu Chủ Tu",
+      coreLabel: "Kiếm Ý",
+      maxCore: 75,
+      desc: "Lấy kiếm làm đạo, sát thương và tốc độ vượt trội nhưng khí huyết mỏng, thủ yếu.",
+      baseAttrs: {
+        khiHuyet: 90,
+        canCot: 9,
+        linhLuc: 12,
+        triTue: 11,
+        sucManh: 13,
+        minhTam: 105,
+        tocDo: 15,
+        mayMan: 10
+      }
     }
   ],
 

@@ -21,6 +21,7 @@ function createInitialState() {
     maxSanity: 100,
     ghostTaint: 0,
     mutTaint: 0,
+    kiemKhi: 0,
     branchCore: 80,
     branchMaxCore: 80,
     breakthroughBonusHp: 0,
@@ -119,6 +120,8 @@ function loadGameState() {
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
     };
+
+    merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
 
     if (Number(parsed.cultivationVersion || 1) < 2) {
       const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);

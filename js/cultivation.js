@@ -101,6 +101,36 @@ const CULTIVATION_DATA = {
       { name: "Vô Gian • Hạ", floor: 9, xpReq: 1295, riskBase: 0.78 },
       { name: "Vô Gian • Trung", floor: 9, xpReq: 1415, riskBase: 0.81 },
       { name: "Vô Gian • Thượng", floor: 9, xpReq: 1550, riskBase: 0.85 }
+    ],
+
+    "kiem-tu": [
+      { name: "Nhất Chuyển • Hạ", floor: 1, xpReq: 45, riskBase: 0.04 },
+      { name: "Nhất Chuyển • Trung", floor: 1, xpReq: 55, riskBase: 0.05 },
+      { name: "Nhất Chuyển • Thượng", floor: 1, xpReq: 65, riskBase: 0.06 },
+      { name: "Nhị Chuyển • Hạ", floor: 2, xpReq: 85, riskBase: 0.1 },
+      { name: "Nhị Chuyển • Trung", floor: 2, xpReq: 100, riskBase: 0.12 },
+      { name: "Nhị Chuyển • Thượng", floor: 2, xpReq: 120, riskBase: 0.15 },
+      { name: "Tam Chuyển • Hạ", floor: 3, xpReq: 145, riskBase: 0.18 },
+      { name: "Tam Chuyển • Trung", floor: 3, xpReq: 170, riskBase: 0.21 },
+      { name: "Tam Chuyển • Thượng", floor: 3, xpReq: 200, riskBase: 0.24 },
+      { name: "Tứ Chuyển • Hạ", floor: 4, xpReq: 235, riskBase: 0.27 },
+      { name: "Tứ Chuyển • Trung", floor: 4, xpReq: 270, riskBase: 0.3 },
+      { name: "Tứ Chuyển • Thượng", floor: 4, xpReq: 310, riskBase: 0.34 },
+      { name: "Ngũ Chuyển • Hạ", floor: 5, xpReq: 355, riskBase: 0.37 },
+      { name: "Ngũ Chuyển • Trung", floor: 5, xpReq: 405, riskBase: 0.4 },
+      { name: "Ngũ Chuyển • Thượng", floor: 5, xpReq: 460, riskBase: 0.44 },
+      { name: "Lục Chuyển • Hạ", floor: 6, xpReq: 520, riskBase: 0.47 },
+      { name: "Lục Chuyển • Trung", floor: 6, xpReq: 585, riskBase: 0.5 },
+      { name: "Lục Chuyển • Thượng", floor: 6, xpReq: 655, riskBase: 0.54 },
+      { name: "Kiếm Tiên • Hạ", floor: 7, xpReq: 730, riskBase: 0.57 },
+      { name: "Kiếm Tiên • Trung", floor: 7, xpReq: 810, riskBase: 0.6 },
+      { name: "Kiếm Tiên • Thượng", floor: 7, xpReq: 895, riskBase: 0.64 },
+      { name: "Kiếm Thánh • Hạ", floor: 8, xpReq: 985, riskBase: 0.67 },
+      { name: "Kiếm Thánh • Trung", floor: 8, xpReq: 1080, riskBase: 0.7 },
+      { name: "Kiếm Thánh • Thượng", floor: 8, xpReq: 1180, riskBase: 0.73 },
+      { name: "Kiếm Đế • Hạ", floor: 9, xpReq: 1290, riskBase: 0.76 },
+      { name: "Kiếm Đế • Trung", floor: 9, xpReq: 1410, riskBase: 0.79 },
+      { name: "Kiếm Đế • Thượng", floor: 9, xpReq: 1550, riskBase: 0.82 }
     ]
   },
 

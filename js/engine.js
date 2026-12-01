@@ -5,7 +5,8 @@ function getEquippedCombatEffects(state = gameState) {
     ghostGainOnGhostAtk: 0,
     mutGainOnTurn: 0,
     sanityRegenBonus: 0,
-    ghostTaintDiscount: 0
+    ghostTaintDiscount: 0,
+    kiemKhiGain: 0
   };
   if (!state || !state.equipped || typeof getEquipmentById !== "function") {
     return result;
@@ -28,6 +29,7 @@ function getEquippedCombatEffects(state = gameState) {
     result.ghostGainOnGhostAtk += Number(item.ghostGainOnGhostAtk || 0) || 0;
     result.mutGainOnTurn += Number(item.mutGainOnTurn || 0) || 0;
     result.sanityRegenBonus += Number(item.sanityRegenBonus || 0) || 0;
+    result.kiemKhiGain += Number(item.kiemKhiGain || 0) || 0;
     if (state.branchId === "quy-tu" && item.favoredBranch === "quy-tu") {
       result.ghostTaintDiscount += 1;
     }
@@ -201,6 +203,7 @@ function resetGameToStart() {
   gameState.activeZoneMutationSig = "none";
   gameState.leylineScoutBuff = null;
   gameState.leylineScoutDoneForEntry = false;
+  gameState.kiemKhi = 0;
   gameState.lockedButtonIds = [];
   gameState.devouredTurnsLeft = 0;
   gameState.lastActionWasGhostSm = false;
@@ -213,6 +216,7 @@ function resetGameToStart() {
 
 function killPlayer(reason) {
   if (gameState.isDead) return;
+  gameState.kiemKhi = 0;
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
     return;
@@ -527,8 +531,13 @@ function tickDevourTurn() {
   const bleed =
     (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && ELDRITCH_RULES_SYSTEM.rules.mutHighBleedHpLoss) || 1;
   gameState.hp = Math.max(0, Number(gameState.hp || 0) - bleed);
-  if (gameState.hp <= 0 && typeof syncTaintThresholds === "function") {
-    syncTaintThresholds();
+  if (gameState.hp <= 0) {
+    const reason = "Chảy máu dị hóa liên tục (≥45) cạn kiệt khí huyết";
+    if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
+      ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
+    } else {
+      killPlayer(reason);
+    }
   }
 }
 
@@ -661,6 +670,7 @@ function performFlee() {
 
   if (Math.random() < chance) {
     gameState.sanity -= f.sanityCost;
+    gameState.kiemKhi = 0;
     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${f.sanityCost} Minh Tâm.`);
     gameState.currentFoe = null;
     if (typeof clearStageTurnBuffs === "function") {
@@ -974,7 +984,8 @@ function performCalm() {
 function performSmite() {
   if (gameState.isDead) return;
   if (!gameState.currentFoe) {
-    addLog("Chưa có mục tiêu để Phá Tà.");
+    const actionName = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
+    addLog(`Chưa có mục tiêu để ${actionName}.`);
     if (typeof saveGameState === "function") saveGameState(gameState);
     return;
   }
@@ -985,16 +996,23 @@ function performSmite() {
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
       : 1;
-  const dmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
-  const selfCost = getSmiteSelfCost();
+  const isKiemTu = gameState.branchId === "kiem-tu";
+  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, 100) : 0;
+  const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
+  const normalSmiteDmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
+  const dmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
+  const selfCost = isKiemTu ? Math.max(1, Math.round(getSmiteSelfCost() / 2)) : getSmiteSelfCost();
 
+  if (isKiemTu) gameState.kiemKhi = 0;
   gameState.hp -= selfCost;
   if (syncAndCheckDeath()) return;
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
-  addLog(`[Tự tổn / Chiêu thức] Phá Tà tiêu hao ${selfCost} Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
+  const actionName = isKiemTu ? "Xuất Kiếm" : "Phá Tà";
+  const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
+  addLog(`[Tự tổn / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${kiemKhiNote}, giáng ${dmg} sát thương chuẩn.`);
   foeRetaliate();
 
   tickDevourTurn();
@@ -1103,6 +1121,13 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  if (gameState.branchId === "kiem-tu") {
+    const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, 100);
+    const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;
+    gameState.kiemKhi = Math.min(100, previousKiemKhi + kiemKhiGain);
+    const gained = gameState.kiemKhi - previousKiemKhi;
+    if (gained > 0) addLog(`Đánh Thường tích lũy +${gained} Kiếm Khí (${gameState.kiemKhi}/100).`);
+  }
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
   if (syncAndCheckDeath()) return;
   foeRetaliate();
