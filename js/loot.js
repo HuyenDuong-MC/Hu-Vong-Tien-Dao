@@ -173,6 +173,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
       if (logFn) {
         logFn(`Chiến lợi phẩm [${foe.name}]: nhặt được trang bị [${eqName}]${formatLootItemMetadata(equipment)} vào Kho Đồ!`);
       }
+      if (typeof triggerGameFeedback === "function") {
+        triggerGameFeedback("loot", `Nhặt được: ${eqName}${equipment?.rarity ? ` • ${equipment.rarity}` : ""}`);
+      }
       return eqId;
     }
   }
@@ -198,6 +201,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const item = getAllItemEntries().find((entry) => entry.id === chosenId);
   if (logFn) {
     logFn(`Chiến lợi phẩm [${foe.name}]: thu được [${itemName}]${formatLootItemMetadata(item)} vào Kho Đồ.`);
+  }
+  if (typeof triggerGameFeedback === "function") {
+    triggerGameFeedback("loot", `Nhặt được: ${itemName}${item?.rarity ? ` • ${item.rarity}` : ""}`);
   }
   return chosenId;
 }

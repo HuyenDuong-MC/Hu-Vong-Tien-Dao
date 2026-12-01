@@ -526,7 +526,14 @@ function render() {
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 
     if (titleEl) titleEl.textContent = `Đụng Độ: ${foe.name}`;
-    if (descEl) descEl.textContent = `Loại: ${foe.kind} • Nguồn: ${foe.origin || zone.origin || zone.name} • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`;
+    if (descEl) {
+      descEl.replaceChildren();
+      descEl.append(`Loại: ${foe.kind} • `);
+      const originTag = document.createElement("span");
+      originTag.className = "item-origin-tag";
+      originTag.textContent = `Nguồn: ${foe.origin || zone.origin || zone.name}`;
+      descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, Phá Tà, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
+    }
   } else {
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
@@ -728,6 +735,9 @@ function renderDeathRestartBanner() {
   if (restartBtn && !restartBtn.dataset.bound) {
     restartBtn.dataset.bound = "1";
     restartBtn.addEventListener("click", () => {
+      if (typeof triggerGameFeedback === "function") {
+        triggerGameFeedback("restart", "Đã khởi động lại hành trình");
+      }
       if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.restartFromScratch === "function") {
         ELDRITCH_RULES_SYSTEM.restartFromScratch(gameState, typeof addLog === "function" ? addLog : null);
       } else if (typeof resetGameToStart === "function") {

@@ -893,6 +893,9 @@ function performBreakthrough() {
       gameState.branchCore = gameState.branchMaxCore;
     }
     addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}, nhận +${awardedAttrPoints} điểm thuộc tính.`);
+    if (typeof triggerGameFeedback === "function") {
+      triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
+    }
   }
 
   if (syncAndCheckDeath()) return;
@@ -1131,6 +1134,9 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
         maxHp: pick.hp
       };
       addLog(`PHÚ QUÝ HIỂM TRUNG CẦU! Chạm trán ${pick.name} vượt cấp • Nguồn: ${gameState.currentFoe.origin} — phần thưởng lớn nhưng sát khí ngập trời!`);
+      if (typeof triggerGameFeedback === "function") {
+        triggerGameFeedback("boss", `Chạm trán vượt cấp: ${pick.name}`);
+      }
       return true;
     }
   }
@@ -1162,6 +1168,10 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     xp: Math.max(1, Math.round(pick.xp * hpScale))
   };
   addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} • Nguồn: ${gameState.currentFoe.origin} (${gameState.currentFoe.hp} HP).`);
+  if (typeof triggerGameFeedback === "function") {
+    const isBoss = gameState.currentFoe.kind === "Boss" || String(gameState.currentFoe.kind || "").includes("Vượt Cấp");
+    triggerGameFeedback(isBoss ? "boss" : "encounter", `Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name}`);
+  }
   return true;
 }
 

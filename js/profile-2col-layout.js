@@ -101,12 +101,14 @@
         border: 1px solid rgba(56, 189, 248, 0.32) !important;
       }
       .nv-badge-origin {
-        color: #e2e8f0 !important;
-        background: rgba(148, 163, 184, 0.12) !important;
-        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        color: #f1f5f9 !important;
+        background: rgba(71, 85, 105, 0.62) !important;
+        border: 1px solid rgba(203, 213, 225, 0.5) !important;
         max-width: 100% !important;
         white-space: normal !important;
         overflow-wrap: anywhere !important;
+        line-height: 1.25 !important;
+        flex-basis: 100% !important;
       }
       .item-rarity-badge,
       .loot-rarity-badge {
@@ -121,29 +123,49 @@
         white-space: nowrap !important;
       }
       .item-origin-tag {
-        color: #94a3b8 !important;
-        font-size: 0.7rem !important;
+        display: inline-flex !important;
+        align-items: flex-start !important;
+        max-width: 100% !important;
+        padding: 2px 6px !important;
+        border: 1px solid rgba(203, 213, 225, 0.34) !important;
+        border-radius: 5px !important;
+        color: #e2e8f0 !important;
+        background: rgba(71, 85, 105, 0.38) !important;
+        font-size: 0.72rem !important;
         line-height: 1.3 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
       }
       .rarity-cap-notice {
-        color: #fde68a !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        max-width: 100% !important;
+        margin-top: 2px !important;
+        padding: 2px 6px !important;
+        border: 1px solid rgba(253, 230, 138, 0.62) !important;
+        border-radius: 5px !important;
+        color: #fff7cc !important;
+        background: rgba(133, 77, 14, 0.5) !important;
         font-size: 0.7rem !important;
         font-weight: 700 !important;
+        line-height: 1.25 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
       }
       .nv-rarity-band-ground {
-        color: #bbf7d0 !important;
-        background: rgba(34, 197, 94, 0.13) !important;
-        border-color: rgba(74, 222, 128, 0.38) !important;
+        color: #dcfce7 !important;
+        background: rgba(21, 128, 61, 0.4) !important;
+        border-color: rgba(134, 239, 172, 0.72) !important;
       }
       .nv-rarity-band-spirit {
-        color: #bae6fd !important;
-        background: rgba(14, 165, 233, 0.15) !important;
-        border-color: rgba(56, 189, 248, 0.38) !important;
+        color: #e0f2fe !important;
+        background: rgba(3, 105, 161, 0.48) !important;
+        border-color: rgba(125, 211, 252, 0.76) !important;
       }
       .nv-rarity-band-celestial {
-        color: #fde68a !important;
-        background: rgba(245, 158, 11, 0.16) !important;
-        border-color: rgba(251, 191, 36, 0.42) !important;
+        color: #fff7cc !important;
+        background: rgba(146, 64, 14, 0.5) !important;
+        border-color: rgba(253, 224, 71, 0.8) !important;
       }
       .nv-slot-pick-meta,
       .equip-item-meta {
@@ -675,6 +697,12 @@
           rarityBadge.className = `nv-equip-corner-badge nv-badge-rarity ${getRarityBandClass(rarityText)}`;
           rarityBadge.textContent = rarityText;
           badgesWrap.appendChild(rarityBadge);
+          if (rarityText === "Siêu Thoát") {
+            const capNotice = document.createElement("span");
+            capNotice.className = "nv-equip-corner-badge rarity-cap-notice";
+            capNotice.textContent = "Phẩm chất cao nhất";
+            badgesWrap.appendChild(capNotice);
+          }
         }
 
         if (eqObj && eqObj.origin) {
