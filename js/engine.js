@@ -368,6 +368,9 @@ function selectBranch(branchId) {
   gameState.branchCore = branch.maxCore;
 
   rebuildAttributesForCurrentBranch(branch);
+  if (typeof sanitizeEquipmentForBranch === "function") {
+    sanitizeEquipmentForBranch(gameState);
+  }
   syncTaintThresholds();
 }
 

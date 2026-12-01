@@ -455,6 +455,7 @@
     };
 
     const items = [];
+    const seenIds = new Set();
     invRaw.forEach((entry) => {
       const id = typeof entry === "string" ? entry : entry && (entry.id || entry.itemId || entry.eqId);
       if (!id || id === currentEquippedId) return;
@@ -462,7 +463,8 @@
         (typeof getEquipmentById === "function" && getEquipmentById(id)) ||
         eqList.find((it) => it && it.id === id) ||
         (typeof entry === "object" && entry && entry.name ? entry : null);
-      if (eqObj && isWantedSlot(eqObj)) {
+      if (eqObj && isWantedSlot(eqObj) && !seenIds.has(id)) {
+        seenIds.add(id);
         items.push({ id, eqObj });
       }
     });
