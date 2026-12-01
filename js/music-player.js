@@ -37,6 +37,10 @@
     return new URL(`assets/audio/${encodedFilename}`, document.baseURI).href;
   }
 
+  function getTrackLabel(filename) {
+    return filename.trim().replace(/\.mp3$/i, "").trim();
+  }
+
   function updateControls(statusText) {
     const trackLabel = document.getElementById("music-track-label");
     const trackPicker = document.getElementById("music-track-picker");
@@ -45,7 +49,7 @@
     const muteButton = document.getElementById("music-mute-toggle");
     const shuffleButton = document.getElementById("music-shuffle-toggle");
 
-    if (trackLabel) trackLabel.textContent = `${trackIndex + 1}/${TRACKS.length} · ${TRACKS[trackIndex]}`;
+    if (trackLabel) trackLabel.textContent = `${trackIndex + 1}/${TRACKS.length} · ${getTrackLabel(TRACKS[trackIndex])}`;
     if (trackPicker && trackPicker.value !== String(trackIndex)) trackPicker.value = String(trackIndex);
     if (status && statusText) status.textContent = statusText;
     if (playButton) {
@@ -115,7 +119,7 @@
     TRACKS.forEach((filename, index) => {
       const option = document.createElement("option");
       option.value = String(index);
-      option.textContent = filename;
+      option.textContent = getTrackLabel(filename);
       trackPicker.appendChild(option);
     });
     isShuffle = readPreference(SHUFFLE_STORAGE_KEY);
