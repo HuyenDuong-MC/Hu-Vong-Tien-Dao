@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.3.4` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.4.0` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,7 +17,7 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## v1.3.4 - Mở Rộng Bản Đồ, Quái/Boss & Hệ 11 Độ Hiếm
+## v1.4.0 - Mở Rộng Bản Đồ, Quái/Boss & Hệ 11 Độ Hiếm
 - Bản đồ, Quái & Boss mới: Mở thêm khu vực mới cùng nhóm quái mới và Boss trấn ải riêng biệt, nối liền mạch tiến trình vượt ải và reset sạch khi làm lại từ đầu.
 - Vũ khí & Vật phẩm mới: Bổ sung thêm vũ khí và vật phẩm rơi từ map/quái/boss mới, gắn đầy đủ tag nguồn gốc đồng nhất từ map, quái, boss đến trang bị.
 - Hệ 11 bậc độ hiếm & 3 cụm màu: Chuẩn hóa độ hiếm Phàm → Hạ → Trung → Thượng → Linh → Địa → Thiên → Tiên → Thánh → Thần → Siêu Thoát, phân 3 cụm màu trực quan (Phàm–Thượng, Linh–Thiên, Tiên–Siêu Thoát), giữ nguyên mác độ hiếm + tag nguồn gốc ngay cả khi đang đeo, và thêm ghi chú rõ ràng khi chạm mốc Siêu Thoát.
@@ -82,3 +82,4 @@ Lên v1.2.3 rồi — vào game trải nghiệm giao diện mới, thử đồ m
 ## ⚙ Ghi Chú 
 - Đây vẫn là bản closer beta , chưa công khai rộng rãi nên vẫn còn nhiều "Lỗi" 
 - Nếu phát hiện hãy báo cho admin ! 
+- Khi đóng gói ZIP phát hành, loại trừ thư mục `.git/` và `node_modules/`.

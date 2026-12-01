@@ -164,7 +164,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const isSpecialFoe = kind.includes("Vượt Cấp") || kind === "Boss";
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const zoneLootMultiplier = Math.max(1, Number(zoneTrait?.lootChanceMult) || 1);
-  const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state, zoneLootMultiplier);
+  const scoutLootBonus = Math.max(0, Number(state.leylineScoutBuff?.lootMultBonus) || 0);
+  const lootMultiplier = zoneLootMultiplier + scoutLootBonus;
+  const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state, lootMultiplier);
   const luckBonus = getLuckDropBonus(state);
   const leylineLootLog = zoneTrait?.leylineRank
     ? ` [${zoneTrait.leylineLabel}: rơi đồ +${zoneTrait.leylineLootPct}%]`

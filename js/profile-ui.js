@@ -2,6 +2,16 @@ function getProfileState() {
   return typeof gameState !== "undefined" ? gameState : null;
 }
 
+function escapeProfileText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 function getProfileEquipmentList() {
   if (typeof getEquipmentList === "function") return getEquipmentList();
   if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.equipment)) return ITEM_DATA.equipment;
@@ -68,12 +78,13 @@ function renderProfileHeaderBox(state) {
   const displayName = typeof getDisplayCharacterName === "function"
     ? getDisplayCharacterName(state)
     : (state.characterName || "Vô Danh Đạo Nhân");
+  const safeDisplayName = escapeProfileText(displayName);
 
   box.innerHTML = `
     <div class="profile-hero-card">
       <div class="profile-hero-top">
         <div>
-          <div class="profile-hero-title">Đạo Hiệu: ${displayName}</div>
+          <div class="profile-hero-title">Đạo Hiệu: ${safeDisplayName}</div>
           <div class="profile-hero-sub">${branchName} • ${realm.name} (Tầng ${realm.floor})</div>
         </div>
         <span class="profile-pill">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
@@ -264,6 +275,7 @@ function renderProfileFoundationBox(state) {
   const displayName = typeof getDisplayCharacterName === "function"
     ? getDisplayCharacterName(state)
     : (state.characterName || "Vô Danh Đạo Nhân");
+  const safeDisplayName = escapeProfileText(displayName);
   const branchName = getProfileBranchName(state);
 
   const rootText = state.root
@@ -277,7 +289,7 @@ function renderProfileFoundationBox(state) {
   box.innerHTML = `
     <div class="section-label">Căn Cơ &amp; Tính Trạng</div>
     <div class="profile-foundation-card">
-      <div class="profile-foundation-line"><span>Đạo Hiệu:</span> <div><strong>${displayName}</strong> • ${branchName}</div></div>
+      <div class="profile-foundation-line"><span>Đạo Hiệu:</span> <div><strong>${safeDisplayName}</strong> • ${branchName}</div></div>
       <div class="profile-foundation-line"><span>Linh Căn:</span> <div>${rootText}</div></div>
       <div class="profile-foundation-line"><span>Tính Trạng:</span> <div>${traitText}</div></div>
     </div>

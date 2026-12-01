@@ -61,7 +61,6 @@ const ELDRITCH_RULES_SYSTEM = {
     mutWarnIncomingDmgMult: 1.05,
     mutDangerHealMult: 0.5,
     mutDangerIncomingDmgMult: 1.25,
-    mutHighBleedIntervalMs: 300,
     mutHighBleedHpLoss: 1,
 
     mutCriticalHealMult: 0.45,
@@ -161,7 +160,7 @@ const ELDRITCH_RULES_SYSTEM = {
         debuffs: [
           `Chạm ngưỡng ${r.mutLethalMin} sẽ kích hoạt tử vong, thân thể sụp đổ hoàn toàn`,
           `Hồi máu chỉ còn ${Math.round(r.mutLethalHealMult * 100)}% • Nhận +${Math.round((r.mutLethalIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chảy máu liên tục mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) từ Dị Hóa 45 trở lên`
+          `Chảy máu mỗi lượt (-${r.mutHighBleedHpLoss} HP) từ Dị Hóa 45 trở lên`
         ]
       };
     }
@@ -173,7 +172,7 @@ const ELDRITCH_RULES_SYSTEM = {
         label: `Dị Hóa Cực Hạn (${r.mutCriticalMin}–${r.mutLethalMin - 1})`,
         debuffs: [
           `Hồi máu chỉ còn ${Math.round(r.mutCriticalHealMult * 100)}% • Nhận +${Math.round((r.mutCriticalIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP) vẫn hoạt động`
+          `Chảy máu mỗi lượt (-${r.mutHighBleedHpLoss} HP) vẫn hoạt động`
         ]
       };
     }
@@ -185,7 +184,7 @@ const ELDRITCH_RULES_SYSTEM = {
         label: `Đa Cơ Quan Biến Dị (${r.mutDangerMin}–${r.mutCriticalMin - 1})`,
         debuffs: [
           `Hồi máu chỉ còn ${Math.round(r.mutDangerHealMult * 100)}% • Nhận +${Math.round((r.mutDangerIncomingDmgMult - 1) * 100)}% sát thương`,
-          `Chảy máu mỗi ${(r.mutHighBleedIntervalMs / 1000).toFixed(1)}s (-${r.mutHighBleedHpLoss} HP)`
+          `Chảy máu mỗi lượt (-${r.mutHighBleedHpLoss} HP)`
         ]
       };
     }
