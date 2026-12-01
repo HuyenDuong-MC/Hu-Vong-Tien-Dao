@@ -33,6 +33,20 @@
       <span id="sound-toggle-status" class="sound-toggle-status" aria-live="polite">Đang tắt</span>
     </div>
 
+    <section class="music-player" aria-label="Hộp Bát Thanh">
+      <div class="music-player-info">
+        <strong>Hộp Bát Thanh</strong>
+        <span id="music-track-label" class="music-track-label">1/10 · Life's a struggle .mp3</span>
+        <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+      </div>
+      <div class="music-player-actions">
+        <button id="music-play-toggle" class="music-player-button" type="button" aria-pressed="false">Phát</button>
+        <button id="music-next-track" class="music-player-button" type="button">Đổi nhạc</button>
+        <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false">Ngẫu nhiên</button>
+        <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false">Tắt tiếng</button>
+      </div>
+    </section>
+
     <section class="stats-panel" aria-label="Chỉ số nv">
       <div class="stats-top-row">
         <div class="section-label" style="margin-bottom: 0;">CHỈ SỐ NV</div>
@@ -237,6 +251,7 @@
   <script src="js/data.js?v=1.4.0"></script>
   <script src="js/state.js?v=1.4.0"></script>
   <script src="js/feedback.js?v=1.4.0"></script>
+  <script src="js/music-player.js?v=1.4.0"></script>
   <script src="js/cultivation.js?v=1.4.0"></script>
   <script src="js/monsters.js?v=1.4.0"></script>
   <script src="js/events.js?v=1.4.0"></script>
