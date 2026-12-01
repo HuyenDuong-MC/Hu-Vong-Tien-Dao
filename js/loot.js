@@ -210,9 +210,6 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
     if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(entry, state)) {
       return false;
     }
-    if ((entry.slot === "weapon" || entry.slot === "artifact") && isItemAlreadyOwned(id, state)) {
-      return false;
-    }
     if (String(id).startsWith("sm-") && isItemAlreadyOwned(id, state)) {
       return false;
     }

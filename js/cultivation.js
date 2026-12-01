@@ -150,6 +150,15 @@ const CULTIVATION_DATA = {
     failMutGain: 8,
     successMaxHpGain: 20,
     successBranchCoreGain: 15
+  },
+
+  luyenKhiSignature: {
+    max: 100,
+    cultivateGain: 18,
+    normalAttackGain: 12,
+    maxBurstBonus: 0.35,
+    weaponGainBonus: 4,
+    artifactGainBonus: 6
   }
 };
 

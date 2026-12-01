@@ -175,6 +175,21 @@ function renderVitals() {
   const gVal = Number(gameState.ghostTaint || 0);
   const mVal = Number(gameState.mutTaint || 0);
 
+  let luyenKhiFlowPanel = document.getElementById("luyen-khi-flow-panel");
+  if (gameState.branchId === "luyen-khi") {
+    if (!luyenKhiFlowPanel) {
+      luyenKhiFlowPanel = document.createElement("div");
+      luyenKhiFlowPanel.id = "luyen-khi-flow-panel";
+      luyenKhiFlowPanel.className = "stat-block";
+      const corruptionPanel = document.getElementById("corruption-debuff-panel");
+      if (corruptionPanel?.parentNode) corruptionPanel.parentNode.insertBefore(luyenKhiFlowPanel, corruptionPanel);
+    }
+    const chanKhi = Math.max(0, Math.min(100, Number(gameState.chanKhi) || 0));
+    luyenKhiFlowPanel.innerHTML = `<div class="stat-row"><span>Chân Khí</span><strong>${chanKhi} / 100</strong></div><div class="bar"><div class="fill xp" style="width:${chanKhi}%"></div></div><div class="taint-state state-calm">Tu luyện/đánh thường để tích; Phá Tà để bộc phát</div>`;
+  } else if (luyenKhiFlowPanel) {
+    luyenKhiFlowPanel.remove();
+  }
+
   const gText = document.getElementById("ghost-taint-text");
   const gBar = document.getElementById("ghost-taint-bar");
   if (gText) gText.textContent = `${gVal} / 100`;
@@ -788,13 +803,21 @@ function renderStageActionBar(containerEl, state) {
   const hasFoe = Boolean(state.currentFoe);
   const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
   const isKiemTu = state.branchId === "kiem-tu";
+  const isLuyenKhi = state.branchId === "luyen-khi";
   const kiemTuSelfCost = isKiemTu ? getKiemTuSmiteSelfCost() : 0;
-  const smiteLabel = isKiemTu ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})` : "Phá Tà";
+  const chanKhi = Math.max(0, Math.min(100, Number(state.chanKhi) || 0));
+  const smiteLabel = isKiemTu
+    ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})`
+    : isLuyenKhi
+      ? `Phá Tà (Chân Khí ${chanKhi}/100)`
+      : "Phá Tà";
   const smiteSub = isKiemTu
     ? kiemTuSelfCost > 0
       ? `Tiêu hao toàn bộ • Tốn ${kiemTuSelfCost} HP`
       : "Tiêu hao toàn bộ Kiếm Khí"
-    : "Tốn HP • Chuẩn";
+    : isLuyenKhi
+      ? "Tiêu hao Chân Khí • Bộc phát tối đa +35%"
+      : "Tốn HP • Chuẩn";
 
   containerEl.className = "stage-action-grid";
   containerEl.innerHTML = `

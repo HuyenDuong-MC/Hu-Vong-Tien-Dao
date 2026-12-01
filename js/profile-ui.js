@@ -50,6 +50,7 @@ function getProfileEquipmentRoleTags(item, state) {
   if (Number(stats.khiHuyet || 0) > 0 || Number(stats.canCot || 0) > 0) tags.push({ label: "Hộ thể", kind: "defense" });
   if (Number(item?.sanityRegenBonus || 0) > 0 || Number(stats.minhTam || 0) > 0) tags.push({ label: "Tĩnh tâm", kind: "recovery" });
   if (Number(stats.mayMan || 0) > 0 || Number(item?.lootChanceBonus || 0) > 0) tags.push({ label: "Rơi đồ", kind: "farming" });
+  if (typeof getLuyenKhiChannelGainBonus === "function" && getLuyenKhiChannelGainBonus(item, state) > 0) tags.push({ label: "Dẫn khí", kind: "recovery" });
   return tags;
 }
 
@@ -141,6 +142,7 @@ function renderProfileStatsBox(state) {
     <div class="section-label">Chỉ Số Thuộc Tính</div>
     <div class="profile-attr-points">Điểm thuộc tính: <strong>${Number(state.freeAttrPoints || 0)}</strong></div>
     <div class="profile-stat-grid">${rows.join("")}</div>
+    ${state.branchId === "luyen-khi" ? `<div class="profile-attr-points">Chân Khí: <strong>${Math.max(0, Math.min(100, Number(state.chanKhi) || 0))}/100</strong> • Tích khi tu luyện hoặc đánh thường; Phá Tà tiêu hao toàn bộ để bộc phát tối đa 35% sát thương.</div>` : ""}
   `;
 
   box.querySelectorAll("button[data-profile-attr]").forEach((button) => {

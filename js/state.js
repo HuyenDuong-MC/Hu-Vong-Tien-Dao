@@ -22,6 +22,7 @@ function createInitialState() {
     ghostTaint: 0,
     mutTaint: 0,
     kiemKhi: 0,
+    chanKhi: 0,
     branchCore: 80,
     branchMaxCore: 80,
     breakthroughBonusHp: 0,
@@ -122,6 +123,7 @@ function loadGameState() {
     };
 
     merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
+    merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, 100);
 
     if (Number(parsed.cultivationVersion || 1) < 2) {
       const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);

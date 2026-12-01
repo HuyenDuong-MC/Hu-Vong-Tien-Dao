@@ -431,6 +431,10 @@
         out.push(`${n > 0 ? "+" : ""}${n} ${shortLabel}`);
       });
     });
+    if (typeof getLuyenKhiChannelGainBonus === "function") {
+      const channelBonus = getLuyenKhiChannelGainBonus(eqObj, typeof gameState !== "undefined" ? gameState : null);
+      if (channelBonus > 0) out.push(`+${channelBonus} Chân Khí/lần tích`);
+    }
     return out;
   }
 
@@ -455,7 +459,6 @@
     };
 
     const items = [];
-    const seenIds = new Set();
     invRaw.forEach((entry) => {
       const id = typeof entry === "string" ? entry : entry && (entry.id || entry.itemId || entry.eqId);
       if (!id || id === currentEquippedId) return;
@@ -463,8 +466,7 @@
         (typeof getEquipmentById === "function" && getEquipmentById(id)) ||
         eqList.find((it) => it && it.id === id) ||
         (typeof entry === "object" && entry && entry.name ? entry : null);
-      if (eqObj && isWantedSlot(eqObj) && !seenIds.has(id)) {
-        seenIds.add(id);
+      if (eqObj && isWantedSlot(eqObj)) {
         items.push({ id, eqObj });
       }
     });

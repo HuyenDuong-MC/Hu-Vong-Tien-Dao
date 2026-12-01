@@ -37,6 +37,39 @@ function getEquippedCombatEffects(state = gameState) {
   return result;
 }
 
+function getLuyenKhiSignatureRules() {
+  return (typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.luyenKhiSignature) || {
+    max: 100,
+    cultivateGain: 18,
+    normalAttackGain: 12,
+    maxBurstBonus: 0.35,
+    weaponGainBonus: 4,
+    artifactGainBonus: 6
+  };
+}
+
+function resetLuyenKhiFlow(state = gameState) {
+  if (state) state.chanKhi = 0;
+}
+
+function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
+  if (!state || state.branchId !== "luyen-khi") return 0;
+  const rules = getLuyenKhiSignatureRules();
+  const max = Math.max(1, Number(rules.max) || 100);
+  const equippedBonus = ["weapon", "artifact"].reduce((total, slot) => {
+    const item = state.equipped?.[slot] && typeof getEquipmentById === "function"
+      ? getEquipmentById(state.equipped[slot])
+      : null;
+    return total + (typeof getLuyenKhiChannelGainBonus === "function" ? getLuyenKhiChannelGainBonus(item, state) : 0);
+  }, 0);
+  const previous = clamp(Number(state.chanKhi) || 0, 0, max);
+  const gain = Math.max(0, Number(baseGain) || 0) + equippedBonus;
+  state.chanKhi = Math.min(max, previous + gain);
+  const actualGain = state.chanKhi - previous;
+  if (actualGain > 0 && logFn) logFn(`[Chân Khí] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
+  return actualGain;
+}
+
 function applyTurnEquipmentEffects(state = gameState, opts = {}) {
   if (!state || state.isDead || typeof getEquippedCombatEffects !== "function") return;
   const eqEff = getEquippedCombatEffects(state);
@@ -204,6 +237,7 @@ function resetGameToStart() {
   gameState.leylineScoutBuff = null;
   gameState.leylineScoutDoneForEntry = false;
   gameState.kiemKhi = 0;
+  resetLuyenKhiFlow(gameState);
   gameState.lockedButtonIds = [];
   gameState.devouredTurnsLeft = 0;
   gameState.lastActionWasGhostSm = false;
@@ -217,6 +251,7 @@ function resetGameToStart() {
 function killPlayer(reason) {
   if (gameState.isDead) return;
   gameState.kiemKhi = 0;
+  resetLuyenKhiFlow(gameState);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
     return;
@@ -246,6 +281,7 @@ function syncTaintThresholds() {
 
   if (gameState.isDead) {
     gameState.hp = 0;
+    resetLuyenKhiFlow(gameState);
     if (typeof saveGameState === "function") saveGameState(gameState);
     return;
   }
@@ -360,6 +396,7 @@ function selectBranch(branchId) {
   const branch = branches.find((b) => b.id === branchId);
   if (!branch) return;
 
+  resetLuyenKhiFlow(gameState);
   gameState.branchId = branch.id;
   gameState.realmIndex = 0;
   gameState.breakthroughBonusHp = 0;
@@ -658,6 +695,7 @@ function performFlee() {
     addLog("Không có gì để rút lui — chưa chạm trán quái nào.");
     return;
   }
+  resetLuyenKhiFlow(gameState);
   const f = getCombatRules().flee;
   const fails = Number(foe.fleeFails || 0);
   const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs.tocDo || 0);
@@ -788,6 +826,7 @@ function performCultivate() {
 
   gameState.hp += hpGain;
   gameState.sanity += rules.sanityRegenOnCultivate;
+  addLuyenKhiFlow(getLuyenKhiSignatureRules().cultivateGain, gameState);
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
@@ -1015,14 +1054,22 @@ function performSmite() {
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
       : 1;
   const isKiemTu = gameState.branchId === "kiem-tu";
+  const isLuyenKhi = gameState.branchId === "luyen-khi";
   const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, 100) : 0;
+  const chanKhiRules = getLuyenKhiSignatureRules();
+  const chanKhiConsumed = isLuyenKhi ? clamp(Number(gameState.chanKhi) || 0, 0, Number(chanKhiRules.max) || 100) : 0;
   const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
+  const chanKhiMultiplier = 1 + (Number(chanKhiRules.maxBurstBonus) || 0.35) * (chanKhiConsumed / (Number(chanKhiRules.max) || 100));
   const normalSmiteDmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
   const kiemKhiScaledDmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
   const kiemYRatio = isKiemTu
     ? Math.max(0, Math.min(1, Number(gameState.branchCore || 0) / Math.max(1, Number(gameState.branchMaxCore || 0))))
     : 0;
-  const dmg = isKiemTu ? Math.round(kiemKhiScaledDmg * (1 + 0.15 * kiemYRatio)) : normalSmiteDmg;
+  const dmg = isKiemTu
+    ? Math.round(kiemKhiScaledDmg * (1 + 0.15 * kiemYRatio))
+    : isLuyenKhi
+      ? Math.round(normalSmiteDmg * chanKhiMultiplier)
+      : normalSmiteDmg;
   const selfCost = isKiemTu ? getKiemTuSmiteSelfCost() : getSmiteSelfCost();
 
   if (isKiemTu) {
@@ -1032,6 +1079,7 @@ function performSmite() {
       applyEquipmentStatsAndSync(gameState, true);
     }
   }
+  if (isLuyenKhi) resetLuyenKhiFlow(gameState);
   if (selfCost > 0) gameState.hp -= selfCost;
   if (syncAndCheckDeath()) return;
   gameState.lastActionWasGhostSm = false;
@@ -1044,7 +1092,8 @@ function performSmite() {
   if (isKiemTu) {
     addLog(`[Chiêu thức] ${actionName} ${selfCostNote}${kiemKhiNote.slice(2)}, giáng ${dmg} sát thương chuẩn.`);
   } else {
-    addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
+    const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} Chân Khí (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
+    addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
   foeRetaliate();
 
@@ -1154,6 +1203,7 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  addLuyenKhiFlow(getLuyenKhiSignatureRules().normalAttackGain, gameState);
   if (gameState.branchId === "kiem-tu" && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
     const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, 100);
     const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;
