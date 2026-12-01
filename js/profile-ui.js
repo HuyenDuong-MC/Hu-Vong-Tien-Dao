@@ -231,7 +231,8 @@ function renderProfileEquipmentBox(state) {
   if (descToggle) {
     descToggle.addEventListener("click", () => {
       profileEquipmentDescriptionsExpanded = !profileEquipmentDescriptionsExpanded;
-      renderProfileEquipmentBox(state);
+      if (typeof render === "function") render();
+      else renderProfileEquipmentBox(state);
     });
   }
 

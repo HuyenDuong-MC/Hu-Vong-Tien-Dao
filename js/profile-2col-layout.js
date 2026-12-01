@@ -349,6 +349,12 @@
       if (cardKids.length >= 2) return existing;
     }
 
+    const profileSlots = document.querySelector("#profile-equipment-box .equip-slots-grid");
+    if (profileSlots) {
+      profileSlots.classList.add("nv-equip-grid-2col");
+      return profileSlots;
+    }
+
     const profilePane = document.getElementById("pane-profile") || document.body;
     const allEls = Array.from(profilePane.querySelectorAll("div, section, article, li"));
 
