@@ -34,16 +34,23 @@
     </div>
 
     <section class="music-player" aria-label="Hộp Bát Thanh">
-      <div class="music-player-info">
-        <strong>Hộp Bát Thanh</strong>
-        <span id="music-track-label" class="music-track-label">1/10 · Life's a struggle .mp3</span>
-        <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+      <div class="music-player-heading">
+        <div class="music-player-info">
+          <strong>Hộp Bát Thanh</strong>
+          <span id="music-track-label" class="music-track-label">1/5 · Hộp Bát Âm .mp3</span>
+        </div>
+        <button id="music-panel-toggle" class="music-player-button" type="button" aria-controls="music-player-controls" aria-expanded="false" aria-label="Mở Hộp Bát Thanh">Mở rộng</button>
       </div>
-      <div class="music-player-actions">
-        <button id="music-play-toggle" class="music-player-button" type="button" aria-pressed="false">Phát</button>
-        <button id="music-next-track" class="music-player-button" type="button">Đổi nhạc</button>
-        <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false">Ngẫu nhiên</button>
-        <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false">Tắt tiếng</button>
+      <div id="music-player-controls" class="music-player-controls" hidden>
+        <label class="music-track-picker-label" for="music-track-picker">Chọn bài</label>
+        <select id="music-track-picker" class="music-track-picker"></select>
+        <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+        <div class="music-player-actions">
+          <button id="music-play-toggle" class="music-player-button" type="button" aria-pressed="false">Phát</button>
+          <button id="music-next-track" class="music-player-button" type="button">Đổi nhạc</button>
+          <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false">Ngẫu nhiên</button>
+          <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false">Tắt tiếng</button>
+        </div>
       </div>
     </section>
 

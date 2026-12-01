@@ -1,15 +1,10 @@
 (function () {
   const TRACKS = [
-    "Life's a struggle .mp3",
-    "Life's a struggle _2.mp3",
-    "Thành Tiên .mp3",
-    "Thành Tiên _2.mp3",
-    "Lan Đình Tự .mp3",
-    "Lan Đình Tự _2.mp3",
+    "Hộp Bát Âm .mp3",
     "Đan Dương Tử .mp3",
-    "Đan Dương Tử _2.mp3",
-    "Hộp bát âm .mp3",
-    "Hộp bát âm _2.mp3"
+    "Lan Đình Tự .mp3",
+    "Thành Tiên .mp3",
+    "Life's a struggle .mp3"
   ];
   const SHUFFLE_STORAGE_KEY = "hvtd-music-shuffle-v1";
   const MUTE_STORAGE_KEY = "hvtd-music-muted-v1";
@@ -44,12 +39,14 @@
 
   function updateControls(statusText) {
     const trackLabel = document.getElementById("music-track-label");
+    const trackPicker = document.getElementById("music-track-picker");
     const status = document.getElementById("music-player-status");
     const playButton = document.getElementById("music-play-toggle");
     const muteButton = document.getElementById("music-mute-toggle");
     const shuffleButton = document.getElementById("music-shuffle-toggle");
 
     if (trackLabel) trackLabel.textContent = `${trackIndex + 1}/${TRACKS.length} · ${TRACKS[trackIndex]}`;
+    if (trackPicker && trackPicker.value !== String(trackIndex)) trackPicker.value = String(trackIndex);
     if (status && statusText) status.textContent = statusText;
     if (playButton) {
       playButton.textContent = isPlaying ? "Tạm dừng" : "Phát";
@@ -107,11 +104,20 @@
 
   function bindMusicPlayer() {
     const playButton = document.getElementById("music-play-toggle");
+    const panelToggle = document.getElementById("music-panel-toggle");
     const nextButton = document.getElementById("music-next-track");
     const muteButton = document.getElementById("music-mute-toggle");
     const shuffleButton = document.getElementById("music-shuffle-toggle");
-    if (!playButton || !nextButton || !muteButton || !shuffleButton) return;
+    const trackPicker = document.getElementById("music-track-picker");
+    const controls = document.getElementById("music-player-controls");
+    if (!playButton || !panelToggle || !nextButton || !muteButton || !shuffleButton || !trackPicker || !controls) return;
 
+    TRACKS.forEach((filename, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = filename;
+      trackPicker.appendChild(option);
+    });
     isShuffle = readPreference(SHUFFLE_STORAGE_KEY);
     isMuted = readPreference(MUTE_STORAGE_KEY);
     audio.muted = isMuted;
@@ -119,6 +125,13 @@
     audio.addEventListener("error", showPlaybackFailure);
     audio.addEventListener("ended", () => switchTrack(true));
 
+    panelToggle.addEventListener("click", () => {
+      const expanded = controls.hidden;
+      controls.hidden = !expanded;
+      panelToggle.setAttribute("aria-expanded", String(expanded));
+      panelToggle.textContent = expanded ? "Thu gọn" : "Mở rộng";
+      panelToggle.setAttribute("aria-label", expanded ? "Thu gọn Hộp Bát Thanh" : "Mở Hộp Bát Thanh");
+    });
     playButton.addEventListener("click", () => {
       if (isPlaying && !audio.paused) {
         audio.pause();
@@ -129,6 +142,12 @@
       playCurrentTrack();
     });
     nextButton.addEventListener("click", () => switchTrack(true));
+    trackPicker.addEventListener("change", () => {
+      const selectedIndex = Number(trackPicker.value);
+      if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= TRACKS.length) return;
+      trackIndex = selectedIndex;
+      playCurrentTrack();
+    });
     muteButton.addEventListener("click", () => {
       isMuted = !isMuted;
       audio.muted = isMuted;
