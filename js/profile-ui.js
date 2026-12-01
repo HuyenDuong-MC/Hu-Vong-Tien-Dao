@@ -203,7 +203,9 @@ function renderProfileEquipmentBox(state) {
       : availableItems
           .map((item) => {
             const isEquipped = state.equipped[item.slot] === item.id;
-            const branchOk = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
+            const allowedForBranch = typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(item, state);
+            const canEquip = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
+            const branchOk = allowedForBranch && canEquip;
             const rarityClass = typeof getItemRarityBandClass === "function"
               ? getItemRarityBandClass(item.rarity)
               : "nv-rarity-band-ground";
@@ -225,7 +227,7 @@ function renderProfileEquipmentBox(state) {
                   data-equip-id="${item.id}"
                   ${isEquipped || !branchOk ? "disabled" : ""}
                 >
-                  ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : "Không hợp nhánh"}
+                  ${isEquipped ? "Đang Dùng" : !allowedForBranch ? "Không hợp nhánh" : branchOk ? "Trang Bị" : "Không khả dụng"}
                 </button>
               </article>
             `;
@@ -256,6 +258,12 @@ function renderProfileEquipmentBox(state) {
 
   box.querySelectorAll("button[data-equip-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      const item = getProfileEquipmentById(btn.dataset.equipId);
+      if (!item) return;
+      if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, state)) {
+        if (typeof addLog === "function") addLog(`[${item.name}] Không hợp nhánh hiện tại.`);
+        return;
+      }
       if (typeof equipItem === "function") {
         equipItem(btn.dataset.equipId, state, typeof addLog === "function" ? addLog : null);
       }
