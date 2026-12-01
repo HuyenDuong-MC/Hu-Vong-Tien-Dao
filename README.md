@@ -17,6 +17,20 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
+## v1.4.5 - Class Update: Kiếm Tu Giáng Thế
+- Nhánh Chủ Tu mới: Kiếm Tu: Nhánh thứ tư dành cho người chơi thích sát thương cao và tốc độ vượt trội, đổi lại Khí Huyết mỏng và thủ yếu. Chọn hoặc đổi nhánh ngay ở màn Nhập Đạo, chỉ số được tính lại sạch từ gốc, điểm đã cộng và trang bị.
+- Danh hiệu theo cảnh giới: Giữ nguyên hệ 81 bậc. Kiếm Tu đi qua Nhất Chuyển → Nhị Chuyển → Tam Chuyển → Tứ Chuyển → Ngũ Chuyển → Lục Chuyển → Kiếm Tiên → Kiếm Thánh → Kiếm Đế. Hồ sơ và thanh trạng thái chỉ hiện danh hiệu gọn (ví dụ "Kiếm Tiên • Thượng"), không làm tràn khung chữ trên mobile.
+- Kiếm Khí & Xuất Kiếm: Mỗi lần Đánh Thường tích thêm Kiếm Khí. Với Kiếm Tu, Phá Tà trở thành Xuất Kiếm: xả toàn bộ Kiếm Khí để tăng sát thương. Kiếm Khí reset sau mỗi trận (khi hạ mục tiêu), và cũng mất khi tử vong, làm lại, rút lui thành công hoặc đổi khu. Không thêm nút chiến đấu mới.
+- Giá của Xuất Kiếm: Từ Nhất đến Tứ Chuyển, mỗi lần xả tốn 2 Khí Huyết. Từ Ngũ Chuyển trở lên, Xuất Kiếm không còn tốn máu.
+- Kiếm Ý có tác dụng: Điểm Kiếm Ý (thanh tím cạnh tên nhánh) giờ ảnh hưởng thật cho Kiếm Tu. Kiếm Ý càng đầy, Xuất Kiếm càng mạnh (tối đa +15% sát thương) và Khí Huyết tối đa tăng nhẹ (tối đa +1%). Mỗi lần Xuất Kiếm hao 10 Kiếm Ý; hồi lại bằng Dưỡng Khí (+5), Tĩnh Tâm (+8) hoặc khi đột phá thành công.
+- Nội tại Kiếm Tâm: Kiếm Tu chịu mức tăng Quỷ Hóa / Dị Hóa thấp hơn (x0,8), nhưng càng lên cao quái càng mạnh nên vẫn cần canh hai thanh ô nhiễm.
+- 5 Kiếm Chuyên Thuộc: Thanh Phong Linh Kiếm, Hàn Sương Phá Vân Kiếm, Liệt Diễm Trọng Kiếm, Vọng Nguyệt Đoạn Hồn Kiếm, Thiên Đạo Vô Song Kiếm. Chỉ Kiếm Tu mới nhặt và dùng được, trải từ bậc Phàm tới Siêu Thoát.
+- 10 Giáp & Phụ Kiện: Từ Thanh Phong Kiếm Y tới Kiếm Đế Chí Tôn Ấn, nằm trong ô Pháp Bảo, rơi ở các bậc độ hiếm từ Phàm tới Thần để Kiếm Tu có đồ phù hợp ở từng giai đoạn. Giáp tăng Khí Huyết/Căn Cốt, phụ kiện tăng Tốc Độ/Trí Tuệ/Minh Tâm/May Mắn. Giữ đủ nhãn nguồn, tag vai trò, badge đang trang bị và ghi chú Siêu Thoát.
+- Sửa lỗi cộng dồn ô nhiễm: Quay tính trạng gây Quỷ Hóa/Dị Hóa rồi đổi nhánh nhiều lần không còn làm ô nhiễm tăng chồng.
+- Sửa chảy máu Dị Hóa: Khi Dị Hóa từ 45 trở lên, Khí Huyết không còn tự giảm theo thời gian thực lúc đứng yên.
+- Sửa buff rơi đồ: Buff "+22% / +25% rơi đồ" từ minigame Thăm Dò Địa Mạch nay thật sự tăng tỉ lệ rơi trang bị.
+- An toàn tên nhân vật: Tên Đạo Hiệu được xử lý an toàn khi hiển thị trên hồ sơ.
+- Giữ vững nền tảng: Hệ 81 bậc, thưởng đột phá +1 / +3, trần thuộc tính 550, May Mắn cộng rơi đồ tối đa +25%, hệ 11 bậc độ hiếm với 3 cụm màu, Quỷ Hóa / Dị Hóa, Thăng Cấp Địa Mạch, nhạc nền và luồng lưu / tải / làm lại từ đầu đều giữ nguyên, save cũ vẫn tải được.
 ## v1.4.0 - Mở Rộng Bản Đồ, Quái/Boss & Hệ 11 Độ Hiếm
 - Bản đồ, Quái & Boss mới: Mở thêm khu vực mới cùng nhóm quái mới và Boss trấn ải riêng biệt, nối liền mạch tiến trình vượt ải và reset sạch khi làm lại từ đầu.
 - Vũ khí & Vật phẩm mới: Bổ sung thêm vũ khí và vật phẩm rơi từ map/quái/boss mới, gắn đầy đủ tag nguồn gốc đồng nhất từ map, quái, boss đến trang bị.

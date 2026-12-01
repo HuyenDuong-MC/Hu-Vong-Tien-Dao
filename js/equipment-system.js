@@ -1,3 +1,5 @@
+const KIEM_TU_CORE_HP_PCT = 0.01;
+
 function getDisplayCharacterName(state = gameState) {
   const raw = String((state && state.characterName) || "").trim();
   return raw || "Vô Danh Đạo Nhân";
@@ -101,7 +103,15 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   const btCore = Math.max(0, Math.min(180, Number(state.breakthroughBonusCore || 0)));
   const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));
 
-  const computedMaxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  const baseComputedMaxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  const coreRatio = Math.max(
+    0,
+    Math.min(1, Number(state.branchCore || 0) / Math.max(1, Number(state.branchMaxCore || 0)))
+  );
+  const kiemTuCoreHpBonus = state.branchId === "kiem-tu"
+    ? Math.round(baseComputedMaxHp * KIEM_TU_CORE_HP_PCT * coreRatio)
+    : 0;
+  const computedMaxHp = baseComputedMaxHp + kiemTuCoreHpBonus;
   const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;
 
   state.attrs = nextAttrs;

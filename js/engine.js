@@ -599,6 +599,10 @@ function getSmiteSelfCost() {
   return Math.max(1, Math.round(c.smiteSelfCost * getFloorScale(c.smiteCostScalePerFloor)));
 }
 
+function getKiemTuSmiteSelfCost() {
+  return Number(getCurrentRealm().floor || 1) < 5 ? 2 : 0;
+}
+
 function safeApplyIncomingDamage(rawDmg, sourceLabel = "Biến cố") {
   const amt = Math.max(1, Math.round(Number(rawDmg || 0)));
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.applyIncomingDamage === "function") {
@@ -756,6 +760,7 @@ function damageCurrentFoe(dmg) {
       }
     }
     gameState.currentFoe = null;
+    if (gameState.branchId === "kiem-tu") gameState.kiemKhi = 0;
     if (typeof clearStageTurnBuffs === "function") {
       clearStageTurnBuffs(gameState, addLog, "hạ gục mục tiêu");
     }
@@ -842,6 +847,9 @@ function performNourish() {
 
   gameState.hp += healHp;
   gameState.branchCore += 5;
+  if (gameState.branchId === "kiem-tu" && typeof applyEquipmentStatsAndSync === "function") {
+    applyEquipmentStatsAndSync(gameState, true);
+  }
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
 
@@ -908,6 +916,10 @@ function performBreakthrough() {
     gameState.breakthroughBonusCore = Number(gameState.breakthroughBonusCore || 0) + rules.successBranchCoreGain;
     if (typeof applyEquipmentStatsAndSync === "function") {
       applyEquipmentStatsAndSync(gameState, false);
+      if (gameState.branchId === "kiem-tu") {
+        gameState.branchCore = gameState.branchMaxCore;
+        applyEquipmentStatsAndSync(gameState, true);
+      }
     } else {
       gameState.maxHp += rules.successMaxHpGain;
       gameState.hp = gameState.maxHp;
@@ -965,6 +977,9 @@ function performCalm() {
   gameState.mutTaint -= 8;
   gameState.sanity += 12;
   gameState.branchCore += 8;
+  if (gameState.branchId === "kiem-tu" && typeof applyEquipmentStatsAndSync === "function") {
+    applyEquipmentStatsAndSync(gameState, true);
+  }
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
@@ -1000,11 +1015,21 @@ function performSmite() {
   const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, 100) : 0;
   const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
   const normalSmiteDmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
-  const dmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
-  const selfCost = isKiemTu ? Math.max(1, Math.round(getSmiteSelfCost() / 2)) : getSmiteSelfCost();
+  const kiemKhiScaledDmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
+  const kiemYRatio = isKiemTu
+    ? Math.max(0, Math.min(1, Number(gameState.branchCore || 0) / Math.max(1, Number(gameState.branchMaxCore || 0))))
+    : 0;
+  const dmg = isKiemTu ? Math.round(kiemKhiScaledDmg * (1 + 0.15 * kiemYRatio)) : normalSmiteDmg;
+  const selfCost = isKiemTu ? getKiemTuSmiteSelfCost() : getSmiteSelfCost();
 
-  if (isKiemTu) gameState.kiemKhi = 0;
-  gameState.hp -= selfCost;
+  if (isKiemTu) {
+    gameState.kiemKhi = 0;
+    gameState.branchCore = Math.max(0, Number(gameState.branchCore || 0) - 10);
+    if (typeof applyEquipmentStatsAndSync === "function") {
+      applyEquipmentStatsAndSync(gameState, true);
+    }
+  }
+  if (selfCost > 0) gameState.hp -= selfCost;
   if (syncAndCheckDeath()) return;
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
@@ -1012,7 +1037,12 @@ function performSmite() {
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
   const actionName = isKiemTu ? "Xuất Kiếm" : "Phá Tà";
   const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
-  addLog(`[Tự tổn / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${kiemKhiNote}, giáng ${dmg} sát thương chuẩn.`);
+  const selfCostNote = selfCost > 0 ? `tiêu hao ${selfCost} Khí Huyết, ` : "";
+  if (isKiemTu) {
+    addLog(`[Chiêu thức] ${actionName} ${selfCostNote}${kiemKhiNote.slice(2)}, giáng ${dmg} sát thương chuẩn.`);
+  } else {
+    addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết, giáng ${dmg} sát thương chuẩn.`);
+  }
   foeRetaliate();
 
   tickDevourTurn();
@@ -1121,7 +1151,7 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
-  if (gameState.branchId === "kiem-tu") {
+  if (gameState.branchId === "kiem-tu" && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
     const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, 100);
     const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;
     gameState.kiemKhi = Math.min(100, previousKiemKhi + kiemKhiGain);

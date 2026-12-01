@@ -784,8 +784,13 @@ function renderStageActionBar(containerEl, state) {
   const hasFoe = Boolean(state.currentFoe);
   const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
   const isKiemTu = state.branchId === "kiem-tu";
+  const kiemTuSelfCost = isKiemTu ? getKiemTuSmiteSelfCost() : 0;
   const smiteLabel = isKiemTu ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})` : "Phá Tà";
-  const smiteSub = isKiemTu ? "Tiêu hao toàn bộ • Tốn nửa HP" : "Tốn HP • Chuẩn";
+  const smiteSub = isKiemTu
+    ? kiemTuSelfCost > 0
+      ? `Tiêu hao toàn bộ • Tốn ${kiemTuSelfCost} HP`
+      : "Tiêu hao toàn bộ Kiếm Khí"
+    : "Tốn HP • Chuẩn";
 
   containerEl.className = "stage-action-grid";
   containerEl.innerHTML = `
