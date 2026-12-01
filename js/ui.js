@@ -644,6 +644,10 @@ function render() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (typeof sanitizeEquipmentForBranch === "function") {
+    sanitizeEquipmentForBranch(gameState);
+  }
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       setActiveTab(btn.dataset.tab);

@@ -331,23 +331,23 @@ const ITEM_DATA = {
       tag: "Kiếm Khí • Thanh Phong",
       branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
-      desc: "+3 Sức Mạnh, +3 Tốc Độ, +1 Linh Lực. Tăng 6% sát thương đòn đánh.",
+      desc: "+3 Sức Mạnh, +3 Tốc Độ, +1 Linh Lực. Tăng 6% sát thương, +1 Kiếm Khí mỗi Đánh Thường.",
       statBonus: { sucManh: 3, tocDo: 3, linhLuc: 1 },
       dmgMultBonus: 0.06,
-      kiemKhiGain: 0
+      kiemKhiGain: 1
     },
     {
       id: "vk-kiem-han-suong-pha-van",
       name: "Hàn Sương Phá Vân Kiếm",
       slot: "weapon",
       slotLabel: "Vũ Khí",
-      rarity: "Thượng",
+      rarity: "Trung",
       tag: "Kiếm Khí • Hàn Sương",
       branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
-      desc: "+6 Sức Mạnh, +6 Tốc Độ, +2 Trí Tuệ. Tăng 12% sát thương, +2 Kiếm Khí mỗi Đánh Thường, +2 Minh Tâm khi tu luyện/tĩnh tâm.",
+      desc: "+6 Sức Mạnh, +6 Tốc Độ, +2 Trí Tuệ. Tăng 11% sát thương, +2 Kiếm Khí mỗi Đánh Thường, +2 Minh Tâm khi tu luyện/tĩnh tâm.",
       statBonus: { sucManh: 6, tocDo: 6, triTue: 2 },
-      dmgMultBonus: 0.12,
+      dmgMultBonus: 0.11,
       sanityRegenBonus: 2,
       kiemKhiGain: 2
     },
@@ -356,13 +356,13 @@ const ITEM_DATA = {
       name: "Liệt Diễm Trọng Kiếm",
       slot: "weapon",
       slotLabel: "Vũ Khí",
-      rarity: "Địa",
+      rarity: "Linh",
       tag: "Kiếm Khí • Liệt Diễm",
       branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
-      desc: "+10 Sức Mạnh, +4 Linh Lực, +3 Căn Cốt. Tăng 17% sát thương, +3 Kiếm Khí mỗi Đánh Thường và +1 Dị Hóa mỗi lượt đánh.",
-      statBonus: { sucManh: 10, linhLuc: 4, canCot: 3 },
-      dmgMultBonus: 0.17,
+      desc: "+9 Sức Mạnh, +5 Căn Cốt, +4 Linh Lực. Tăng 16% sát thương, +3 Kiếm Khí mỗi Đánh Thường và +1 Dị Hóa mỗi lượt đánh.",
+      statBonus: { sucManh: 9, canCot: 5, linhLuc: 4 },
+      dmgMultBonus: 0.16,
       mutGainOnTurn: 1,
       kiemKhiGain: 3
     },
@@ -371,13 +371,13 @@ const ITEM_DATA = {
       name: "Vọng Nguyệt Đoạn Hồn Kiếm",
       slot: "weapon",
       slotLabel: "Vũ Khí",
-      rarity: "Tiên",
+      rarity: "Thiên",
       tag: "Kiếm Khí • Vọng Nguyệt",
       branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
-      desc: "+9 Sức Mạnh, +11 Tốc Độ, +8 Linh Lực. Tăng 22% sát thương, +4 Kiếm Khí mỗi Đánh Thường, +3 Minh Tâm khi tu luyện/tĩnh tâm.",
-      statBonus: { sucManh: 9, tocDo: 11, linhLuc: 8 },
-      dmgMultBonus: 0.22,
+      desc: "+12 Sức Mạnh, +10 Tốc Độ, +8 Linh Lực. Tăng 21% sát thương, +4 Kiếm Khí mỗi Đánh Thường, +3 Minh Tâm khi tu luyện/tĩnh tâm.",
+      statBonus: { sucManh: 12, tocDo: 10, linhLuc: 8 },
+      dmgMultBonus: 0.21,
       sanityRegenBonus: 3,
       kiemKhiGain: 4
     },
@@ -397,13 +397,153 @@ const ITEM_DATA = {
       kiemKhiGain: 6
     },
     {
+      id: "vk-kiem-tich-suong-phong",
+      name: "Tích Sương Phong Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Phàm",
+      tag: "Kiếm Khí • Tích Sương",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+2 Sức Mạnh, +4 Tốc Độ, +5 Minh Tâm. Tăng 7% sát thương, +1 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 2, tocDo: 4, minhTam: 5 },
+      dmgMultBonus: 0.07,
+      kiemKhiGain: 1
+    },
+    {
+      id: "vk-kiem-luu-van-thiet",
+      name: "Lưu Vân Thiết Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Hạ",
+      tag: "Kiếm Khí • Lưu Vân",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+5 Sức Mạnh, +4 Tốc Độ, +2 Căn Cốt. Tăng 8% sát thương, +2 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 5, tocDo: 4, canCot: 2 },
+      dmgMultBonus: 0.08,
+      kiemKhiGain: 2
+    },
+    {
+      id: "vk-kiem-thanh-minh-ngoc",
+      name: "Thanh Minh Ngọc Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Hạ",
+      tag: "Kiếm Khí • Thanh Minh",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+4 Sức Mạnh, +5 Tốc Độ, +10 Minh Tâm. Tăng 9% sát thương, +2 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 4, tocDo: 5, minhTam: 10 },
+      dmgMultBonus: 0.09,
+      kiemKhiGain: 2
+    },
+    {
+      id: "vk-kiem-truc-anh-hoai-phong",
+      name: "Trúc Ảnh Hoài Phong Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thượng",
+      tag: "Kiếm Khí • Trúc Ảnh",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+7 Sức Mạnh, +7 Tốc Độ, +3 Linh Lực. Tăng 13% sát thương, +3 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 7, tocDo: 7, linhLuc: 3 },
+      dmgMultBonus: 0.13,
+      kiemKhiGain: 3
+    },
+    {
+      id: "vk-kiem-tam-lang-nhap-hai",
+      name: "Tam Lãng Nhập Hải Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thượng",
+      tag: "Kiếm Khí • Tam Lãng",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+8 Sức Mạnh, +6 Tốc Độ, +15 Minh Tâm. Tăng 14% sát thương, +3 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 8, tocDo: 6, minhTam: 15 },
+      dmgMultBonus: 0.14,
+      kiemKhiGain: 3
+    },
+    {
+      id: "vk-kiem-xich-tieu-tram-ma",
+      name: "Xích Tiêu Trảm Ma Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Linh",
+      tag: "Kiếm Khí • Xích Tiêu",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+10 Sức Mạnh, +8 Tốc Độ, +2 May Mắn. Tăng 17% sát thương, +4 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 10, tocDo: 8, mayMan: 2 },
+      dmgMultBonus: 0.17,
+      kiemKhiGain: 4
+    },
+    {
+      id: "vk-kiem-u-minh-phan-khai",
+      name: "U Minh Phán Khai Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Địa",
+      tag: "Kiếm Khí • U Minh",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+11 Sức Mạnh, +9 Tốc Độ, +20 Minh Tâm. Tăng 19% sát thương, +4 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 11, tocDo: 9, minhTam: 20 },
+      dmgMultBonus: 0.19,
+      kiemKhiGain: 4
+    },
+    {
+      id: "vk-kiem-cuu-tieu-ngung-suong",
+      name: "Cửu Tiêu Ngưng Sương Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Tiên",
+      tag: "Kiếm Khí • Cửu Tiêu",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+12 Sức Mạnh, +12 Tốc Độ, +4 Trí Tuệ. Tăng 24% sát thương, +5 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 12, tocDo: 12, triTue: 4 },
+      dmgMultBonus: 0.24,
+      kiemKhiGain: 5
+    },
+    {
+      id: "vk-kiem-thai-hu-trao-phong",
+      name: "Thái Hư Trạo Phong Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thánh",
+      tag: "Kiếm Khí • Thái Hư",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+13 Sức Mạnh, +12 Tốc Độ, +25 Minh Tâm. Tăng 26% sát thương, +5 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 13, tocDo: 12, minhTam: 25 },
+      dmgMultBonus: 0.26,
+      kiemKhiGain: 5
+    },
+    {
+      id: "vk-kiem-vinh-hang-chao-nhat",
+      name: "Vĩnh Hằng Chiêu Nhật Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Thần",
+      tag: "Kiếm Khí • Chiêu Nhật",
+      branchOnly: "kiem-tu",
+      favoredBranch: "kiem-tu",
+      desc: "+14 Sức Mạnh, +13 Tốc Độ, +9 Linh Lực. Tăng 28% sát thương, +6 Kiếm Khí mỗi Đánh Thường.",
+      statBonus: { sucManh: 14, tocDo: 13, linhLuc: 9 },
+      dmgMultBonus: 0.28,
+      kiemKhiGain: 6
+    },
+    {
       id: "pb-kiem-y-thanh-phong",
       name: "Thanh Phong Kiếm Y",
       slot: "artifact",
       slotLabel: "Pháp Bảo",
       rarity: "Phàm",
       tag: "Giáp • Kiếm Tu Hộ Thân",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+10 Khí Huyết tối đa, +2 Căn Cốt. Kiếm y nhẹ giúp hộ thể mà không cản trở thân pháp.",
       statBonus: { khiHuyet: 10, canCot: 2 }
@@ -415,7 +555,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Hạ",
       tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+3 Tốc Độ, +5 Minh Tâm. Ngọc bội dẫn khí giúp kiếm tu giữ nhịp vận kiếm.",
       statBonus: { tocDo: 3, minhTam: 5 }
@@ -427,7 +567,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Trung",
       tag: "Giáp • Kiếm Tu Hộ Thân",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+20 Khí Huyết tối đa, +4 Căn Cốt. Giáp hàn thiết che chở tâm mạch khi áp sát giao phong.",
       statBonus: { khiHuyet: 20, canCot: 4 }
@@ -439,7 +579,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Thượng",
       tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+5 Tốc Độ, +3 Trí Tuệ, +10 Minh Tâm. Ngọc bội tăng khả năng điều tức và hồi +2 Minh Tâm khi tĩnh tâm.",
       statBonus: { tocDo: 5, triTue: 3, minhTam: 10 },
@@ -452,7 +592,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Linh",
       tag: "Giáp • Kiếm Tu Hộ Thân",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+30 Khí Huyết tối đa, +7 Căn Cốt, +2 Sức Mạnh. Kiếm giáp giữ vững thế công khi giao chiến cận thân.",
       statBonus: { khiHuyet: 30, canCot: 7, sucManh: 2 }
@@ -464,7 +604,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Địa",
       tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+8 Tốc Độ, +4 May Mắn, +15 Minh Tâm. Kiếm hoàn trợ thân pháp và giữ thần trí sáng suốt.",
       statBonus: { tocDo: 8, mayMan: 4, minhTam: 15 }
@@ -476,7 +616,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Thiên",
       tag: "Giáp • Kiếm Tu Hộ Thân",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+40 Khí Huyết tối đa, +9 Căn Cốt, +10 Minh Tâm. Chiến giáp bảo vệ kinh mạch trong những trận chiến dài.",
       statBonus: { khiHuyet: 40, canCot: 9, minhTam: 10 }
@@ -488,7 +628,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Tiên",
       tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+8 Trí Tuệ, +6 Linh Lực, +20 Minh Tâm. Ngọc quan tăng khả năng dẫn khí và hồi +3 Minh Tâm khi tĩnh tâm.",
       statBonus: { triTue: 8, linhLuc: 6, minhTam: 20 },
@@ -501,7 +641,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Thánh",
       tag: "Giáp • Kiếm Tu Hộ Thân",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+55 Khí Huyết tối đa, +12 Căn Cốt, +25 Minh Tâm. Thánh giáp giữ vững căn cơ trước kiếm áp cường địch.",
       statBonus: { khiHuyet: 55, canCot: 12, minhTam: 25 }
@@ -513,7 +653,7 @@ const ITEM_DATA = {
       slotLabel: "Pháp Bảo",
       rarity: "Thần",
       tag: "Phụ Kiện • Kiếm Tu Dẫn Khí",
-      branchOnly: null,
+      branchOnly: "kiem-tu",
       favoredBranch: "kiem-tu",
       desc: "+12 Tốc Độ, +8 May Mắn, +6 Sức Mạnh, +35 Minh Tâm. Đế ấn gia trì thân pháp và ý chí của kiếm tu.",
       statBonus: { tocDo: 12, mayMan: 8, sucManh: 6, minhTam: 35 }
@@ -980,7 +1120,18 @@ function getEquipmentById(equipId) {
 }
 
 function isItemAllowedForBranch(item, state = typeof gameState !== "undefined" ? gameState : null) {
-  if (!item || !item.branchOnly) return true;
-  const allowed = Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly];
-  return allowed.includes(state && state.branchId);
+  if (!item) return true;
+  const allowed = item.branchOnly
+    ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly])
+    : [];
+  const hasBranchRestriction = Boolean(item.branchOnly);
+  const branchId = state && state.branchId;
+  if (hasBranchRestriction && !allowed.includes(branchId)) return false;
+  if (
+    branchId === "kiem-tu" &&
+    (item.slot === "weapon" || item.slot === "artifact")
+  ) {
+    return allowed.includes("kiem-tu");
+  }
+  return true;
 }

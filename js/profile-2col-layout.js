@@ -472,6 +472,10 @@
   function triggerEquipItem(slotKey, eqId, eqObj) {
     const state = typeof gameState !== "undefined" ? gameState : null;
     if (!state || !eqId) return;
+    if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(eqObj, state)) {
+      if (typeof addLog === "function") addLog(`[${eqObj.name || eqId}] Không hợp nhánh hiện tại.`);
+      return;
+    }
 
     if (typeof equipItem === "function") {
       equipItem(eqId, state, typeof addLog === "function" ? addLog : null);
@@ -612,13 +616,17 @@
         const actionBtn = document.createElement("button");
         actionBtn.type = "button";
         actionBtn.className = "nv-slot-pick-action";
-        actionBtn.textContent = "Trang Bị";
-        actionBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          triggerEquipItem(slotKey, id, eqObj);
-          if (typeof render === "function") render();
-          setTimeout(runLayoutSync, 20);
-        });
+        const branchOk = typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(eqObj, gameState);
+        actionBtn.disabled = !branchOk;
+        actionBtn.textContent = branchOk ? "Trang Bị" : "Không hợp nhánh";
+        if (branchOk) {
+          actionBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            triggerEquipItem(slotKey, id, eqObj);
+            if (typeof render === "function") render();
+            setTimeout(runLayoutSync, 20);
+          });
+        }
 
         row.appendChild(info);
         row.appendChild(actionBtn);

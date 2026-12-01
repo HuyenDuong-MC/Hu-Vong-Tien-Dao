@@ -1,5 +1,29 @@
 const KIEM_TU_CORE_HP_PCT = 0.01;
 
+function sanitizeEquipmentForBranch(state = gameState) {
+  if (!state || !state.equipped || typeof isItemAllowedForBranch !== "function") return false;
+  if (!Array.isArray(state.inventory)) state.inventory = [];
+
+  const returnedItems = [];
+  ["weapon", "artifact"].forEach((slot) => {
+    const itemId = state.equipped[slot];
+    if (!itemId) return;
+    const item = typeof getEquipmentById === "function" ? getEquipmentById(itemId) : null;
+    if (!item || isItemAllowedForBranch(item, state)) return;
+    state.equipped[slot] = null;
+    if (!state.inventory.includes(itemId)) state.inventory.push(itemId);
+    returnedItems.push(item.name || itemId);
+  });
+
+  if (returnedItems.length === 0) return false;
+  applyEquipmentStatsAndSync(state, true);
+  if (typeof addLog === "function") {
+    addLog(`Đã chuyển trang bị không hợp nhánh về Kho Đồ: ${returnedItems.join(", ")}.`);
+  }
+  if (typeof saveGameState === "function") saveGameState(state);
+  return true;
+}
+
 function getDisplayCharacterName(state = gameState) {
   const raw = String((state && state.characterName) || "").trim();
   return raw || "Vô Danh Đạo Nhân";
@@ -198,6 +222,7 @@ if (typeof window !== "undefined") {
     canEquipItem,
     getEffectiveAttr,
     applyEquipmentStatsAndSync,
+    sanitizeEquipmentForBranch,
     equip: equipItem,
     equipItem,
     unequip: unequipSlot,

@@ -225,7 +225,7 @@ function renderProfileEquipmentBox(state) {
                   data-equip-id="${item.id}"
                   ${isEquipped || !branchOk ? "disabled" : ""}
                 >
-                  ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : "Sai Nhánh"}
+                  ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : "Không hợp nhánh"}
                 </button>
               </article>
             `;

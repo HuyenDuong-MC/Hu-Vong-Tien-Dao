@@ -20,17 +20,20 @@ const LOOT_DATA = {
       "vk-thanh-phong-dao",
       "pb-ngoc-gian-tran-tam",
       "vk-kiem-thanh-phong-linh",
+      "vk-kiem-tich-suong-phong",
       "pb-kiem-y-thanh-phong"
     ],
-    ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh"],
-    trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam"],
-    thuong: ["vk-huyet-nguyet-tang-hon", "vk-kiem-han-suong-pha-van", "pb-boi-pha-van-huyen-ngoc"],
+    ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh", "vk-kiem-luu-van-thiet", "vk-kiem-thanh-minh-ngoc"],
+    trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam", "vk-kiem-han-suong-pha-van"],
+    thuong: ["vk-huyet-nguyet-tang-hon", "pb-boi-pha-van-huyen-ngoc", "vk-kiem-truc-anh-hoai-phong", "vk-kiem-tam-lang-nhap-hai"],
     linh: [
       "vk-huyen-thiet-trong-chuy",
       "vk-thai-at-ngoc-kiem",
       "pb-cuu-tieu-linh-chau",
       "pb-kim-cang-bo-de-thap",
-      "pb-giap-liet-diem-kiem"
+      "pb-giap-liet-diem-kiem",
+      "vk-kiem-liet-diem-trong",
+      "vk-kiem-xich-tieu-tram-ma"
     ],
     dia: [
       "vk-huyet-lan-kiem",
@@ -39,13 +42,13 @@ const LOOT_DATA = {
       "pb-u-minh-phan",
       "pb-bach-cot-quy-ngoc",
       "pb-di-thai-hu-lo",
-      "vk-kiem-liet-diem-trong",
+      "vk-kiem-u-minh-phan-khai",
       "pb-hoan-doan-nguyet"
     ],
-    thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien"],
-    tien: ["vk-vo-gian-tram-nguyet", "vk-kiem-vong-nguyet-doan-hon", "pb-quan-tien-kiem-ngoc"],
-    thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc"],
-    than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton"],
+    thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien", "vk-kiem-vong-nguyet-doan-hon"],
+    tien: ["vk-vo-gian-tram-nguyet", "pb-quan-tien-kiem-ngoc", "vk-kiem-cuu-tieu-ngung-suong"],
+    thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc", "vk-kiem-thai-hu-trao-phong"],
+    than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton", "vk-kiem-vinh-hang-chao-nhat"],
     "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan", "vk-kiem-thien-dao-vo-song"]
   }
 };
@@ -57,16 +60,16 @@ function getLootConfig() {
   return {
     commonPool: ["vp-thanh-tam-phu", "vp-huyet-hoan", "thanh-tam-dan", "tran-ma-phu", "ho-than-dan"],
     equipPools: {
-      pham: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam", "vk-kiem-thanh-phong-linh", "pb-kiem-y-thanh-phong"],
-      ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh"],
-      trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam"],
-      thuong: ["vk-huyet-nguyet-tang-hon", "vk-kiem-han-suong-pha-van", "pb-boi-pha-van-huyen-ngoc"],
-      linh: ["vk-huyen-thiet-trong-chuy", "vk-thai-at-ngoc-kiem", "pb-giap-liet-diem-kiem"],
-      dia: ["vk-huyet-lan-kiem", "pb-u-minh-phan", "vk-kiem-liet-diem-trong", "pb-hoan-doan-nguyet"],
-      thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien"],
-      tien: ["vk-vo-gian-tram-nguyet", "vk-kiem-vong-nguyet-doan-hon", "pb-quan-tien-kiem-ngoc"],
-      thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc"],
-      than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton"],
+      pham: ["vk-thanh-phong-dao", "pb-ngoc-gian-tran-tam", "vk-kiem-thanh-phong-linh", "vk-kiem-tich-suong-phong", "pb-kiem-y-thanh-phong"],
+      ha: ["vk-tang-vuc-bach-thiet", "pb-kiem-boi-tu-linh", "vk-kiem-luu-van-thiet", "vk-kiem-thanh-minh-ngoc"],
+      trung: ["pb-thien-khuyet-ho-tam", "pb-giap-han-thiet-ho-tam", "vk-kiem-han-suong-pha-van"],
+      thuong: ["vk-huyet-nguyet-tang-hon", "pb-boi-pha-van-huyen-ngoc", "vk-kiem-truc-anh-hoai-phong", "vk-kiem-tam-lang-nhap-hai"],
+      linh: ["vk-huyen-thiet-trong-chuy", "vk-thai-at-ngoc-kiem", "pb-giap-liet-diem-kiem", "vk-kiem-liet-diem-trong", "vk-kiem-xich-tieu-tram-ma"],
+      dia: ["vk-huyet-lan-kiem", "pb-u-minh-phan", "vk-kiem-u-minh-phan-khai", "pb-hoan-doan-nguyet"],
+      thien: ["pb-co-thien-tang-tinh-chau", "pb-giap-thien-kiem-chien", "vk-kiem-vong-nguyet-doan-hon"],
+      tien: ["vk-vo-gian-tram-nguyet", "pb-quan-tien-kiem-ngoc", "vk-kiem-cuu-tieu-ngung-suong"],
+      thanh: ["pb-tang-vuc-thanh-cot-an", "pb-giap-kiem-thanh-tran-vuc", "vk-kiem-thai-hu-trao-phong"],
+      than: ["vk-thien-ngoai-than-khuyet", "pb-an-kiem-de-chi-ton", "vk-kiem-vinh-hang-chao-nhat"],
       "sieu-thoat": ["pb-sieu-thoat-hu-nguyen-luan", "vk-kiem-thien-dao-vo-song"]
     }
   };
