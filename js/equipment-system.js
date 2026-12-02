@@ -1,5 +1,48 @@
 const KIEM_TU_CORE_HP_PCT = 0.01;
 
+function isDaoGuiItemEquipped(itemId, state = gameState) {
+  return Boolean(state?.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId));
+}
+
+function isDangGiaiActive(state = gameState, now = Date.now()) {
+  return Boolean(state && Number(state.dangGiaiActiveUntil || 0) > now);
+}
+
+function clearDaoGuiTemporaryState(state = gameState) {
+  if (!state) return;
+  state.hienTeStance = 0;
+  state.dangGiaiActiveUntil = 0;
+  state.dangGiaiShield = 0;
+  state.maskDamageReady = false;
+}
+
+function resetDaoGuiCharacterState(state = gameState) {
+  if (!state) return;
+  clearDaoGuiTemporaryState(state);
+  state.dangGiaiCount = 0;
+  state.dangGiaiFreeNext = false;
+  state.dangGiaiCooldownUntil = 0;
+  state.maskShards = 0;
+  state.maskTickAt = 0;
+  state.xuongSongPenalty = null;
+  if (Array.isArray(state.inventory)) {
+    state.inventory = state.inventory.filter((id) => id !== DAOGUI_CONFIG.itemIds.shard);
+  }
+}
+
+function expireDangGiaiWindow(state = gameState, now = Date.now()) {
+  if (!state || !Number(state.dangGiaiActiveUntil || 0) || Number(state.dangGiaiActiveUntil) > now) return false;
+  state.dangGiaiActiveUntil = 0;
+  state.dangGiaiShield = 0;
+  if (typeof saveGameState === "function") saveGameState(state);
+  return true;
+}
+
+function formatDaoGuiRemaining(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
+  return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+}
+
 function sanitizeEquipmentForBranch(state = gameState) {
   if (!state || !state.equipped || typeof isItemAllowedForBranch !== "function") return false;
   if (!Array.isArray(state.inventory)) state.inventory = [];
@@ -135,12 +178,17 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   const kiemTuCoreHpBonus = state.branchId === "kiem-tu"
     ? Math.round(baseComputedMaxHp * KIEM_TU_CORE_HP_PCT * coreRatio)
     : 0;
-  const computedMaxHp = baseComputedMaxHp + kiemTuCoreHpBonus;
+  const maxHpPctBonus = [eq.weapon, eq.artifact].reduce((sum, item) => sum + Number(item?.maxHpPctBonus || 0), 0);
+  const hpPenalty = clamp(Number(state.xuongSongPenalty?.hpPct || 0), 0, 1);
+  const computedMaxHp = Math.max(1, Math.round((baseComputedMaxHp + kiemTuCoreHpBonus) * (1 + maxHpPctBonus) * (1 - hpPenalty)));
   const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;
+  const maxSanityPctBonus = [eq.weapon, eq.artifact].reduce((sum, item) => sum + Number(item?.maxSanityPctBonus || 0), 0);
+  const sanityPenalty = clamp(Number(state.xuongSongPenalty?.msPct || 0), 0, 1);
+  const computedMaxSanity = Math.max(1, Math.round(Number(nextAttrs.minhTam || 100) * (1 + maxSanityPctBonus) * (1 - sanityPenalty)));
 
   state.attrs = nextAttrs;
   state.maxHp = Math.max(computedMaxHp, safeFloorHp);
-  state.maxSanity = Math.max(50, Number(nextAttrs.minhTam || 100));
+  state.maxSanity = computedMaxSanity;
   state.branchMaxCore = baseCore + btCore;
   state.branchCore = clamp(Number(state.branchCore ?? state.branchMaxCore), 0, state.branchMaxCore);
 
@@ -180,6 +228,7 @@ function equipItem(itemId, state = gameState, logFn = typeof addLog === "functio
     state.inventory.push(oldEquippedId);
   }
   state.equipped[slot] = item.id;
+  if (item.id === DAOGUI_CONFIG.itemIds.mask) state.maskTickAt = Date.now();
 
   applyEquipmentStatsAndSync(state, true);
   const synNote = item.favoredBranch === state.branchId ? " (Cộng hưởng nhánh chủ tu!)" : "";
@@ -206,6 +255,7 @@ function unequipSlot(slot, state = gameState, logFn = typeof addLog === "functio
   validState.equipped[key] = null;
   if (!Array.isArray(validState.inventory)) validState.inventory = [];
   validState.inventory.push(equippedId);
+  if (equippedId === DAOGUI_CONFIG.itemIds.mask) validState.maskTickAt = 0;
 
   applyEquipmentStatsAndSync(validState, true);
   const rarityNote = item && item.rarity ? ` • ${item.rarity}` : "";
@@ -228,4 +278,28 @@ if (typeof window !== "undefined") {
     unequip: unequipSlot,
     unequipSlot
   };
+}
+
+if (typeof document !== "undefined") {
+  const startMaskRegenClock = () => {
+    if (isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask) && gameState) {
+      gameState.maskTickAt = Date.now();
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMaskRegenClock, { once: true });
+  else startMaskRegenClock();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") startMaskRegenClock();
+  });
+  window.setInterval(() => {
+    if (document.visibilityState !== "visible" || !gameState || gameState.isDead) return;
+    if (!isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) return;
+    const now = Date.now();
+    if (!Number(gameState.maskTickAt || 0)) gameState.maskTickAt = now;
+    if (now - Number(gameState.maskTickAt) < DAOGUI_CONFIG.mask.sanityRegenIntervalMs) return;
+    gameState.sanity = clamp(Number(gameState.sanity || 0) + DAOGUI_CONFIG.mask.sanityPerTick, 0, Number(gameState.maxSanity || 100));
+    gameState.maskTickAt = now;
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+  }, 1000);
 }

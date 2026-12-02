@@ -229,6 +229,7 @@ const ELDRITCH_RULES_SYSTEM = {
 
   triggerFatalOutcome(state, reason, logFn = typeof addLog === "function" ? addLog : null) {
     if (!state || state.isDead) return;
+    if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(state);
     state.hp = 0;
     state.kiemKhi = 0;
     if (typeof resetBranchResources === "function") resetBranchResources(state);

@@ -493,6 +493,7 @@ function renderCraftingInInventoryTab() {
 }
 
 function render() {
+  if (typeof sanitizeEquipmentForBranch === "function") sanitizeEquipmentForBranch(gameState);
   if (
     !gameState.isDead &&
     gameState.nguyenAnhChoice === "pending" &&
@@ -684,6 +685,9 @@ function render() {
         const item = allItems.find((i) => i.id === itemId);
         if (!item) return;
         const allowedBranch = typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(item, gameState) : true;
+        const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
+        const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(gameState.branchId);
+        const needsAbsorb = item.requiresNguyenAnhAbsorb === true && gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice !== "absorb";
         const unlocked =
           !gameState.isDead &&
           !blockedByMinigame &&
@@ -694,12 +698,13 @@ function render() {
         b.type = "button";
         b.className = `btn ${unlocked ? "" : "is-locked"}`;
         b.disabled = !unlocked;
-        const branchNote = allowedBranch ? "" : " • Khác nhánh";
+        const branchNote = allowedBranch ? "" : wrongBranch ? " • Không hợp nhánh" : needsAbsorb ? " • Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : " • Không khả dụng";
+        const stackCount = item.stackable ? ` • Số lượng: ${Number(gameState.maskShards || 0)}` : "";
         const rarityClass = typeof getItemRarityBandClass === "function"
           ? getItemRarityBandClass(item.rarity)
           : "nv-rarity-band-ground";
         const capNotice = item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : "";
-        b.innerHTML = `<strong>${item.name}</strong><span class="item-rarity-badge ${rarityClass}">${item.rarity || "Phàm"}</span>${capNotice}<span>${item.tag} • ${item.condText}${branchNote}</span><small class="item-origin-tag">Nguồn: ${item.origin || "Cơ Duyên Hư Võng"}</small>`;
+        b.innerHTML = `<strong>${item.name}</strong><span class="item-rarity-badge ${rarityClass}">${item.rarity || "Phàm"}</span>${capNotice}<span>${item.tag} • ${item.condText}${stackCount}${branchNote}</span><small class="item-origin-tag">Nguồn: ${item.origin || "Cơ Duyên Hư Võng"}</small>`;
         b.addEventListener("click", () => {
           useSmOrItem(item.id);
           render();
@@ -868,6 +873,70 @@ function renderDeathRestartBanner() {
   }
 }
 
+function getDaoGuiCombatButtonState(state, action, now = Date.now()) {
+  const hpRatio = Number(state.hp || 0) / Math.max(1, Number(state.maxHp || 100));
+  const fiveTier = DAOGUI_CONFIG.altarOffering.five.tier;
+  const fifteenTier = DAOGUI_CONFIG.altarOffering.fifteen.tier;
+  if (action === "offering") {
+    if (state.hienTeStance === fifteenTier || state.hienTeStance === "triNhuan") return { disabled: true, label: "Hiến Tế", hint: "Đã hiến tối đa" };
+    if (state.hienTeStance === fiveTier) return { disabled: false, label: `Hiến Tế • ${fiveTier}%`, hint: `Nâng lên ${fifteenTier}% • Trả phần chênh` };
+    return { disabled: false, label: "Hiến Tế", hint: `Hiến ${fiveTier}% máu hiện tại` };
+  }
+  if (action === "tri-nhuan") {
+    if (state.hienTeStance === "triNhuan") return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: "Đã dùng trong trận" };
+    if (hpRatio >= DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold) return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: `Máu chưa dưới ${Math.round(DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold * 100)}%` };
+    if (![fiveTier, fifteenTier].includes(state.hienTeStance)) return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: "Cần Hiến Tế trước" };
+    return { disabled: false, label: "Trí Nhuận Ngũ Hành", hint: "Đổi máu và Minh Tâm lấy uy năng" };
+  }
+  if (action === "dang-giai") {
+    if (isDangGiaiActive(state, now)) {
+      return { disabled: true, label: `Đăng Giai • ${formatDaoGuiRemaining(state.dangGiaiActiveUntil - now)}`, hint: "Đang trong thời gian hiệu lực" };
+    }
+    if (Number(state.dangGiaiCooldownUntil || 0) > now) {
+      return { disabled: true, label: `Đăng Giai • ${formatDaoGuiRemaining(state.dangGiaiCooldownUntil - now)}`, hint: "Đang hồi chiêu" };
+    }
+    if (hpRatio >= DAOGUI_CONFIG.dangGiai.hpBelow) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Máu chưa dưới ${Math.round(DAOGUI_CONFIG.dangGiai.hpBelow * 100)}%` };
+    if (Number(state.mutTaint || 0) <= DAOGUI_CONFIG.dangGiai.minMutTaint) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Dị Hóa phải trên ${DAOGUI_CONFIG.dangGiai.minMutTaint}` };
+    if (Number(state.sanity || 0) < DAOGUI_CONFIG.dangGiai.minSanity) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Minh Tâm chưa đủ ${DAOGUI_CONFIG.dangGiai.minSanity}` };
+    return { disabled: false, label: "Thương Khương Đăng Giai", hint: state.dangGiaiFreeNext ? "Lần kế tiếp miễn phí" : "Tốn 50 Minh Tâm" };
+  }
+  return { disabled: true, label: "", hint: "" };
+}
+
+function updateDaoGuiCombatButtonTimers() {
+  const state = typeof gameState !== "undefined" ? gameState : null;
+  if (!state) return;
+  if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(state);
+  const now = Date.now();
+  const profileWindow = document.querySelector("[data-daogui-profile-window]");
+  const profileCooldown = document.querySelector("[data-daogui-profile-cooldown]");
+  const profileFree = document.querySelector("[data-daogui-profile-free]");
+  if (profileWindow) profileWindow.textContent = Number(state.dangGiaiActiveUntil || 0) > now
+    ? `Còn ${formatDaoGuiRemaining(state.dangGiaiActiveUntil - now)}`
+    : "Không hoạt động";
+  if (profileCooldown) profileCooldown.textContent = Number(state.dangGiaiCooldownUntil || 0) > now
+    ? formatDaoGuiRemaining(state.dangGiaiCooldownUntil - now)
+    : "Sẵn sàng";
+  if (profileFree) profileFree.textContent = state.dangGiaiFreeNext ? " • Lần kế miễn phí" : "";
+  const fleeButton = document.getElementById("btn-flee");
+  if (fleeButton && state.currentFoe) {
+    const fleeBlocked = isDangGiaiActive(state, now);
+    fleeButton.disabled = fleeBlocked || state.isDead || state.activeMinigame || state.lockedButtonIds.includes("btn-flee");
+    const fleeHint = fleeButton.querySelector(".stage-action-sub");
+    if (fleeHint) fleeHint.textContent = fleeBlocked ? "Đăng Giai khóa rút lui" : "Thoát địch • Có rủi ro";
+  }
+  ["offering", "tri-nhuan", "dang-giai"].forEach((action) => {
+    const button = document.querySelector(`[data-daogui-action="${action}"]`);
+    if (!button) return;
+    const status = getDaoGuiCombatButtonState(state, action);
+    button.disabled = status.disabled;
+    const label = button.querySelector(".stage-action-name");
+    const hint = button.querySelector(".stage-action-sub");
+    if (label) label.textContent = status.label;
+    if (hint) hint.textContent = status.hint;
+  });
+}
+
 function renderStageActionBar(containerEl, state) {
   if (!containerEl || !state) return;
   const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
@@ -891,6 +960,10 @@ function renderStageActionBar(containerEl, state) {
     : resourceUnlocked && branchResource
       ? branchResource.actionHint || "Tiêu hao tài nguyên nhánh"
       : "Tốn HP • Chuẩn";
+  const showDaoGuiActions = hasFoe && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.scripture, state);
+  const daoguiOffering = getDaoGuiCombatButtonState(state, "offering");
+  const daoguiTriNhuan = getDaoGuiCombatButtonState(state, "tri-nhuan");
+  const daoguiDangGiai = getDaoGuiCombatButtonState(state, "dang-giai");
 
   containerEl.className = "stage-action-grid";
   containerEl.innerHTML = `
@@ -914,6 +987,11 @@ function renderStageActionBar(containerEl, state) {
       <span class="stage-action-name">Rút Lui</span>
       <span class="stage-action-sub">Thoát địch • Có rủi ro</span>
     </button>
+    ${showDaoGuiActions ? `<div class="daogui-action-row">
+      <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="offering" ${daoguiOffering.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiOffering.label}</span><span class="stage-action-sub">${daoguiOffering.hint}</span></button>
+      <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="tri-nhuan" ${daoguiTriNhuan.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiTriNhuan.label}</span><span class="stage-action-sub">${daoguiTriNhuan.hint}</span></button>
+      <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="dang-giai" ${daoguiDangGiai.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiDangGiai.label}</span><span class="stage-action-sub">${daoguiDangGiai.hint}</span></button>
+    </div>` : ""}
   `;
 
   const btnExplore = containerEl.querySelector("#btn-explore");
@@ -952,4 +1030,11 @@ function renderStageActionBar(containerEl, state) {
       if (typeof render === "function") render();
     });
   }
+  containerEl.querySelectorAll("button[data-daogui-action]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (typeof useDaoguiCombatAction === "function") useDaoguiCombatAction(button.dataset.daoguiAction);
+    });
+  });
 }
+
+if (typeof window !== "undefined") window.setInterval(updateDaoGuiCombatButtonTimers, 1000);

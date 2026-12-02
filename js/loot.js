@@ -158,6 +158,7 @@ function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
       if (isItemAlreadyOwned(id, state)) return false;
       const eq = typeof getEquipmentById === "function" ? getEquipmentById(id) : null;
       if (!eq) return true;
+      if (eq.acquire === "special") return false;
       return typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(eq, state) : true;
     });
   }
@@ -178,6 +179,28 @@ function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
 function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state || !foe) return null;
   if (!Array.isArray(state.inventory)) state.inventory = [];
+
+  if (
+    foe.id === DAOGUI_CONFIG.itemIds.monster &&
+    !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.mask, state) &&
+    Math.random() < DAOGUI_CONFIG.shards.dropChance
+  ) {
+    state.maskShards = Math.min(DAOGUI_CONFIG.shards.required, Number(state.maskShards || 0) + 1);
+    if (state.maskShards >= DAOGUI_CONFIG.shards.required) {
+      state.maskShards = 0;
+      state.inventory = state.inventory.filter((id) => id !== DAOGUI_CONFIG.itemIds.shard);
+      if (!isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.mask, state)) {
+        state.inventory.push(DAOGUI_CONFIG.itemIds.mask);
+      }
+      if (logFn) logFn("Hai mảnh mặt nạ tự hợp nhất thành một pháp bảo, đã cất vào Kho Đồ.");
+      if (typeof saveGameState === "function") saveGameState(state);
+      return DAOGUI_CONFIG.itemIds.mask;
+    }
+    if (!state.inventory.includes(DAOGUI_CONFIG.itemIds.shard)) state.inventory.push(DAOGUI_CONFIG.itemIds.shard);
+    if (logFn) logFn("Nhặt được 1 Mảnh Mặt Nạ Đồng Tiền.");
+    if (typeof saveGameState === "function") saveGameState(state);
+    return DAOGUI_CONFIG.itemIds.shard;
+  }
 
   const cfg = getLootConfig();
   const kind = String(foe.kind || "");

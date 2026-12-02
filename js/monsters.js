@@ -245,6 +245,18 @@ const MONSTER_DATA = {
       lootPool: ["vp-hoang-tuyen-chieu-linh-phu", "vp-hon-dang-dan-dan", "vp-tinh-tran-ngoc-lo"]
     },
     {
+      id: "phu-tang-quy",
+      name: "Phù Tang Quỷ",
+      kind: "Đạo Quỷ • Phù Tang",
+      minFloor: DAOGUI_CONFIG.phuTangFloor.min,
+      maxFloor: DAOGUI_CONFIG.phuTangFloor.max,
+      zones: ["hoang-tuyen-do-khau"],
+      hp: DAOGUI_CONFIG.phuTangMonster.hp,
+      atk: DAOGUI_CONFIG.phuTangMonster.atk,
+      xp: DAOGUI_CONFIG.phuTangMonster.xp,
+      lootPool: ["vp-hoang-tuyen-chieu-linh-phu", "vp-hon-dang-dan-dan", "vp-tinh-tran-ngoc-lo"]
+    },
+    {
       id: "thi-son-huyet-tuong",
       name: "Thi Sơn Huyết Tướng",
       kind: "Huyết Tướng • Thi Sơn",

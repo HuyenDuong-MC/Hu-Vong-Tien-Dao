@@ -28,6 +28,16 @@ function createInitialState() {
     kimThanTurns: 0,
     kimThanReduction: 0,
     nguyenAnhChoice: null,
+    dangGiaiCount: 0,
+    dangGiaiFreeNext: false,
+    dangGiaiActiveUntil: 0,
+    dangGiaiCooldownUntil: 0,
+    dangGiaiShield: 0,
+    hienTeStance: 0,
+    maskShards: 0,
+    maskTickAt: 0,
+    maskDamageReady: false,
+    xuongSongPenalty: null,
     branchCore: 80,
     branchMaxCore: 80,
     breakthroughBonusHp: 0,
@@ -136,6 +146,26 @@ function loadGameState() {
     if (![null, "pending", "continue", "absorb"].includes(merged.nguyenAnhChoice)) {
       merged.nguyenAnhChoice = null;
     }
+    const dangGiaiCount = Number(merged.dangGiaiCount);
+    const activeUntil = Number(merged.dangGiaiActiveUntil);
+    const cooldownUntil = Number(merged.dangGiaiCooldownUntil);
+    merged.dangGiaiCount = Number.isFinite(dangGiaiCount) ? Math.max(0, Math.floor(dangGiaiCount)) : 0;
+    merged.dangGiaiFreeNext = merged.dangGiaiFreeNext === true;
+    merged.dangGiaiActiveUntil = Number.isFinite(activeUntil) ? Math.max(0, activeUntil) : 0;
+    merged.dangGiaiCooldownUntil = Number.isFinite(cooldownUntil) ? Math.max(0, cooldownUntil) : 0;
+    merged.dangGiaiShield = clamp(Number(merged.dangGiaiShield) || 0, 0, Number(merged.maxHp || 100) * DAOGUI_CONFIG.dangGiai.shieldMaxHpPct);
+    merged.hienTeStance = [0, DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier, "triNhuan"].includes(merged.hienTeStance) ? merged.hienTeStance : 0;
+    merged.maskShards = clamp(Math.floor(Number(merged.maskShards) || 0), 0, DAOGUI_CONFIG.shards.required - 1);
+    const maskTickAt = Number(merged.maskTickAt);
+    merged.maskTickAt = Number.isFinite(maskTickAt) ? Math.max(0, maskTickAt) : 0;
+    merged.maskDamageReady = merged.maskDamageReady === true;
+    const penalty = merged.xuongSongPenalty;
+    merged.xuongSongPenalty = penalty && typeof penalty === "object"
+      ? {
+          hpPct: clamp(Number(penalty.hpPct) || 0, 0, 1),
+          msPct: clamp(Number(penalty.msPct) || 0, 0, 1)
+        }
+      : null;
 
     if (Number(parsed.cultivationVersion || 1) < 2) {
       const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);

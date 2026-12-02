@@ -281,11 +281,14 @@
       }
       .nv-slot-pick-action {
         flex-shrink: 0 !important;
+        min-width: 0 !important;
+        max-width: 110px !important;
         padding: 4px 8px !important;
         border-radius: 6px !important;
         font-size: 0.68rem !important;
         font-weight: 700 !important;
-        white-space: nowrap !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
         color: #ecfdf5 !important;
         background: rgba(16, 185, 129, 0.24) !important;
         border: 1px solid rgba(52, 211, 153, 0.48) !important;
@@ -623,8 +626,11 @@
         actionBtn.type = "button";
         actionBtn.className = "nv-slot-pick-action";
         const branchOk = typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(eqObj, gameState);
+        const branchRestrictions = eqObj.branchOnly ? (Array.isArray(eqObj.branchOnly) ? eqObj.branchOnly : [eqObj.branchOnly]) : [];
+        const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(gameState.branchId);
+        const needsAbsorb = eqObj.requiresNguyenAnhAbsorb === true && gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice !== "absorb";
         actionBtn.disabled = !branchOk;
-        actionBtn.textContent = branchOk ? "Trang Bị" : "Không hợp nhánh";
+        actionBtn.textContent = branchOk ? "Trang Bị" : wrongBranch ? "Không hợp nhánh" : needsAbsorb ? "Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : "Không khả dụng";
         if (branchOk) {
           actionBtn.addEventListener("click", (ev) => {
             ev.stopPropagation();

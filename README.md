@@ -17,6 +17,20 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
+## V1.6 — Thiên Đạo Ô Nhiễm: Quỷ Dị Đại Kiếp
+
+- **Cốt truyện & Đại kiếp:** Xác lập Phúc Sinh Thiên là nguồn gốc ô nhiễm sinh ra Quỷ Hóa và Dị Hóa trên hệ 81 bậc, đẩy các nhánh vào trạng thái giằng co và đánh đổi khắc nghiệt.
+- **Nhánh tu luyện & Ngã rẽ Nguyên Anh:**
+  * Quỷ Tu (`quy-tu`): Lối Ngự Quỷ Giả dùng chung thanh màu tím, gắn với Quỷ Hóa, tâm cảnh và rủi ro phản phệ.
+  * Luyện Thể (`luyen-the`): Rèn nhục thân & gánh ô nhiễm gốc Phúc Sinh Thiên qua thanh màu tím, cân bằng sức chịu đựng và dị biến.
+  * Luyện Khí (`luyen-khi`): Thêm ngã rẽ tại Nguyên Anh — chọn "Tu tiếp" hoặc "Thử hấp thu SM của Dị Hóa" (thành công mở đường Đạo Quỷ; thất bại reset/làm lại).
+  * Giữ nguyên trạng thái khóa của Cổ Tu (Cổ Sư) chờ collab Cổ Giới Online.
+- **Vật phẩm Đạo Quỷ (3 món đầu):**
+  * Đại Thiên Lục: Nhặt tại tế đàn huyết nhục (tầng 7+, Dị Hóa > 50); hỗ trợ hiến tế máu, Trí Nhuận Ngũ Hành (HP < 50%) và Thương Khương Đăng Giai (HP < 30%, Dị Hóa > 50, tốn 50 Minh Tâm, kéo dài 2 phút thời gian thực, khóa rút lui, tích lũy 10 lần miễn đại giá mỗi 30 phút).
+  * Mặt Nạ Đồng Tiền: Săn Phù Tang Quỷ (tầng 6–7) lấy 2 mảnh tàn khuyết ghép thành bản hoàn chỉnh; cộng chỉ số/Minh Tâm, hồi Minh Tâm mỗi 15s và khấu trừ Dị Hóa theo lượt.
+  * Tâm Tố Xương Sống Kiếm: Mở khi Đại Thiên Lục đạt Đăng Giai lần 5 và máu < 75%; đánh đổi máu/Minh Tâm tối đa (bù lại bằng cộng điểm chỉ số) để lấy hồi máu theo ngưỡng < 50% HP, làm choáng 25% và dị biến 40%.
+- **Bảo toàn khung lõi:** Giữ nguyên 2 ô trang bị (Vũ Khí / Pháp Bảo), 81 bậc, thưởng +1 / +3, trần 550, 11 bậc độ hiếm (3 cụm màu), khóa branchOnly, lưu/tải/reset, không cộng dồn ghostTaint / mutTaint và giữ nguyên 5 file âm thanh trong assets/audio/ (kể cả "Hộp Bát Âm .mp3").
+
 ## v1.5 - Đại Tu Tam Pháp
 - Minh Hồn / Ngự Quỷ: Quỷ Tu tích Minh Hồn khi Đánh Thường và hạ địch; Ngự Quỷ tiêu hao toàn bộ để tăng sát thương, đổi lại tăng Quỷ Hóa và hao Minh Tâm. Quỷ Hóa càng cao, sức mạnh càng lớn nhưng phản phệ vẫn theo nguyên ngưỡng.
 - Huyết Khí / Kim Thân: Luyện Thể tích Huyết Khí khi Đánh Thường và chịu đòn; Kim Thân tiêu hao toàn bộ để công kích, đồng thời tạo Kim Thân Kháng Tà trong 2 lượt, giảm sát thương nhận vào và giảm một nửa ô nhiễm nhận được. Tịnh Tâm chỉ tẩy được 70% Quỷ Hóa / Dị Hóa.

@@ -42,6 +42,30 @@ function getProfileEquipmentSummary(item) {
   return effectText.split(/[.!?](?:\s|$)/, 1)[0].trim() || item?.tag || "Thuộc tính cơ bản.";
 }
 
+function getDaoGuiProfileStatus(state) {
+  const stanceLabel = state.hienTeStance === "triNhuan"
+    ? "Trí Nhuận Ngũ Hành"
+    : state.hienTeStance
+      ? `Hiến ${state.hienTeStance}%`
+      : "Tắt";
+  const now = Date.now();
+  const activeUntil = Number(state.dangGiaiActiveUntil || 0);
+  const cooldownUntil = Number(state.dangGiaiCooldownUntil || 0);
+  const windowLabel = activeUntil > now
+    ? `Còn ${formatDaoGuiRemaining(activeUntil - now)}`
+    : "Không hoạt động";
+  const cooldownLabel = cooldownUntil > now
+    ? formatDaoGuiRemaining(cooldownUntil - now)
+    : "Sẵn sàng";
+  return `
+    <div class="daogui-profile-status">
+      <span>Tư thế hiến tế: <strong>${stanceLabel}</strong></span>
+      <span>Đăng Giai: <strong data-daogui-profile-window>${windowLabel}</strong></span>
+      <span>Hồi chiêu: <strong data-daogui-profile-cooldown>${cooldownLabel}</strong><span data-daogui-profile-free>${state.dangGiaiFreeNext ? " • Lần kế miễn phí" : ""}</span></span>
+    </div>
+  `;
+}
+
 function getProfileEquipmentRoleTags(item, state) {
   const tags = [];
   const stats = item?.statBonus || {};
@@ -211,6 +235,10 @@ function renderProfileEquipmentBox(state) {
             const allowedForBranch = typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(item, state);
             const canEquip = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
             const branchOk = allowedForBranch && canEquip;
+            const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
+            const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(state.branchId);
+            const needsAbsorb = item.requiresNguyenAnhAbsorb === true && state.branchId === "luyen-khi" && state.nguyenAnhChoice !== "absorb";
+            const lockedLabel = wrongBranch ? "Không hợp nhánh" : needsAbsorb ? "Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : "Không khả dụng";
             const rarityClass = typeof getItemRarityBandClass === "function"
               ? getItemRarityBandClass(item.rarity)
               : "nv-rarity-band-ground";
@@ -223,6 +251,7 @@ function renderProfileEquipmentBox(state) {
                   <div class="equip-item-meta"><span class="item-rarity-badge ${rarityClass}">${item.rarity}</span>${item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : ""}<span class="item-origin-tag">Nguồn: ${item.origin || "Cổ Khí Các Hư Võng"}</span></div>
                   ${coreStats.length ? `<div class="equip-item-stats">${coreStats.map((stat) => `<span>${stat}</span>`).join("")}</div>` : ""}
                   <div class="equip-item-summary" title="${getProfileEquipmentSummary(item)}">${getProfileEquipmentSummary(item)}</div>
+                  ${item.id === DAOGUI_CONFIG.itemIds.scripture ? getDaoGuiProfileStatus(state) : ""}
                   ${roleTags.length ? `<div class="equip-item-tags">${roleTags.map((tag) => `<span class="equip-role-tag is-${tag.kind}">${tag.label}</span>`).join("")}</div>` : ""}
                   ${profileEquipmentDescriptionsExpanded ? `<div class="equip-item-full-desc">${item.desc || ""}</div>` : ""}
                 </div>
@@ -232,7 +261,7 @@ function renderProfileEquipmentBox(state) {
                   data-equip-id="${item.id}"
                   ${isEquipped || !branchOk ? "disabled" : ""}
                 >
-                  ${isEquipped ? "Đang Dùng" : !allowedForBranch ? "Không hợp nhánh" : branchOk ? "Trang Bị" : "Không khả dụng"}
+                  ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : lockedLabel}
                 </button>
               </article>
             `;

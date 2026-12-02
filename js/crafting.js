@@ -66,6 +66,7 @@ const CRAFTING_RECIPES = [
 
 function isProtectedFromCrafting(itemId, state) {
   if (!itemId) return true;
+  if (itemId === DAOGUI_CONFIG.itemIds.shard) return true;
   if (state && state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId)) {
     return true;
   }

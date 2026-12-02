@@ -1300,10 +1300,68 @@ const ITEM_DATA = {
       origin: "Phúc Sinh Thiên • Quỷ Dị",
       desc: "+75 Khí Huyết, +15 Căn Cốt, +10 Sức Mạnh. Thần tháp hộ thể, giữ vững nền tảng giữa dị hóa.",
       statBonus: { khiHuyet: 75, canCot: 15, sucManh: 10 }
+    },
+    {
+      id: "pb-dai-thien-luc-dao-quy",
+      name: "Đại Thiên Lục",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Tiên",
+      tag: "Đạo Quỷ • Tà Điển Hiến Tế",
+      branchOnly: "luyen-khi",
+      favoredBranch: "luyen-khi",
+      requiresNguyenAnhAbsorb: true,
+      acquire: "special",
+      desc: `+${DAOGUI_CONFIG.gearStats.scripture.linhLuc} Linh Lực, +${DAOGUI_CONFIG.gearStats.scripture.triTue} Trí Tuệ. Tà điển Đạo Quỷ đổi khí huyết lấy uy năng dị thường.`,
+      statBonus: { ...DAOGUI_CONFIG.gearStats.scripture }
+    },
+    {
+      id: "pb-mat-na-dong-tien-tam-truc-loa",
+      name: "Mặt Nạ Đồng Tiền & Tâm Trục Loa",
+      slot: "artifact",
+      slotLabel: "Pháp Bảo",
+      rarity: "Thiên",
+      tag: "Đạo Quỷ • Tâm Trục",
+      branchOnly: "luyen-khi",
+      favoredBranch: "luyen-khi",
+      requiresNguyenAnhAbsorb: true,
+      acquire: "special",
+      maxHpPctBonus: DAOGUI_CONFIG.mask.maxHpPct,
+      maxSanityPctBonus: DAOGUI_CONFIG.mask.maxSanityPct,
+      desc: `+${Math.round(DAOGUI_CONFIG.mask.maxHpPct * 100)}% Khí Huyết tối đa, +${Math.round(DAOGUI_CONFIG.mask.maxSanityPct * 100)}% Minh Tâm tối đa. Pháp bảo Đạo Quỷ khẽ rung theo nhịp dị hóa.`,
+      statBonus: {}
+    },
+    {
+      id: "vk-tam-to-xuong-song-kiem",
+      name: "Tâm Tố Xương Sống Kiếm",
+      slot: "weapon",
+      slotLabel: "Vũ Khí",
+      rarity: "Tiên",
+      tag: "Đạo Quỷ • Kiếm Cốt",
+      branchOnly: "luyen-khi",
+      favoredBranch: "luyen-khi",
+      requiresNguyenAnhAbsorb: true,
+      acquire: "special",
+      desc: `+${DAOGUI_CONFIG.gearStats.sword.sucManh} Sức Mạnh, +${DAOGUI_CONFIG.gearStats.sword.linhLuc} Linh Lực. Kiếm cốt Đạo Quỷ rút từ xương sống, khắc lời thề không thể hoàn nguyên.`,
+      statBonus: { ...DAOGUI_CONFIG.gearStats.sword }
     }
   ],
 
   smAndItems: [
+    {
+      id: "mat-na-dong-tien-shard",
+      name: "Mảnh Mặt Nạ Đồng Tiền",
+      tag: "Vật Liệu • Đạo Quỷ",
+      rarity: "Thiên",
+      branchOnly: "luyen-khi",
+      requiresNguyenAnhAbsorb: true,
+      stackable: true,
+      isMaterial: true,
+      canUse: () => false,
+      condText: "Tự hợp nhất khi đủ mảnh",
+      desc: "Mảnh vỡ của một pháp bảo cổ, cần hai mảnh để hợp nhất.",
+      effect: {}
+    },
     {
       id: "sm-quy-trao",
       name: "SM: Quỷ Trảo Xé Hồn",
@@ -1771,13 +1829,18 @@ function isItemAllowedForBranch(item, state = typeof gameState !== "undefined" ?
   const branchId = state && state.branchId;
   const ghostTagged = Boolean(item.isGhostSm) || /Đạo Quỷ|Dị Hóa/.test(String(item.tag || ""));
   if (
+    item.requiresNguyenAnhAbsorb === true &&
+    branchId === "luyen-khi" &&
+    state?.nguyenAnhChoice !== "absorb"
+  ) return false;
+  if (
     branchId === "luyen-khi" &&
     item.consumable === true &&
     ghostTagged &&
     state?.nguyenAnhChoice !== "absorb"
   ) return false;
   const absorbedEldritchForLuyenKhi = branchId === "luyen-khi" &&
-    state?.nguyenAnhChoice === "absorb" && ghostTagged;
+    state?.nguyenAnhChoice === "absorb" && (ghostTagged || item.requiresNguyenAnhAbsorb === true);
   if (hasBranchRestriction && !allowed.includes(branchId) && !absorbedEldritchForLuyenKhi) return false;
   if (
     branchId === "kiem-tu" &&

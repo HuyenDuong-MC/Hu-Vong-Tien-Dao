@@ -1,3 +1,56 @@
+const DAOGUI_CONFIG = {
+  itemIds: {
+    scripture: "pb-dai-thien-luc-dao-quy",
+    mask: "pb-mat-na-dong-tien-tam-truc-loa",
+    sword: "vk-tam-to-xuong-song-kiem",
+    shard: "mat-na-dong-tien-shard",
+    monster: "phu-tang-quy"
+  },
+  altar: { minFloor: 7, minMutTaint: 50, chance: 0.08, step: 0 },
+  gearStats: { scripture: { linhLuc: 4, triTue: 4 }, sword: { sucManh: 8, linhLuc: 5 } },
+  phuTangFloor: { min: 6, max: 7 },
+  shards: { required: 2, dropChance: 0.35 },
+  dangGiai: {
+    hpBelow: 0.3,
+    minMutTaint: 50,
+    minSanity: 50,
+    sanityCost: 50,
+    mutReduction: 15,
+    shieldMaxHpPct: 0.15,
+    damageBonus: 0.5,
+    chanKhiMultiplier: 1.5,
+    durationMs: 120000,
+    cooldownMs: 1800000,
+    activationsPerFree: 10
+  },
+  altarOffering: {
+    five: { tier: 5, hpCostPct: 0.05, damageBonus: 0.05, damageTaken: 0.02 },
+    fifteen: { tier: 15, hpCostPct: 0.15, damageBonus: 0.15, damageTaken: 0.05, healPct: 0.02 },
+    triNhuan: { hpThreshold: 0.5, hpCostPct: 0.1, sanityCostPct: 0.2, damageBonus: 0.3, healPct: 0.15, mutGain: 2 }
+  },
+  mask: {
+    maxHpPct: 0.05,
+    maxSanityPct: 0.04,
+    sanityRegenIntervalMs: 15000,
+    sanityPerTick: 2,
+    mutReductionPerTurn: 2,
+    nextTurnDamageBonus: 0.02
+  },
+  sword: {
+    permanentHpPenalty: 0.25,
+    permanentSanityPenalty: 0.15,
+    offerActivation: 5,
+    offerHpBelow: 0.75,
+    healPct: 0.05,
+    lowHpThreshold: 0.5,
+    lowHpHealPct: 0.1,
+    stunChance: 0.25,
+    mutationChance: 0.4,
+    mutationDamagePct: 0.03
+  },
+  phuTangMonster: { hp: 405, atk: 73, xp: 210 }
+};
+
 const GAME_DATA = {
   branches: [
     {

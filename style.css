@@ -1206,6 +1206,37 @@ body.feedback-boss #event-panel {
   cursor: not-allowed;
 }
 
+.daogui-action-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.daogui-action-btn {
+  min-height: 62px;
+  padding: 6px;
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+.daogui-action-btn .stage-action-name {
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.daogui-action-btn .stage-action-sub {
+  font-size: 0.62rem;
+  overflow-wrap: anywhere;
+}
+
+.daogui-profile-status {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-sub);
+}
+
 .stage-action-name {
   font-weight: 700;
   font-size: 0.8rem;

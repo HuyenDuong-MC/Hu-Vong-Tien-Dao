@@ -620,7 +620,11 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   }
 
   const hadMutationBefore = Boolean(state.activeZoneMutation);
+  const previousZoneIndex = Number(state.zoneIndex || 0);
   state.zoneIndex = targetIndex;
+  if (targetIndex !== previousZoneIndex && typeof clearDaoGuiTemporaryState === "function") {
+    clearDaoGuiTemporaryState(state);
+  }
   state.currentFoe = null;
   state.activeScenario = null;
   state.activeMinigame = null;

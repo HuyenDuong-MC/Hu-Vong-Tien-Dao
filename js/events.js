@@ -91,5 +91,28 @@ const EVENT_DATA = {
         hint: "Thoát ngã rẽ an toàn • +6 Tu Vi • -4 Minh Tâm (không tăng ô nhiễm)"
       }
     ]
+  },
+
+  daoguiAltar: {
+    id: "te-dan-huyet-nhuc",
+    step: DAOGUI_CONFIG.altar.step,
+    title: "Tế Đàn Huyết Nhục",
+    desc: "Một tà điển cổ nằm giữa tế đàn, trang giấy thấm máu vẫn còn hơi ấm. Ngươi có thể nhặt lấy hoặc bỏ qua.",
+    options: [
+      { label: "Lại gần nhặt", action: "take" },
+      { label: "Bỏ qua", action: "ignore" }
+    ]
   }
 };
+
+function createDaoguiAltarScenario() {
+  const event = EVENT_DATA.daoguiAltar;
+  return {
+    id: event.id,
+    kind: "daogui-altar",
+    step: event.step,
+    title: event.title,
+    desc: event.desc,
+    options: event.options.map((option) => ({ ...option }))
+  };
+}
