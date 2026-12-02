@@ -759,9 +759,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function renderDeathRestartBanner() {
-  const shell = document.querySelector(".game-shell");
-  if (!shell) return;
-
   let banner = document.getElementById("nv-death-restart-banner");
   if (!gameState.isDead) {
     if (banner) banner.remove();
@@ -773,7 +770,8 @@ function renderDeathRestartBanner() {
     banner.id = "nv-death-restart-banner";
     banner.className = "event-panel nv-death-restart-banner";
     banner.setAttribute("role", "alertdialog");
-    shell.prepend(banner);
+    banner.setAttribute("aria-modal", "true");
+    document.body.appendChild(banner);
   } else {
     banner.classList.add("nv-death-restart-banner");
   }
@@ -781,14 +779,16 @@ function renderDeathRestartBanner() {
   const reasonText = gameState.deathReason || "Thân đạo sụp đổ giữa hư võng.";
   const recentLogs = Array.isArray(gameState.logs) ? gameState.logs.slice(0, 6) : [];
   banner.innerHTML = `
-    <div class="event-title">[TỬ VONG] Đạo Tiêu Thân Tàn • Làm Lại Từ Đầu</div>
-    <p class="event-desc"><strong>Nguyên nhân:</strong> ${reasonText}</p>
-    <div class="option-list">
-      <button id="btn-restart-perm" type="button" class="option-btn">Làm Lại Từ Đầu</button>
-      <button id="btn-toggle-death-log" type="button" class="option-btn">Xem Lại Nhật Kí Tử Trận</button>
-    </div>
-    <div id="nv-death-log-box" class="event-desc" style="display: none; margin-top: 8px;">
-      ${recentLogs.length ? recentLogs.map((l) => `<div>• ${l}</div>`).join("") : "Chưa có nhật kí gần nhất."}
+    <div class="nv-death-restart-card">
+      <div class="event-title">[TỬ VONG] Đạo Tiêu Thân Tàn • Làm Lại Từ Đầu</div>
+      <p class="event-desc"><strong>Nguyên nhân:</strong> ${reasonText}</p>
+      <div class="option-list">
+        <button id="btn-restart-perm" type="button" class="option-btn">Làm Lại Từ Đầu</button>
+        <button id="btn-toggle-death-log" type="button" class="option-btn">Xem Lại Nhật Kí Tử Trận</button>
+      </div>
+      <div id="nv-death-log-box" class="event-desc" style="display: none; margin-top: 8px;">
+        ${recentLogs.length ? recentLogs.map((l) => `<div>• ${l}</div>`).join("") : "Chưa có nhật kí gần nhất."}
+      </div>
     </div>
   `;
 

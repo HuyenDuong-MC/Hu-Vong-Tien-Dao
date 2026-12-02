@@ -1102,7 +1102,7 @@ function performSmite() {
   } else {
     const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
     const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} ${resourceLabel} (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
-    addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
+    addLog(`[Tự tổn / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
   foeRetaliate();
 
