@@ -23,6 +23,11 @@ function createInitialState() {
     mutTaint: 0,
     kiemKhi: 0,
     chanKhi: 0,
+    minhHon: 0,
+    huyetKhi: 0,
+    kimThanTurns: 0,
+    kimThanReduction: 0,
+    nguyenAnhChoice: null,
     branchCore: 80,
     branchMaxCore: 80,
     breakthroughBonusHp: 0,
@@ -124,6 +129,13 @@ function loadGameState() {
 
     merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
     merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, 100);
+    merged.minhHon = clamp(Math.floor(Number(merged.minhHon) || 0), 0, 100);
+    merged.huyetKhi = clamp(Math.floor(Number(merged.huyetKhi) || 0), 0, 100);
+    merged.kimThanTurns = clamp(Math.floor(Number(merged.kimThanTurns) || 0), 0, 2);
+    merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
+    if (![null, "pending", "continue", "absorb"].includes(merged.nguyenAnhChoice)) {
+      merged.nguyenAnhChoice = null;
+    }
 
     if (Number(parsed.cultivationVersion || 1) < 2) {
       const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);
@@ -131,6 +143,13 @@ function loadGameState() {
       merged.cultivationVersion = 2;
     }
     merged.realmIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 80);
+    if (
+      merged.nguyenAnhChoice == null &&
+      merged.branchId === "luyen-khi" &&
+      Math.floor(merged.realmIndex / 9) + 1 >= 5
+    ) {
+      merged.nguyenAnhChoice = "continue";
+    }
     merged.freeAttrPoints = Math.max(0, Math.floor(Number(merged.freeAttrPoints) || 0));
     Object.keys(base.attrs).forEach((key) => {
       const attrValue = Number(merged.attrs[key]);

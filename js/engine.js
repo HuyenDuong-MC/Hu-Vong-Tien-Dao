@@ -52,6 +52,30 @@ function resetBranchResources(state = gameState) {
   Object.values(CULTIVATION_DATA.branchResources || {}).forEach((resource) => {
     if (resource && resource.stateKey) state[resource.stateKey] = 0;
   });
+  state.kimThanTurns = 0;
+  state.kimThanReduction = 0;
+}
+
+function getBranchReworkRules(key) {
+  return CULTIVATION_DATA.branchRework[key] || {};
+}
+
+function getBranchTaintCleanseMultiplier(state = gameState) {
+  return state?.branchId === "luyen-the"
+    ? Number(getBranchReworkRules("huyetKhi").taintCleanseMultiplier ?? 0.7)
+    : 1;
+}
+
+function gainBranchResource(branchId, amount, logFn = typeof addLog === "function" ? addLog : null) {
+  const state = gameState;
+  const config = getBranchResourceConfig(branchId);
+  if (!state || state.branchId !== branchId || !config || !isBranchResourceUnlocked(state)) return 0;
+  const max = Math.max(1, Number(config.max) || 100);
+  const previous = clamp(Number(state[config.stateKey]) || 0, 0, max);
+  state[config.stateKey] = Math.min(max, previous + Math.max(0, Number(amount) || 0));
+  const gained = state[config.stateKey] - previous;
+  if (gained > 0 && logFn) logFn(`[${config.label}] Tích lũy +${gained} (${state[config.stateKey]}/${max}).`);
+  return gained;
 }
 
 function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
@@ -71,6 +95,11 @@ function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === 
   const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
   if (actualGain > 0 && logFn) logFn(`[${resourceLabel}] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
   return actualGain;
+}
+
+function applyCultivationBranchResource(state = gameState) {
+  if (!state || state.branchId !== "luyen-khi") return 0;
+  return addLuyenKhiFlow(getLuyenKhiSignatureRules().cultivateGain, state);
 }
 
 function applyTurnEquipmentEffects(state = gameState, opts = {}) {
@@ -245,6 +274,7 @@ function resetGameToStart() {
   gameState.devouredTurnsLeft = 0;
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
+  gameState.nguyenAnhChoice = null;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -266,6 +296,7 @@ function killPlayer(reason) {
   gameState.activeScenario = null;
   gameState.activeMinigame = null;
   gameState.leylineScoutBuff = null;
+  gameState.nguyenAnhChoice = null;
   addLog(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu.`);
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -402,6 +433,8 @@ function selectBranch(branchId) {
   resetBranchResources(gameState);
   gameState.branchId = branch.id;
   gameState.realmIndex = 0;
+  gameState.nguyenAnhChoice = null;
+  gameState.activeMinigame = null;
   gameState.breakthroughBonusHp = 0;
   gameState.breakthroughBonusCore = 0;
   gameState.branchMaxCore = branch.maxCore;
@@ -687,6 +720,13 @@ function foeRetaliate() {
   const curHp = Math.max(0, Number(gameState.hp || 0));
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
   addLog(`[Đòn đánh] ${foe.name} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${amp}.`);
+  if (dmg > 0 && gameState.branchId === "luyen-the") {
+    gainBranchResource("luyen-the", getBranchReworkRules("huyetKhi").incomingHitGain);
+    if (Number(gameState.kimThanTurns || 0) > 0) {
+      gameState.kimThanTurns = Math.max(0, Number(gameState.kimThanTurns) - 1);
+      if (gameState.kimThanTurns === 0) gameState.kimThanReduction = 0;
+    }
+  }
   if (curHp <= 0 && syncAndCheckDeath()) return 0;
   return dmg;
 }
@@ -791,6 +831,7 @@ function damageCurrentFoe(dmg) {
       recordZoneVictory(gameState.zoneIndex, gameState, addLog);
     }
     applyZoneVictoryTrait(defeatedFoe);
+    gainBranchResource("quy-tu", getBranchReworkRules("minhHon").killGain);
 
     if (typeof rollLootFromFoe === "function") {
       rollLootFromFoe(defeatedFoe, gameState, addLog);
@@ -829,7 +870,7 @@ function performCultivate() {
 
   gameState.hp += hpGain;
   gameState.sanity += rules.sanityRegenOnCultivate;
-  addLuyenKhiFlow(getLuyenKhiSignatureRules().cultivateGain, gameState);
+  applyCultivationBranchResource(gameState);
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
@@ -955,6 +996,16 @@ function performBreakthrough() {
   } else {
     gameState.realmIndex += 1;
     const nextRealm = getCurrentRealm();
+    if (
+      gameState.branchId === "luyen-khi" &&
+      realm.floor === 4 &&
+      nextRealm.floor === 5 &&
+      gameState.nguyenAnhChoice == null
+    ) {
+      gameState.nguyenAnhChoice = "pending";
+      gameState.activeMinigame = createNguyenAnhChoiceDialog();
+      addLog("Bước vào Nguyên Anh Hạ: trước mặt mở ra ngã rẽ hấp thu Dị Hóa.");
+    }
     const awardedAttrPoints = nextRealm.floor > realm.floor ? 3 : 1;
     gameState.freeAttrPoints = Number(gameState.freeAttrPoints || 0) + awardedAttrPoints;
     gameState.breakthroughBonusHp = Number(gameState.breakthroughBonusHp || 0) + rules.successMaxHpGain;
@@ -977,6 +1028,11 @@ function performBreakthrough() {
     }
   }
 
+  if (gameState.nguyenAnhChoice === "pending") {
+    syncTaintThresholds();
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
   if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
@@ -1018,8 +1074,11 @@ function performGhostAttack() {
 
 function performCalm() {
   if (gameState.isDead) return;
-  gameState.ghostTaint -= 10;
-  gameState.mutTaint -= 8;
+  const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
+  const ghostCleanse = Math.round(10 * cleanseMult);
+  const mutCleanse = Math.round(8 * cleanseMult);
+  gameState.ghostTaint -= ghostCleanse;
+  gameState.mutTaint -= mutCleanse;
   gameState.sanity += 12;
   gameState.branchCore += 8;
   if (gameState.branchId === "kiem-tu" && typeof applyEquipmentStatsAndSync === "function") {
@@ -1028,7 +1087,7 @@ function performCalm() {
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
-  addLog("Tĩnh tâm điều tức: -10 Quỷ Hóa, -8 Dị Hóa, +12 Minh Tâm.");
+  addLog(`Tĩnh tâm điều tức: -${ghostCleanse} Quỷ Hóa, -${mutCleanse} Dị Hóa, +12 Minh Tâm.`);
   if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
@@ -1060,12 +1119,24 @@ function performSmite() {
   const resourceUnlocked = typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState);
   const isKiemTu = gameState.branchId === "kiem-tu" && resourceUnlocked;
   const isLuyenKhi = gameState.branchId === "luyen-khi" && resourceUnlocked;
+  const isQuyTu = gameState.branchId === "quy-tu" && resourceUnlocked;
+  const isLuyenThe = gameState.branchId === "luyen-the" && resourceUnlocked;
   const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, Number(getBranchResourceConfig("kiem-tu")?.max) || 100) : 0;
   const chanKhiRules = getLuyenKhiSignatureRules();
   const chanKhiMax = Number(getBranchResourceConfig("luyen-khi")?.max) || 100;
   const chanKhiConsumed = isLuyenKhi ? clamp(Number(gameState.chanKhi) || 0, 0, chanKhiMax) : 0;
+  const minhHonRules = getBranchReworkRules("minhHon");
+  const minhHonMax = Number(getBranchResourceConfig("quy-tu")?.max) || 100;
+  const minhHonConsumed = isQuyTu ? clamp(Number(gameState.minhHon) || 0, 0, minhHonMax) : 0;
+  const huyetKhiRules = getBranchReworkRules("huyetKhi");
+  const huyetKhiMax = Number(getBranchResourceConfig("luyen-the")?.max) || 100;
+  const huyetKhiConsumed = isLuyenThe ? clamp(Number(gameState.huyetKhi) || 0, 0, huyetKhiMax) : 0;
   const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
   const chanKhiMultiplier = 1 + (Number(chanKhiRules.maxBurstBonus) || 0.35) * (chanKhiConsumed / chanKhiMax);
+  const minhHonRatio = minhHonConsumed / minhHonMax;
+  const minhHonMultiplier = 1 + Number(minhHonRules.maxDamageBonus ?? 0.5) * minhHonRatio;
+  const huyetKhiRatio = huyetKhiConsumed / huyetKhiMax;
+  const huyetKhiMultiplier = 1 + Number(huyetKhiRules.maxDamageBonus ?? 0.45) * huyetKhiRatio;
   const normalSmiteDmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
   const kiemKhiScaledDmg = isKiemTu ? Math.round(normalSmiteDmg * kiemKhiMultiplier) : normalSmiteDmg;
   const kiemYRatio = isKiemTu
@@ -1075,8 +1146,13 @@ function performSmite() {
     ? Math.round(kiemKhiScaledDmg * (1 + 0.15 * kiemYRatio))
     : isLuyenKhi
       ? Math.round(normalSmiteDmg * chanKhiMultiplier)
-      : normalSmiteDmg;
+      : isQuyTu
+        ? Math.round(normalSmiteDmg * minhHonMultiplier)
+        : isLuyenThe
+          ? Math.round(normalSmiteDmg * huyetKhiMultiplier)
+          : normalSmiteDmg;
   const selfCost = isKiemTu ? getKiemTuSmiteSelfCost() : getSmiteSelfCost();
+  let minhHonTaintGain = 0;
 
   if (isKiemTu) {
     gameState.kiemKhi = 0;
@@ -1086,6 +1162,22 @@ function performSmite() {
     }
   }
   if (isLuyenKhi) gameState.chanKhi = 0;
+  if (isQuyTu) {
+    gameState.minhHon = 0;
+    const rawTaint = Number(minhHonRules.taintGainMin ?? 2) +
+      (Number(minhHonRules.taintGainMax ?? 6) - Number(minhHonRules.taintGainMin ?? 2)) * minhHonRatio;
+    minhHonTaintGain = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+      ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawTaint)
+      : Math.round(rawTaint);
+    gameState.ghostTaint = clamp(Number(gameState.ghostTaint || 0) + minhHonTaintGain, 0, 100);
+    gameState.sanity -= Number(minhHonRules.minhTamCost ?? 8);
+    gameState.exposedToSpiritOrGhost = true;
+  }
+  if (isLuyenThe) {
+    gameState.huyetKhi = 0;
+    gameState.kimThanTurns = Number(huyetKhiRules.buffTurns ?? 2);
+    gameState.kimThanReduction = Number(huyetKhiRules.maxIncomingReduction ?? 0.35) * huyetKhiRatio;
+  }
   if (selfCost > 0) gameState.hp -= selfCost;
   if (syncAndCheckDeath()) return;
   gameState.lastActionWasGhostSm = false;
@@ -1100,9 +1192,14 @@ function performSmite() {
   if (isKiemTu) {
     addLog(`[Chiêu thức] ${actionName} ${selfCostNote}${kiemKhiNote.slice(2)}, giáng ${dmg} sát thương chuẩn.`);
   } else {
-    const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
-    const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} ${resourceLabel} (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
-    addLog(`[Tự tổn / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
+    const burstNote = isLuyenKhi
+      ? `, tiêu hao ${chanKhiConsumed} Chân Khí (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)`
+      : isQuyTu
+        ? `, tiêu hao ${minhHonConsumed} Minh Hồn, +${minhHonTaintGain} Quỷ Hóa, -${Number(minhHonRules.minhTamCost ?? 8)} Minh Tâm`
+        : isLuyenThe
+          ? `, tiêu hao ${huyetKhiConsumed} Huyết Khí, Kim Thân Kháng Tà ${Number(huyetKhiRules.buffTurns ?? 2)} lượt`
+          : "";
+    addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
   foeRetaliate();
 
@@ -1147,6 +1244,7 @@ function useSmOrItem(itemId) {
 
   gameState.exposedToSpiritOrGhost = true;
   const eff = item.effect || {};
+  const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
 
   if (eff.dmg) damageCurrentFoe(scalePlayerDamage(eff.dmg));
   if (eff.hpGain) {
@@ -1158,20 +1256,22 @@ function useSmOrItem(itemId) {
   if (eff.hpLoss) gameState.hp -= eff.hpLoss;
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
   if (eff.mut) {
+    const rawMut = eff.mut < 0 ? Math.round(eff.mut * cleanseMult) : eff.mut;
     const scaledMut =
-      eff.mut > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, eff.mut)
-        : eff.mut;
+      rawMut > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawMut)
+        : rawMut;
     gameState.mutTaint += scaledMut;
   }
 
   if (item.isGhostSm) {
     applyGhostSmStreak(eff.ghost || 10);
   } else {
+    const rawGhost = (eff.ghost || 0) < 0 ? Math.round(eff.ghost * cleanseMult) : eff.ghost || 0;
     const gDelta =
-      (eff.ghost || 0) > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, eff.ghost)
-        : eff.ghost || 0;
+      rawGhost > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawGhost)
+        : rawGhost;
     gameState.ghostTaint += gDelta;
     gameState.lastActionWasGhostSm = false;
     gameState.ghostSmStreakTurns = 0;
@@ -1212,6 +1312,11 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  if (gameState.branchId === "quy-tu") {
+    gainBranchResource("quy-tu", getBranchReworkRules("minhHon").normalAttackGain);
+  } else if (gameState.branchId === "luyen-the") {
+    gainBranchResource("luyen-the", getBranchReworkRules("huyetKhi").normalAttackGain);
+  }
   addLuyenKhiFlow(getLuyenKhiSignatureRules().normalAttackGain, gameState);
   if (gameState.branchId === "kiem-tu" && typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState) && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
     const kiemKhiMax = Number(getBranchResourceConfig("kiem-tu")?.max) || 100;
@@ -1338,8 +1443,45 @@ function triggerTranhHonMinigame(reasonLabel = "Biến cố hư võng") {
   return true;
 }
 
+function createNguyenAnhChoiceDialog() {
+  const chance = getNguyenAnhAbsorbChance(gameState.mutTaint);
+  const chancePct = Number((chance * 100).toFixed(2)).toString();
+  return {
+    id: "nguyen-anh-choice",
+    kind: "nguyen_anh_choice",
+    title: "Ngã Rẽ Nguyên Anh",
+    desc: `Dị Hóa hiện tại: ${Number(gameState.mutTaint || 0)}. Cơ hội hấp thu thành công: ${chancePct}%. Thất bại đồng nghĩa banh xác làm lại từ đầu.`,
+    choices: [
+      { id: "nguyen-anh-continue", label: "Tu tiếp", hint: "Tiếp tục con đường Luyện Khí, không thay đổi gì." },
+      { id: "nguyen-anh-absorb", label: "Thử hấp thu SM của Dị Hóa", hint: "Tỷ lệ thành công theo Dị Hóa hiện tại; thất bại sẽ tử vong." }
+    ]
+  };
+}
+
 function chooseMinigameOption(choiceId) {
   if (gameState.isDead || !gameState.activeMinigame) return;
+  if (gameState.nguyenAnhChoice === "pending" && gameState.activeMinigame.kind === "nguyen_anh_choice") {
+    if (choiceId === "nguyen-anh-continue") {
+      gameState.nguyenAnhChoice = "continue";
+      gameState.activeMinigame = null;
+      addLog("Nguyên Anh đã định: tiếp tục tu luyện, không hấp thu Dị Hóa.");
+    } else if (choiceId === "nguyen-anh-absorb") {
+      const chance = getNguyenAnhAbsorbChance(gameState.mutTaint);
+      const roll = Math.random();
+      if (roll < chance) {
+        gameState.nguyenAnhChoice = "absorb";
+        gameState.activeMinigame = null;
+        addLog(`Hấp thu Dị Hóa thành công (${Number((chance * 100).toFixed(2))}%) — từ nay có thể vận dụng Đạo Quỷ.`);
+      } else {
+        killPlayer("Hấp thu SM của Dị Hóa thất bại tại ngã rẽ Nguyên Anh — banh xác, làm lại từ đầu.");
+        return;
+      }
+    } else {
+      return;
+    }
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
   if (
     (gameState.activeMinigame.kind === "leyline_scout" || gameState.activeMinigame.kind === "mutation_suppression") &&
     typeof resolveMapMinigameChoice === "function"
@@ -1397,8 +1539,10 @@ function chooseMinigameOption(choiceId) {
 function exploreStage() {
   if (gameState.isDead) return;
   const zones = getZones();
+  const previousZoneIndex = Number(gameState.zoneIndex || 0);
   const idx = Math.max(0, Math.min(zones.length - 1, Number(gameState.zoneIndex || 0)));
   gameState.zoneIndex = idx;
+  if (idx !== previousZoneIndex) resetBranchResources(gameState);
   const zone = zones[idx] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1 };
 
   if (typeof canEnterMapZone === "function" && !canEnterMapZone(zone, gameState)) {
@@ -1444,6 +1588,7 @@ function exploreStage() {
 
 function chooseScenarioOption(optionIndex) {
   if (gameState.isDead) return;
+  if (gameState.nguyenAnhChoice === "pending") return;
   const scenarios = getScenarios();
   const scenario = gameState.activeScenario;
   if (!scenario) return;

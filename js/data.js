@@ -22,7 +22,7 @@ const GAME_DATA = {
       name: "Luyện Thể Chủ Tu",
       coreLabel: "Huyết Cốt Lực",
       maxCore: 95,
-      desc: "Rèn thân thể chống chịu đòn nặng, bền bỉ khi giao chiến nhưng khó gột rửa dị biến.",
+      desc: "Rèn thân thể thành Kim Thân, tích Huyết Khí để công thủ; dị lực từ Phúc Sinh Thiên khó gột rửa.",
       baseAttrs: {
         khiHuyet: 120,
         canCot: 14,
@@ -39,7 +39,7 @@ const GAME_DATA = {
       name: "Quỷ Tu Chủ Tu",
       coreLabel: "Minh Hồn Lực",
       maxCore: 85,
-      desc: "Mượn quỷ lực tác chiến mạnh mẽ, quen áp lực quỷ hóa nhưng dễ trượt sâu vào dị hóa.",
+      desc: "Từ Thần Bí Phục Tô đến Đạo Quỷ Dị Tiên, ngự linh dị của Phúc Sinh Thiên giữa ranh giới thật giả và nhân tính.",
       baseAttrs: {
         khiHuyet: 105,
         canCot: 11,

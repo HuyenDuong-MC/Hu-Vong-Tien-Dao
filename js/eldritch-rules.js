@@ -75,7 +75,17 @@ const ELDRITCH_RULES_SYSTEM = {
   getTaintGainMult(state) {
     const raw = Number(state?.leylineScoutBuff?.taintGainMult ?? 1);
     const scoutMultiplier = Number.isFinite(raw) && raw > 0 ? raw : 1;
-    return scoutMultiplier * (state?.branchId === "kiem-tu" ? 0.8 : 1);
+    const branchMultiplier = state?.branchId === "kiem-tu"
+      ? 0.8
+      : state?.branchId === "quy-tu"
+        ? Number(CULTIVATION_DATA.branchRework.minhHon.taintGainMultiplier ?? 1)
+        : state?.branchId === "luyen-the"
+          ? Number(CULTIVATION_DATA.branchRework.huyetKhi.taintGainMultiplier ?? 1)
+          : 1;
+    const kimThanMultiplier = state?.branchId === "luyen-the" && Number(state?.kimThanTurns || 0) > 0
+      ? 1 - Number(CULTIVATION_DATA.branchRework.huyetKhi.incomingTaintReduction ?? 0.5)
+      : 1;
+    return scoutMultiplier * branchMultiplier * kimThanMultiplier;
   },
 
   scaleTaintGain(state, delta) {
@@ -227,6 +237,7 @@ const ELDRITCH_RULES_SYSTEM = {
     state.currentFoe = null;
     state.activeScenario = null;
     state.activeMinigame = null;
+    state.nguyenAnhChoice = null;
     state.leylineScoutBuff = null;
     if (logFn) {
       logFn(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu.`);
@@ -370,7 +381,10 @@ const ELDRITCH_RULES_SYSTEM = {
     else if (g >= r.ghostCriticalMin) ghostMult = r.ghostCriticalIncomingMult;
     else if (g >= r.ghostDangerMin) ghostMult = r.ghostDangerIncomingMult;
 
-    return Math.max(mutMult, ghostMult);
+    const kimThanReduction = state?.branchId === "luyen-the" && Number(state?.kimThanTurns || 0) > 0
+      ? Number(state.kimThanReduction || 0)
+      : 0;
+    return Math.max(0.01, Math.max(mutMult, ghostMult) * (1 - kimThanReduction));
   },
 
   applyIncomingDamage(state, rawDmg, sourceLabel = "Sát thương", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {

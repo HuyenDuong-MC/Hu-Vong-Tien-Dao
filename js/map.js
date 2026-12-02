@@ -598,6 +598,7 @@ function canEnterMapZone(zone, state = typeof gameState !== "undefined" ? gameSt
 
 function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state) return false;
+  if (state.nguyenAnhChoice === "pending") return false;
   const zones = getMapZones();
   const targetIndex = zones.findIndex((z) => z.id === zoneId || z.name === zoneId || String(z.id) === String(zoneId));
   if (targetIndex < 0) return false;

@@ -17,6 +17,13 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
+## v1.5 - Minh Hồn, Huyết Khí & Ngã Rẽ Nguyên Anh
+- Minh Hồn / Ngự Quỷ: Quỷ Tu tích Minh Hồn khi Đánh Thường và hạ địch; Ngự Quỷ tiêu hao toàn bộ để tăng sát thương, đổi lại tăng Quỷ Hóa và hao Minh Tâm. Quỷ Hóa càng cao, sức mạnh càng lớn nhưng phản phệ vẫn theo nguyên ngưỡng.
+- Huyết Khí / Kim Thân: Luyện Thể tích Huyết Khí khi Đánh Thường và chịu đòn; Kim Thân tiêu hao toàn bộ để công kích, đồng thời tạo Kim Thân Kháng Tà trong 2 lượt, giảm sát thương nhận vào và giảm một nửa ô nhiễm nhận được. Tịnh Tâm chỉ tẩy được 70% Quỷ Hóa / Dị Hóa.
+- Ngã Rẽ Nguyên Anh: Luyện Khí vừa vào Nguyên Anh Hạ được chọn Tu tiếp hoặc thử hấp thu SM của Dị Hóa. Dị Hóa dưới 45: 0%; từ 45 đến 60: tăng tuyến tính 20% → 50%; từ 60 đến 75: tăng tuyến tính 50% → 90%; từ 75 trở lên tối đa 90%. Thất bại dẫn tới tử vong và luồng Làm Lại Từ Đầu; lựa chọn được lưu qua tải lại.
+- Trang bị độc quyền: Mỗi nhánh Quỷ Tu và Luyện Thể có 5 vũ khí cùng 10 Pháp Bảo riêng, gắn đúng nhánh, nguồn Phúc Sinh Thiên và được phân vào các bậc loot tương ứng.
+- Giữ vững nền tảng: Hệ 81 bậc, thưởng đột phá +1 / +3, trần thuộc tính 550, May Mắn trong [0, 550] và thưởng rơi đồ tối đa +25%, 11 bậc độ hiếm với 3 cụm màu, hai ô trang bị, Kiếm Tu cùng Chân Khí / Kiếm Khí, ngưỡng Quỷ Hóa / Dị Hóa, Thăng Cấp Địa Mạch, nhạc nền và luồng lưu / tải / làm lại từ đầu vẫn được giữ; save cũ tiếp tục tải được, Cổ Tu / Cổ Sư vẫn là chỗ giữ cho cộng tác tương lai.
+
 ## v1.4.5 - Class Update: Kiếm Tu Giáng Thế
 - Nhánh Chủ Tu mới: Kiếm Tu: Nhánh thứ tư dành cho người chơi thích sát thương cao và tốc độ vượt trội, đổi lại Khí Huyết mỏng và thủ yếu. Chọn hoặc đổi nhánh ngay ở màn Nhập Đạo, chỉ số được tính lại sạch từ gốc, điểm đã cộng và trang bị.
 - Danh hiệu theo cảnh giới: Giữ nguyên hệ 81 bậc. Kiếm Tu đi qua Nhất Chuyển → Nhị Chuyển → Tam Chuyển → Tứ Chuyển → Ngũ Chuyển → Lục Chuyển → Kiếm Tiên → Kiếm Thánh → Kiếm Đế. Hồ sơ và thanh trạng thái chỉ hiện danh hiệu gọn (ví dụ "Kiếm Tiên • Thượng"), không làm tràn khung chữ trên mobile.

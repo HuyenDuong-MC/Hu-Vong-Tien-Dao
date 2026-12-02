@@ -171,6 +171,56 @@ const CULTIVATION_DATA = {
       hint: "Tích lũy khi tu luyện hoặc đánh thường; Phá Tà tiêu hao để bộc phát.",
       actionLabel: "Phá Tà",
       actionHint: "Tiêu hao Chân Khí • Bộc phát tối đa +35%"
+    },
+    "quy-tu": {
+      stateKey: "minhHon",
+      label: "Minh Hồn",
+      max: 100,
+      unlockFloor: 2,
+      color: "#a855f7",
+      hint: "Tích lũy khi đánh thường và hạ địch; Ngự Quỷ tiêu hao toàn bộ.",
+      actionLabel: "Ngự Quỷ",
+      actionHint: "Tiêu hao toàn bộ Minh Hồn • Sát thương mạnh, tăng Quỷ Hóa"
+    },
+    "luyen-the": {
+      stateKey: "huyetKhi",
+      label: "Huyết Khí",
+      max: 100,
+      unlockFloor: 2,
+      color: "#c084fc",
+      hint: "Tích lũy khi đánh thường và chịu đòn; Kim Thân tiêu hao toàn bộ.",
+      actionLabel: "Kim Thân",
+      actionHint: "Tiêu hao toàn bộ Huyết Khí • Tốn Khí Huyết như Phá Tà thường"
+    }
+  },
+
+  branchRework: {
+    minhHon: {
+      normalAttackGain: 10,
+      killGain: 20,
+      maxDamageBonus: 0.5,
+      taintGainMin: 2,
+      taintGainMax: 6,
+      minhTamCost: 8,
+      taintGainMultiplier: 1
+    },
+    huyetKhi: {
+      normalAttackGain: 8,
+      incomingHitGain: 12,
+      maxDamageBonus: 0.45,
+      maxIncomingReduction: 0.35,
+      buffTurns: 2,
+      incomingTaintReduction: 0.5,
+      taintCleanseMultiplier: 0.7,
+      taintGainMultiplier: 1
+    },
+    nguyenAnh: {
+      lowerThreshold: 45,
+      middleThreshold: 60,
+      upperThreshold: 75,
+      lowerOdds: 0.2,
+      middleOdds: 0.5,
+      upperOdds: 0.9
     }
   },
 
@@ -182,6 +232,19 @@ const CULTIVATION_DATA = {
     artifactGainBonus: 6
   }
 };
+
+function getNguyenAnhAbsorbChance(mutTaint) {
+  const config = CULTIVATION_DATA.branchRework.nguyenAnh;
+  const value = Number(mutTaint) || 0;
+  if (value < config.lowerThreshold) return 0;
+  if (value < config.middleThreshold) {
+    return config.lowerOdds + ((value - config.lowerThreshold) / (config.middleThreshold - config.lowerThreshold)) * (config.middleOdds - config.lowerOdds);
+  }
+  if (value < config.upperThreshold) {
+    return config.middleOdds + ((value - config.middleThreshold) / (config.upperThreshold - config.middleThreshold)) * (config.upperOdds - config.middleOdds);
+  }
+  return config.upperOdds;
+}
 
 function getBranchResourceConfig(branchId) {
   const id = typeof branchId === "string" ? branchId : branchId && branchId.branchId;

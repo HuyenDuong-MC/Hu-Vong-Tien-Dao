@@ -402,6 +402,7 @@ function renderWorldMap() {
       } else {
         const idx = zones.findIndex((z, i) => String(z.id || i) === zoneKey);
         if (idx >= 0) {
+          if (typeof resetBranchResources === "function") resetBranchResources(gameState);
           gameState.zoneIndex = idx;
           gameState.currentFoe = null;
           gameState.activeScenario = null;
@@ -462,6 +463,14 @@ function renderCraftingInInventoryTab() {
 }
 
 function render() {
+  if (
+    !gameState.isDead &&
+    gameState.nguyenAnhChoice === "pending" &&
+    (!gameState.activeMinigame || gameState.activeMinigame.kind !== "nguyen_anh_choice") &&
+    typeof createNguyenAnhChoiceDialog === "function"
+  ) {
+    gameState.activeMinigame = createNguyenAnhChoiceDialog();
+  }
   renderInitModal();
   setActiveTab(activeTab);
   if (typeof renderProfileTab === "function") {
@@ -572,7 +581,8 @@ function render() {
       const originTag = document.createElement("span");
       originTag.className = "item-origin-tag";
       originTag.textContent = `Nguồn: ${foe.origin || zone.origin || zone.name}`;
-      const smiteLabel = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
+      const branchResource = typeof getBranchResourceSnapshot === "function" ? getBranchResourceSnapshot(gameState) : null;
+      const smiteLabel = branchResource?.unlocked ? branchResource.actionLabel : "Phá Tà";
       descEl.append(originTag, ` • Công: ${foe.atk}. Hãy dùng Đánh Thường, ${smiteLabel}, Dẫn Quỷ, Vật Phẩm hoặc Rút Lui để ứng chiến.`);
     }
   } else {
