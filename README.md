@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.4.0` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.5.0` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,17 +17,13 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## v1.5.1 - Ngã Rẽ Nguyên Anh Ngay Trong Hồ Sơ & Đồng Bộ Âm Thanh
-- **Ngã rẽ Nguyên Anh hiện thẳng trong thẻ Chỉ Số NV:** Hộp thoại chọn "Tu tiếp" hoặc "Thử hấp thu SM của Dị Hóa" nay nằm ngay dưới thanh Tu Vi, không còn phải cuộn xuống thẻ cảnh dưới bản đồ. Hộp thoại hiện sẵn Dị Hóa hiện tại, tỉ lệ thành công và cảnh báo hậu quả, gọn vừa màn hình điện thoại. Đang ở tab khác khi tới ngã rẽ thì game tự đưa về Hồ Sơ để không bỏ lỡ. Tắt game rồi mở lại vẫn hiện đúng hộp thoại, chọn xong thì biến mất ngay.
-- **Công tắc Âm thanh điều khiển luôn nhạc nền:** Gạt công tắc Âm thanh là tắt hoặc bật cả tiếng hiệu ứng lẫn nhạc Hộp Bát Thanh trong một lần chạm. Nút Tắt tiếng / Bật tiếng của trình phát nhạc và công tắc luôn đồng bộ hai chiều, nhãn và trạng thái cập nhật theo, lưu lại sau khi tải lại trang. Bật tiếng chỉ mở âm, nhạc vẫn bắt đầu bằng nút Phát như trước.
-- **Tương thích:** Người chơi cũ giữ nguyên thiết lập âm thanh đã có, không bị tắt nhạc đột ngột. Save cũ vẫn tải được.
-- **Giữ vững nền tảng:** Tỉ lệ ngã rẽ Nguyên Anh, Minh Hồn / Huyết Khí, trang bị độc quyền, hệ 81 bậc, trần thuộc tính 550, hệ 11 bậc độ hiếm, 5 bài nhạc nền và luồng lưu / tải / làm lại từ đầu đều giữ nguyên.
-
-## v1.5 - Minh Hồn, Huyết Khí & Ngã Rẽ Nguyên Anh
+## v1.5 - Đại Tu Tam Pháp
 - Minh Hồn / Ngự Quỷ: Quỷ Tu tích Minh Hồn khi Đánh Thường và hạ địch; Ngự Quỷ tiêu hao toàn bộ để tăng sát thương, đổi lại tăng Quỷ Hóa và hao Minh Tâm. Quỷ Hóa càng cao, sức mạnh càng lớn nhưng phản phệ vẫn theo nguyên ngưỡng.
 - Huyết Khí / Kim Thân: Luyện Thể tích Huyết Khí khi Đánh Thường và chịu đòn; Kim Thân tiêu hao toàn bộ để công kích, đồng thời tạo Kim Thân Kháng Tà trong 2 lượt, giảm sát thương nhận vào và giảm một nửa ô nhiễm nhận được. Tịnh Tâm chỉ tẩy được 70% Quỷ Hóa / Dị Hóa.
-- Ngã Rẽ Nguyên Anh: Luyện Khí vừa vào Nguyên Anh Hạ được chọn Tu tiếp hoặc thử hấp thu SM của Dị Hóa. Dị Hóa dưới 45: 0%; từ 45 đến 60: tăng tuyến tính 20% → 50%; từ 60 đến 75: tăng tuyến tính 50% → 90%; từ 75 trở lên tối đa 90%. Thất bại dẫn tới tử vong và luồng Làm Lại Từ Đầu; lựa chọn được lưu qua tải lại.
+- Ngã Rẽ Nguyên Anh: Luyện Khí vừa vào Nguyên Anh Hạ được chọn một lần duy nhất giữa Tu tiếp hoặc thử hấp thu SM của Dị Hóa. Dị Hóa dưới 45: 0%; từ 45 đến 60: tăng tuyến tính 20% → 50%; từ 60 đến 75: tăng tuyến tính 50% → 90%; từ 75 trở lên tối đa 90%. Thành công thì mở dùng Đạo Quỷ / Dị Hóa vật phẩm và thần thông; thất bại dẫn tới tử vong và luồng Làm Lại Từ Đầu.
+- Hộp thoại ngay trong Hồ Sơ: Ngã Rẽ Nguyên Anh hiện thẳng trong thẻ Chỉ Số NV, ngay dưới thanh Tu Vi, kèm Dị Hóa hiện tại, tỉ lệ thành công và cảnh báo hậu quả, gọn vừa màn hình điện thoại. Đang ở tab khác thì game đưa về Hồ Sơ để không bỏ lỡ. Lựa chọn được lưu qua tải lại, save cũ đã qua Nguyên Anh tự coi như đã Tu tiếp.
 - Trang bị độc quyền: Mỗi nhánh Quỷ Tu và Luyện Thể có 5 vũ khí cùng 10 Pháp Bảo riêng, gắn đúng nhánh, nguồn Phúc Sinh Thiên và được phân vào các bậc loot tương ứng.
+- Âm thanh đồng bộ: Gạt công tắc Âm thanh là tắt hoặc bật cả tiếng hiệu ứng lẫn nhạc Hộp Bát Thanh trong một lần chạm. Nút Tắt tiếng / Bật tiếng của trình phát nhạc và công tắc luôn đồng bộ hai chiều, lưu lại sau khi tải lại trang. Bật tiếng chỉ mở âm, nhạc vẫn bắt đầu bằng nút Phát; người chơi cũ giữ nguyên thiết lập âm thanh đã có.
 - Giữ vững nền tảng: Hệ 81 bậc, thưởng đột phá +1 / +3, trần thuộc tính 550, May Mắn trong [0, 550] và thưởng rơi đồ tối đa +25%, 11 bậc độ hiếm với 3 cụm màu, hai ô trang bị, Kiếm Tu cùng Chân Khí / Kiếm Khí, ngưỡng Quỷ Hóa / Dị Hóa, Thăng Cấp Địa Mạch, nhạc nền và luồng lưu / tải / làm lại từ đầu vẫn được giữ; save cũ tiếp tục tải được, Cổ Tu / Cổ Sư vẫn là chỗ giữ cho cộng tác tương lai.
 
 ## v1.4.5 - Class Update: Kiếm Tu Giáng Thế
