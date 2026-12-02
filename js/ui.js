@@ -471,6 +471,7 @@ function render() {
   renderCraftingInInventoryTab();
   renderVitals();
 
+  const currentXp = Math.max(0, Number(gameState.xp) || 0);
   const realm = getCurrentRealm();
   const zones = getUiZones();
   const branchRealms = getUiBranchRealms();
@@ -796,6 +797,9 @@ function renderDeathRestartBanner() {
   if (restartBtn && !restartBtn.dataset.bound) {
     restartBtn.dataset.bound = "1";
     restartBtn.addEventListener("click", () => {
+      if (restartBtn.disabled || restartBtn.dataset.pending === "1") return;
+      restartBtn.disabled = true;
+      restartBtn.dataset.pending = "1";
       if (typeof triggerGameFeedback === "function") {
         triggerGameFeedback("restart", "Đã khởi động lại hành trình");
       }
