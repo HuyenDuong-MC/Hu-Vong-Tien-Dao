@@ -493,7 +493,13 @@ body {
 .fill.ghost-taint { background: var(--ghost-color); }
 .fill.mut-taint { background: var(--mut-color); }
 .fill.enemy { background: #a855f7; }
+.fill.branch-resource { background: var(--ghost-color); }
 .fill.foe { background: #ef4444; }
+
+.branch-resource-bar {
+  height: 6px;
+  margin-bottom: 4px;
+}
 
 .stats-divider {
   height: 1px;

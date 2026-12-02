@@ -152,8 +152,22 @@ const CULTIVATION_DATA = {
     successBranchCoreGain: 15
   },
 
+  branchResources: {
+    "kiem-tu": {
+      stateKey: "kiemKhi",
+      label: "Kiếm Khí",
+      max: 100,
+      hint: "Tích lũy khi đánh thường; tiêu hao khi Xuất Kiếm."
+    },
+    "luyen-khi": {
+      stateKey: "chanKhi",
+      label: "Chân Khí",
+      max: 100,
+      hint: "Tích lũy khi tu luyện hoặc đánh thường; Phá Tà tiêu hao để bộc phát."
+    }
+  },
+
   luyenKhiSignature: {
-    max: 100,
     cultivateGain: 18,
     normalAttackGain: 12,
     maxBurstBonus: 0.35,
@@ -161,6 +175,20 @@ const CULTIVATION_DATA = {
     artifactGainBonus: 6
   }
 };
+
+function getBranchResourceConfig(branchId) {
+  const id = typeof branchId === "string" ? branchId : branchId && branchId.branchId;
+  return CULTIVATION_DATA.branchResources[id] || null;
+}
+
+function getBranchResourceSnapshot(state) {
+  if (!state) return null;
+  const config = getBranchResourceConfig(state.branchId);
+  if (!config) return null;
+  const max = Math.max(1, Number(config.max) || 100);
+  const value = Math.max(0, Math.min(max, Math.floor(Number(state[config.stateKey]) || 0)));
+  return { ...config, value, max, percent: (value / max) * 100 };
+}
 
 function expandCultivationGrades(realms) {
   const gradesPerSubRank = CULTIVATION_DATA.nineGrades.length / CULTIVATION_DATA.subRanks.length;

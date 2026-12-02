@@ -626,7 +626,7 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   state.leylineScoutBuff = null;
   state.leylineScoutDoneForEntry = false;
   state.kiemKhi = 0;
-  if (typeof resetLuyenKhiFlow === "function") resetLuyenKhiFlow(state);
+  if (typeof resetBranchResources === "function") resetBranchResources(state);
 
   const tr = getZoneTrait(zone, state);
   if (logFn) {

@@ -432,8 +432,10 @@
       });
     });
     if (typeof getLuyenKhiChannelGainBonus === "function") {
-      const channelBonus = getLuyenKhiChannelGainBonus(eqObj, typeof gameState !== "undefined" ? gameState : null);
-      if (channelBonus > 0) out.push(`+${channelBonus} Chân Khí/lần tích`);
+      const state = typeof gameState !== "undefined" ? gameState : null;
+      const channelBonus = getLuyenKhiChannelGainBonus(eqObj, state);
+      const resource = typeof getBranchResourceConfig === "function" ? getBranchResourceConfig(state) : null;
+      if (channelBonus > 0) out.push(`+${channelBonus} ${resource?.label || "Chân Khí"}/lần tích`);
     }
     return out;
   }

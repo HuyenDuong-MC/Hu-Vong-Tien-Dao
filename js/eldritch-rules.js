@@ -221,7 +221,7 @@ const ELDRITCH_RULES_SYSTEM = {
     if (!state || state.isDead) return;
     state.hp = 0;
     state.kiemKhi = 0;
-    if (typeof resetLuyenKhiFlow === "function") resetLuyenKhiFlow(state);
+    if (typeof resetBranchResources === "function") resetBranchResources(state);
     state.isDead = true;
     state.deathReason = reason;
     state.currentFoe = null;
@@ -252,7 +252,7 @@ const ELDRITCH_RULES_SYSTEM = {
       Object.keys(state).forEach((k) => delete state[k]);
       Object.assign(state, fresh);
       state.kiemKhi = 0;
-      if (typeof resetLuyenKhiFlow === "function") resetLuyenKhiFlow(state);
+      if (typeof resetBranchResources === "function") resetBranchResources(state);
       state.started = false;
       state.isDead = false;
       state.deathReason = "";

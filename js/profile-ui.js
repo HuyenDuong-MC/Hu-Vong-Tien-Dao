@@ -137,12 +137,15 @@ function renderProfileStatsBox(state) {
       </div>
     `;
   });
+  const branchResource = typeof getBranchResourceSnapshot === "function"
+    ? getBranchResourceSnapshot(state)
+    : null;
 
   box.innerHTML = `
     <div class="section-label">Chỉ Số Thuộc Tính</div>
     <div class="profile-attr-points">Điểm thuộc tính: <strong>${Number(state.freeAttrPoints || 0)}</strong></div>
     <div class="profile-stat-grid">${rows.join("")}</div>
-    ${state.branchId === "luyen-khi" ? `<div class="profile-attr-points">Chân Khí: <strong>${Math.max(0, Math.min(100, Number(state.chanKhi) || 0))}/100</strong> • Tích khi tu luyện hoặc đánh thường; Phá Tà tiêu hao toàn bộ để bộc phát tối đa 35% sát thương.</div>` : ""}
+    ${branchResource ? `<div class="branch-resource-profile"><div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%"></div></div></div>` : ""}
   `;
 
   box.querySelectorAll("button[data-profile-attr]").forEach((button) => {

@@ -175,19 +175,15 @@ function renderVitals() {
   const gVal = Number(gameState.ghostTaint || 0);
   const mVal = Number(gameState.mutTaint || 0);
 
-  let luyenKhiFlowPanel = document.getElementById("luyen-khi-flow-panel");
-  if (gameState.branchId === "luyen-khi") {
-    if (!luyenKhiFlowPanel) {
-      luyenKhiFlowPanel = document.createElement("div");
-      luyenKhiFlowPanel.id = "luyen-khi-flow-panel";
-      luyenKhiFlowPanel.className = "stat-block";
-      const corruptionPanel = document.getElementById("corruption-debuff-panel");
-      if (corruptionPanel?.parentNode) corruptionPanel.parentNode.insertBefore(luyenKhiFlowPanel, corruptionPanel);
-    }
-    const chanKhi = Math.max(0, Math.min(100, Number(gameState.chanKhi) || 0));
-    luyenKhiFlowPanel.innerHTML = `<div class="stat-row"><span>Chân Khí</span><strong>${chanKhi} / 100</strong></div><div class="bar"><div class="fill xp" style="width:${chanKhi}%"></div></div><div class="taint-state state-calm">Tu luyện/đánh thường để tích; Phá Tà để bộc phát</div>`;
-  } else if (luyenKhiFlowPanel) {
-    luyenKhiFlowPanel.remove();
+  const branchResourcePanel = document.getElementById("branch-resource-panel");
+  const branchResource = typeof getBranchResourceSnapshot === "function"
+    ? getBranchResourceSnapshot(gameState)
+    : null;
+  if (branchResourcePanel) {
+    branchResourcePanel.hidden = !branchResource;
+    branchResourcePanel.innerHTML = branchResource
+      ? `<div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%"></div></div><div class="enemy-desc-inline">${branchResource.hint}</div>`
+      : "";
   }
 
   const gText = document.getElementById("ghost-taint-text");
@@ -805,11 +801,13 @@ function renderStageActionBar(containerEl, state) {
   const isKiemTu = state.branchId === "kiem-tu";
   const isLuyenKhi = state.branchId === "luyen-khi";
   const kiemTuSelfCost = isKiemTu ? getKiemTuSmiteSelfCost() : 0;
-  const chanKhi = Math.max(0, Math.min(100, Number(state.chanKhi) || 0));
+  const branchResource = typeof getBranchResourceSnapshot === "function"
+    ? getBranchResourceSnapshot(state)
+    : null;
   const smiteLabel = isKiemTu
-    ? `Xuất Kiếm (Kiếm Khí ${Math.max(0, Math.min(100, Number(state.kiemKhi) || 0))})`
-    : isLuyenKhi
-      ? `Phá Tà (Chân Khí ${chanKhi}/100)`
+    ? `Xuất Kiếm (${branchResource?.label || "Kiếm Khí"} ${branchResource?.value || 0}/${branchResource?.max || 100})`
+    : branchResource
+      ? `Phá Tà (${branchResource.label} ${branchResource.value}/${branchResource.max})`
       : "Phá Tà";
   const smiteSub = isKiemTu
     ? kiemTuSelfCost > 0
