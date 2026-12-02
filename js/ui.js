@@ -169,8 +169,12 @@ function renderVitals() {
 
   const xpText = document.getElementById("xp-text");
   const xpBar = document.getElementById("xp-bar");
-  if (xpText) xpText.textContent = `${gameState.xp} / ${realm.xpReq}`;
-  if (xpBar) xpBar.style.width = `${Math.max(0, Math.min(100, (gameState.xp / Math.max(1, realm.xpReq)) * 100))}%`;
+  const xpReq = Math.max(1, Number(realm.xpReq) || 1);
+  const currentXp = Math.max(0, Number(gameState.xp) || 0);
+  const shownXp = Math.min(currentXp, xpReq);
+  const surplusXp = Math.max(0, currentXp - xpReq);
+  if (xpText) xpText.textContent = `${shownXp} / ${xpReq}${surplusXp > 0 ? ` • Dư ${surplusXp} Tu Vi` : ""}`;
+  if (xpBar) xpBar.style.width = `${(shownXp / xpReq) * 100}%`;
 
   const gVal = Number(gameState.ghostTaint || 0);
   const mVal = Number(gameState.mutTaint || 0);
@@ -582,12 +586,26 @@ function render() {
   const btBtn = document.getElementById("btn-breakthrough");
   if (btBtn) {
     const canBreak = gameState.xp >= realm.xpReq && gameState.realmIndex < branchRealms.length - 1;
-    btBtn.classList.toggle("is-locked", !canBreak);
-    btBtn.classList.toggle("is-ready", canBreak);
+    const blockedByMinigame = Boolean(gameState.activeMinigame);
+    const blocked = Boolean(gameState.isDead) || blockedByMinigame || gameState.lockedButtonIds.includes("btn-breakthrough");
+    btBtn.disabled = !canBreak || blocked;
+    btBtn.classList.toggle("is-locked", !canBreak || blocked);
+    btBtn.classList.toggle("is-ready", canBreak && !blocked);
+    const hint = btBtn.querySelector("span");
+    if (hint) {
+      hint.textContent = canBreak
+        ? blocked
+          ? "Đột phá đang tạm khóa"
+          : "Tu Vi đã đủ • Bấm để đột phá"
+        : gameState.realmIndex >= branchRealms.length - 1
+          ? "Đã đạt cảnh giới tối đa"
+          : `Cần ${Math.max(0, realm.xpReq - currentXp)} Tu Vi • Có rủi ro`;
+    }
   }
 
   const blockedByMinigame = Boolean(gameState.activeMinigame);
   document.querySelectorAll(".controls .btn, #stage-action-bar .stage-action-btn").forEach((btn) => {
+    if (btn.id === "btn-breakthrough") return;
     if (btn.id === "btn-normal-atk" || btn.id === "btn-smite" || btn.id === "btn-ghost" || btn.id === "btn-flee") {
       const noFoe = !gameState.currentFoe;
       const lockedByDevour = Boolean(gameState.isDead) || blockedByMinigame || gameState.lockedButtonIds.includes(btn.id);
@@ -799,22 +817,19 @@ function renderStageActionBar(containerEl, state) {
   const hasFoe = Boolean(state.currentFoe);
   const dead = Boolean(state.isDead) || Boolean(state.activeMinigame);
   const isKiemTu = state.branchId === "kiem-tu";
-  const isLuyenKhi = state.branchId === "luyen-khi";
   const kiemTuSelfCost = isKiemTu ? getKiemTuSmiteSelfCost() : 0;
   const branchResource = typeof getBranchResourceSnapshot === "function"
     ? getBranchResourceSnapshot(state)
     : null;
-  const smiteLabel = isKiemTu
-    ? `Xuất Kiếm (${branchResource?.label || "Kiếm Khí"} ${branchResource?.value || 0}/${branchResource?.max || 100})`
-    : branchResource
-      ? `Phá Tà (${branchResource.label} ${branchResource.value}/${branchResource.max})`
-      : "Phá Tà";
+  const smiteLabel = branchResource
+    ? `${branchResource.actionLabel || (isKiemTu ? "Xuất Kiếm" : "Phá Tà")} (${branchResource.label} ${branchResource.value}/${branchResource.max})`
+    : "Phá Tà";
   const smiteSub = isKiemTu
     ? kiemTuSelfCost > 0
       ? `Tiêu hao toàn bộ • Tốn ${kiemTuSelfCost} HP`
-      : "Tiêu hao toàn bộ Kiếm Khí"
-    : isLuyenKhi
-      ? "Tiêu hao Chân Khí • Bộc phát tối đa +35%"
+      : branchResource?.actionHint || "Tiêu hao toàn bộ Kiếm Khí"
+    : branchResource
+      ? branchResource.actionHint || "Tiêu hao tài nguyên nhánh"
       : "Tốn HP • Chuẩn";
 
   containerEl.className = "stage-action-grid";

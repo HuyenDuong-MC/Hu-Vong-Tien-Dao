@@ -68,7 +68,8 @@ function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === 
   const gain = Math.max(0, Number(baseGain) || 0) + equippedBonus;
   state.chanKhi = Math.min(max, previous + gain);
   const actualGain = state.chanKhi - previous;
-  if (actualGain > 0 && logFn) logFn(`[Chân Khí] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
+  const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Linh Khí";
+  if (actualGain > 0 && logFn) logFn(`[${resourceLabel}] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
   return actualGain;
 }
 
@@ -1089,13 +1090,14 @@ function performSmite() {
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
-  const actionName = isKiemTu ? "Xuất Kiếm" : "Phá Tà";
+  const actionName = getBranchResourceConfig(gameState.branchId)?.actionLabel || (isKiemTu ? "Xuất Kiếm" : "Phá Tà");
   const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
   const selfCostNote = selfCost > 0 ? `tiêu hao ${selfCost} Khí Huyết, ` : "";
   if (isKiemTu) {
     addLog(`[Chiêu thức] ${actionName} ${selfCostNote}${kiemKhiNote.slice(2)}, giáng ${dmg} sát thương chuẩn.`);
   } else {
-    const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} Chân Khí (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
+    const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Linh Khí";
+    const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} ${resourceLabel} (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
     addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
   foeRetaliate();

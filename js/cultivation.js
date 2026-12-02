@@ -157,13 +157,16 @@ const CULTIVATION_DATA = {
       stateKey: "kiemKhi",
       label: "Kiếm Khí",
       max: 100,
-      hint: "Tích lũy khi đánh thường; tiêu hao khi Xuất Kiếm."
+      actionLabel: "Xuất Kiếm",
+      actionHint: "Tiêu hao toàn bộ Kiếm Khí"
     },
     "luyen-khi": {
       stateKey: "chanKhi",
-      label: "Chân Khí",
+      label: "Linh Khí",
       max: 100,
-      hint: "Tích lũy khi tu luyện hoặc đánh thường; Phá Tà tiêu hao để bộc phát."
+      hint: "Tu luyện/Đánh Thường tích lũy; Phá Tà tiêu hao để bộc phát.",
+      actionLabel: "Phá Tà",
+      actionHint: "Tiêu hao Linh Khí • Bộc phát tối đa +35%"
     }
   },
 
