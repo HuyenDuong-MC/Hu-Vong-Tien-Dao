@@ -434,8 +434,8 @@
     if (typeof getLuyenKhiChannelGainBonus === "function") {
       const state = typeof gameState !== "undefined" ? gameState : null;
       const channelBonus = getLuyenKhiChannelGainBonus(eqObj, state);
-      const resource = typeof getBranchResourceConfig === "function" ? getBranchResourceConfig(state) : null;
-      if (channelBonus > 0) out.push(`+${channelBonus} ${resource?.label || "Chân Khí"}/lần tích`);
+      const resource = typeof getBranchResourceSnapshot === "function" ? getBranchResourceSnapshot(state) : null;
+      if (channelBonus > 0 && resource?.unlocked) out.push(`+${channelBonus} ${resource.label}/lần tích`);
     }
     return out;
   }

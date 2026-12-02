@@ -179,16 +179,9 @@ function renderVitals() {
   const gVal = Number(gameState.ghostTaint || 0);
   const mVal = Number(gameState.mutTaint || 0);
 
-  const branchResourcePanel = document.getElementById("branch-resource-panel");
   const branchResource = typeof getBranchResourceSnapshot === "function"
     ? getBranchResourceSnapshot(gameState)
     : null;
-  if (branchResourcePanel) {
-    branchResourcePanel.hidden = !branchResource;
-    branchResourcePanel.innerHTML = branchResource
-      ? `<div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%"></div></div><div class="enemy-desc-inline">${branchResource.hint}</div>`
-      : "";
-  }
 
   const gText = document.getElementById("ghost-taint-text");
   const gBar = document.getElementById("ghost-taint-bar");
@@ -218,25 +211,42 @@ function renderVitals() {
 
   const enemyHpText = document.getElementById("enemy-hp-text");
   const enemyName = document.getElementById("enemy-name");
-  const enemyDesc = document.getElementById("enemy-desc");
-  const enemyHpBar = document.getElementById("enemy-hp-bar");
-  const showBranchCore = isGoldenCoreUnlocked(realm);
-
-  if (enemyName) enemyName.textContent = branch.name;
+  if (enemyName) enemyName.textContent = branch.coreLabel || "Đạo Tâm Nhánh";
   if (enemyHpText) {
-    enemyHpText.textContent = showBranchCore
-      ? `${gameState.branchCore} / ${gameState.branchMaxCore}`
-      : "";
-    enemyHpText.style.display = showBranchCore ? "" : "none";
-  }
-  if (enemyDesc) enemyDesc.textContent = branch.desc || "";
-  if (enemyHpBar) {
-    enemyHpBar.style.width = `${Math.max(0, Math.min(100, (gameState.branchCore / Math.max(1, gameState.branchMaxCore)) * 100))}%`;
+    enemyHpText.textContent = `${gameState.branchCore} / ${gameState.branchMaxCore}`;
+    enemyHpText.style.display = "";
   }
 
   const branchBarWrap = document.getElementById("inline-branch-bar-wrap");
+  const resourceBlock = document.getElementById("branch-resource-block");
+  const resourceUnlocked = Boolean(branchResource && branchResource.unlocked);
   if (branchBarWrap) {
-    branchBarWrap.style.display = showBranchCore ? "" : "none";
+    branchBarWrap.style.display = resourceUnlocked ? "" : "none";
+  }
+  if (resourceBlock) {
+    resourceBlock.replaceChildren();
+    if (resourceUnlocked) {
+      const row = document.createElement("div");
+      row.className = "stat-row branch-resource-row";
+      const label = document.createElement("span");
+      label.textContent = branchResource.label;
+      const value = document.createElement("strong");
+      value.textContent = `${branchResource.value} / ${branchResource.max}`;
+      row.append(label, value);
+
+      const bar = document.createElement("div");
+      bar.className = "bar branch-resource-bar";
+      const fill = document.createElement("div");
+      fill.className = "fill branch-resource";
+      fill.style.width = `${branchResource.percent}%`;
+      fill.style.backgroundColor = branchResource.color;
+      bar.appendChild(fill);
+
+      const hint = document.createElement("div");
+      hint.className = "branch-resource-hint";
+      hint.textContent = branchResource.hint || branchResource.actionHint || "";
+      resourceBlock.append(row, bar, hint);
+    }
   }
 }
 
@@ -821,14 +831,17 @@ function renderStageActionBar(containerEl, state) {
   const branchResource = typeof getBranchResourceSnapshot === "function"
     ? getBranchResourceSnapshot(state)
     : null;
+  const resourceUnlocked = Boolean(branchResource && branchResource.unlocked);
   const smiteLabel = branchResource
-    ? `${branchResource.actionLabel || (isKiemTu ? "Xuất Kiếm" : "Phá Tà")} (${branchResource.label} ${branchResource.value}/${branchResource.max})`
+    ? resourceUnlocked
+      ? `${branchResource.actionLabel || (isKiemTu ? "Xuất Kiếm" : "Phá Tà")} (${branchResource.label} ${branchResource.value})`
+      : "Phá Tà"
     : "Phá Tà";
-  const smiteSub = isKiemTu
+  const smiteSub = resourceUnlocked && isKiemTu
     ? kiemTuSelfCost > 0
       ? `Tiêu hao toàn bộ • Tốn ${kiemTuSelfCost} HP`
       : branchResource?.actionHint || "Tiêu hao toàn bộ Kiếm Khí"
-    : branchResource
+    : resourceUnlocked && branchResource
       ? branchResource.actionHint || "Tiêu hao tài nguyên nhánh"
       : "Tốn HP • Chuẩn";
 

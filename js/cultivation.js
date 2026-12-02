@@ -157,16 +157,20 @@ const CULTIVATION_DATA = {
       stateKey: "kiemKhi",
       label: "Kiếm Khí",
       max: 100,
+      unlockFloor: 2,
+      color: "#38bdf8",
       actionLabel: "Xuất Kiếm",
       actionHint: "Tiêu hao toàn bộ Kiếm Khí"
     },
     "luyen-khi": {
       stateKey: "chanKhi",
-      label: "Linh Khí",
+      label: "Chân Khí",
       max: 100,
-      hint: "Tu luyện/Đánh Thường tích lũy; Phá Tà tiêu hao để bộc phát.",
+      unlockFloor: 2,
+      color: "#facc15",
+      hint: "Tích lũy khi tu luyện hoặc đánh thường; Phá Tà tiêu hao để bộc phát.",
       actionLabel: "Phá Tà",
-      actionHint: "Tiêu hao Linh Khí • Bộc phát tối đa +35%"
+      actionHint: "Tiêu hao Chân Khí • Bộc phát tối đa +35%"
     }
   },
 
@@ -184,13 +188,21 @@ function getBranchResourceConfig(branchId) {
   return CULTIVATION_DATA.branchResources[id] || null;
 }
 
+function isBranchResourceUnlocked(state) {
+  if (!state) return false;
+  const config = getBranchResourceConfig(state.branchId);
+  if (!config) return false;
+  const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : null;
+  return Number(realm?.floor || 1) >= Math.max(1, Number(config.unlockFloor) || 2);
+}
+
 function getBranchResourceSnapshot(state) {
   if (!state) return null;
   const config = getBranchResourceConfig(state.branchId);
   if (!config) return null;
   const max = Math.max(1, Number(config.max) || 100);
   const value = Math.max(0, Math.min(max, Math.floor(Number(state[config.stateKey]) || 0)));
-  return { ...config, value, max, percent: (value / max) * 100 };
+  return { ...config, value, max, percent: (value / max) * 100, unlocked: isBranchResourceUnlocked(state), color: config.color || "#38bdf8" };
 }
 
 function expandCultivationGrades(realms) {

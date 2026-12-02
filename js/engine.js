@@ -55,7 +55,7 @@ function resetBranchResources(state = gameState) {
 }
 
 function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || state.branchId !== "luyen-khi") return 0;
+  if (!state || state.branchId !== "luyen-khi" || typeof isBranchResourceUnlocked !== "function" || !isBranchResourceUnlocked(state)) return 0;
   const rules = getLuyenKhiSignatureRules();
   const max = Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
   const equippedBonus = ["weapon", "artifact"].reduce((total, slot) => {
@@ -68,7 +68,7 @@ function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === 
   const gain = Math.max(0, Number(baseGain) || 0) + equippedBonus;
   state.chanKhi = Math.min(max, previous + gain);
   const actualGain = state.chanKhi - previous;
-  const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Linh Khí";
+  const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
   if (actualGain > 0 && logFn) logFn(`[${resourceLabel}] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
   return actualGain;
 }
@@ -1044,7 +1044,8 @@ function performCalm() {
 function performSmite() {
   if (gameState.isDead) return;
   if (!gameState.currentFoe) {
-    const actionName = gameState.branchId === "kiem-tu" ? "Xuất Kiếm" : "Phá Tà";
+    const resourceUnlocked = typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState);
+    const actionName = resourceUnlocked ? getBranchResourceConfig(gameState.branchId)?.actionLabel || "Phá Tà" : "Phá Tà";
     addLog(`Chưa có mục tiêu để ${actionName}.`);
     if (typeof saveGameState === "function") saveGameState(gameState);
     return;
@@ -1056,9 +1057,10 @@ function performSmite() {
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
       : 1;
-  const isKiemTu = gameState.branchId === "kiem-tu";
-  const isLuyenKhi = gameState.branchId === "luyen-khi";
-  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, 100) : 0;
+  const resourceUnlocked = typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState);
+  const isKiemTu = gameState.branchId === "kiem-tu" && resourceUnlocked;
+  const isLuyenKhi = gameState.branchId === "luyen-khi" && resourceUnlocked;
+  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, Number(getBranchResourceConfig("kiem-tu")?.max) || 100) : 0;
   const chanKhiRules = getLuyenKhiSignatureRules();
   const chanKhiMax = Number(getBranchResourceConfig("luyen-khi")?.max) || 100;
   const chanKhiConsumed = isLuyenKhi ? clamp(Number(gameState.chanKhi) || 0, 0, chanKhiMax) : 0;
@@ -1090,13 +1092,15 @@ function performSmite() {
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
-  const actionName = getBranchResourceConfig(gameState.branchId)?.actionLabel || (isKiemTu ? "Xuất Kiếm" : "Phá Tà");
+  const actionName = resourceUnlocked
+    ? getBranchResourceConfig(gameState.branchId)?.actionLabel || "Phá Tà"
+    : "Phá Tà";
   const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
   const selfCostNote = selfCost > 0 ? `tiêu hao ${selfCost} Khí Huyết, ` : "";
   if (isKiemTu) {
     addLog(`[Chiêu thức] ${actionName} ${selfCostNote}${kiemKhiNote.slice(2)}, giáng ${dmg} sát thương chuẩn.`);
   } else {
-    const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Linh Khí";
+    const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
     const burstNote = isLuyenKhi ? `, tiêu hao ${chanKhiConsumed} ${resourceLabel} (bộc phát +${Math.round((chanKhiMultiplier - 1) * 100)}%)` : "";
     addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
@@ -1209,7 +1213,7 @@ function performNormalAttack() {
 
   damageCurrentFoe(dmg);
   addLuyenKhiFlow(getLuyenKhiSignatureRules().normalAttackGain, gameState);
-  if (gameState.branchId === "kiem-tu" && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
+  if (gameState.branchId === "kiem-tu" && typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState) && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
     const kiemKhiMax = Number(getBranchResourceConfig("kiem-tu")?.max) || 100;
     const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, kiemKhiMax);
     const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;

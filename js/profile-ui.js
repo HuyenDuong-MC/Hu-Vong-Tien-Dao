@@ -145,7 +145,7 @@ function renderProfileStatsBox(state) {
     <div class="section-label">Chỉ Số Thuộc Tính</div>
     <div class="profile-attr-points">Điểm thuộc tính: <strong>${Number(state.freeAttrPoints || 0)}</strong></div>
     <div class="profile-stat-grid">${rows.join("")}</div>
-    ${branchResource ? `<div class="branch-resource-profile"><div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%"></div></div></div>` : ""}
+    ${branchResource?.unlocked ? `<div class="branch-resource-profile"><div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%;background-color:${branchResource.color}"></div></div></div>` : ""}
   `;
 
   box.querySelectorAll("button[data-profile-attr]").forEach((button) => {
