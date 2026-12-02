@@ -14,6 +14,10 @@
   let isShuffle = false;
   let isMuted = false;
 
+  function getAudioSync() {
+    return window[Symbol.for("hvtd.audio-sync")];
+  }
+
   function readPreference(key) {
     try {
       return localStorage.getItem(key) === "true";
@@ -123,11 +127,17 @@
       trackPicker.appendChild(option);
     });
     isShuffle = readPreference(SHUFFLE_STORAGE_KEY);
-    isMuted = readPreference(MUTE_STORAGE_KEY);
+    const audioSync = getAudioSync();
+    isMuted = audioSync ? !audioSync.getEnabled() : readPreference(MUTE_STORAGE_KEY);
     audio.muted = isMuted;
     audio.preload = "none";
     audio.addEventListener("error", showPlaybackFailure);
     audio.addEventListener("ended", () => switchTrack(true));
+    window.addEventListener("hvtd:sound-change", (event) => {
+      isMuted = !Boolean(event.detail?.enabled);
+      audio.muted = isMuted;
+      updateControls(isMuted ? "Đã tắt tiếng" : "Đã bật tiếng");
+    });
 
     panelToggle.addEventListener("click", () => {
       const expanded = controls.hidden;
@@ -153,10 +163,16 @@
       playCurrentTrack();
     });
     muteButton.addEventListener("click", () => {
-      isMuted = !isMuted;
-      audio.muted = isMuted;
-      savePreference(MUTE_STORAGE_KEY, isMuted);
-      updateControls(isMuted ? "Đã tắt tiếng" : "Đã bật tiếng");
+      const nextEnabled = isMuted;
+      const sync = getAudioSync();
+      if (sync) {
+        sync.setEnabled(nextEnabled);
+      } else {
+        isMuted = !nextEnabled;
+        audio.muted = isMuted;
+        savePreference(MUTE_STORAGE_KEY, isMuted);
+        updateControls(isMuted ? "Đã tắt tiếng" : "Đã bật tiếng");
+      }
     });
     shuffleButton.addEventListener("click", () => {
       isShuffle = !isShuffle;

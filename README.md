@@ -17,6 +17,12 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
+## v1.5.1 - Ngã Rẽ Nguyên Anh Ngay Trong Hồ Sơ & Đồng Bộ Âm Thanh
+- **Ngã rẽ Nguyên Anh hiện thẳng trong thẻ Chỉ Số NV:** Hộp thoại chọn "Tu tiếp" hoặc "Thử hấp thu SM của Dị Hóa" nay nằm ngay dưới thanh Tu Vi, không còn phải cuộn xuống thẻ cảnh dưới bản đồ. Hộp thoại hiện sẵn Dị Hóa hiện tại, tỉ lệ thành công và cảnh báo hậu quả, gọn vừa màn hình điện thoại. Đang ở tab khác khi tới ngã rẽ thì game tự đưa về Hồ Sơ để không bỏ lỡ. Tắt game rồi mở lại vẫn hiện đúng hộp thoại, chọn xong thì biến mất ngay.
+- **Công tắc Âm thanh điều khiển luôn nhạc nền:** Gạt công tắc Âm thanh là tắt hoặc bật cả tiếng hiệu ứng lẫn nhạc Hộp Bát Thanh trong một lần chạm. Nút Tắt tiếng / Bật tiếng của trình phát nhạc và công tắc luôn đồng bộ hai chiều, nhãn và trạng thái cập nhật theo, lưu lại sau khi tải lại trang. Bật tiếng chỉ mở âm, nhạc vẫn bắt đầu bằng nút Phát như trước.
+- **Tương thích:** Người chơi cũ giữ nguyên thiết lập âm thanh đã có, không bị tắt nhạc đột ngột. Save cũ vẫn tải được.
+- **Giữ vững nền tảng:** Tỉ lệ ngã rẽ Nguyên Anh, Minh Hồn / Huyết Khí, trang bị độc quyền, hệ 81 bậc, trần thuộc tính 550, hệ 11 bậc độ hiếm, 5 bài nhạc nền và luồng lưu / tải / làm lại từ đầu đều giữ nguyên.
+
 ## v1.5 - Minh Hồn, Huyết Khí & Ngã Rẽ Nguyên Anh
 - Minh Hồn / Ngự Quỷ: Quỷ Tu tích Minh Hồn khi Đánh Thường và hạ địch; Ngự Quỷ tiêu hao toàn bộ để tăng sát thương, đổi lại tăng Quỷ Hóa và hao Minh Tâm. Quỷ Hóa càng cao, sức mạnh càng lớn nhưng phản phệ vẫn theo nguyên ngưỡng.
 - Huyết Khí / Kim Thân: Luyện Thể tích Huyết Khí khi Đánh Thường và chịu đòn; Kim Thân tiêu hao toàn bộ để công kích, đồng thời tạo Kim Thân Kháng Tà trong 2 lượt, giảm sát thương nhận vào và giảm một nửa ô nhiễm nhận được. Tịnh Tâm chỉ tẩy được 70% Quỷ Hóa / Dị Hóa.

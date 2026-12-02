@@ -13,7 +13,13 @@
   let feedbackTimer = 0;
   let toastTimer = 0;
 
+  function getAudioSync() {
+    return window[Symbol.for("hvtd.audio-sync")];
+  }
+
   function isSoundEnabled() {
+    const audioSync = getAudioSync();
+    if (audioSync) return audioSync.getEnabled();
     try {
       return localStorage.getItem(SOUND_STORAGE_KEY) === "true";
     } catch (error) {
@@ -85,14 +91,25 @@
 
     toggle.checked = isSoundEnabled();
     if (status) status.textContent = toggle.checked ? "Đang bật" : "Đang tắt";
+    window.addEventListener("hvtd:sound-change", (event) => {
+      const enabled = Boolean(event.detail?.enabled);
+      toggle.checked = enabled;
+      if (status) status.textContent = enabled ? "Đang bật" : "Đang tắt";
+      if (enabled && !event.detail?.previous) playToneSequence("toggle");
+    });
     toggle.addEventListener("change", () => {
-      try {
-        localStorage.setItem(SOUND_STORAGE_KEY, String(toggle.checked));
-      } catch (error) {
-        toggle.checked = false;
+      const audioSync = getAudioSync();
+      if (audioSync) {
+        audioSync.setEnabled(toggle.checked);
+      } else {
+        try {
+          localStorage.setItem(SOUND_STORAGE_KEY, String(toggle.checked));
+        } catch (error) {
+          toggle.checked = false;
+        }
       }
       if (status) status.textContent = toggle.checked ? "Đang bật" : "Đang tắt";
-      if (toggle.checked) playToneSequence("toggle");
+      if (!audioSync && toggle.checked) playToneSequence("toggle");
     });
   }
 

@@ -553,6 +553,64 @@ body {
   margin-left: 6px;
 }
 
+.nguyen-anh-choice {
+  display: grid;
+  gap: 4px;
+  margin: -3px 0 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(217, 155, 38, 0.72);
+  border-left: 3px solid #a855f7;
+  border-radius: 8px;
+  background: linear-gradient(110deg, rgba(217, 155, 38, 0.1), rgba(168, 85, 247, 0.12));
+}
+
+.nguyen-anh-choice[hidden] {
+  display: none;
+}
+
+.nguyen-anh-choice-title {
+  color: #fde68a;
+  font-size: 0.76rem;
+  line-height: 1.15;
+}
+
+.nguyen-anh-choice-desc {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+
+.nguyen-anh-choice-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 5px;
+}
+
+.nguyen-anh-choice-btn {
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 7px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  border-radius: 6px;
+  background: rgba(25, 32, 46, 0.94);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.nguyen-anh-choice-btn:last-child {
+  border-color: rgba(217, 155, 38, 0.62);
+}
+
+.nguyen-anh-choice-btn:focus-visible {
+  outline: 2px solid #fde68a;
+  outline-offset: 2px;
+}
+
 .taint-state {
   font-size: 0.8rem;
   font-weight: 600;

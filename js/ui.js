@@ -176,6 +176,36 @@ function renderVitals() {
   if (xpText) xpText.textContent = `${shownXp} / ${xpReq}${surplusXp > 0 ? ` • Dư ${surplusXp} Tu Vi` : ""}`;
   if (xpBar) xpBar.style.width = `${(shownXp / xpReq) * 100}%`;
 
+  const nguyenAnhBox = document.getElementById("nguyen-anh-choice-block");
+  const nguyenAnhPending = !gameState.isDead && gameState.nguyenAnhChoice === "pending";
+  if (nguyenAnhBox) {
+    nguyenAnhBox.hidden = !nguyenAnhPending;
+    nguyenAnhBox.replaceChildren();
+    if (nguyenAnhPending) {
+      const dialog = gameState.activeMinigame || createNguyenAnhChoiceDialog();
+      const title = document.createElement("strong");
+      title.className = "nguyen-anh-choice-title";
+      title.textContent = dialog.title;
+      const description = document.createElement("p");
+      description.className = "nguyen-anh-choice-desc";
+      description.textContent = dialog.desc;
+      const choices = document.createElement("div");
+      choices.className = "nguyen-anh-choice-actions";
+      (dialog.choices || []).forEach((choice) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "nguyen-anh-choice-btn";
+        button.textContent = choice.label;
+        button.addEventListener("click", () => {
+          if (typeof chooseMinigameOption === "function") chooseMinigameOption(choice.id);
+          render();
+        });
+        choices.appendChild(button);
+      });
+      nguyenAnhBox.append(title, description, choices);
+    }
+  }
+
   const gVal = Number(gameState.ghostTaint || 0);
   const mVal = Number(gameState.mutTaint || 0);
 
@@ -471,6 +501,9 @@ function render() {
   ) {
     gameState.activeMinigame = createNguyenAnhChoiceDialog();
   }
+  if (!gameState.isDead && gameState.nguyenAnhChoice === "pending") {
+    activeTab = "profile";
+  }
   renderInitModal();
   setActiveTab(activeTab);
   if (typeof renderProfileTab === "function") {
@@ -501,7 +534,7 @@ function render() {
 
   const encounterBadge = document.getElementById("encounter-badge");
   if (encounterBadge) {
-    encounterBadge.textContent = gameState.activeMinigame
+    encounterBadge.textContent = gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending"
       ? gameState.activeMinigame.title || "Minigame"
       : gameState.currentFoe
         ? `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`
@@ -523,7 +556,7 @@ function render() {
   const foeHpBar = document.getElementById("foe-hp-bar");
   const foeHudLabel = document.getElementById("foe-hud-label");
 
-  if (gameState.activeMinigame) {
+  if (gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending") {
     const mg = gameState.activeMinigame;
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
@@ -543,7 +576,7 @@ function render() {
       });
       optList.appendChild(ob);
     });
-  } else if (gameState.activeScenario) {
+  } else if (gameState.nguyenAnhChoice !== "pending" && gameState.activeScenario) {
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
     if (titleEl) titleEl.textContent = gameState.activeScenario.title;
