@@ -146,6 +146,43 @@ function renderCorruptionDebuffBox(gState, mState, gVal, mVal) {
   `;
 }
 
+function renderActionResources() {
+  if (typeof refreshActionResources === "function") refreshActionResources(gameState);
+  const cultivation = Number(gameState.cultivationEnergy || 0);
+  const stamina = Number(gameState.stamina || 0);
+  const cultivationMax = Number(DAOGUI_CONFIG.actionResources.cultivation.max);
+  const staminaMax = Number(DAOGUI_CONFIG.actionResources.stamina.max);
+  const cultivationWait = typeof getActionResourceWaitMs === "function" ? getActionResourceWaitMs("cultivation") : 0;
+  const staminaWait = typeof getActionResourceWaitMs === "function" ? getActionResourceWaitMs("stamina") : 0;
+  const cultivationText = document.getElementById("cultivation-energy-text");
+  const cultivationBar = document.getElementById("cultivation-energy-bar");
+  const cultivationWaitText = document.getElementById("cultivation-energy-wait");
+  const staminaText = document.getElementById("stamina-text");
+  const staminaBar = document.getElementById("stamina-bar");
+  const staminaWaitText = document.getElementById("stamina-wait");
+
+  if (cultivationText) cultivationText.textContent = `${cultivation} / ${cultivationMax}`;
+  if (cultivationBar) cultivationBar.style.width = `${(cultivation / cultivationMax) * 100}%`;
+  if (cultivationWaitText) cultivationWaitText.textContent = cultivation >= cultivationMax ? "Đầy lượt" : `Hồi lượt sau ${formatDaoGuiRemaining(cultivationWait)}`;
+  if (staminaText) staminaText.textContent = `${stamina} / ${staminaMax}`;
+  if (staminaBar) staminaBar.style.width = `${(stamina / staminaMax) * 100}%`;
+  if (staminaWaitText) staminaWaitText.textContent = stamina >= staminaMax ? "Đầy thể lực" : `Hồi 1 điểm sau ${formatDaoGuiRemaining(staminaWait)}`;
+
+  const blocked = Boolean(gameState.isDead || gameState.activeMinigame || gameState.lockedButtonIds.includes("btn-cultivate"));
+  const cultivateButton = document.getElementById("btn-cultivate");
+  if (cultivateButton) {
+    cultivateButton.disabled = blocked || cultivation <= 0;
+    const hint = cultivateButton.querySelector("span");
+    if (hint) hint.textContent = cultivation > 0 ? "+Tu vi • Hồi ít khí • Giữ tâm" : `Hết lượt • Hồi sau ${formatDaoGuiRemaining(cultivationWait)}`;
+  }
+
+  const recoveryBlocked = blocked || (!gameState.currentFoe && stamina <= 0);
+  ["btn-calm", "btn-nourish"].forEach((id) => {
+    const button = document.getElementById(id);
+    if (button) button.disabled = recoveryBlocked;
+  });
+}
+
 function renderVitals() {
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { name: "Phàm Thai", floor: 1, xpReq: 50 };
   const branch = typeof getCurrentBranch === "function" ? getCurrentBranch() : { name: "Luyện Khí Chủ Tu", desc: "" };
@@ -674,6 +711,7 @@ function render() {
       btn.classList.toggle("is-locked", lockedByDevour);
     }
   });
+  renderActionResources();
 
   const smGrid = document.getElementById("sm-item-grid");
   if (smGrid) {
@@ -806,6 +844,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   render();
 });
+
+if (typeof window !== "undefined") {
+  window.setInterval(() => {
+    const changed = refreshActionResources(gameState);
+    if (changed && typeof saveGameState === "function") saveGameState(gameState);
+    renderActionResources();
+  }, 1000);
+}
 
 function renderDeathRestartBanner() {
   let banner = document.getElementById("nv-death-restart-banner");

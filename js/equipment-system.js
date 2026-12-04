@@ -90,11 +90,48 @@ function getEquippedItems(state = gameState) {
   };
 }
 
+function getUngearedCharacterAttr(key, state = gameState) {
+  if (!state) return 0;
+  const branch = (GAME_DATA.branches || []).find((entry) => entry.id === state.branchId);
+  const base = state.baseAttrsSnapshot && Object.keys(state.baseAttrsSnapshot).length
+    ? state.baseAttrsSnapshot
+    : branch?.baseAttrs || {};
+  const step = typeof getAttrStepValue === "function" ? getAttrStepValue(key) : 1;
+  let value = Number(base[key] || 0) + Number(state.allocatedAttrs?.[key] || 0) * step;
+  if (state.hasRolledTrait && state.innateTrait) {
+    if (key === "mayMan" && state.innateTrait.id === "may-man") value += 2;
+    if (key === "triTue" && state.innateTrait.id === "thong-minh") value += 2;
+    if (key === "canCot" && state.innateTrait.id === "cuong-trang") value += 2;
+    if (key === "khiHuyet" && state.innateTrait.id === "cuong-trang") value += 10;
+    if (key === "linhLuc" && state.innateTrait.id === "dan-linh") value += 2;
+  }
+  return clamp(value, 0, 550);
+}
+
+function getEquipmentRequirementMultiplier(item, state = gameState) {
+  if (Array.isArray(state?.statReqExemptItems) && state.statReqExemptItems.includes(item?.id)) return 1;
+  if (!item || GAME_DATA.balance.equipmentRequirements.softPenalty !== true) return 1;
+  const missing = Object.entries(item.statReq || {}).reduce((sum, [key, required]) => {
+    return sum + Math.max(0, Number(required) - getUngearedCharacterAttr(key, state));
+  }, 0);
+  return clamp(1 - missing * 0.1, 0, 1);
+}
+
 function canEquipItem(item, state = gameState) {
   if (!item) return { ok: false, reason: "Không tìm thấy trang bị." };
   if (!state || state.isDead) return { ok: false, reason: "Không khả dụng." };
   if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, state)) {
     return { ok: false, reason: "Không đúng Nhánh Chủ Tu." };
+  }
+  const isExempt = Array.isArray(state.statReqExemptItems) && state.statReqExemptItems.includes(item.id);
+  if (!isExempt && GAME_DATA.balance.equipmentRequirements.softPenalty !== true) {
+    for (const [key, required] of Object.entries(item.statReq || {})) {
+      const current = getUngearedCharacterAttr(key, state);
+      if (current < Number(required)) {
+        const label = GAME_DATA.attrLabels[key] || key;
+        return { ok: false, reason: `Cần ${label} ${required}, bạn có ${Math.floor(current)}` };
+      }
+    }
   }
   return { ok: true, reason: "" };
 }
@@ -155,9 +192,10 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   const eq = getEquippedItems(state);
   [eq.weapon, eq.artifact].forEach((item) => {
     if (!item || !item.statBonus) return;
+    const requirementMult = getEquipmentRequirementMultiplier(item, state);
     Object.keys(item.statBonus).forEach((k) => {
       if (k in nextAttrs) {
-        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(item.statBonus[k] || 0);
+        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(item.statBonus[k] || 0) * requirementMult;
       }
     });
   });
@@ -178,11 +216,17 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   const kiemTuCoreHpBonus = state.branchId === "kiem-tu"
     ? Math.round(baseComputedMaxHp * KIEM_TU_CORE_HP_PCT * coreRatio)
     : 0;
-  const maxHpPctBonus = [eq.weapon, eq.artifact].reduce((sum, item) => sum + Number(item?.maxHpPctBonus || 0), 0);
+  const maxHpPctBonus = [eq.weapon, eq.artifact].reduce(
+    (sum, item) => sum + Number(item?.maxHpPctBonus || 0) * getEquipmentRequirementMultiplier(item, state),
+    0
+  );
   const hpPenalty = clamp(Number(state.xuongSongPenalty?.hpPct || 0), 0, 1);
   const computedMaxHp = Math.max(1, Math.round((baseComputedMaxHp + kiemTuCoreHpBonus) * (1 + maxHpPctBonus) * (1 - hpPenalty)));
   const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;
-  const maxSanityPctBonus = [eq.weapon, eq.artifact].reduce((sum, item) => sum + Number(item?.maxSanityPctBonus || 0), 0);
+  const maxSanityPctBonus = [eq.weapon, eq.artifact].reduce(
+    (sum, item) => sum + Number(item?.maxSanityPctBonus || 0) * getEquipmentRequirementMultiplier(item, state),
+    0
+  );
   const sanityPenalty = clamp(Number(state.xuongSongPenalty?.msPct || 0), 0, 1);
   const computedMaxSanity = Math.max(1, Math.round(Number(nextAttrs.minhTam || 100) * (1 + maxSanityPctBonus) * (1 - sanityPenalty)));
 

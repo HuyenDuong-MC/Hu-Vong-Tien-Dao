@@ -3,8 +3,16 @@ const MONSTER_DATA = {
     retaliateMult: 1,
     mitigationPerCanCot: 0.35,
     minDamage: 4,
-    hpScalePerFloor: 0.25,
-    atkScalePerFloor: 0.08,
+    hpScalePerFloor: 0.5,
+    atkScalePerFloor: 0.2,
+    dynamicAdjustment: {
+      enabled: true,
+      expectedDamage: [32, 59, 93, 135, 184, 241, 306, 379, 459],
+      expectedHpBase: 203,
+      expectedHpPerFloor: 177,
+      min: 0.8,
+      max: 1.25
+    },
     playerDmgScalePerFloor: 0.3,
     smiteSelfCost: 11,
     smiteCostScalePerFloor: 0.25,
@@ -34,7 +42,7 @@ const MONSTER_DATA = {
       zones: ["vong-the-bien-gioi", "hu-anh-tram-lam", "u-minh-co-trach"],
       hp: 85,
       atk: 16,
-      xp: 32,
+      xp: 0.7,
       lootPool: ["vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "thanh-tam-dan"]
     },
     {
@@ -46,7 +54,7 @@ const MONSTER_DATA = {
       zones: ["hu-anh-tram-lam", "u-minh-co-trach", "co-thien-di-tich"],
       hp: 105,
       atk: 20,
-      xp: 40,
+      xp: 0.7,
       lootPool: ["vp-huyet-hoan", "vp-thien-lo-giai-doc-hoan", "tran-ma-phu"]
     },
     {
@@ -58,7 +66,7 @@ const MONSTER_DATA = {
       zones: ["u-minh-co-trach", "quy-khoc-co-tran", "hoang-tuyen-do-khau"],
       hp: 135,
       atk: 25,
-      xp: 52,
+      xp: 0.7,
       lootPool: ["vp-tinh-tran-ngoc-lo", "vp-ho-tam-ngoc-bich", "ho-than-dan"]
     },
     {
@@ -70,7 +78,7 @@ const MONSTER_DATA = {
       zones: ["quy-khoc-co-tran", "huyet-nguyet-te-dan", "thi-son-huyet-hai"],
       hp: 165,
       atk: 30,
-      xp: 66,
+      xp: 0.7,
       lootPool: ["vp-pha-giap-thu-loi-phu", "vp-quy-am-tinh-hon-dan", "sm-quy-trao"]
     },
     {
@@ -82,7 +90,7 @@ const MONSTER_DATA = {
       zones: ["huyet-nguyet-te-dan", "suong-xam-co-thanh", "thi-son-huyet-hai"],
       hp: 195,
       atk: 36,
-      xp: 82,
+      xp: 1,
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-nhuc-than-ban-nhuoc-dan", "sm-am-ngam"]
     },
     {
@@ -94,7 +102,7 @@ const MONSTER_DATA = {
       zones: ["hu-vong-hach-tam", "vo-gian-hu-hai", "phuc-to-than-mieu", "vo-thuong-hu-dien"],
       hp: 280,
       atk: 46,
-      xp: 125,
+      xp: 1.5,
       lootPool: ["ho-than-dan", "vp-hoang-tuyen-chieu-linh-phu", "sm-bach-quy-da-hanh"]
     },
     {
@@ -107,7 +115,7 @@ const MONSTER_DATA = {
       origin: "Thiên Ngoại Táng Vực",
       hp: 360,
       atk: 68,
-      xp: 176,
+      xp: 1.5,
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-thanh-minh-dan-lo", "vp-hon-dang-dan-dan"]
     },
     {
@@ -120,7 +128,7 @@ const MONSTER_DATA = {
       origin: "Thiên Ngoại Táng Vực",
       hp: 420,
       atk: 74,
-      xp: 205,
+      xp: 1.5,
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "tran-ma-phu"]
     },
     {
@@ -131,9 +139,9 @@ const MONSTER_DATA = {
       maxFloor: 9,
       zones: ["thien-ngoai-tang-vuc"],
       origin: "Thiên Ngoại Táng Vực",
-      hp: 760,
-      atk: 108,
-      xp: 420,
+        hp: 430,
+        atk: 70,
+      xp: 3,
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-hon-dang-dan-dan", "sm-bach-quy-da-hanh"]
     },
     {
@@ -145,7 +153,7 @@ const MONSTER_DATA = {
       zones: ["vong-the-bien-gioi"],
       hp: 220,
       atk: 42,
-      xp: 108,
+      xp: 1,
       lootPool: ["vp-thanh-tam-phu", "vp-hoang-tuyen-chieu-linh-phu", "tran-ma-phu"]
     },
     {
@@ -157,7 +165,7 @@ const MONSTER_DATA = {
       zones: ["hu-anh-tram-lam"],
       hp: 260,
       atk: 48,
-      xp: 132,
+      xp: 1,
       lootPool: ["vp-huyet-hoan", "vp-thien-lo-giai-doc-hoan", "vp-tinh-tran-ngoc-lo"]
     },
     {
@@ -169,7 +177,7 @@ const MONSTER_DATA = {
       zones: ["hu-vong-hach-tam"],
       hp: 190,
       atk: 34,
-      xp: 86,
+      xp: 1,
       lootPool: ["ho-than-dan", "vp-thanh-tam-phu", "vp-huyet-hoan"]
     },
     {
@@ -181,7 +189,7 @@ const MONSTER_DATA = {
       zones: ["u-minh-co-trach"],
       hp: 310,
       atk: 56,
-      xp: 158,
+      xp: 1.5,
       lootPool: ["vp-tinh-tran-ngoc-lo", "vp-ho-tam-ngoc-bich", "ho-than-dan"]
     },
     {
@@ -193,7 +201,7 @@ const MONSTER_DATA = {
       zones: ["quy-khoc-co-tran"],
       hp: 380,
       atk: 68,
-      xp: 198,
+      xp: 1.5,
       lootPool: ["vp-pha-giap-thu-loi-phu", "vp-quy-am-tinh-hon-dan", "sm-quy-trao"]
     },
     {
@@ -205,7 +213,7 @@ const MONSTER_DATA = {
       zones: ["huyet-nguyet-te-dan"],
       hp: 430,
       atk: 76,
-      xp: 224,
+      xp: 1.5,
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-nhuc-than-ban-nhuoc-dan", "sm-am-ngam"]
     },
     {
@@ -217,7 +225,7 @@ const MONSTER_DATA = {
       zones: ["co-thien-di-tich"],
       hp: 340,
       atk: 62,
-      xp: 172,
+      xp: 1.5,
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "tran-ma-phu"]
     },
     {
@@ -229,7 +237,7 @@ const MONSTER_DATA = {
       zones: ["suong-xam-co-thanh"],
       hp: 440,
       atk: 78,
-      xp: 230,
+      xp: 1.5,
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-thien-tang-huyen-tinh", "ho-than-dan"]
     },
     {
@@ -241,7 +249,7 @@ const MONSTER_DATA = {
       zones: ["hoang-tuyen-do-khau"],
       hp: 390,
       atk: 70,
-      xp: 202,
+      xp: 1.5,
       lootPool: ["vp-hoang-tuyen-chieu-linh-phu", "vp-hon-dang-dan-dan", "vp-tinh-tran-ngoc-lo"]
     },
     {
@@ -265,7 +273,7 @@ const MONSTER_DATA = {
       zones: ["thi-son-huyet-hai"],
       hp: 470,
       atk: 84,
-      xp: 244,
+      xp: 1.5,
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-nhuc-than-ban-nhuoc-dan", "sm-am-ngam"]
     }
   ],
@@ -279,7 +287,7 @@ const MONSTER_DATA = {
       zones: ["quy-khoc-co-tran", "co-thien-di-tich", "suong-xam-co-thanh", "thien-ngoai-tang-vuc"],
       hp: 260,
       atk: 52,
-      xp: 110,
+      xp: 1.5,
       lootPool: ["thanh-tam-dan", "ho-than-dan", "vp-hoang-tuyen-chieu-linh-phu"]
     },
     {
@@ -290,7 +298,7 @@ const MONSTER_DATA = {
       zones: ["hu-vong-hach-tam", "vo-gian-hu-hai", "phuc-to-than-mieu", "vo-thuong-hu-dien", "thien-ngoai-tang-vuc"],
       hp: 340,
       atk: 64,
-      xp: 150,
+      xp: 1.5,
       lootPool: ["ho-than-dan", "vp-nhuc-than-ban-nhuoc-dan", "sm-bach-quy-da-hanh"]
     }
   ]

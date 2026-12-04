@@ -233,12 +233,19 @@ function renderProfileEquipmentBox(state) {
           .map((item) => {
             const isEquipped = state.equipped[item.slot] === item.id;
             const allowedForBranch = typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(item, state);
-            const canEquip = typeof canEquipItem === "function" ? canEquipItem(item, state).ok : true;
+            const equipCheck = typeof canEquipItem === "function" ? canEquipItem(item, state) : { ok: true, reason: "" };
+            const canEquip = equipCheck.ok;
             const branchOk = allowedForBranch && canEquip;
             const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
             const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(state.branchId);
             const needsAbsorb = item.requiresNguyenAnhAbsorb === true && state.branchId === "luyen-khi" && state.nguyenAnhChoice !== "absorb";
-            const lockedLabel = wrongBranch ? "Không hợp nhánh" : needsAbsorb ? "Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : "Không khả dụng";
+            const lockedLabel = wrongBranch
+              ? "Không hợp nhánh"
+              : needsAbsorb
+                ? "Cần hấp thu SM của Dị Hóa ở Nguyên Anh"
+                : !canEquip
+                  ? equipCheck.reason
+                  : "Không khả dụng";
             const rarityClass = typeof getItemRarityBandClass === "function"
               ? getItemRarityBandClass(item.rarity)
               : "nv-rarity-band-ground";
@@ -259,6 +266,7 @@ function renderProfileEquipmentBox(state) {
                   type="button"
                   class="choice-chip equip-toggle-btn"
                   data-equip-id="${item.id}"
+                  title="${!branchOk ? escapeProfileText(lockedLabel) : "Trang bị"}"
                   ${isEquipped || !branchOk ? "disabled" : ""}
                 >
                   ${isEquipped ? "Đang Dùng" : branchOk ? "Trang Bị" : lockedLabel}

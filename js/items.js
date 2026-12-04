@@ -1812,6 +1812,19 @@ const LEGACY_ITEM_RARITIES = {
   item.origin = inferItemOrigin(item);
 });
 
+ITEM_DATA.equipment.forEach((item) => {
+  const bonuses = Object.entries(item.statBonus || {})
+    .map(([key, value]) => [key, Number(value)])
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const requirement = Number(GAME_DATA.balance.equipmentRequirements.baseByRarity[item.rarity] || 12);
+  item.statReq = {};
+  if (bonuses[0]) item.statReq[bonuses[0][0]] = requirement;
+  if (bonuses[1] && bonuses[1][1] >= bonuses[0][1] * 0.6) {
+    item.statReq[bonuses[1][0]] = Math.round(requirement * 0.6);
+  }
+});
+
 function getEquipmentList() {
   return Array.isArray(ITEM_DATA.equipment) ? ITEM_DATA.equipment : [];
 }

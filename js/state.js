@@ -13,6 +13,11 @@ function createInitialState() {
     activeTab: "profile",
     branchId: "luyen-khi",
     cultivationVersion: 2,
+    cultivationEnergy: 10,
+    cultivationEnergyAt: 0,
+    stamina: 10,
+    staminaAt: 0,
+    statReqExemptItems: [],
     realmIndex: 0,
     xp: 0,
     hp: 100,
@@ -96,6 +101,61 @@ function createInitialState() {
 
 let gameState = createInitialState();
 
+function refreshActionResources(state = gameState, now = Date.now()) {
+  if (!state) return false;
+  const configs = DAOGUI_CONFIG.actionResources;
+  let changed = false;
+  [
+    { key: "cultivationEnergy", timeKey: "cultivationEnergyAt", config: configs.cultivation },
+    { key: "stamina", timeKey: "staminaAt", config: configs.stamina }
+  ].forEach(({ key, timeKey, config }) => {
+    const max = Number(config.max);
+    const interval = Number(config.rechargeMs);
+    const initialValue = Number(state[key]);
+    const count = clamp(Number.isFinite(initialValue) ? Math.floor(initialValue) : max, 0, max);
+    const initialAt = Number(state[timeKey]);
+    let rechargeAt = Number.isFinite(initialAt) ? Math.max(0, initialAt) : 0;
+    let nextCount = count;
+
+    if (count < max) {
+      if (!rechargeAt || rechargeAt > now) rechargeAt = now;
+      const restored = Math.floor((now - rechargeAt) / interval);
+      if (restored > 0) {
+        nextCount = Math.min(max, count + restored);
+        rechargeAt = nextCount >= max ? 0 : rechargeAt + restored * interval;
+      }
+    } else {
+      rechargeAt = 0;
+    }
+
+    if (state[key] !== nextCount || state[timeKey] !== rechargeAt) changed = true;
+    state[key] = nextCount;
+    state[timeKey] = rechargeAt;
+  });
+  return changed;
+}
+
+function getActionResourceWaitMs(key, state = gameState, now = Date.now()) {
+  refreshActionResources(state, now);
+  const config = DAOGUI_CONFIG.actionResources[key];
+  const timeKey = key === "cultivation" ? "cultivationEnergyAt" : "staminaAt";
+  const currentKey = key === "cultivation" ? "cultivationEnergy" : "stamina";
+  if (!config || Number(state?.[currentKey] || 0) >= Number(config.max)) return 0;
+  return Math.max(0, Number(state[timeKey] || 0) + Number(config.rechargeMs) - now);
+}
+
+function spendActionResource(key, state = gameState, now = Date.now()) {
+  refreshActionResources(state, now);
+  const config = DAOGUI_CONFIG.actionResources[key];
+  const currentKey = key === "cultivation" ? "cultivationEnergy" : "stamina";
+  const timeKey = key === "cultivation" ? "cultivationEnergyAt" : "staminaAt";
+  if (!config || Number(state?.[currentKey] || 0) <= 0) return false;
+  state[currentKey] -= 1;
+  if (state[currentKey] < Number(config.max) && !Number(state[timeKey] || 0)) state[timeKey] = now;
+  if (typeof saveGameState === "function") saveGameState(state);
+  return true;
+}
+
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
@@ -136,6 +196,10 @@ function loadGameState() {
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
     };
+
+    merged.statReqExemptItems = Array.isArray(parsed.statReqExemptItems)
+      ? parsed.statReqExemptItems.filter((id) => typeof id === "string")
+      : Object.values(merged.equipped).filter(Boolean);
 
     merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
     merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, 100);
@@ -201,6 +265,7 @@ function loadGameState() {
     merged.branchMaxCore = Math.max(10, Number(merged.branchMaxCore || 80));
     merged.branchCore = clamp(Number(merged.branchCore ?? merged.branchMaxCore), 0, merged.branchMaxCore);
     if (merged.isDead) merged.hp = 0;
+    refreshActionResources(merged);
 
     return merged;
   } catch (_) {

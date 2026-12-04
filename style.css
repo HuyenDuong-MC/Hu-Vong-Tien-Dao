@@ -508,6 +508,31 @@ body {
 .fill.sanity { background: var(--sanity-color); }
 .fill.xp { background: var(--xp-color); }
 .fill.ghost-taint { background: var(--ghost-color); }
+
+.action-resources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.resource-meter {
+  min-width: 0;
+}
+
+.resource-meter small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 420px) {
+  .action-resources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .fill.mut-taint { background: var(--mut-color); }
 .fill.enemy { background: #a855f7; }
 .fill.foe { background: #ef4444; }

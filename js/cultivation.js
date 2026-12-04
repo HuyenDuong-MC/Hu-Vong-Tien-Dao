@@ -282,9 +282,23 @@ function expandCultivationGrades(realms) {
     );
 
     grades.forEach((grade, gradeOffset) => {
+      const nextRealm = realms[index + 1];
+      const isMajorBreakthrough =
+        subRankIndex === CULTIVATION_DATA.subRanks.length - 1 &&
+        gradeOffset === gradesPerSubRank - 1 &&
+        (!nextRealm || nextRealm.floor > realm.floor);
+      const fightTarget = GAME_DATA.balance.xpFightTargets.find(
+        (target) => realm.floor >= target.minFloor && realm.floor <= target.maxFloor
+      );
+      const fightCount = fightTarget ? (isMajorBreakthrough ? fightTarget.major : fightTarget.minor) : 30;
+      const xpReq = Math.round(
+        fightCount * GAME_DATA.balance.baseKillXp *
+          Math.pow(GAME_DATA.balance.killXpGrowthPerFloor, realm.floor - 1)
+      );
       expanded.push({
         ...realm,
         name: `${realmName} • ${subRank} • ${grade}`,
+        xpReq,
         subRank,
         grade,
         gradeIndex: subRankIndex * gradesPerSubRank + gradeOffset + 1

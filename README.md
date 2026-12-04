@@ -17,6 +17,12 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
+## V1.7 — Biến Động Của Nhân Gian Giới
+
+- **Cốt truyện & Bối cảnh nhân gian biến động:** Ô nhiễm từ Phúc Sinh Thiên tràn xuống Nhân Gian Giới, làm khu vực biến động theo mức Suy Tàn (0–100%), lây nhiễm vùng đất, bào mòn linh khí và đẩy nhịp sinh tồn ở cõi phàm vào thế căng thẳng. Giữ nguyên hệ 9 tầng cảnh giới / 81 bậc, các nhánh Luyện Khí (kèm ngã rẽ Nguyên Anh), Quỷ Tu / Ngự Quỷ Giả, Luyện Thể, Kiếm Tu và trạng thái khóa của Cổ Tu (Cổ Sư) chờ collab Cổ Giới Online.
+- **Biến cố, Đạo Quỷ & Công cụ hỗ trợ:** Mở rộng biến động vùng/khu vực, nhịp quái và sự kiện gắn với Quỷ Hóa / Dị Hóa ở nhân gian, kết hợp mạch vật phẩm Đạo Quỷ (Đại Thiên Lục, Mặt Nạ Đồng Tiền, Tâm Tố Xương Sống Kiếm) và hỗ trợ hiển thị hình ảnh trang bị gọn trên màn hình dọc. Tận dụng Bảng Cheat Admin quét toàn bộ item và điều khiển nhanh cảnh giới/chỉ số/tài nguyên để test nhanh các biến động khu vực và trạng thái nhân gian.
+- **Bảo toàn khung lõi:** Giữ nguyên 2 ô trang bị (Vũ Khí / Pháp Bảo), trần chỉ số 550, May Mắn [0, 550] (+25% tối đa), 11 bậc độ hiếm (3 cụm màu), khóa branchOnly, lưu/tải/reset, không cộng dồn ghostTaint / mutTaint và giữ nguyên 5 file nhạc trong assets/audio/ (gồm "Hộp Bát Âm .mp3").
+
 ## V1.6 — Thiên Đạo Ô Nhiễm: Quỷ Dị Đại Kiếp
 
 - **Cốt truyện & Đại kiếp:** Xác lập Phúc Sinh Thiên là nguồn gốc ô nhiễm sinh ra Quỷ Hóa và Dị Hóa trên hệ 81 bậc, đẩy các nhánh vào trạng thái giằng co và đánh đổi khắc nghiệt.

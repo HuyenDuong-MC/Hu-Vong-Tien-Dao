@@ -23,6 +23,10 @@ const DAOGUI_CONFIG = {
     cooldownMs: 1800000,
     activationsPerFree: 10
   },
+  actionResources: {
+    cultivation: { max: 10, rechargeMs: 180000 },
+    stamina: { max: 10, rechargeMs: 90000 }
+  },
   altarOffering: {
     five: { tier: 5, hpCostPct: 0.05, damageBonus: 0.05, damageTaken: 0.02 },
     fifteen: { tier: 15, hpCostPct: 0.15, damageBonus: 0.15, damageTaken: 0.05, healPct: 0.02 },
@@ -48,10 +52,37 @@ const DAOGUI_CONFIG = {
     mutationChance: 0.4,
     mutationDamagePct: 0.03
   },
-  phuTangMonster: { hp: 405, atk: 73, xp: 210 }
+  phuTangMonster: { hp: 405, atk: 73, xp: 1.5 }
 };
 
 const GAME_DATA = {
+  balance: {
+    baseKillXp: 10,
+    killXpGrowthPerFloor: 1.5,
+    tuLuyenKillEquivalent: 4,
+    xpFightTargets: [
+      { minFloor: 1, maxFloor: 4, minor: 30, major: 50 },
+      { minFloor: 5, maxFloor: 6, minor: 100, major: 250 },
+      { minFloor: 7, maxFloor: 8, minor: 250, major: 500 },
+      { minFloor: 9, maxFloor: 9, minor: 500, major: 1000 }
+    ],
+    equipmentRequirements: {
+      baseByRarity: {
+        "Phàm": 12,
+        "Hạ": 28,
+        "Trung": 44,
+        "Thượng": 60,
+        "Linh": 75,
+        "Địa": 90,
+        "Thiên": 105,
+        "Tiên": 120,
+        "Thần": 135,
+        "Thánh": 150,
+        "Siêu Thoát": 165
+      },
+      softPenalty: false
+    }
+  },
   branches: [
     {
       id: "luyen-khi",
