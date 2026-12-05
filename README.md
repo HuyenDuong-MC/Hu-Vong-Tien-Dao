@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.5.0` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.7.0` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 

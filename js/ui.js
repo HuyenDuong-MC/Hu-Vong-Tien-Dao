@@ -232,6 +232,10 @@ function renderVitals() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "nguyen-anh-choice-btn";
+        if (choice.locked) {
+          button.disabled = true;
+          button.classList.add("is-locked");
+        }
         button.textContent = choice.label;
         button.addEventListener("click", () => {
           if (typeof chooseMinigameOption === "function") chooseMinigameOption(choice.id);
@@ -604,7 +608,8 @@ function render() {
     (mg.choices || []).forEach((ch) => {
       const ob = document.createElement("button");
       ob.type = "button";
-      ob.className = "option-btn";
+      ob.className = ch.locked ? "option-btn is-locked" : "option-btn";
+      ob.disabled = Boolean(ch.locked);
       ob.innerHTML = `<strong>${ch.label}</strong><br><small>${ch.hint}</small>`;
       ob.addEventListener("click", () => {
         if (typeof chooseMinigameOption === "function") {

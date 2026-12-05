@@ -636,6 +636,14 @@ body {
   outline-offset: 2px;
 }
 
+.nguyen-anh-choice-btn.is-locked,
+.nguyen-anh-choice-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
 .taint-state {
   font-size: 0.8rem;
   font-weight: 600;

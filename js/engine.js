@@ -43,6 +43,20 @@ function getEquippedCombatEffects(state = gameState) {
   return result;
 }
 
+let monsterXpWeightMeanCache;
+
+function getMonsterXpWeightMean() {
+  if (monsterXpWeightMeanCache !== undefined) return monsterXpWeightMeanCache;
+  const foes = typeof MONSTER_DATA !== "undefined" && Array.isArray(MONSTER_DATA.foes)
+    ? MONSTER_DATA.foes
+    : [];
+  const eligibleFoes = foes.filter((foe) => !/Boss|Vượt/.test(String(foe.kind || "")));
+  monsterXpWeightMeanCache = eligibleFoes.length
+    ? eligibleFoes.reduce((total, foe) => total + Number(foe.xp || 0), 0) / eligibleFoes.length
+    : 1;
+  return monsterXpWeightMeanCache;
+}
+
 function getXpBonus(state = gameState, includeZoneBuffs = false) {
   let bonus = Number(state?.xpBonus || 0) + Number(state?.blessingXpBonus || 0) + Number(state?.titleXpBonus || 0);
   const titleBonus = Number(state?.title?.xpBonus || 0);
@@ -1589,7 +1603,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       maxHp: Math.max(10, Math.round(pick.hp * hpScale)),
       hp: Math.max(10, Math.round(pick.hp * hpScale)),
       atk: Math.max(3, Math.round(pick.atk * atkScale)),
-      xp: Math.max(1, Math.round(pick.xp * GAME_DATA.balance.baseKillXp * growth))
+      xp: Math.max(1, Math.round((pick.xp / getMonsterXpWeightMean()) * GAME_DATA.balance.baseKillXp * growth))
     };
   };
 
@@ -1673,14 +1687,20 @@ function triggerTranhHonMinigame(reasonLabel = "Biến cố hư võng") {
 function createNguyenAnhChoiceDialog() {
   const chance = getNguyenAnhAbsorbChance(gameState.mutTaint);
   const chancePct = Number((chance * 100).toFixed(2)).toString();
+  const locked = chance <= 0;
   return {
     id: "nguyen-anh-choice",
     kind: "nguyen_anh_choice",
     title: "Ngã Rẽ Nguyên Anh",
-    desc: `Dị Hóa hiện tại: ${Number(gameState.mutTaint || 0)}. Cơ hội hấp thu thành công: ${chancePct}%. Thất bại đồng nghĩa banh xác làm lại từ đầu.`,
+    desc: `Dị Hóa hiện tại: ${Number(gameState.mutTaint || 0)}. Cơ hội hấp thu thành công: ${chancePct}%. Thất bại đồng nghĩa banh xác làm lại từ đầu.${locked ? " ⚠ Dị Hóa chưa đủ: hấp thu lúc này là chết chắc, nên không thể thử." : ""}`,
     choices: [
       { id: "nguyen-anh-continue", label: "Tu tiếp", hint: "Tiếp tục con đường Luyện Khí, không thay đổi gì." },
-      { id: "nguyen-anh-absorb", label: "Thử hấp thu SM của Dị Hóa", hint: "Tỷ lệ thành công theo Dị Hóa hiện tại; thất bại sẽ tử vong." }
+      {
+        id: "nguyen-anh-absorb",
+        label: locked ? "Thử hấp thu SM của Dị Hóa (khóa: tỉ lệ 0%)" : "Thử hấp thu SM của Dị Hóa",
+        hint: locked ? "Cần Dị Hóa đạt ngưỡng tối thiểu mới có cơ hội." : "Tỷ lệ thành công theo Dị Hóa hiện tại; thất bại sẽ tử vong.",
+        locked
+      }
     ]
   };
 }
@@ -1694,6 +1714,10 @@ function chooseMinigameOption(choiceId) {
       addLog("Nguyên Anh đã định: tiếp tục tu luyện, không hấp thu Dị Hóa.");
     } else if (choiceId === "nguyen-anh-absorb") {
       const chance = getNguyenAnhAbsorbChance(gameState.mutTaint);
+      if (chance <= 0) {
+        addLog("Dị Hóa chưa đủ để hấp thu — tỉ lệ 0%, không thể thử.");
+        return;
+      }
       const roll = Math.random();
       if (roll < chance) {
         gameState.nguyenAnhChoice = "absorb";
