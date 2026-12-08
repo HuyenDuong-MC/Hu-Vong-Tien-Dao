@@ -737,7 +737,8 @@ function scalePlayerDamage(dmg) {
     gameState.maskDamageReady = false;
   }
   const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus;
-  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult));
+  const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
+  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult));
 }
 
 function getSmiteSelfCost() {
@@ -751,6 +752,7 @@ function getKiemTuSmiteSelfCost() {
 
 function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
+  if (typeof ORGAN_SYSTEM !== "undefined") rawDmg = Number(rawDmg || 0) * ORGAN_SYSTEM.getCombatMultipliers(gameState).incoming;
   const shield = Math.max(0, Number(gameState.dangGiaiShield || 0));
   if (shield <= 0) {
     const damage = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
@@ -1001,28 +1003,43 @@ function useDaoguiCombatAction(action) {
       return false;
     }
     if (!gameState.hienTeStance) {
+      if (typeof ORGAN_SYSTEM !== "undefined") {
+        const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.offering));
+        if (gateMsg) { addLog(gateMsg); return false; }
+      }
       const hpBefore = Number(gameState.hp || 0);
       const cost = Math.max(1, Math.round(hpBefore * DAOGUI_CONFIG.altarOffering.five.hpCostPct));
       gameState.currentFoe.daoguiOfferingBaseHp = hpBefore;
       gameState.hp = clamp(hpBefore - cost, 0, Number(gameState.maxHp || 100));
       gameState.hienTeStance = DAOGUI_CONFIG.altarOffering.five.tier;
+      if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.offering, addLog);
       addLog(`Hiến tế ${DAOGUI_CONFIG.altarOffering.five.tier}% Khí Huyết hiện tại (${cost}) để tăng uy lực.`);
     } else {
+      if (typeof ORGAN_SYSTEM !== "undefined") {
+        const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.offeringUpgrade));
+        if (gateMsg) { addLog(gateMsg); return false; }
+      }
       const baseHp = Number(gameState.currentFoe.daoguiOfferingBaseHp || gameState.hp || 0);
       const extraPct = DAOGUI_CONFIG.altarOffering.fifteen.hpCostPct - DAOGUI_CONFIG.altarOffering.five.hpCostPct;
       const cost = Math.max(1, Math.round(baseHp * extraPct));
       gameState.hp = clamp(Number(gameState.hp || 0) - cost, 0, Number(gameState.maxHp || 100));
       gameState.hienTeStance = DAOGUI_CONFIG.altarOffering.fifteen.tier;
+      if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.offeringUpgrade, addLog);
       addLog(`Nâng tế lên ${DAOGUI_CONFIG.altarOffering.fifteen.tier}%, chỉ hiến thêm ${cost} Khí Huyết.`);
     }
   } else if (action === "tri-nhuan") {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
     if (hpRatio >= DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold || ![DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier].includes(gameState.hienTeStance)) return false;
+    if (typeof ORGAN_SYSTEM !== "undefined") {
+      const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.triNhuan));
+      if (gateMsg) { addLog(gateMsg); return false; }
+    }
     const hpCost = Math.max(1, Math.round(Number(gameState.hp || 0) * DAOGUI_CONFIG.altarOffering.triNhuan.hpCostPct));
     const sanityCost = Math.round(Number(gameState.sanity || 0) * DAOGUI_CONFIG.altarOffering.triNhuan.sanityCostPct);
     gameState.hp = clamp(Number(gameState.hp || 0) - hpCost, 0, Number(gameState.maxHp || 100));
     gameState.sanity = clamp(Number(gameState.sanity || 0) - sanityCost, 0, Number(gameState.maxSanity || 100));
     gameState.hienTeStance = "triNhuan";
+    if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.triNhuan, addLog);
     addLog(`Trí Nhuận Ngũ Hành đổi thêm ${hpCost} Khí Huyết và ${sanityCost} Minh Tâm lấy uy năng.`);
     if (syncAndCheckDeath()) return false;
   } else if (action === "dang-giai") {
@@ -1033,6 +1050,11 @@ function useDaoguiCombatAction(action) {
       Number(gameState.sanity || 0) < DAOGUI_CONFIG.dangGiai.minSanity ||
       now < Number(gameState.dangGiaiCooldownUntil || 0)
     ) return false;
+    if (typeof ORGAN_SYSTEM !== "undefined") {
+      const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.dangGiai));
+      if (gateMsg) { addLog(gateMsg); return false; }
+    }
+    if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.dangGiai, addLog);
     const isFree = Boolean(gameState.dangGiaiFreeNext);
     if (!isFree) gameState.sanity = clamp(Number(gameState.sanity || 0) - DAOGUI_CONFIG.dangGiai.sanityCost, 0, Number(gameState.maxSanity || 100));
     gameState.dangGiaiFreeNext = false;
@@ -1469,6 +1491,9 @@ function useSmOrItem(itemId) {
   if (eff.sanityGain) gameState.sanity += eff.sanityGain;
   if (eff.hpLoss) gameState.hp -= eff.hpLoss;
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
+  if (eff.organHeal && typeof ORGAN_SYSTEM !== "undefined") {
+    ORGAN_SYSTEM.heal(gameState, eff.organHeal, addLog);
+  }
   if (eff.mut) {
     const rawMut = eff.mut < 0 ? Math.round(eff.mut * cleanseMult) : eff.mut;
     const scaledMut =

@@ -555,6 +555,7 @@ function render() {
   renderCraftingInInventoryTab();
   renderVitals();
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.render(gameState);
+  if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.render(gameState);
 
   const currentXp = Math.max(0, Number(gameState.xp) || 0);
   const realm = getCurrentRealm();

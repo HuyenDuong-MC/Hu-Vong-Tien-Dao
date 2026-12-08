@@ -1411,6 +1411,30 @@ const ITEM_DATA = {
       effect: { dmg: 0, sanityGain: 18, ghost: -10, mut: -6, sanityLoss: 0, hpLoss: 0 }
     },
     {
+      id: "tieu-duong-tang-dan",
+      name: "Tiểu Dưỡng Tạng Đan",
+      tag: "Đan Dược • Điều Tạng",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Điều dưỡng ngũ tạng, giảm 15 hư tổn ở cả 5 tạng (Tâm/Can/Tỳ/Phế/Thận).",
+      canUse: () => true,
+      effect: { organHeal: 15 }
+    },
+    {
+      id: "dai-duong-tang-dan",
+      name: "Đại Dưỡng Tạng Đan",
+      tag: "Đan Dược • Điều Tạng",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Đại bổ ngũ tạng, giảm 40 hư tổn ở cả 5 tạng (Tâm/Can/Tỳ/Phế/Thận).",
+      canUse: () => true,
+      effect: { organHeal: 40 }
+    },
+    {
       id: "ho-than-dan",
       name: "Hộ Thần Trấn U Đan",
       tag: "Đan Dược • Trấn Hồn",
