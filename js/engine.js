@@ -332,6 +332,7 @@ function killPlayer(reason) {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
     return;
   }
+  if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.onPlayerDeath(reason, addLog);
   gameState.hp = 0;
   gameState.isDead = true;
   gameState.deathReason = reason;
@@ -1594,8 +1595,9 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
         )
       : 1;
     const power = Number(zone.foePower || 1);
-    const hpScale = (1 + (floor - 1) * Number(combat.hpScalePerFloor || 0.5)) * power * foeMult;
-    const atkScale = (1 + (floor - 1) * Number(combat.atkScalePerFloor || 0.2)) * power * foeMult;
+    const worldMult = typeof WORLD_DECAY !== "undefined" ? WORLD_DECAY.getFoeMultipliers(gameState) : { hp: 1, atk: 1 };
+    const hpScale = (1 + (floor - 1) * Number(combat.hpScalePerFloor || 0.5)) * power * foeMult * worldMult.hp;
+    const atkScale = (1 + (floor - 1) * Number(combat.atkScalePerFloor || 0.2)) * power * foeMult * worldMult.atk;
     const growth = Math.pow(GAME_DATA.balance.killXpGrowthPerFloor, floor - 1);
     return {
       ...pick,
@@ -1846,6 +1848,9 @@ function exploreStage() {
   }
   if (!gameState.isDead && typeof syncZoneMutationState === "function") {
     syncZoneMutationState(gameState, addLog);
+  }
+  if (!gameState.isDead && typeof WORLD_DECAY !== "undefined") {
+    WORLD_DECAY.onExploreTick(gameState, addLog);
   }
   syncTaintThresholds();
 }

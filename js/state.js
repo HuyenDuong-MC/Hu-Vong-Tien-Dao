@@ -88,6 +88,7 @@ function createInitialState() {
     stageTurn: 1,
     activeZoneMutation: null,
     activeZoneMutationSig: "none",
+    hacTrieu: null,
     exposedToSpiritOrGhost: false,
     lastActionWasGhostSm: false,
     ghostSmStreakTurns: 0,

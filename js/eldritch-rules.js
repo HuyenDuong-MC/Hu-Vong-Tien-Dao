@@ -229,6 +229,7 @@ const ELDRITCH_RULES_SYSTEM = {
 
   triggerFatalOutcome(state, reason, logFn = typeof addLog === "function" ? addLog : null) {
     if (!state || state.isDead) return;
+    if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.onPlayerDeath(reason, logFn);
     if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(state);
     state.hp = 0;
     state.kiemKhi = 0;

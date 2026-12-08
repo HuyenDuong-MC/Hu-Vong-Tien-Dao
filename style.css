@@ -1459,3 +1459,17 @@ body.feedback-boss #event-panel {
 #map-zone-collapsible-body .map-zone-card {
   padding: 8px 10px;
 }
+
+/* v1.8 — Suy Tàn Thế Giới & Hắc Triều */
+.fill.world-decay { background: linear-gradient(90deg, #64748b, #7c3aed, #7f1d1d); }
+.hac-trieu-banner {
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.hac-trieu-banner[hidden] { display: none; }
