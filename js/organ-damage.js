@@ -156,6 +156,9 @@ const ORGAN_SYSTEM = {
 
   render(state) {
     if (typeof document === "undefined") return;
+    // Ngũ Tạng Hư Tổn là cơ chế CHUNG cho mọi nhánh — luôn hiện, không gate theo trang bị
+    // hay branchId. Đại Thiên Lục chỉ là MỘT nguồn gây hư tổn (độc quyền Đạo Quỷ) và dùng
+    // tạng làm điều kiện kích hoạt cuối của riêng nó, không phải điều kiện của cả hệ thống.
     const box = document.getElementById("organ-damage-panel");
     if (!box) return;
     const o = this.getAll(state);

@@ -209,6 +209,10 @@ const NGU_QUY_SYSTEM = {
 
   render(state) {
     if (typeof document === "undefined") return;
+    const block = document.getElementById("ngu-quy-block");
+    const isQuyTu = state.branchId === "quy-tu";
+    if (block) block.hidden = !isQuyTu;
+    if (!isQuyTu) return;
     const box = document.getElementById("ngu-quy-panel");
     if (!box) return;
     const sealed = this.getSealed(state);
