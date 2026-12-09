@@ -213,17 +213,30 @@ const NGU_QUY_SYSTEM = {
     if (!box) return;
     const sealed = this.getSealed(state);
     if (sealed.length === 0) {
-      box.innerHTML = `<div class="ngu-quy-empty">Chưa giam quỷ nào (0/${NGU_QUY_CONFIG.maxSlots}).</div>`;
+      box.innerHTML = `<div class="ngu-quy-empty">Chưa giam quỷ nào (0/${NGU_QUY_CONFIG.maxSlots}). Thi triển đúng quy luật của 1 quỷ dị cấp C để giam nó vào người.</div>`;
       return;
     }
-    box.innerHTML = `<div class="ngu-quy-count">${sealed.length}/${NGU_QUY_CONFIG.maxSlots} ô • Tử Cơ càng nhiều quỷ càng chậm Sống Lại</div>` +
-      sealed.map((e) => `
-        <div class="ngu-quy-row${e.revival >= 80 ? " ngu-quy-danger" : ""}">
-          <span class="ngu-quy-name">${e.def.name}</span>
-          <div class="bar ngu-quy-bar-wrap"><div class="fill ngu-quy-fill" style="width:${e.revival}%"></div></div>
-          <strong class="ngu-quy-val">${e.revival}%</strong>
+    box.innerHTML = `<div class="ngu-quy-count">${sealed.length}/${NGU_QUY_CONFIG.maxSlots} ô Ngự Quỷ • Tử Cơ: giam càng nhiều quỷ thì Sống Lại của mỗi con tăng càng chậm</div>` +
+      sealed.map((e) => {
+        const danger = e.revival >= 80;
+        const rankCls = `ngu-quy-rank-${(e.def.rank || "C").toLowerCase()}`;
+        return `
+        <div class="ngu-quy-card${danger ? " ngu-quy-danger" : ""}">
+          <div class="ngu-quy-card-head">
+            <span class="ngu-quy-name">${e.def.name}</span>
+            <span class="ngu-quy-rank ${rankCls}">Cấp ${e.def.rank || "C"}</span>
+          </div>
+          <div class="ngu-quy-quyluat">Quy luật: ${e.def.quyLuat || ""}</div>
+          ${e.def.smDesc ? `<div class="ngu-quy-sm">SM: ${e.def.smDesc}</div>` : ""}
+          <div class="ngu-quy-revival-row">
+            <span>Sống Lại</span>
+            <div class="bar ngu-quy-bar-wrap"><div class="fill ngu-quy-fill" style="width:${e.revival}%"></div></div>
+            <strong class="ngu-quy-val">${e.revival}%</strong>
+          </div>
+          ${danger ? `<div class="ngu-quy-warn">Sắp sống lại hoàn toàn — hạn chế dùng SM của quỷ này!</div>` : ""}
         </div>
-      `).join("");
+      `;
+      }).join("");
   }
 };
 

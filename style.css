@@ -1485,13 +1485,36 @@ body.feedback-boss #event-panel {
 .organ-row.organ-collapsed .fill.organ-fill { background: #ef4444; }
 
 /* v1.8 — Ngự Quỷ */
-.ngu-quy-panel { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.ngu-quy-empty { font-size: 0.8rem; color: var(--text-sub); }
+.ngu-quy-panel { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.ngu-quy-empty { font-size: 0.8rem; color: var(--text-sub); line-height: 1.4; }
 .ngu-quy-count { font-size: 0.75rem; color: var(--text-sub); margin-bottom: 2px; }
-.ngu-quy-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
-.ngu-quy-name { width: 90px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ngu-quy-card {
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(88, 28, 135, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ngu-quy-card.ngu-quy-danger { border-color: rgba(239, 68, 68, 0.6); background: rgba(127, 29, 29, 0.18); }
+.ngu-quy-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ngu-quy-name { font-weight: 700; font-size: 0.85rem; }
+.ngu-quy-rank {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+}
+.ngu-quy-rank-c { background: rgba(74, 222, 128, 0.25); color: #4ade80; }
+.ngu-quy-rank-b { background: rgba(251, 191, 36, 0.25); color: #fbbf24; }
+.ngu-quy-rank-a { background: rgba(248, 113, 113, 0.25); color: #f87171; }
+.ngu-quy-rank-s { background: rgba(217, 70, 239, 0.25); color: #e879f9; }
+.ngu-quy-quyluat, .ngu-quy-sm { font-size: 0.75rem; color: var(--text-sub); line-height: 1.35; }
+.ngu-quy-revival-row { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; margin-top: 2px; }
 .ngu-quy-bar-wrap { flex: 1; height: 8px; }
 .fill.ngu-quy-fill { background: linear-gradient(90deg, #a855f7, #ef4444); }
-.ngu-quy-val { width: 44px; text-align: right; }
-.ngu-quy-row.ngu-quy-danger .ngu-quy-name { color: #f87171; font-weight: 700; }
+.ngu-quy-val { width: 44px; text-align: right; font-weight: 700; }
+.ngu-quy-warn { font-size: 0.72rem; color: #f87171; font-weight: 700; }
 .nguquy-action-btn { border-color: rgba(168, 85, 247, 0.5); }

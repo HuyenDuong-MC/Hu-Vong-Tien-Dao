@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.7.0` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.8.3` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,11 +17,52 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## V1.7 — Biến Động Của Nhân Gian Giới
+## V1.8.3 — Ngự Quỷ (nhánh Quỷ Tu)
 
-- **Cốt truyện & Bối cảnh nhân gian biến động:** Ô nhiễm từ Phúc Sinh Thiên tràn xuống Nhân Gian Giới, làm khu vực biến động theo mức Suy Tàn (0–100%), lây nhiễm vùng đất, bào mòn linh khí và đẩy nhịp sinh tồn ở cõi phàm vào thế căng thẳng. Giữ nguyên hệ 9 tầng cảnh giới / 81 bậc, các nhánh Luyện Khí (kèm ngã rẽ Nguyên Anh), Quỷ Tu / Ngự Quỷ Giả, Luyện Thể, Kiếm Tu và trạng thái khóa của Cổ Tu (Cổ Sư) chờ collab Cổ Giới Online.
-- **Biến cố, Đạo Quỷ & Công cụ hỗ trợ:** Mở rộng biến động vùng/khu vực, nhịp quái và sự kiện gắn với Quỷ Hóa / Dị Hóa ở nhân gian, kết hợp mạch vật phẩm Đạo Quỷ (Đại Thiên Lục, Mặt Nạ Đồng Tiền, Tâm Tố Xương Sống Kiếm) và hỗ trợ hiển thị hình ảnh trang bị gọn trên màn hình dọc. Tận dụng Bảng Cheat Admin quét toàn bộ item và điều khiển nhanh cảnh giới/chỉ số/tài nguyên để test nhanh các biến động khu vực và trạng thái nhân gian.
-- **Bảo toàn khung lõi:** Giữ nguyên 2 ô trang bị (Vũ Khí / Pháp Bảo), trần chỉ số 550, May Mắn [0, 550] (+25% tối đa), 11 bậc độ hiếm (3 cụm màu), khóa branchOnly, lưu/tải/reset, không cộng dồn ghostTaint / mutTaint và giữ nguyên 5 file nhạc trong assets/audio/ (gồm "Hộp Bát Âm .mp3").
+- **Cơ chế (tham khảo Thần Bí Phục Tô / Khủng Bố Sống Lại):** tìm quy luật của quỷ dị để chế
+  ngự — chỉ quỷ dị cấp C mới chế ngự được, cấp B/A/S không bao giờ giam được. Gặp loại không
+  chế ngự được khi đi ải: 50% né qua, 50% buộc chạm trán.
+- **Giam & SM:** chế ngự bằng nút Thi Triển Quy Luật (tốn Hoàng Kim Quỷ Hạp + 5% Khí Huyết,
+  70% thành công). Tối đa 5 ô Ngự Quỷ, mỗi quỷ giam có 1 chiêu SM chủ động riêng trong combat
+  (tốn Khí Huyết + Quỷ Hóa mỗi lần dùng).
+- **Tử Cơ:** mỗi quỷ giam có thanh Sống Lại 0-100%, CHỈ TĂNG không giảm. Giam càng nhiều quỷ
+  thì Sống Lại mỗi con tăng càng chậm khi dùng SM (cân bằng lẫn nhau); chạm 100% thì chết thẳng,
+  không có đường lui.
+- **Hiển thị:** Hồ Sơ có panel riêng, mỗi quỷ giam hiện thành thẻ: tên, huy hiệu cấp (C/B/A/S),
+  quy luật, mô tả SM, thanh Sống Lại — cảnh báo khi ≥80%.
+- **Độc quyền Quỷ Tu:** toàn bộ cơ chế trên chỉ kích hoạt khi branchId là Quỷ Tu, không có
+  đường nào để nhánh khác chạm được vào Ngự Quỷ.
+  - *Còn thiếu:* quái riêng/bản đồ riêng cho Quỷ Tu, SM đa dạng hơn cho từng loại quỷ.
+
+## V1.8.2 — Hư Tổn Nội Tạng
+
+- 5 tạng Tâm/Can/Tỳ/Phế/Thận (0-100%, không tự hồi, reset khi chết/Làm Lại). Dùng Đại Thiên Lục
+  (Hiến Tế, Trí Nhuận Ngũ Hành, Thương Khương Đăng Giải) làm hao tổn tạng tương ứng; tạng nào
+  ≥90% thì chặn chiêu đó lại, ≥100% ("Suy Kiệt") thì toàn thân giảm sát thương ra/tăng sát
+  thương nhận. Hồi bằng Tiểu/Đại Dưỡng Tạng Đan.
+- Mục đích: là điều kiện/cái giá phải trả khi vận dụng Đại Thiên Lục, không phải tính năng rời.
+
+## V1.8.1 — Suy Tàn Thế Giới
+
+- Thanh Suy Tàn Thế Giới 0-100%, lưu RIÊNG khỏi save ván chơi (không mất khi chết/Làm Lại),
+  tăng 5% mỗi lần chết.
+- Ô Nhiễm Thế Giới: quái mạnh dần theo Suy Tàn (+30% HP/công ở 100%), từ 20% trở lên mỗi lượt
+  đi ải có thể bị thấm thêm Quỷ Hóa/Dị Hóa.
+- Hắc Triều: biến cố định kỳ (quái +15-20% chỉ số, Minh Tâm bị bào mòn, ô nhiễm dễ bám hơn).
+- **Bảo toàn khung lõi:** Giữ nguyên 2 ô trang bị (Vũ Khí / Pháp Bảo), trần chỉ số 550, May Mắn
+  [0, 550] (+25% tối đa), 11 bậc độ hiếm (3 cụm màu), khóa branchOnly, lưu/tải/reset, không cộng
+  dồn ghostTaint / mutTaint và giữ nguyên 5 file nhạc trong assets/audio/ (gồm "Hộp Bát Âm .mp3").
+
+## Kế hoạch V1.8 — Đợt 4-5 *(CHƯA triển khai trong code)*
+
+- **Đợt 4:** Hoàn thiện nhánh Thể Tu và Kiếm Tu, chế tạo pháp bảo/trang bị, rework hệ thống kho
+  đồ, Chợ.
+- **Đợt 5 — UI/UX:** hình ảnh trang bị/pháp bảo, hình ảnh chiến đấu, hình ảnh map, hình ảnh
+  quái, hiệu ứng chiêu thức.
+- Lây nhiễm vùng đất / bào mòn linh khí theo từng khu vực riêng biệt (hiện Ô Nhiễm Thế Giới
+  mới chỉ tác động toàn cục, chưa chia theo vùng), Bảng Cheat Admin quét toàn bộ item và điều
+  khiển nhanh cảnh giới/chỉ số/tài nguyên để test — cả hai ý này từng ghi trong bản v1.7 cũ
+  nhưng chưa có trong code.
 
 ## V1.6 — Thiên Đạo Ô Nhiễm: Quỷ Dị Đại Kiếp
 
