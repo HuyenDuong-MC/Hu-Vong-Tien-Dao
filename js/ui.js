@@ -556,6 +556,7 @@ function render() {
   renderVitals();
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.render(gameState);
   if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.render(gameState);
+  if (typeof NGU_QUY_SYSTEM !== "undefined") NGU_QUY_SYSTEM.render(gameState);
 
   const currentXp = Math.max(0, Number(gameState.xp) || 0);
   const realm = getCurrentRealm();
@@ -1014,6 +1015,9 @@ function renderStageActionBar(containerEl, state) {
       ? branchResource.actionHint || "Tiêu hao tài nguyên nhánh"
       : "Tốn HP • Chuẩn";
   const showDaoGuiActions = hasFoe && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.scripture, state);
+  const isQuyTu = state.branchId === "quy-tu";
+  const showSealBtn = isQuyTu && hasFoe && typeof NGU_QUY_SYSTEM !== "undefined" && NGU_QUY_SYSTEM.isTamableFoe(state.currentFoe);
+  const sealedQuyList = isQuyTu && typeof NGU_QUY_SYSTEM !== "undefined" ? NGU_QUY_SYSTEM.getSealed(state) : [];
   const daoguiOffering = getDaoGuiCombatButtonState(state, "offering");
   const daoguiTriNhuan = getDaoGuiCombatButtonState(state, "tri-nhuan");
   const daoguiDangGiai = getDaoGuiCombatButtonState(state, "dang-giai");
@@ -1044,6 +1048,12 @@ function renderStageActionBar(containerEl, state) {
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="offering" ${daoguiOffering.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiOffering.label}</span><span class="stage-action-sub">${daoguiOffering.hint}</span></button>
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="tri-nhuan" ${daoguiTriNhuan.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiTriNhuan.label}</span><span class="stage-action-sub">${daoguiTriNhuan.hint}</span></button>
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="dang-giai" ${daoguiDangGiai.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiDangGiai.label}</span><span class="stage-action-sub">${daoguiDangGiai.hint}</span></button>
+    </div>` : ""}
+    ${showSealBtn ? `<div class="daogui-action-row">
+      <button type="button" class="stage-action-btn nguquy-action-btn" data-nguquy-seal="1" ${dead ? "disabled" : ""}><span class="stage-action-name">Thi Triển Quy Luật</span><span class="stage-action-sub">Chế ngự • Tốn Hoàng Kim Quỷ Hạp + HP</span></button>
+    </div>` : ""}
+    ${isQuyTu && hasFoe && sealedQuyList.length > 0 ? `<div class="daogui-action-row">
+      ${sealedQuyList.map((e) => `<button type="button" class="stage-action-btn nguquy-action-btn" data-nguquy-skill="${e.id}" ${dead ? "disabled" : ""}><span class="stage-action-name">SM: ${e.def.name}</span><span class="stage-action-sub">Sống Lại ${e.revival}% • +Quỷ Hóa, tốn HP</span></button>`).join("")}
     </div>` : ""}
   `;
 
@@ -1086,6 +1096,16 @@ function renderStageActionBar(containerEl, state) {
   containerEl.querySelectorAll("button[data-daogui-action]").forEach((button) => {
     button.addEventListener("click", () => {
       if (typeof useDaoguiCombatAction === "function") useDaoguiCombatAction(button.dataset.daoguiAction);
+    });
+  });
+  containerEl.querySelectorAll("button[data-nguquy-seal]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (typeof performSealQuyDi === "function") performSealQuyDi();
+    });
+  });
+  containerEl.querySelectorAll("button[data-nguquy-skill]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (typeof performUseNguQuySkill === "function") performUseNguQuySkill(button.dataset.nguquySkill);
     });
   });
 }

@@ -1856,7 +1856,10 @@ function exploreStage() {
     floor >= DAOGUI_CONFIG.altar.minFloor &&
     Number(gameState.mutTaint || 0) > DAOGUI_CONFIG.altar.minMutTaint &&
     !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.scripture, gameState);
-  if (canFindDaoguiScripture && Math.random() < DAOGUI_CONFIG.altar.chance) {
+  if (typeof NGU_QUY_SYSTEM !== "undefined" && NGU_QUY_SYSTEM.maybeTriggerEncounter(gameState, addLog)) {
+    syncTaintThresholds();
+    return;
+  } else if (canFindDaoguiScripture && Math.random() < DAOGUI_CONFIG.altar.chance) {
     gameState.activeScenario = createDaoguiAltarScenario();
     addLog("Phát hiện Tế Đàn Huyết Nhục cùng một tà điển cổ.");
   } else if (!gameState.leylineScoutDoneForEntry && typeof createLeylineScoutMinigame === "function") {

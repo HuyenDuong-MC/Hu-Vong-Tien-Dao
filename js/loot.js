@@ -14,7 +14,8 @@ const LOOT_DATA = {
     "tran-ma-phu",
     "ho-than-dan",
     "tieu-duong-tang-dan",
-    "dai-duong-tang-dan"
+    "dai-duong-tang-dan",
+    "hoang-kim-quy-hap"
   ],
 
   equipPools: {

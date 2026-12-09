@@ -91,6 +91,7 @@ function createInitialState() {
     hacTrieu: null,
     organDamage: null,
     organCollapsedFlags: null,
+    nguQuy: null,
     exposedToSpiritOrGhost: false,
     lastActionWasGhostSm: false,
     ghostSmStreakTurns: 0,
@@ -269,6 +270,7 @@ function loadGameState() {
     merged.branchCore = clamp(Number(merged.branchCore ?? merged.branchMaxCore), 0, merged.branchMaxCore);
     merged.organDamage = typeof sanitizeOrganDamage === "function" ? sanitizeOrganDamage(merged.organDamage) : merged.organDamage;
     merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
+    merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);
 

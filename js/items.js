@@ -1411,6 +1411,18 @@ const ITEM_DATA = {
       effect: { dmg: 0, sanityGain: 18, ghost: -10, mut: -6, sanityLoss: 0, hpLoss: 0 }
     },
     {
+      id: "hoang-kim-quy-hap",
+      name: "Hoàng Kim Quỷ Hạp",
+      tag: "Vật Chứa • Ngự Quỷ",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Chỉ dùng khi thi triển quy luật chế ngự quỷ dị cấp C",
+      desc: "Hộp chứa luyện bằng hoàng kim, dùng để giam quỷ dị đã bị chế ngự vào thân. Tiêu hao khi thi triển quy luật (thành công hay thất bại đều mất).",
+      canUse: () => false,
+      effect: {}
+    },
+    {
       id: "tieu-duong-tang-dan",
       name: "Tiểu Dưỡng Tạng Đan",
       tag: "Đan Dược • Điều Tạng",

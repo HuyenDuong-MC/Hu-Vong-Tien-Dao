@@ -1483,3 +1483,15 @@ body.feedback-boss #event-panel {
 .organ-val { width: 54px; text-align: right; }
 .organ-row.organ-collapsed .organ-name { color: #f87171; font-weight: 700; }
 .organ-row.organ-collapsed .fill.organ-fill { background: #ef4444; }
+
+/* v1.8 — Ngự Quỷ */
+.ngu-quy-panel { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.ngu-quy-empty { font-size: 0.8rem; color: var(--text-sub); }
+.ngu-quy-count { font-size: 0.75rem; color: var(--text-sub); margin-bottom: 2px; }
+.ngu-quy-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+.ngu-quy-name { width: 90px; color: var(--text-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ngu-quy-bar-wrap { flex: 1; height: 8px; }
+.fill.ngu-quy-fill { background: linear-gradient(90deg, #a855f7, #ef4444); }
+.ngu-quy-val { width: 44px; text-align: right; }
+.ngu-quy-row.ngu-quy-danger .ngu-quy-name { color: #f87171; font-weight: 700; }
+.nguquy-action-btn { border-color: rgba(168, 85, 247, 0.5); }
