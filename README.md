@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.8.3` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.8.4` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -16,6 +16,19 @@
 ---
 
 ## ❖ Nhật Ký Cập Nhật
+
+## V1.8.4 — Sửa lại đúng ý nghĩa Ngũ Tạng Hư Tổn
+
+- **Ngũ Tạng Hư Tổn là cơ chế CHUNG cho mọi nhánh** (tăng độ khó chung), không phải thứ gắn
+  riêng cho Đại Thiên Lục — panel hiện cho mọi nhánh, không ẩn theo trang bị nữa.
+- **Đại Thiên Lục dùng Ngũ Tạng Hư Tổn làm điều kiện MỞ KHÓA cuối cùng** (không phải bị chặn
+  khi quá cao như bản trước): Trí Nhuận Ngũ Hành cần trung bình 5 tạng đã hao tổn ≥50% mới
+  dùng được; Thương Khương Đăng Giai cần ≥80%. Dùng xong vẫn tốn thêm hư tổn như cũ (Trí Nhuận:
+  Tâm+Thận; Đăng Giải: Can+Phế). Hiến Tế (tier cơ bản) không bị ràng buộc ngưỡng này.
+  - *Còn thiếu:* nguồn gây hư tổn CHUNG cho mọi nhánh (hiện vẫn chỉ tăng qua Đại Thiên Lục,
+    nên nhánh không phải Đạo Quỷ chưa có gì làm panel này nhúc nhích).
+- **Đại Thiên Lục xác nhận lại:** chỉ nhánh Luyện Khí + đã chọn "hấp thu Dị Hóa" ở Ngã Rẽ
+  Nguyên Anh mới trang bị được (branchOnly + requiresNguyenAnhAbsorb, có từ trước, không đổi).
 
 ## V1.8.3 — Ngự Quỷ (nhánh Quỷ Tu)
 

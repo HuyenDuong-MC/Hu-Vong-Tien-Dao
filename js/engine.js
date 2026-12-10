@@ -1003,10 +1003,6 @@ function useDaoguiCombatAction(action) {
       return false;
     }
     if (!gameState.hienTeStance) {
-      if (typeof ORGAN_SYSTEM !== "undefined") {
-        const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.offering));
-        if (gateMsg) { addLog(gateMsg); return false; }
-      }
       const hpBefore = Number(gameState.hp || 0);
       const cost = Math.max(1, Math.round(hpBefore * DAOGUI_CONFIG.altarOffering.five.hpCostPct));
       gameState.currentFoe.daoguiOfferingBaseHp = hpBefore;
@@ -1015,10 +1011,6 @@ function useDaoguiCombatAction(action) {
       if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.offering, addLog);
       addLog(`Hiến tế ${DAOGUI_CONFIG.altarOffering.five.tier}% Khí Huyết hiện tại (${cost}) để tăng uy lực.`);
     } else {
-      if (typeof ORGAN_SYSTEM !== "undefined") {
-        const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.offeringUpgrade));
-        if (gateMsg) { addLog(gateMsg); return false; }
-      }
       const baseHp = Number(gameState.currentFoe.daoguiOfferingBaseHp || gameState.hp || 0);
       const extraPct = DAOGUI_CONFIG.altarOffering.fifteen.hpCostPct - DAOGUI_CONFIG.altarOffering.five.hpCostPct;
       const cost = Math.max(1, Math.round(baseHp * extraPct));
@@ -1031,7 +1023,7 @@ function useDaoguiCombatAction(action) {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
     if (hpRatio >= DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold || ![DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier].includes(gameState.hienTeStance)) return false;
     if (typeof ORGAN_SYSTEM !== "undefined") {
-      const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.triNhuan));
+      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, ORGAN_CONFIG.unlockThresholds.triNhuan, "Trí Nhuận Ngũ Hành");
       if (gateMsg) { addLog(gateMsg); return false; }
     }
     const hpCost = Math.max(1, Math.round(Number(gameState.hp || 0) * DAOGUI_CONFIG.altarOffering.triNhuan.hpCostPct));
@@ -1051,7 +1043,7 @@ function useDaoguiCombatAction(action) {
       now < Number(gameState.dangGiaiCooldownUntil || 0)
     ) return false;
     if (typeof ORGAN_SYSTEM !== "undefined") {
-      const gateMsg = ORGAN_SYSTEM.checkGate(gameState, Object.keys(ORGAN_CONFIG.costs.dangGiai));
+      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, ORGAN_CONFIG.unlockThresholds.dangGiai, "Thương Khương Đăng Giai");
       if (gateMsg) { addLog(gateMsg); return false; }
     }
     if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.dangGiai, addLog);

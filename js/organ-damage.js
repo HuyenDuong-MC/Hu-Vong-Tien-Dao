@@ -14,9 +14,16 @@ const ORGAN_IDS = ["tam", "can", "ty", "phe", "than"];
 const ORGAN_LABELS = { tam: "Tâm", can: "Can", ty: "Tỳ", phe: "Phế", than: "Thận" };
 
 const ORGAN_CONFIG = {
-  gateAt: 90,
+  gateAt: 90, // không còn dùng để chặn Đại Thiên Lục nữa, giữ lại cho mục đích khác nếu cần
   collapseAt: 100,
   recoverBelow: 80,
+  // Ngưỡng MỞ KHÓA: trung bình 5 tạng phải ĐẠT TỐI THIỂU ngần này mới được dùng — không
+  // phải bị chặn khi quá cao như gateAt. Càng hư tổn (rách nát) càng "đủ tư cách" thi triển
+  // thần thông sâu hơn, đúng tinh thần "hy sinh thân thể đổi lấy sức mạnh" của nguyên tác.
+  unlockThresholds: {
+    triNhuan: 50,
+    dangGiai: 80
+  },
   debuff: {
     outgoingDmgPct: 0.15,
     incomingDmgPct: 0.15
@@ -120,11 +127,26 @@ const ORGAN_SYSTEM = {
   },
 
   // Dùng trước khi cho phép 1 hành động Đại Thiên Lục: trả về lý do chặn hoặc null nếu được phép.
+  // (Giữ lại để dùng cho việc khác nếu cần — Trí Nhuận/Đăng Giai không còn dùng hàm này nữa.)
   checkGate(state, organIds) {
     const blocking = organIds.filter((id) => this.get(state, id) >= ORGAN_CONFIG.gateAt);
     if (blocking.length === 0) return null;
     const detail = blocking.map((id) => `${ORGAN_LABELS[id]} ${this.get(state, id)}/100`).join(", ");
     return `Ngũ Tạng đã hao tổn quá mức (${detail}) — cần đan dược điều dưỡng trước khi tiếp tục vận dụng Đại Thiên Lục.`;
+  },
+
+  getAverage(state) {
+    const o = this.getAll(state);
+    const sum = ORGAN_IDS.reduce((s, id) => s + o[id], 0);
+    return Math.round((sum / ORGAN_IDS.length) * 10) / 10;
+  },
+
+  // Ngưỡng MỞ KHÓA: trung bình 5 tạng phải đạt TỐI THIỂU minAvg mới được dùng hành động.
+  // Trả về lý do chặn hoặc null nếu đủ điều kiện.
+  checkUnlockThreshold(state, minAvg, actionLabel) {
+    const avg = this.getAverage(state);
+    if (avg >= minAvg) return null;
+    return `${actionLabel} cần thân thể đã hao tổn trung bình ít nhất ${minAvg}% (hiện tại ${avg}%) mới đủ "tư cách" thi triển — hãy để ngũ tạng tổn thương thêm trước khi dùng.`;
   },
 
   heal(state, amount, logFn, organIds = ORGAN_IDS) {

@@ -940,7 +940,12 @@ function getDaoGuiCombatButtonState(state, action, now = Date.now()) {
     if (state.hienTeStance === "triNhuan") return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: "Đã dùng trong trận" };
     if (hpRatio >= DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold) return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: `Máu chưa dưới ${Math.round(DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold * 100)}%` };
     if (![fiveTier, fifteenTier].includes(state.hienTeStance)) return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: "Cần Hiến Tế trước" };
-    return { disabled: false, label: "Trí Nhuận Ngũ Hành", hint: "Đổi máu và Minh Tâm lấy uy năng" };
+    if (typeof ORGAN_SYSTEM !== "undefined") {
+      const avg = ORGAN_SYSTEM.getAverage(state);
+      const need = ORGAN_CONFIG.unlockThresholds.triNhuan;
+      if (avg < need) return { disabled: true, label: "Trí Nhuận Ngũ Hành", hint: `Cần Ngũ Tạng Hư Tổn TB ≥${need}% (hiện ${avg}%)` };
+    }
+    return { disabled: false, label: "Trí Nhuận Ngũ Hành", hint: "Đổi máu, Minh Tâm và ngũ tạng lấy uy năng" };
   }
   if (action === "dang-giai") {
     if (isDangGiaiActive(state, now)) {
@@ -952,7 +957,12 @@ function getDaoGuiCombatButtonState(state, action, now = Date.now()) {
     if (hpRatio >= DAOGUI_CONFIG.dangGiai.hpBelow) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Máu chưa dưới ${Math.round(DAOGUI_CONFIG.dangGiai.hpBelow * 100)}%` };
     if (Number(state.mutTaint || 0) <= DAOGUI_CONFIG.dangGiai.minMutTaint) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Dị Hóa phải trên ${DAOGUI_CONFIG.dangGiai.minMutTaint}` };
     if (Number(state.sanity || 0) < DAOGUI_CONFIG.dangGiai.minSanity) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Minh Tâm chưa đủ ${DAOGUI_CONFIG.dangGiai.minSanity}` };
-    return { disabled: false, label: "Thương Khương Đăng Giai", hint: state.dangGiaiFreeNext ? "Lần kế tiếp miễn phí" : "Tốn 50 Minh Tâm" };
+    if (typeof ORGAN_SYSTEM !== "undefined") {
+      const avg = ORGAN_SYSTEM.getAverage(state);
+      const need = ORGAN_CONFIG.unlockThresholds.dangGiai;
+      if (avg < need) return { disabled: true, label: "Thương Khương Đăng Giai", hint: `Cần Ngũ Tạng Hư Tổn TB ≥${need}% (hiện ${avg}%)` };
+    }
+    return { disabled: false, label: "Thương Khương Đăng Giai", hint: state.dangGiaiFreeNext ? "Lần kế tiếp miễn phí (vẫn tốn ngũ tạng)" : "Tốn 50 Minh Tâm + ngũ tạng" };
   }
   return { disabled: true, label: "", hint: "" };
 }
