@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.8.4` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.8.7` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -16,6 +16,49 @@
 ---
 
 ## ❖ Nhật Ký Cập Nhật
+
+## V1.8.7 — Admin Test Tool
+
+- **File riêng `admin.html` + `js/admin.js`** — KHÔNG public, chỉ mở khi cần test. Đọc/ghi
+  thẳng vào cùng `localStorage` với game thật (index.html), nên sửa gì ở đây rồi mở lại trang
+  game thật là thấy ngay, không cần gõ lệnh console thủ công nữa.
+- Chỉnh được: branchId, Ngã Rẽ Nguyên Anh, HP/Minh Tâm/Quỷ Hóa/Dị Hóa, Suy Tàn Thế Giới (lưu
+  riêng, không mất khi Xóa Save), 5 tạng Ngũ Tạng Hư Tổn, Ngự Quỷ (giam ngay bỏ qua luật, chỉnh
+  % Sống Lại từng con, thả quỷ), thêm/bớt vật phẩm trong Kho Đồ.
+- **Xuất/Nạp file save .json** — tải save về máy, nạp lại từ file cũ. Dùng được để giữ 1 bản
+  backup, hoặc chuyển save qua máy khác thủ công (không phải tài khoản thật, chỉ là file).
+- **Xóa Save (Làm Lại)** — xóa đúng save ván chơi, KHÔNG đụng vào Suy Tàn Thế Giới (đúng cơ chế
+  gốc: Suy Tàn tồn tại ngoài vòng đời nhân vật).
+- admin.html chỉ nạp các file xử lý dữ liệu (data/state/engine...), không nạp ui.js hay các
+  file âm thanh/giao diện — nên không ảnh hưởng gì tới game thật.
+
+## V1.8.6 — Quỷ Nhãn: quỷ dị mới + hiệu ứng hình ảnh riêng
+
+- **Quỷ Nhãn** (cấp C, chế ngự được): quy luật là dò theo CHUYỂN ĐỘNG chứ không phải ánh nhìn
+  — đứng im tuyệt đối thì nó mù, cử động dù chỉ chút ít cũng bị phát hiện.
+- **Hiệu ứng hình ảnh riêng:** 1 con mắt đỏ vẽ bằng canvas (mạch máu, tròng mắt, mí mắt, Quỷ
+  Vực mờ ảo quanh nó) hiện ra ngay trong khung lựa chọn khi chạm trán Quỷ Nhãn — trích từ bản
+  demo người chơi tự làm, bỏ hết phần bảng điều khiển/FPS, chỉ giữ phần vẽ.
+  - *Còn thiếu:* hiệu ứng "vỡ ấn" khi chọn sai và "khép mắt" khi chọn đúng chưa chạy được —
+    cần thêm cơ chế trễ hình (giữ màn hình lại vài trăm ms) mà khung game hiện chưa có, nên
+    hiệu ứng chỉ chạy trong lúc đang chọn, dừng ngay khi đã chọn xong. Để dành đợt sau.
+- Các quỷ dị khác không có hiệu ứng riêng (`hasFx` không khai báo) vẫn thuần văn bản như cũ,
+  không ảnh hưởng hiệu năng.
+
+## V1.8.5 — Ngự Quỷ: thật sự phải tìm quy luật (đúng nguyên tác)
+
+- **Bỏ roll xác suất ngầm.** Trước đây gặp quỷ dị cấp C là vào combat rồi bấm 1 nút có 70%
+  thành công ngầm — không đúng tinh thần "tìm quy luật" của nguyên tác.
+- **Giờ:** chạm trán quỷ dị cấp C KHÔNG vào combat ngay. Hiện ra 1 mô tả MƠ HỒ (không nói
+  thẳng quy luật) kèm 2-3 lựa chọn hành động, người chơi phải tự đoán.
+  - **Chọn đúng:** tự động chế ngự thành công (nếu còn vật phẩm Hoàng Kim Quỷ Hạp và còn ô
+    trống), không cần đánh. Thiếu vật phẩm/hết ô thì quỷ biến mất, không có gì xảy ra.
+  - **Chọn sai:** bị phạt nặng (15% Khí Huyết hiện tại + 12 Minh Tâm), rồi rơi vào đánh tay đôi
+    bình thường — không còn cơ hội giam trong lần chạm trán đó nữa.
+  - Quy luật thật chỉ hiện ra SAU khi đã chọn (để giải thích kết quả). KHÔNG được ghi nhớ cho
+    lần sau — mỗi lần chạm trán cùng loại quỷ dị vẫn phải tự đoán lại từ đầu, giữ đúng cảm giác
+    bất an của quái đàm.
+- Quỷ dị không chế ngự được (B/A/S) không đổi: vẫn 50% né / 50% buộc chạm trán như cũ.
 
 ## V1.8.4 — Sửa lại đúng ý nghĩa Ngũ Tạng Hư Tổn
 

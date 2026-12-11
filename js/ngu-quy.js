@@ -21,8 +21,12 @@ const NGU_QUY_CONFIG = {
   revivalGainPerUse: 18, // mức tăng Sống Lại cơ bản mỗi lần dùng SM, trước khi chia Tử Cơ
   revivalMinGainFloor: 3, // dù giam bao nhiêu quỷ, mỗi lần dùng vẫn tăng tối thiểu ngần này
   sealItemId: "hoang-kim-quy-hap",
-  sealSuccessChance: 0.7,
-  sealCostHp: 0.05, // % Khí Huyết hiện tại tiêu hao khi thi triển quy luật chế ngự
+  sealCostHp: 0.05, // % Khí Huyết hiện tại tiêu hao khi thi triển đúng quy luật (chọn đúng)
+  // Chọn SAI hành động với quỷ dị cấp C: quy luật thật KHÔNG hiện trước, người chơi phải tự
+  // đoán qua mô tả mơ hồ. Đoán sai bị phạt nặng rồi rơi vào đánh tay đôi bình thường (không
+  // còn cơ hội giam trong lần chạm trán này). Quy luật thật mới hiện ra SAU khi đã chọn, và
+  // KHÔNG được ghi nhớ cho lần gặp sau — mỗi lần chạm trán vẫn phải tự đoán lại từ đầu.
+  wrongChoicePenalty: { hpPct: 0.15, sanityLoss: 12 },
   skillCostHp: 0.04, // % Khí Huyết hiện tại tiêu hao mỗi lần dùng SM quỷ giam
   skillCostGhost: 6 // Quỷ Hóa cộng thêm mỗi lần dùng SM quỷ giam
 };
@@ -34,15 +38,45 @@ const QUY_DI_POOL = [
     name: "Bóng Treo Cổ Nhân",
     rank: "C",
     tamable: true,
+    // Mô tả MƠ HỒ hiện ra lúc chạm trán — KHÔNG nói thẳng quy luật.
+    vagueHint: "Một bóng đen đung đưa ngoài khóe mắt ngươi — nhưng mỗi lần ngươi quay phắt lại, nơi đó đã trống không.",
+    choices: [
+      { id: "stare", label: "Nhìn thẳng vào bóng đen", correct: true },
+      { id: "avoid", label: "Né tránh, không nhìn về phía đó", correct: false },
+      { id: "attack", label: "Lập tức xông vào tấn công", correct: false }
+    ],
+    // Quy luật THẬT — chỉ hiện ra SAU khi người chơi đã chọn, dùng để giải thích kết quả.
     quyLuat: "Nó chỉ xuất hiện khi ngươi không nhìn thẳng vào nó — hễ nhìn chằm chằm là nó cứng đờ, mất sức kháng cự.",
     smDesc: "Treo Thừng Đoạt Khí: siết một đòn chí mạng bằng chính sợi dây oan nghiệt của nó.",
     smDmgMult: 2.2
+  },
+  {
+    id: "quy-nhan",
+    name: "Quỷ Nhãn",
+    rank: "C",
+    tamable: true,
+    hasFx: true, // có hiệu ứng hình ảnh riêng (quy-nhan-fx.js), xem renderQuyDiEncounterFx trong ui.js
+    vagueHint: "Một con mắt đỏ hiện ra giữa không trung, tròng mắt rung lên theo từng nhịp tim của ngươi. Ngươi càng cử động, nó càng mở to.",
+    choices: [
+      { id: "freeze", label: "Đứng im tuyệt đối", correct: true },
+      { id: "stare", label: "Nhìn thẳng vào nó", correct: false },
+      { id: "dodge", label: "Né sang một bên", correct: false }
+    ],
+    quyLuat: "Nó dò xét theo CHUYỂN ĐỘNG, không phải ánh nhìn — đứng im tuyệt đối thì nó mù, còn cử động dù chỉ một chút cũng bị phát hiện ngay.",
+    smDesc: "Quỷ Nhãn Khóa Vong: ánh mắt xuyên thấu định thân địch nhân trong chốc lát rồi giáng đòn chí mạng.",
+    smDmgMult: 2.0
   },
   {
     id: "guong-mat-khong-mieng",
     name: "Gương Mặt Không Miệng",
     rank: "C",
     tamable: true,
+    vagueHint: "Nó đứng yên bất động, khuôn mặt nhẵn mịn không một đường nét, như đang chờ đợi điều gì đó từ ngươi.",
+    choices: [
+      { id: "shout", label: "Hét thật lớn vào mặt nó", correct: true },
+      { id: "silent", label: "Im lặng lùi lại", correct: false },
+      { id: "whisper", label: "Thì thầm hỏi nó là ai", correct: false }
+    ],
     quyLuat: "Nó câm lặng vĩnh viễn — hét lớn một tiếng vào mặt nó sẽ khiến nó hoảng loạn, lộ sơ hở.",
     smDesc: "Vô Thanh Giam Phược: khóa chặt địch nhân trong im lặng, giảm hẳn phản kháng.",
     smDmgMult: 1.6,
@@ -104,25 +138,10 @@ const NGU_QUY_SYSTEM = {
   },
 
   // Gọi khi engine quyết định có nên tung ra 1 cuộc chạm trán quỷ dị thay vì quái thường.
-  maybeTriggerEncounter(state, logFn) {
-    if (!state || state.branchId !== "quy-tu" || state.currentFoe) return false;
-    if (Math.random() >= NGU_QUY_CONFIG.encounterChance) return false;
-    const def = QUY_DI_POOL[Math.floor(Math.random() * QUY_DI_POOL.length)];
-    if (!def) return false;
-
-    if (!def.tamable) {
-      if (Math.random() < NGU_QUY_CONFIG.dodgeChanceIfUntamable) {
-        if (logFn) logFn(`Ngươi cảm nhận được [${def.name}] (cấp ${def.rank}) gần đó nhưng kịp lẩn tránh — ${def.quyLuat}`);
-        return false;
-      }
-      if (logFn) logFn(`CHẠM TRÁN [${def.name}] (cấp ${def.rank}, KHÔNG THỂ CHẾ NGỰ)! ${def.quyLuat}`);
-    } else {
-      if (logFn) logFn(`CHẠM TRÁN [${def.name}] (cấp ${def.rank}, có thể chế ngự)! ${def.quyLuat}`);
-    }
-
+  makeFoeFromDef(def) {
     const baseHp = 60 + 20 * (def.rank === "A" ? 4 : def.rank === "B" ? 2 : 1);
     const baseAtk = 10 + 6 * (def.rank === "A" ? 4 : def.rank === "B" ? 2 : 1);
-    state.currentFoe = {
+    return {
       name: def.name,
       kind: "Quỷ Dị",
       origin: "Ngự Quỷ",
@@ -133,42 +152,71 @@ const NGU_QUY_SYSTEM = {
       isQuyDi: true,
       quyDiDef: def
     };
-    state.hienTeStance = 0;
+  },
+
+  maybeTriggerEncounter(state, logFn) {
+    if (!state || state.branchId !== "quy-tu" || state.currentFoe || state.activeScenario) return false;
+    if (Math.random() >= NGU_QUY_CONFIG.encounterChance) return false;
+    const def = QUY_DI_POOL[Math.floor(Math.random() * QUY_DI_POOL.length)];
+    if (!def) return false;
+
+    if (!def.tamable) {
+      if (Math.random() < NGU_QUY_CONFIG.dodgeChanceIfUntamable) {
+        if (logFn) logFn(`Ngươi cảm nhận được [${def.name}] (cấp ${def.rank}) gần đó nhưng kịp lẩn tránh — ${def.quyLuat}`);
+        return false;
+      }
+      if (logFn) logFn(`CHẠM TRÁN [${def.name}] (cấp ${def.rank}, KHÔNG THỂ CHẾ NGỰ)! ${def.quyLuat}`);
+      state.hienTeStance = 0;
+      state.currentFoe = this.makeFoeFromDef(def);
+      return true;
+    }
+
+    // Quỷ dị cấp C: KHÔNG vào combat ngay — đưa ra 1 tình huống buộc người chơi tự đoán quy
+    // luật qua mô tả mơ hồ, chưa biết trước đáp án.
+    state.activeScenario = {
+      id: `quy-di-${def.id}-${Date.now()}`,
+      kind: "quy-di-rule-choice",
+      quyDiId: def.id,
+      title: `Chạm Trán: ${def.name} (cấp ${def.rank})`,
+      desc: def.vagueHint,
+      options: (def.choices || []).map((c) => ({ label: c.label, action: c.id, correct: c.correct }))
+    };
+    if (logFn) logFn(`Ngươi chạm trán [${def.name}] — một thứ gì đó không đúng với lẽ thường...`);
     return true;
   },
 
   // Thi triển quy luật để chế ngự quỷ dị cấp C đang giao chiến.
-  attemptSeal(state, logFn) {
-    const foe = state.currentFoe;
-    if (!foe || !foe.isQuyDi || !foe.quyDiDef || !foe.quyDiDef.tamable) {
-      if (logFn) logFn("Không có quỷ dị nào trước mặt có thể chế ngự.");
-      return false;
+  // Xử lý kết quả sau khi người chơi chọn 1 hành động trong tình huống quỷ dị cấp C.
+  // correct=true: đã đoán đúng quy luật. correct=false: đoán sai, bị phạt rồi rơi vào combat.
+  resolveRuleChoice(state, def, correct, logFn) {
+    if (logFn) logFn(`Quy luật thật: ${def.quyLuat}`);
+
+    if (!correct) {
+      const hpLoss = Math.max(1, Math.round(Number(state.hp || 0) * NGU_QUY_CONFIG.wrongChoicePenalty.hpPct));
+      state.hp = Math.max(0, Number(state.hp || 0) - hpLoss);
+      state.sanity = Math.max(0, Number(state.sanity || 0) - NGU_QUY_CONFIG.wrongChoicePenalty.sanityLoss);
+      if (logFn) logFn(`Ngươi đoán sai! [${def.name}] phản kích — mất ${hpLoss} Khí Huyết và ${NGU_QUY_CONFIG.wrongChoicePenalty.sanityLoss} Minh Tâm. Giờ phải đánh tay đôi.`);
+      state.hienTeStance = 0;
+      state.currentFoe = this.makeFoeFromDef(def);
+      return { tamed: false };
     }
+
     if (!this.hasFreeSlot(state)) {
-      if (logFn) logFn(`Đã giam đủ ${NGU_QUY_CONFIG.maxSlots}/${NGU_QUY_CONFIG.maxSlots} quỷ — hết chỗ chứa.`);
-      return false;
+      if (logFn) logFn(`Ngươi đoán đúng quy luật, nhưng đã giam đủ ${NGU_QUY_CONFIG.maxSlots}/${NGU_QUY_CONFIG.maxSlots} quỷ — hết chỗ chứa. [${def.name}] nhân cơ hội biến mất.`);
+      return { tamed: false, noSlot: true };
     }
     const idx = Array.isArray(state.inventory) ? state.inventory.indexOf(NGU_QUY_CONFIG.sealItemId) : -1;
     if (idx === -1) {
-      if (logFn) logFn(`Cần ${NGU_QUY_CONFIG.sealItemId === "hoang-kim-quy-hap" ? "Hoàng Kim Quỷ Hạp" : "vật chứa"} để giam quỷ.`);
-      return false;
+      if (logFn) logFn(`Ngươi đoán đúng quy luật, nhưng thiếu Hoàng Kim Quỷ Hạp để giam. [${def.name}] nhân cơ hội biến mất.`);
+      return { tamed: false, noItem: true };
     }
 
-    const def = foe.quyDiDef;
     const hpCost = Math.max(1, Math.round(Number(state.hp || 0) * NGU_QUY_CONFIG.sealCostHp));
     state.hp = Math.max(0, Number(state.hp || 0) - hpCost);
     state.inventory.splice(idx, 1);
-
-    const success = Math.random() < NGU_QUY_CONFIG.sealSuccessChance;
-    if (!success) {
-      if (logFn) logFn(`Thi triển quy luật thất bại! [${def.name}] cảnh giác, tốn ${hpCost} Khí Huyết và 1 Hoàng Kim Quỷ Hạp vô ích.`);
-      return false;
-    }
-
     this.ensure(state).push({ id: def.id, revival: 0 });
-    state.currentFoe = null;
-    if (logFn) logFn(`Thành công! [${def.name}] đã bị giam vào người (${this.ensure(state).length}/${NGU_QUY_CONFIG.maxSlots} ô Ngự Quỷ). Tốn ${hpCost} Khí Huyết.`);
-    return true;
+    if (logFn) logFn(`Chính xác! Ngươi khai thác đúng quy luật, [${def.name}] mất hết sức kháng cự và bị giam vào người (${this.ensure(state).length}/${NGU_QUY_CONFIG.maxSlots} ô Ngự Quỷ). Tốn ${hpCost} Khí Huyết.`);
+    return { tamed: true };
   },
 
   // Dùng SM của 1 quỷ đang giam (nút chủ động trong combat).
@@ -245,13 +293,6 @@ const NGU_QUY_SYSTEM = {
 };
 
 // --- Wrapper hành động combat (gọi từ UI) ---
-
-function performSealQuyDi() {
-  if (typeof gameState === "undefined" || gameState.isDead) return;
-  NGU_QUY_SYSTEM.attemptSeal(gameState, addLog);
-  if (typeof syncAndCheckDeath === "function" && syncAndCheckDeath()) return;
-  if (typeof render === "function") render();
-}
 
 function performUseNguQuySkill(quyDiId) {
   if (typeof gameState === "undefined" || gameState.isDead || !gameState.currentFoe) return;

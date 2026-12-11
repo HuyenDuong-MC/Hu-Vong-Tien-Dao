@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hư Võng Tiên Đạo — Admin Test</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; padding-bottom: 60px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0a0a0f; color: #e5e7eb; font-size: 14px;
+  }
+  h1 { font-size: 1.15rem; margin: 0 0 4px; }
+  .warn {
+    background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4);
+    border-radius: 8px; padding: 8px 10px; font-size: 0.8rem; margin-bottom: 14px; color: #fca5a5;
+  }
+  section {
+    background: #13131c; border: 1px solid #262636; border-radius: 10px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  section h2 {
+    font-size: 0.9rem; margin: 0 0 10px; color: #a78bfa; display: flex;
+    align-items: center; justify-content: space-between;
+  }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .row label { width: 120px; flex-shrink: 0; color: #9ca3af; font-size: 0.8rem; }
+  input[type=number], input[type=text], select {
+    background: #1c1c28; border: 1px solid #333345; color: #e5e7eb;
+    border-radius: 6px; padding: 5px 8px; font-size: 0.85rem; flex: 1; min-width: 80px;
+  }
+  input[type=range] { flex: 1; }
+  button {
+    background: #312e81; color: #e0e7ff; border: 1px solid #4338ca; border-radius: 6px;
+    padding: 6px 10px; font-size: 0.8rem; cursor: pointer;
+  }
+  button:hover { background: #3730a3; }
+  button.danger { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
+  button.danger:hover { background: #991b1b; }
+  button.ghost { background: transparent; border-color: #333345; color: #9ca3af; }
+  .val { width: 48px; text-align: right; color: #a78bfa; font-weight: 700; flex-shrink: 0; }
+  .grid5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .pill-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pill {
+    background: #1c1c28; border: 1px solid #333345; border-radius: 999px;
+    padding: 3px 8px; font-size: 0.74rem; display: flex; align-items: center; gap: 6px;
+  }
+  .pill button { padding: 1px 6px; font-size: 0.7rem; }
+  #log {
+    background: #000; border: 1px solid #262636; border-radius: 8px; padding: 8px;
+    height: 110px; overflow-y: auto; font-size: 0.72rem; color: #86efac; white-space: pre-wrap;
+  }
+  .toolbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap;
+    background: #0a0a0f; padding: 8px 0 12px; }
+  .badge { font-size: 0.7rem; padding: 1px 6px; border-radius: 4px; background: #1c1c28; color: #9ca3af; }
+</style>
+</head>
+<body>
+<h1>🛠️ Hư Võng Tiên Đạo — Admin Test</h1>
+<div class="warn">
+  Trang này chỉnh thẳng vào save cùng <code>localStorage</code> với game thật (mở cùng trình
+  duyệt). Không public link này cho người chơi. Sau khi đổi gì ở đây, bấm <b>Lưu Xuống Save</b>
+  rồi reload trang game thật (<code>index.html</code>) để thấy thay đổi.
+</div>
+
+<div class="toolbar">
+  <button onclick="AdminTool.reloadFromSave()">⟲ Nạp lại từ Save</button>
+  <button onclick="AdminTool.commit()">💾 Lưu Xuống Save</button>
+  <button class="ghost" onclick="AdminTool.exportSave()">⬇ Xuất file .json</button>
+  <button class="ghost" onclick="document.getElementById('import-file').click()">⬆ Nạp file .json</button>
+  <input id="import-file" type="file" accept="application/json" style="display:none" onchange="AdminTool.importSave(this.files[0])" />
+  <button class="danger" onclick="AdminTool.resetSave()">✖ Xóa Save (Làm Lại)</button>
+</div>
+
+<section>
+  <h2>Nhân Vật & Nhánh</h2>
+  <div class="row"><label>branchId</label><select id="f-branch"></select></div>
+  <div class="row"><label>nguyenAnhChoice</label>
+    <select id="f-nguyenAnh">
+      <option value="">(chưa tới)</option>
+      <option value="pending">pending</option>
+      <option value="continue">continue</option>
+      <option value="absorb">absorb (Đạo Quỷ)</option>
+    </select>
+  </div>
+  <div class="row"><label>HP / maxHP</label><input type="number" id="f-hp"><input type="number" id="f-maxhp"></div>
+  <div class="row"><label>Sanity / max</label><input type="number" id="f-sanity"><input type="number" id="f-maxsanity"></div>
+  <div class="row"><label>Quỷ Hóa</label><input type="range" id="f-ghost" min="0" max="100"><span class="val" id="f-ghost-v"></span></div>
+  <div class="row"><label>Dị Hóa</label><input type="range" id="f-mut" min="0" max="100"><span class="val" id="f-mut-v"></span></div>
+  <div class="row"><label>mutTaint</label><input type="number" id="f-isdead-note" placeholder="isDead/currentFoe hiện ở dưới log" disabled style="opacity:.5"></div>
+</section>
+
+<section>
+  <h2>Suy Tàn Thế Giới <span class="badge">lưu riêng, không reset khi Làm Lại</span></h2>
+  <div class="row"><label>Suy Tàn %</label><input type="range" id="f-decay" min="0" max="100"><span class="val" id="f-decay-v"></span></div>
+  <div class="row"><label>Số lần đã chết</label><input type="number" id="f-deaths"></div>
+  <button onclick="AdminTool.applyWorldDecayNow()">Áp dụng ngay (ghi vào storage riêng)</button>
+</section>
+
+<section>
+  <h2>Ngũ Tạng Hư Tổn</h2>
+  <div class="grid5" id="organ-sliders"></div>
+</section>
+
+<section>
+  <h2>Ngự Quỷ <span class="badge" id="nguquy-count"></span></h2>
+  <div id="nguquy-sealed-list"></div>
+  <div class="row">
+    <label>Giam ngay (bỏ qua luật)</label>
+    <select id="f-nguquy-add"></select>
+    <button onclick="AdminTool.forceSeal()">+ Giam</button>
+  </div>
+</section>
+
+<section>
+  <h2>Kho Đồ</h2>
+  <div class="row">
+    <label>Thêm vật phẩm</label>
+    <select id="f-item-add"></select>
+    <button onclick="AdminTool.addItem()">+ Thêm</button>
+  </div>
+  <div class="pill-list" id="inventory-pills"></div>
+</section>
+
+<section>
+  <h2>Nhật Ký Admin</h2>
+  <div id="log"></div>
+</section>
+
+<!-- Chỉ nạp lớp dữ liệu + logic, KHÔNG nạp ui.js/profile-ui.js/music-player.js... (admin không cần
+     vẽ giao diện game thật, chỉ đọc/ghi thẳng vào gameState rồi lưu lại). -->
+<script src="js/data.js"></script>
+<script src="js/state.js"></script>
+<script src="js/world-decay.js"></script>
+<script src="js/organ-damage.js"></script>
+<script src="js/ngu-quy.js"></script>
+<script src="js/items.js"></script>
+<script src="js/loot.js"></script>
+<script src="js/eldritch.js"></script>
+<script src="js/eldritch-rules.js"></script>
+<script src="js/crafting.js"></script>
+<script src="js/map.js"></script>
+<script src="js/equipment-system.js"></script>
+<script src="js/cultivation.js"></script>
+<script src="js/monsters.js"></script>
+<script src="js/events.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

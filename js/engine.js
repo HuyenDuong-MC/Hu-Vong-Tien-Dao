@@ -1903,6 +1903,17 @@ function chooseScenarioOption(optionIndex) {
     return;
   }
 
+  if (scenario.kind === "quy-di-rule-choice") {
+    const def = typeof getQuyDiDef === "function" ? getQuyDiDef(scenario.quyDiId) : null;
+    gameState.activeScenario = null;
+    if (def && typeof NGU_QUY_SYSTEM !== "undefined") {
+      NGU_QUY_SYSTEM.resolveRuleChoice(gameState, def, Boolean(opt.correct), addLog);
+    }
+    syncTaintThresholds();
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
   if (scenario.kind === "daogui-sword-offer") {
     if (opt.action === "take" && !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.sword, gameState)) {
       gameState.xuongSongPenalty = {

@@ -596,6 +596,28 @@ function render() {
   const descEl = document.getElementById("event-desc");
   if (optList) optList.innerHTML = "";
 
+  function renderQuyDiEncounterFx(scenario) {
+    const fxCanvas = document.getElementById("quy-nhan-fx-canvas");
+    if (!fxCanvas) return;
+    const def = scenario && scenario.kind === "quy-di-rule-choice" && typeof getQuyDiDef === "function"
+      ? getQuyDiDef(scenario.quyDiId)
+      : null;
+    if (def && def.hasFx && typeof QUY_NHAN_FX !== "undefined") {
+      if (fxCanvas.dataset.fxScenarioId !== scenario.id) {
+        fxCanvas.hidden = false;
+        fxCanvas.dataset.fxScenarioId = scenario.id;
+        QUY_NHAN_FX.start(fxCanvas);
+      }
+    } else if (typeof QUY_NHAN_FX !== "undefined") {
+      if (fxCanvas.dataset.fxScenarioId) {
+        delete fxCanvas.dataset.fxScenarioId;
+        QUY_NHAN_FX.stop();
+      }
+      fxCanvas.hidden = true;
+    }
+  }
+  if (!gameState.activeScenario) renderQuyDiEncounterFx(null);
+
   const foeHud = document.getElementById("foe-hud");
   const foeHpText = document.getElementById("foe-hp-text");
   const foeHpBar = document.getElementById("foe-hp-bar");
@@ -627,6 +649,7 @@ function render() {
     if (foeHud) foeHud.style.display = "none";
     if (titleEl) titleEl.textContent = gameState.activeScenario.title;
     if (descEl) descEl.textContent = gameState.activeScenario.desc;
+    renderQuyDiEncounterFx(gameState.activeScenario);
 
     (gameState.activeScenario.options || []).forEach((opt, idx) => {
       const ob = document.createElement("button");
@@ -1026,7 +1049,6 @@ function renderStageActionBar(containerEl, state) {
       : "Tốn HP • Chuẩn";
   const showDaoGuiActions = hasFoe && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.scripture, state);
   const isQuyTu = state.branchId === "quy-tu";
-  const showSealBtn = isQuyTu && hasFoe && typeof NGU_QUY_SYSTEM !== "undefined" && NGU_QUY_SYSTEM.isTamableFoe(state.currentFoe);
   const sealedQuyList = isQuyTu && typeof NGU_QUY_SYSTEM !== "undefined" ? NGU_QUY_SYSTEM.getSealed(state) : [];
   const daoguiOffering = getDaoGuiCombatButtonState(state, "offering");
   const daoguiTriNhuan = getDaoGuiCombatButtonState(state, "tri-nhuan");
@@ -1058,9 +1080,6 @@ function renderStageActionBar(containerEl, state) {
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="offering" ${daoguiOffering.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiOffering.label}</span><span class="stage-action-sub">${daoguiOffering.hint}</span></button>
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="tri-nhuan" ${daoguiTriNhuan.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiTriNhuan.label}</span><span class="stage-action-sub">${daoguiTriNhuan.hint}</span></button>
       <button type="button" class="stage-action-btn daogui-action-btn" data-daogui-action="dang-giai" ${daoguiDangGiai.disabled || dead ? "disabled" : ""}><span class="stage-action-name">${daoguiDangGiai.label}</span><span class="stage-action-sub">${daoguiDangGiai.hint}</span></button>
-    </div>` : ""}
-    ${showSealBtn ? `<div class="daogui-action-row">
-      <button type="button" class="stage-action-btn nguquy-action-btn" data-nguquy-seal="1" ${dead ? "disabled" : ""}><span class="stage-action-name">Thi Triển Quy Luật</span><span class="stage-action-sub">Chế ngự • Tốn Hoàng Kim Quỷ Hạp + HP</span></button>
     </div>` : ""}
     ${isQuyTu && hasFoe && sealedQuyList.length > 0 ? `<div class="daogui-action-row">
       ${sealedQuyList.map((e) => `<button type="button" class="stage-action-btn nguquy-action-btn" data-nguquy-skill="${e.id}" ${dead ? "disabled" : ""}><span class="stage-action-name">SM: ${e.def.name}</span><span class="stage-action-sub">Sống Lại ${e.revival}% • +Quỷ Hóa, tốn HP</span></button>`).join("")}
@@ -1106,11 +1125,6 @@ function renderStageActionBar(containerEl, state) {
   containerEl.querySelectorAll("button[data-daogui-action]").forEach((button) => {
     button.addEventListener("click", () => {
       if (typeof useDaoguiCombatAction === "function") useDaoguiCombatAction(button.dataset.daoguiAction);
-    });
-  });
-  containerEl.querySelectorAll("button[data-nguquy-seal]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (typeof performSealQuyDi === "function") performSealQuyDi();
     });
   });
   containerEl.querySelectorAll("button[data-nguquy-skill]").forEach((button) => {

@@ -98,6 +98,12 @@ const WORLD_DECAY = {
     return picked;
   },
 
+  // Chỉ dùng cho công cụ admin test — sửa số lần chết hiển thị (không ảnh hưởng gì khác).
+  setDeaths(value) {
+    worldDecayMeta.deaths = Math.max(0, Math.floor(Number(value) || 0));
+    saveWorldDecayMeta();
+  },
+
   // Dùng để thử nghiệm trong console: WORLD_DECAY.setDecay(50)
   setDecay(value) {
     worldDecayMeta.decay = worldDecayClamp(Number(value) || 0, 0, 100);

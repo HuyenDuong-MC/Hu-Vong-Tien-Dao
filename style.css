@@ -1518,3 +1518,14 @@ body.feedback-boss #event-panel {
 .ngu-quy-val { width: 44px; text-align: right; font-weight: 700; }
 .ngu-quy-warn { font-size: 0.72rem; color: #f87171; font-weight: 700; }
 .nguquy-action-btn { border-color: rgba(168, 85, 247, 0.5); }
+
+/* v1.8 — Hiệu ứng Quỷ Nhãn */
+.quy-nhan-fx-canvas {
+  display: block;
+  width: 100%;
+  height: 150px;
+  border-radius: 12px;
+  margin: 6px 0;
+  background: #030102;
+}
+.quy-nhan-fx-canvas[hidden] { display: none; }
