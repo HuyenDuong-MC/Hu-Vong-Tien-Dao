@@ -1905,12 +1905,25 @@ function chooseScenarioOption(optionIndex) {
 
   if (scenario.kind === "quy-di-rule-choice") {
     const def = typeof getQuyDiDef === "function" ? getQuyDiDef(scenario.quyDiId) : null;
-    gameState.activeScenario = null;
-    if (def && typeof NGU_QUY_SYSTEM !== "undefined") {
-      NGU_QUY_SYSTEM.resolveRuleChoice(gameState, def, Boolean(opt.correct), addLog);
+    const resolveRule = () => {
+      gameState.activeScenario = null;
+      if (def && typeof NGU_QUY_SYSTEM !== "undefined") {
+        NGU_QUY_SYSTEM.resolveRuleChoice(gameState, def, Boolean(opt.correct), addLog);
+      }
+      syncTaintThresholds();
+      if (typeof saveGameState === "function") saveGameState(gameState);
+    };
+    // Quỷ có hiệu ứng riêng: chiếu cảnh đoán sai / đoán đúng ~3 giây (chặn thao tác) rồi mới xử lý kết quả.
+    if (def && def.hasFx && typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playResult === "function") {
+      if (QUY_NHAN_OVERLAY.busy) return;
+      QUY_NHAN_OVERLAY.playResult(Boolean(opt.correct), () => {
+        if (gameState.isDead || gameState.activeScenario !== scenario) return;
+        resolveRule();
+        if (typeof render === "function") render();
+      });
+      return;
     }
-    syncTaintThresholds();
-    if (typeof saveGameState === "function") saveGameState(gameState);
+    resolveRule();
     return;
   }
 

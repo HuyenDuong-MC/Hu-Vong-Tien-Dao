@@ -1,4 +1,6 @@
 const SAVE_STORAGE_KEY = "tu_tien_hu_vong_save_v1";
+const SAVE_BACKUP_KEY = "tu_tien_hu_vong_save_v1_backup";
+const SAVE_CORRUPT_KEY = "tu_tien_hu_vong_save_v1_corrupt";
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -167,6 +169,17 @@ function saveGameState(state = gameState) {
       ...state,
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
+    // Chống mất save ngoài ý muốn: nếu save đang lưu là ván đã bắt đầu mà sắp bị ghi đè bằng
+    // ván trống (started=false), giữ lại bản cũ vào khóa backup trước khi ghi.
+    // (Làm Lại chủ động đã xóa key trước nên không kích hoạt backup này.)
+    if (!compact.started) {
+      const prevRaw = localStorage.getItem(SAVE_STORAGE_KEY);
+      if (prevRaw) {
+        try {
+          if (JSON.parse(prevRaw).started === true) localStorage.setItem(SAVE_BACKUP_KEY, prevRaw);
+        } catch (_) {}
+      }
+    }
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
   } catch (_) {}
 }
@@ -275,7 +288,13 @@ function loadGameState() {
     refreshActionResources(merged);
 
     return merged;
-  } catch (_) {
+  } catch (err) {
+    // Không âm thầm reset: giữ bản save lỗi lại để cứu, rồi báo ra console.
+    try {
+      const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+      if (raw) localStorage.setItem(SAVE_CORRUPT_KEY, raw);
+    } catch (_) {}
+    if (typeof console !== "undefined") console.error("[loadGameState] save lỗi, đã giữ bản gốc ở", SAVE_CORRUPT_KEY, err);
     return base;
   }
 }

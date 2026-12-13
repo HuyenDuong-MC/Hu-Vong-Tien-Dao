@@ -314,8 +314,14 @@ function performUseNguQuySkill(quyDiId) {
     return;
   }
   if (result.fatal) {
-    if (typeof killPlayer === "function") killPlayer("Quỷ giam sống lại hoàn toàn");
-    if (typeof render === "function") render();
+    const finishDeath = () => {
+      if (typeof killPlayer === "function") killPlayer("Quỷ giam sống lại hoàn toàn");
+      if (typeof render === "function") render();
+    };
+    // Phục Tô chạm 100%: chiếu cảnh sống lại toàn màn hình rồi mới hiện log tử vong.
+    const fatalDef = typeof getQuyDiDef === "function" ? getQuyDiDef(quyDiId) : null;
+    if (fatalDef && fatalDef.hasFx && typeof QUY_NHAN_OVERLAY !== "undefined") QUY_NHAN_OVERLAY.playRevival(finishDeath);
+    else finishDeath();
     return;
   }
   if (typeof syncAndCheckDeath === "function" && syncAndCheckDeath()) return;

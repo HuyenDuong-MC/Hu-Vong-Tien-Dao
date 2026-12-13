@@ -597,24 +597,15 @@ function render() {
   if (optList) optList.innerHTML = "";
 
   function renderQuyDiEncounterFx(scenario) {
+    // Quỷ Nhãn: hiệu ứng TOÀN MÀN HÌNH (js/quy-nhan-overlay.js). Canvas nhỏ cũ trong khung sự kiện luôn ẩn.
     const fxCanvas = document.getElementById("quy-nhan-fx-canvas");
-    if (!fxCanvas) return;
+    if (fxCanvas) fxCanvas.hidden = true;
+    if (typeof QUY_NHAN_OVERLAY === "undefined") return;
     const def = scenario && scenario.kind === "quy-di-rule-choice" && typeof getQuyDiDef === "function"
       ? getQuyDiDef(scenario.quyDiId)
       : null;
-    if (def && def.hasFx && typeof QUY_NHAN_FX !== "undefined") {
-      if (fxCanvas.dataset.fxScenarioId !== scenario.id) {
-        fxCanvas.hidden = false;
-        fxCanvas.dataset.fxScenarioId = scenario.id;
-        QUY_NHAN_FX.start(fxCanvas);
-      }
-    } else if (typeof QUY_NHAN_FX !== "undefined") {
-      if (fxCanvas.dataset.fxScenarioId) {
-        delete fxCanvas.dataset.fxScenarioId;
-        QUY_NHAN_FX.stop();
-      }
-      fxCanvas.hidden = true;
-    }
+    if (def && def.hasFx) QUY_NHAN_OVERLAY.show(scenario.id);
+    else QUY_NHAN_OVERLAY.hide();
   }
   if (!gameState.activeScenario) renderQuyDiEncounterFx(null);
 

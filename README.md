@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.8.7` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.8.10` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -16,6 +16,36 @@
 ---
 
 ## ❖ Nhật Ký Cập Nhật
+
+## V1.8.10 — Quỷ Nhãn toàn màn hình + cảnh Phục Tô + gỡ Admin
+
+- **Đã xóa admin panel** (`admin.html`, `js/admin.js`, `js/live-admin-sync.js`). Các mục v1.8.7/v1.8.8 bên dưới về
+  admin chỉ còn là lịch sử. Phần chống mất save (khóa `..._backup`, `..._corrupt` trong localStorage) vẫn giữ.
+- **Cảnh đoán sai / đoán đúng:** chọn quy luật của Quỷ Nhãn thì chiếu cảnh toàn màn hình ~3 giây (chạm sau 1,5 giây để
+  bỏ qua) rồi mới xử lý kết quả: sai = mắt phụ bung ra, vỡ; đúng = mắt khép lại.
+
+- **`js/quy-nhan-overlay.js` (mới):** gặp Quỷ Nhãn thì hiệu ứng hiện **toàn màn hình** ~3 giây (chạm để bỏ qua),
+  rồi mờ xuống làm nền ám khí (không chặn thao tác, chữ vẫn đọc được). Canvas nhỏ trong khung sự kiện không còn dùng.
+- **Phục Tô chạm 100%:** chiếu cảnh sống lại toàn màn hình (6 mắt phụ, vỡ mạnh, không thao tác được; chạm để bỏ qua sau
+  ~3 giây), xong mới hiện log tử vong. Chỉ áp dụng cho quỷ có `hasFx` (hiện là Quỷ Nhãn); quỷ khác chết ngay như cũ.
+- Sửa: mức xâm thực của hiệu ứng không còn cộng dồn qua các lần chạy.
+
+## V1.8.9 — Quỷ Nhãn: mắt phụ mở theo vết nứt (có QUY_NHAN_FX.tune để chỉnh thông số)
+
+- **`js/quy-nhan-fx.js`:** mắt phụ không còn xoay quanh mắt chính. Chúng nằm cố định trên các vết nứt bất đối xứng
+  tỏa như ngôi sao từ tâm; vết nứt lan ra, rỉ máu, rồi từng mắt hé ra theo thứ tự (mắt giữa mở trước).
+- Mắt giữa chớp theo nhịp; tròng mắt (cả mắt giữa lẫn mắt phụ) nhìn ngó bất quy tắc nhưng chậm rãi.
+- Mắt phụ có nhiều kiểu (mắt đồng tử dọc, mắt vân tròn, mắt hẹp, mắt lim dim); khói đỏ nhạt ở viền mắt.
+- Mặc định (đã chỉnh qua bảng thử): gặp mặt = chưa có mắt phụ, đoán sai = 4 mắt phụ, Phục Tô = 6 mắt phụ (phase "revival"), đoán đúng = khép lại hết.
+- `style.css`: khung canvas Quỷ Nhãn cao 300px (trước là 150px) để đủ chỗ cho mắt phụ.
+
+## V1.8.8 — Đồng bộ Admin ↔ Game + chống mất save
+
+- **`js/live-admin-sync.js`:** game tự nạp lại save ngay khi admin.html (tab khác, cùng trình duyệt)
+  đổi dữ liệu — không cần reload, và tab game cũ không còn tự lưu đè lên chỉnh sửa của admin.
+- **Backup chống mất save:** nếu save ván đã bắt đầu sắp bị ghi đè bằng ván trống, bản cũ được giữ
+  ở khóa `tu_tien_hu_vong_save_v1_backup`. Nạp save lỗi thì giữ bản gốc ở `..._corrupt` thay vì
+  âm thầm reset. Admin có nút "Khôi phục save backup".
 
 ## V1.8.7 — Admin Test Tool
 
