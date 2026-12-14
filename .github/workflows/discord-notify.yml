@@ -5,12 +5,22 @@ on:
     branches: [main]
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Tên nhánh hiển thị khi test"
+        required: false
+        default: "balance-difficulty"
+      status:
+        description: "Trạng thái hiển thị"
+        required: false
+        default: "✅ Đã merge"
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - name: Send Discord notification
+      - name: Send Discord embed notification
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           EVENT_NAME: ${{ github.event_name }}
@@ -18,8 +28,13 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           ACTOR: ${{ github.actor }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_URL: ${{ github.event.release.html_url }}
+          INPUT_BRANCH: ${{ inputs.branch }}
+          INPUT_STATUS: ${{ inputs.status }}
+          BOT_NAME: "Cổ Giới Online"
+          AVATAR_URL: "https://raw.githubusercontent.com/<USER>/<REPO>/main/assets/logo.png"
         run: |
           if [ -z "$WEBHOOK_URL" ]; then
             echo "Missing DISCORD_WEBHOOK_URL secret"
@@ -27,10 +42,58 @@ jobs:
           fi
 
           if [ "$EVENT_NAME" = "release" ]; then
-            TEXT="Release mới **${RELEASE_TAG}** trên **${REPO_NAME}** bởi **${ACTOR}**: ${RELEASE_URL}"
+            TITLE="📜 BẢN CẬP NHẬT MỚI"
+            DESC="🎉 Release **${RELEASE_TAG}** trên **${REPO_NAME}** bởi **${ACTOR}**.\n${RELEASE_URL}"
+            FIELD1_NAME="Trạng thái"
+            FIELD1_VAL="🚀 Đã phát hành"
+            FIELD2_NAME="Phiên bản"
+            FIELD2_VAL="${RELEASE_TAG}"
+            COLOR=16753920
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TITLE="📜 BẢN CẬP NHẬT MỚI"
+            DESC="✅ Kiểm tra kết nối Discord Webhook\n\n🎉 Discord Webhook đã kết nối thành công!\nCác bản cập nhật **${BOT_NAME}** trên \`${INPUT_BRANCH}\` sẽ được thông báo tại kênh này."
+            FIELD1_NAME="Trạng thái"
+            FIELD1_VAL="${INPUT_STATUS}"
+            FIELD2_NAME="Nhánh"
+            FIELD2_VAL="${INPUT_BRANCH}"
+            COLOR=15844367
           else
-            TEXT="Update mới trên **${REPO_NAME}** (${REF_NAME}) bởi **${ACTOR}**: ${COMMIT_MSG}"
+            TITLE="📜 BẢN CẬP NHẬT MỚI"
+            DESC="🛠️ **${COMMIT_MSG}**\nBởi **${ACTOR}** • [Xem commit](${COMMIT_URL})"
+            FIELD1_NAME="Trạng thái"
+            FIELD1_VAL="✅ Đã push"
+            FIELD2_NAME="Nhánh"
+            FIELD2_VAL="${REF_NAME}"
+            COLOR=16753920
           fi
 
-          PAYLOAD=$(jq -n --arg content "$TEXT" '{content: $content}')
+          PAYLOAD=$(jq -n \
+            --arg username "$BOT_NAME" \
+            --arg avatar "$AVATAR_URL" \
+            --arg title "$TITLE" \
+            --arg desc "$DESC" \
+            --arg f1n "$FIELD1_NAME" \
+            --arg f1v "$FIELD1_VAL" \
+            --arg f2n "$FIELD2_NAME" \
+            --arg f2v "$FIELD2_VAL" \
+            --arg footer "${BOT_NAME} • Hệ thống báo cáo tự động" \
+            --argjson color "$COLOR" \
+            '{
+              username: $username,
+              avatar_url: $avatar,
+              embeds: [
+                {
+                  title: $title,
+                  description: $desc,
+                  color: $color,
+                  fields: [
+                    { name: $f1n, value: $f1v, inline: false },
+                    { name: $f2n, value: $f2v, inline: false }
+                  ],
+                  footer: { text: $footer },
+                  timestamp: (now | todate)
+                }
+              ]
+            }')
+
           curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL"
