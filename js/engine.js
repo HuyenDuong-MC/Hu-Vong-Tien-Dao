@@ -1250,6 +1250,16 @@ function performBreakthrough() {
     if (typeof triggerGameFeedback === "function") {
       triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
     }
+    // Lên ĐẠI CẢNH mới: chiếu cảnh thăng cấp toàn màn hình theo nhánh (Luyện Khí đã hấp thu Dị Hóa = bản Đạo Quỷ).
+    if (nextRealm.floor > realm.floor && typeof THANG_CAP_FX !== "undefined") {
+      THANG_CAP_FX.play({
+        branchId: gameState.branchId,
+        daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
+        name: nextRealm.name,
+        floor: nextRealm.floor,
+        onDone: () => { if (typeof render === "function") render(); }
+      });
+    }
   }
 
   if (gameState.nguyenAnhChoice === "pending") {
