@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.8.12` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.8.11` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,20 +17,18 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## V1.8.12 — Logo và favicon
+## V1.8.11.1 — Logo và favicon
 
-- Logo mới (`assets/logo-hu-vong.webp`, chữ Hán 虛網仙道) hiện ở đầu màn khởi tạo đạo đồ.
-- Favicon / icon trình duyệt là con mắt đỏ Quỷ Nhãn (`assets/favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`), thêm `theme-color`.
+- Logo mố chữ Hán 虛網仙道) hiện ở đầu màn khởi tạo đạo đồ.
+- Favicon / icon trình duyệt là con mắt đỏ Quỷ Nhãn 
 
 ## V1.8.11 — Cảnh thăng cấp (đại cảnh)
 
-- **`js/thang-cap-fx.js` (mới):** đột phá thành công lên **đại cảnh giới mới** thì chiếu cảnh toàn màn hình ~4,4 giây
+- **(mới):** đột phá thành công lên **đại cảnh giới mới** thì chiếu cảnh toàn màn hình ~4,4 giây
   (chạm sau 1,6 giây để bỏ qua). Lên tiểu cảnh không chiếu. Đại cảnh càng cao hiệu ứng càng mạnh.
 - Không khí theo nhánh: Luyện Khí = linh khí vàng, hoa sen; **Luyện Khí đã hấp thu Dị Hóa (Đạo Quỷ)** = gân đỏ, tim đập,
   mắt dọc mở ra, chữ nhiễu; Quỷ Tu = hồn quỷ xanh tím, xích khóa; Luyện Thể = đồng nóng chảy, chấn động, đá vỡ;
   Kiếm Tu = kiếm quang hội tụ rồi chém chéo.
-- Nối vào `performBreakthrough()` trong `engine.js` (chỉ khi đột phá thành công và `floor` tăng).
-
 ## V1.8.10 — Quỷ Nhãn toàn màn hình + cảnh Phục Tô + gỡ Admin
 
 - **Đã xóa admin panel** (`admin.html`, `js/admin.js`, `js/live-admin-sync.js`). Các mục v1.8.7/v1.8.8 bên dưới về
