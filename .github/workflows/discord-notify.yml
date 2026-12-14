@@ -33,8 +33,8 @@ jobs:
           RELEASE_URL: ${{ github.event.release.html_url }}
           INPUT_BRANCH: ${{ inputs.branch }}
           INPUT_STATUS: ${{ inputs.status }}
-          BOT_NAME: "Cổ Giới Online"
-          AVATAR_URL: "https://raw.githubusercontent.com/<USER>/<REPO>/main/assets/logo.png"
+          BOT_NAME: "Hư Võng Tiên Đạo"
+          AVATAR_URL: "https://raw.githubusercontent.com/HuyenDuong-MC/Hu-Vong-Tien-Dao/main/assets/hu-vong-logo-v2-final.png"
         run: |
           if [ -z "$WEBHOOK_URL" ]; then
             echo "Missing DISCORD_WEBHOOK_URL secret"
@@ -43,28 +43,28 @@ jobs:
 
           if [ "$EVENT_NAME" = "release" ]; then
             TITLE="📜 BẢN CẬP NHẬT MỚI"
-            DESC="🎉 Release **${RELEASE_TAG}** trên **${REPO_NAME}** bởi **${ACTOR}**.\n${RELEASE_URL}"
+            DESC=$(printf '🎉 Release **%s** trên **%s** bởi **%s**.\n%s' "$RELEASE_TAG" "$REPO_NAME" "$ACTOR" "$RELEASE_URL")
             FIELD1_NAME="Trạng thái"
             FIELD1_VAL="🚀 Đã phát hành"
             FIELD2_NAME="Phiên bản"
             FIELD2_VAL="${RELEASE_TAG}"
-            COLOR=16753920
+            COLOR=14431557
           elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             TITLE="📜 BẢN CẬP NHẬT MỚI"
-            DESC="✅ Kiểm tra kết nối Discord Webhook\n\n🎉 Discord Webhook đã kết nối thành công!\nCác bản cập nhật **${BOT_NAME}** trên \`${INPUT_BRANCH}\` sẽ được thông báo tại kênh này."
+            DESC=$(printf '✅ Kiểm tra kết nối Discord Webhook\n\n🎉 Discord Webhook đã kết nối thành công!\nCác bản cập nhật **%s** trên `%s` sẽ được thông báo tại kênh này.' "$BOT_NAME" "$INPUT_BRANCH")
             FIELD1_NAME="Trạng thái"
             FIELD1_VAL="${INPUT_STATUS}"
             FIELD2_NAME="Nhánh"
             FIELD2_VAL="${INPUT_BRANCH}"
-            COLOR=15844367
+            COLOR=3066993
           else
             TITLE="📜 BẢN CẬP NHẬT MỚI"
-            DESC="🛠️ **${COMMIT_MSG}**\nBởi **${ACTOR}** • [Xem commit](${COMMIT_URL})"
+            DESC=$(printf '🛠️ **%s**\nBởi **%s** • [Xem commit](%s)' "$COMMIT_MSG" "$ACTOR" "$COMMIT_URL")
             FIELD1_NAME="Trạng thái"
             FIELD1_VAL="✅ Đã push"
             FIELD2_NAME="Nhánh"
             FIELD2_VAL="${REF_NAME}"
-            COLOR=16753920
+            COLOR=13467442
           fi
 
           PAYLOAD=$(jq -n \
@@ -86,6 +86,7 @@ jobs:
                   title: $title,
                   description: $desc,
                   color: $color,
+                  thumbnail: { url: $avatar },
                   fields: [
                     { name: $f1n, value: $f1v, inline: false },
                     { name: $f2n, value: $f2v, inline: false }
