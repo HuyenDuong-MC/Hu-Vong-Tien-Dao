@@ -1,0 +1,36 @@
+name: Notify Discord
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO_NAME: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "Missing DISCORD_WEBHOOK_URL secret"
+            exit 1
+          fi
+
+          if [ "$EVENT_NAME" = "release" ]; then
+            TEXT="Release mới **${RELEASE_TAG}** trên **${REPO_NAME}** bởi **${ACTOR}**: ${RELEASE_URL}"
+          else
+            TEXT="Update mới trên **${REPO_NAME}** (${REF_NAME}) bởi **${ACTOR}**: ${COMMIT_MSG}"
+          fi
+
+          PAYLOAD=$(jq -n --arg content "$TEXT" '{content: $content}')
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$WEBHOOK_URL"
