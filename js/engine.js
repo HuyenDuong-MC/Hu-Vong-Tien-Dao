@@ -74,6 +74,9 @@ function getXpBonus(state = gameState, includeZoneBuffs = false) {
     const trait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
     bonus += Number(trait?.xpMult || 1) - 1;
     bonus += Number(state.leylineScoutBuff?.xpMultBonus || 0);
+    if (typeof WEATHER_SYSTEM !== "undefined") {
+      bonus += Number(WEATHER_SYSTEM.getEffects(state).xpMult || 1) - 1;
+    }
   }
   return clamp(bonus, -0.95, 1);
 }
@@ -738,7 +741,8 @@ function scalePlayerDamage(dmg) {
   }
   const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus;
   const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
-  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult));
+  const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
+  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult));
 }
 
 function getSmiteSelfCost() {
@@ -860,6 +864,7 @@ function performFlee() {
     fails * (f.perFailBonus || 0);
   if (String(foe.kind).includes("Vượt Cấp")) chance -= f.overleveledPenalty;
   else if (foe.kind === "Boss") chance -= f.bossPenalty;
+  if (typeof WEATHER_SYSTEM !== "undefined") chance += Number(WEATHER_SYSTEM.getEffects(gameState).fleeMod || 0);
   chance = clamp(chance, f.min, f.max);
   const pct = Math.round(chance * 100);
 
@@ -886,6 +891,9 @@ function performFlee() {
   }
   if (!gameState.isDead && typeof syncZoneMutationState === "function") {
     syncZoneMutationState(gameState, addLog);
+  }
+  if (!gameState.isDead && typeof WEATHER_SYSTEM !== "undefined") {
+    WEATHER_SYSTEM.tickTurn(gameState, addLog);
   }
   syncTaintThresholds();
 }
@@ -918,6 +926,23 @@ function applyZoneVictoryTrait(defeatedFoe) {
   addLog(
     `[Địa mạch ${tr.name}]${leylineLog} ${Math.abs(xpMult - 1) > 0.001 ? "Tu Vi đã tính theo bonus khu" : "Tu Vi nền"}${ghostGain ? `, +${ghostGain} Quỷ Hóa` : ""}${mutGain ? `, +${mutGain} Dị Hóa` : ""}.`
   );
+  if (typeof WEATHER_SYSTEM !== "undefined") {
+    const curW = WEATHER_SYSTEM.getCurrent(gameState);
+    const wEff = curW.effects || {};
+    if (wEff.sanityOnWin) {
+      gameState.sanity += wEff.sanityOnWin;
+      addLog(`[Thiên Tượng ${curW.icon} ${curW.name}] Lôi khí khuấy động thức hải (${wEff.sanityOnWin} Minh Tâm).`);
+    }
+    if (wEff.ghostOnWin) {
+      const scaledWGhost = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, wEff.ghostOnWin)
+        : wEff.ghostOnWin;
+      gameState.ghostTaint += scaledWGhost;
+      gameState.exposedToSpiritOrGhost = true;
+      addLog(`[Thiên Tượng ${curW.icon} ${curW.name}] Sương máu thấm vào kinh mạch (+${scaledWGhost} Quỷ Hóa).`);
+    }
+    WEATHER_SYSTEM.tickTurn(gameState, addLog);
+  }
 }
 
 function damageCurrentFoe(dmg) {
@@ -1081,10 +1106,11 @@ function performCultivate() {
   const healMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
 
+  const weatherCultMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).cultivateMult || 1) : 1;
   let gain = Math.round(
     balance.tuLuyenKillEquivalent * balance.baseKillXp *
       Math.pow(balance.killXpGrowthPerFloor, Number(realm.floor || 1) - 1) *
-      mult * (1 + getXpBonus(gameState))
+      mult * (1 + getXpBonus(gameState)) * weatherCultMult
   );
   const hpGain = Math.max(1, Math.round(rules.hpRegenOnCultivate * healMult));
 
@@ -1109,6 +1135,7 @@ function performCultivate() {
 
   gameState.xp += gain;
   addLog(`Tu luyện tích lũy +${gain} Tu Vi, hồi +${hpGain} Khí Huyết, +${rules.sanityRegenOnCultivate} Minh Tâm.`);
+  if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.tickTurn(gameState, addLog);
 
   if (
     !gameState.isDead &&
@@ -1250,15 +1277,30 @@ function performBreakthrough() {
     if (typeof triggerGameFeedback === "function") {
       triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
     }
-    // Lên ĐẠI CẢNH mới: chiếu cảnh thăng cấp toàn màn hình theo nhánh (Luyện Khí đã hấp thu Dị Hóa = bản Đạo Quỷ).
+    // Trúc Cơ ➜ Kim Đan (nhánh Luyện Khí): xét phẩm Kim Đan; đủ điều kiện thì trải lôi kiếp (js/kim-dan-pham.js).
+    let kimDanGrade = "default";
+    if (gameState.branchId === "luyen-khi" && realm.floor === 3 && nextRealm.floor === 4 && typeof resolveKimDanGrade === "function") {
+      kimDanGrade = resolveKimDanGrade(gameState, nextRealm);
+      gameState.kimDanGrade = kimDanGrade;
+      if (kimDanGrade === "default") addLog("Kim Đan thành, chưa đủ điều kiện thăng phẩm: Kim Đan Chuẩn.");
+      else applyKimDanTribulation(gameState, kimDanGrade, addLog);
+    }
+    // Lên ĐẠI CẢNH mới LẦN ĐẦU: chiếu cảnh thăng cấp toàn màn hình theo nhánh
+    // (Luyện Khí đã hấp thu Dị Hóa = bản Đạo Quỷ). Mỗi đại cảnh chỉ chiếu một lần.
     if (nextRealm.floor > realm.floor && typeof THANG_CAP_FX !== "undefined") {
-      THANG_CAP_FX.play({
-        branchId: gameState.branchId,
-        daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
-        name: nextRealm.name,
-        floor: nextRealm.floor,
-        onDone: () => { if (typeof render === "function") render(); }
-      });
+      if (!Array.isArray(gameState.thangCapSeen)) gameState.thangCapSeen = [];
+      if (!gameState.thangCapSeen.includes(nextRealm.floor)) {
+        gameState.thangCapSeen.push(nextRealm.floor);
+        THANG_CAP_FX.play({
+          branchId: gameState.branchId,
+          daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
+          name: nextRealm.name,
+          fromName: realm.name,
+          floor: nextRealm.floor,
+          danGrade: kimDanGrade,
+          onDone: () => { if (typeof render === "function") render(); }
+        });
+      }
     }
   }
 
@@ -1468,8 +1510,8 @@ function useSmOrItem(itemId) {
     return;
   }
 
-  if (!item.canUse(gameState)) {
-    addLog(`Chưa đủ điều kiện dùng [${item.name}] (${item.condText}).`);
+  if (typeof item.canUse !== "function" || !item.canUse(gameState)) {
+    addLog(`Không thể dùng trực tiếp [${item.name}] (${item.condText || "Vật liệu"}).`);
     return;
   }
 
@@ -1495,6 +1537,9 @@ function useSmOrItem(itemId) {
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
   if (eff.organHeal && typeof ORGAN_SYSTEM !== "undefined") {
     ORGAN_SYSTEM.heal(gameState, eff.organHeal, addLog);
+  }
+  if (eff.summonWeather && typeof WEATHER_SYSTEM !== "undefined") {
+    WEATHER_SYSTEM.setWeather(gameState, eff.summonWeather, eff.weatherTurns || 6, addLog, item.name);
   }
   if (eff.mut) {
     const rawMut = eff.mut < 0 ? Math.round(eff.mut * cleanseMult) : eff.mut;
@@ -1881,6 +1926,9 @@ function exploreStage() {
   }
   if (!gameState.isDead && typeof WORLD_DECAY !== "undefined") {
     WORLD_DECAY.onExploreTick(gameState, addLog);
+  }
+  if (!gameState.isDead && typeof WEATHER_SYSTEM !== "undefined") {
+    WEATHER_SYSTEM.tickTurn(gameState, addLog);
   }
   syncTaintThresholds();
 }

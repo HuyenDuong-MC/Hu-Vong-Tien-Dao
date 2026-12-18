@@ -183,6 +183,8 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (!state || !foe) return null;
   if (!Array.isArray(state.inventory)) state.inventory = [];
 
+  if (typeof rollKimDanMaterials === "function") rollKimDanMaterials(foe, state, logFn); // vật phẩm thăng phẩm Kim Đan (kim-dan-pham.js)
+
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&
     !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.mask, state) &&
@@ -211,7 +213,8 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const zoneLootMultiplier = Math.max(1, Number(zoneTrait?.lootChanceMult) || 1);
   const scoutLootBonus = Math.max(0, Number(state.leylineScoutBuff?.lootMultBonus) || 0);
-  const lootMultiplier = zoneLootMultiplier + scoutLootBonus;
+  const weatherLootBonus = typeof WEATHER_SYSTEM !== "undefined" ? Math.max(0, Number(WEATHER_SYSTEM.getEffects(state).lootMult || 1) - 1) : 0;
+  const lootMultiplier = zoneLootMultiplier + scoutLootBonus + weatherLootBonus;
   const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state, lootMultiplier);
   const luckBonus = getLuckDropBonus(state);
   const leylineLootLog = zoneTrait?.leylineRank

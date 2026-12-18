@@ -1,4 +1,145 @@
 let activeTab = "cultivate";
+let activeLogFilter = "all";
+let quickSlotPickerOpen = false;
+
+function isLandscapeLayout() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(min-width: 760px), (orientation: landscape) and (min-width: 560px)").matches;
+}
+
+function classifyLogEntry(line) {
+  const s = String(line || "");
+  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[/.test(s)) return "log-loot";
+  if (/Thiên Tượng|Lôi Vũ|Hứng Lôi Dịch|Huyết Vụ|Sương Xám|Cầu Lôi Phù/.test(s)) return "log-weather";
+  if (/TỬ VONG|Phản phệ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại/.test(s)) return "log-danger";
+  if (/Đánh trúng|Hạ gục|phản công|Chiêu thức|Đụng Độ|Gặp |Rút lui|CHẠM TRÁN/.test(s)) return "log-combat";
+  if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan/.test(s)) return "log-cultivate";
+  return "";
+}
+
+function matchesLogFilter(line, filter) {
+  if (!filter || filter === "all") return true;
+  const cls = classifyLogEntry(line);
+  if (filter === "combat") return cls === "log-combat" || cls === "log-danger";
+  if (filter === "cultivate") return cls === "log-cultivate" || cls === "log-weather";
+  if (filter === "loot") return cls === "log-loot" || cls === "log-weather";
+  return true;
+}
+
+function getQuickUseCandidates(state) {
+  const allItems = getUiSmAndItems();
+  const counts = Object.create(null);
+  (state.inventory || []).forEach((id) => {
+    counts[id] = (counts[id] || 0) + 1;
+  });
+  const seen = new Set();
+  const list = [];
+  Object.keys(counts).forEach((id) => {
+    if (seen.has(id)) return;
+    const item = allItems.find((x) => x.id === id);
+    if (!item || item.isMaterial || typeof item.canUse !== "function") return;
+    if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, state)) return;
+    seen.add(id);
+    list.push({ item, count: counts[id] });
+  });
+  return list;
+}
+
+function renderQuickUseDock() {
+  const dock = document.getElementById("quick-use-dock");
+  if (!dock || typeof gameState === "undefined") return;
+  if (!Array.isArray(gameState.quickSlots) || gameState.quickSlots.length !== 3) {
+    gameState.quickSlots = [null, null, null];
+  }
+  const candidates = getQuickUseCandidates(gameState);
+  const allItems = getUiSmAndItems();
+  const countOf = (id) => (gameState.inventory || []).filter((x) => x === id).length;
+
+  // Tự gợi ý điền ô trống bằng vật phẩm tiêu hao hữu ích đang có trong kho
+  const priorityAuto = ["cau-loi-phu", "thanh-tam-dan", "vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "ho-than-dan", "tran-ma-phu", "vp-huyet-hoan", "tieu-duong-tang-dan"];
+  const usedIds = new Set(gameState.quickSlots.filter((id) => id && countOf(id) > 0));
+  const resolvedSlots = [0, 1, 2].map((idx) => {
+    const pinned = gameState.quickSlots[idx];
+    if (pinned && allItems.some((x) => x.id === pinned)) return { id: pinned, pinned: true };
+    const autoPick = priorityAuto.find((pid) => countOf(pid) > 0 && !usedIds.has(pid))
+      || (candidates.find((c) => !usedIds.has(c.item.id))?.item.id || null);
+    if (autoPick) {
+      usedIds.add(autoPick);
+      return { id: autoPick, pinned: false };
+    }
+    return { id: null, pinned: false };
+  });
+
+  const blocked = Boolean(gameState.isDead || gameState.activeMinigame || (gameState.devouredTurnsLeft || 0) > 0);
+  const slotsHtml = resolvedSlots.map((slot, idx) => {
+    const item = slot.id ? allItems.find((x) => x.id === slot.id) : null;
+    const qty = item ? countOf(item.id) : 0;
+    if (!item) {
+      return `
+        <button type="button" class="quick-slot-btn is-empty" data-quick-open-cfg="1">
+          <div class="quick-slot-top"><span class="quick-slot-name">Ô ${idx + 1}: Trống</span></div>
+          <span class="quick-slot-sub">Chạm ⚙ để gán vật phẩm</span>
+        </button>
+      `;
+    }
+    const usable = !blocked && qty > 0 && typeof item.canUse === "function" && item.canUse(gameState)
+      && (typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(item, gameState));
+    const shortName = item.name.replace(/^(VP|SM):\s*/i, "");
+    return `
+      <button type="button" class="quick-slot-btn" data-quick-use-id="${item.id}" ${usable ? "" : "disabled"} title="${item.desc || item.name}">
+        <div class="quick-slot-top">
+          <span class="quick-slot-name">${shortName}</span>
+          <span class="quick-slot-qty">×${qty}</span>
+        </div>
+        <span class="quick-slot-sub">${qty <= 0 ? "Đã hết" : (item.condText || item.tag || "Chạm dùng ngay")}</span>
+      </button>
+    `;
+  }).join("");
+
+  const pickerHtml = [0, 1, 2].map((idx) => {
+    const cur = gameState.quickSlots[idx] || "";
+    const opts = [`<option value="">Tự động chọn từ kho</option>`]
+      .concat(candidates.map((c) => `<option value="${c.item.id}" ${cur === c.item.id ? "selected" : ""}>${c.item.name} (×${c.count})</option>`))
+      .join("");
+    return `<label class="quick-picker-row"><span>Ô ${idx + 1}:</span><select class="quick-picker-select" data-quick-slot-idx="${idx}">${opts}</select></label>`;
+  }).join("");
+
+  dock.innerHTML = `
+    <div class="quick-use-head">
+      <span>⚡ Dùng Nhanh (3 Ô)</span>
+      <button type="button" class="quick-use-config-btn" data-quick-toggle-cfg="1">${quickSlotPickerOpen ? "Đóng ⚙" : "⚙ Chọn ô"}</button>
+    </div>
+    <div class="quick-use-slots">${slotsHtml}</div>
+    <div class="quick-use-picker" ${quickSlotPickerOpen ? "" : "hidden"}>${pickerHtml}</div>
+  `;
+
+  dock.querySelector('[data-quick-toggle-cfg="1"]')?.addEventListener("click", () => {
+    quickSlotPickerOpen = !quickSlotPickerOpen;
+    renderQuickUseDock();
+  });
+  dock.querySelectorAll('[data-quick-open-cfg="1"]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      quickSlotPickerOpen = true;
+      renderQuickUseDock();
+    });
+  });
+  dock.querySelectorAll("button[data-quick-use-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof useSmOrItem === "function") useSmOrItem(btn.dataset.quickUseId);
+      render();
+    });
+  });
+  dock.querySelectorAll("select[data-quick-slot-idx]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const idx = Number(sel.dataset.quickSlotIdx);
+      if (idx >= 0 && idx < 3) {
+        gameState.quickSlots[idx] = sel.value || null;
+        if (typeof saveGameState === "function") saveGameState(gameState);
+        renderQuickUseDock();
+      }
+    });
+  });
+}
 
 function getUiZones() {
   if (typeof getMapZones === "function") {
@@ -49,6 +190,7 @@ function isGoldenCoreUnlocked(realm) {
 }
 
 function setActiveTab(tabName) {
+  if (isLandscapeLayout() && tabName === "log") tabName = "stage";
   activeTab = tabName;
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.tab === tabName);
@@ -567,6 +709,19 @@ function render() {
   const tr = typeof getZoneTrait === "function" ? getZoneTrait(zone, gameState) : null;
   const turnInfo = typeof getActiveTurnBuffSummary === "function" ? getActiveTurnBuffSummary(gameState) : null;
 
+  const topChar = document.getElementById("topbar-char-summary");
+  if (topChar) {
+    const dispName = typeof getDisplayCharacterName === "function" ? getDisplayCharacterName(gameState) : (gameState.characterName || "Vô Danh Đạo Nhân");
+    const rTitle = getUiRealmTitle(realm);
+    const kdNames = { "quy-di": "Quỷ Dị KĐ", "thien-dao": "Thiên Đạo KĐ", "dia-dao": "Địa Đạo KĐ", "nhan-dao": "Nhân Đạo KĐ", "default": "Kim Đan Chuẩn" };
+    const kdTxt = gameState.branchId === "luyen-khi" && gameState.kimDanGrade ? ` • ★ ${kdNames[gameState.kimDanGrade] || "Kim Đan"}` : "";
+    topChar.textContent = `${dispName} • ${rTitle} (T${realm.floor})${kdTxt}`;
+  }
+  const topZone = document.getElementById("topbar-zone-pill");
+  if (topZone) {
+    topZone.textContent = `🧭 ${zone.name}`;
+  }
+
   const zoneLabel = document.getElementById("zone-label");
   if (zoneLabel) {
     const mutTag = tr?.mutation?.active ? ` [${tr.mutation.name}]` : "";
@@ -575,6 +730,41 @@ function render() {
       ? ` • ${tr.leylineLabel}: áp lực +${tr.leylinePressurePct}%, Tu Vi +${tr.leylineXpPct}%, loot +${tr.leylineLootPct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}`
       : "";
     zoneLabel.textContent = `${baseZoneText}${leylineText}${turnInfo ? ` • ${turnInfo.label}` : ""}`;
+  }
+
+  if (typeof WEATHER_SYSTEM !== "undefined") {
+    const curWeather = WEATHER_SYSTEM.getCurrent(gameState);
+    const wBadge = document.getElementById("weather-badge");
+    const wDetail = document.getElementById("weather-detail-bar");
+    if (wBadge) {
+      wBadge.textContent = `${curWeather.icon} ${curWeather.name} (${curWeather.turnsLeft})`;
+      wBadge.className = `weather-badge is-${curWeather.id}`;
+      wBadge.title = `${curWeather.name}: ${curWeather.summary} ${curWeather.dropHint}`;
+      if (!wBadge.dataset.weatherBound) {
+        wBadge.dataset.weatherBound = "1";
+        wBadge.addEventListener("click", () => {
+          if (wDetail) wDetail.hidden = !wDetail.hidden;
+        });
+      }
+    }
+    if (wDetail) {
+      const fxOn = WEATHER_SYSTEM.isFxEnabled();
+      wDetail.innerHTML =
+        `<div class="weather-detail-row">` +
+          `<span><strong>${curWeather.icon} ${curWeather.name}</strong> (còn ${curWeather.turnsLeft} lượt${curWeather.forcedByItem ? " • Cầu Lôi Phù" : ""}) — ${curWeather.summary}</span>` +
+          `<button type="button" class="weather-fx-btn" data-action="toggle-weather-fx">Hiệu ứng: ${fxOn ? "Bật" : "Tắt"}</button>` +
+        `</div>` +
+        `<div class="weather-drop-hint">Cơ duyên Kim Đan: ${curWeather.dropHint}</div>`;
+      const fxBtn = wDetail.querySelector('[data-action="toggle-weather-fx"]');
+      if (fxBtn) {
+        fxBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          WEATHER_SYSTEM.toggleFx(gameState);
+          if (typeof render === "function") render();
+        });
+      }
+    }
+    WEATHER_SYSTEM.syncAmbient(gameState);
   }
 
   const encounterBadge = document.getElementById("encounter-badge");
@@ -692,6 +882,12 @@ function render() {
     }
   }
 
+  const loiHost = document.getElementById("loi-minigame-host");
+  if (loiHost && typeof LOI_MINIGAME !== "undefined") {
+    LOI_MINIGAME.renderInto(loiHost, gameState);
+  }
+  renderQuickUseDock();
+
   const stageActionBox = document.getElementById("stage-action-bar");
   if (stageActionBox && typeof renderStageActionBar === "function") {
     renderStageActionBar(stageActionBox, gameState);
@@ -748,18 +944,20 @@ function render() {
         const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
         const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(gameState.branchId);
         const needsAbsorb = item.requiresNguyenAnhAbsorb === true && gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice !== "absorb";
+        const canUseOk = typeof item.canUse === "function" ? Boolean(item.canUse(gameState)) : false;
         const unlocked =
           !gameState.isDead &&
           !blockedByMinigame &&
           allowedBranch &&
-          item.canUse(gameState) &&
+          canUseOk &&
           gameState.devouredTurnsLeft === 0;
         const b = document.createElement("button");
         b.type = "button";
         b.className = `btn ${unlocked ? "" : "is-locked"}`;
         b.disabled = !unlocked;
         const branchNote = allowedBranch ? "" : wrongBranch ? " • Không hợp nhánh" : needsAbsorb ? " • Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : " • Không khả dụng";
-        const stackCount = item.stackable ? ` • Số lượng: ${Number(gameState.maskShards || 0)}` : "";
+        const isShard = typeof DAOGUI_CONFIG !== "undefined" && item.id === DAOGUI_CONFIG.itemIds.shard;
+        const stackCount = isShard ? ` • Số lượng: ${Number(gameState.maskShards || 0)}` : "";
         const rarityClass = typeof getItemRarityBandClass === "function"
           ? getItemRarityBandClass(item.rarity)
           : "nv-rarity-band-ground";
@@ -774,8 +972,12 @@ function render() {
     }
   }
 
-  const logHtml = (gameState.logs || [])
-    .map((line) => `<div class="log-item">${line}</div>`)
+  const allLogs = Array.isArray(gameState.logs) ? gameState.logs : [];
+  const logHtml = allLogs
+    .map((line) => {
+      const cls = classifyLogEntry(line);
+      return `<div class="log-item${cls ? " " + cls : ""}">${line}</div>`;
+    })
     .join("");
 
   const logBox = document.getElementById("log-box");
@@ -785,6 +987,17 @@ function render() {
   document.querySelectorAll('[data-mirror-log="1"]').forEach((box) => {
     box.innerHTML = logHtml;
   });
+
+  const liveLogBox = document.getElementById("live-log-box");
+  if (liveLogBox) {
+    const filtered = allLogs.filter((line) => matchesLogFilter(line, activeLogFilter));
+    liveLogBox.innerHTML = filtered.length
+      ? filtered.map((line) => {
+          const cls = classifyLogEntry(line);
+          return `<div class="log-item${cls ? " " + cls : ""}">${line}</div>`;
+        }).join("")
+      : `<div class="log-item">Chưa có nhật kí thuộc mục này.</div>`;
+  }
 
   if (typeof renderDeathRestartBanner === "function") {
     renderDeathRestartBanner();
@@ -861,6 +1074,34 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof performNourish === "function") {
       performNourish();
       render();
+    }
+  });
+
+  document.querySelectorAll("#live-log-filters .log-filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeLogFilter = btn.dataset.logFilter || "all";
+      document.querySelectorAll("#live-log-filters .log-filter-btn").forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+      });
+      render();
+    });
+  });
+
+  const rotateHint = document.getElementById("hv-rotate-hint");
+  const dismissRotate = document.getElementById("btn-dismiss-rotate-hint");
+  try {
+    if (rotateHint && sessionStorage.getItem("hvtd_hide_rotate_hint") === "1") rotateHint.hidden = true;
+  } catch (_) {}
+  if (dismissRotate && rotateHint) {
+    dismissRotate.addEventListener("click", () => {
+      rotateHint.hidden = true;
+      try { sessionStorage.setItem("hvtd_hide_rotate_hint", "1"); } catch (_) {}
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    if (isLandscapeLayout() && activeTab === "log") {
+      setActiveTab("stage");
     }
   });
 

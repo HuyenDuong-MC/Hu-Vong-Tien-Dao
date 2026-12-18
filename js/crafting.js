@@ -1,5 +1,44 @@
 const CRAFTING_RECIPES = [
   {
+    id: "cau-loi-phu",
+    name: "Cầu Lôi Phù",
+    desc: "Tiêu hao 2 vật phẩm thường để vẽ bùa dẫn lôi: kích hoạt thời tiết [⛈️ Lôi Vũ] trong 6 lượt (giữ nguyên khi đổi khu, giúp ngưng tụ Thiên Lôi Dịch).",
+    requiresAnyCount: 2,
+    outputItemId: "cau-loi-phu",
+    outputItem: {
+      id: "cau-loi-phu",
+      name: "Cầu Lôi Phù",
+      tag: "Phù Lục • Thiên Tượng",
+      condText: "Dùng bất kỳ lúc nào",
+      isGhostSm: false,
+      consumable: true,
+      canUse: () => true,
+      effect: {
+        summonWeather: "loi-vu",
+        weatherTurns: 6
+      }
+    }
+  },
+  {
+    id: "tran-ma-thuy",
+    name: "Trấn Ma Thủy",
+    desc: "Tiêu hao 3 vật phẩm thường trong kho để chế Trấn Ma Thủy, vật cần cho Quỷ Dị Kim Đan (không tiêu hao trang bị, không dùng các vật phẩm Kim Đan).",
+    requiresAnyCount: 3,
+    outputItemId: "mat-tran-ma-thuy",
+    outputItem: {
+      id: "mat-tran-ma-thuy",
+      name: "Trấn Ma Thủy",
+      tag: "Linh Dịch • Kim Đan",
+      rarity: "Địa",
+      stackable: true,
+      isMaterial: true,
+      condText: "Cần để thăng Quỷ Dị Kim Đan",
+      effect: {},
+      desc: "Nước trấn ma, giữ lại lý trí khi đan hóa quỷ dị.",
+      origin: "Chế tạo"
+    }
+  },
+  {
     id: "thanh-tam-dan",
     name: "Thanh Tâm Hộ Linh Đan",
     desc: "Luyện từ 2 vật phẩm/đan phù thường trong kho để tẩy bớt Quỷ Hóa (-15) & Dị Hóa (-12), hồi +20 Minh Tâm (không tiêu hao trang bị).",
@@ -67,6 +106,7 @@ const CRAFTING_RECIPES = [
 function isProtectedFromCrafting(itemId, state) {
   if (!itemId) return true;
   if (itemId === DAOGUI_CONFIG.itemIds.shard) return true;
+  if (typeof KIM_DAN_MATERIAL_IDS !== "undefined" && KIM_DAN_MATERIAL_IDS.includes(itemId)) return true; // không bị lấy làm nguyên liệu chế
   if (state && state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId)) {
     return true;
   }

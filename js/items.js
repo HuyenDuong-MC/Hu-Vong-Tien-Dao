@@ -1349,6 +1349,36 @@ const ITEM_DATA = {
 
   smAndItems: [
     {
+      id: "mat-nhan-can-thao", name: "Nhân Căn Thảo", tag: "Linh Thảo • Kim Đan", rarity: "Địa",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Nhân Đạo Kim Đan", effect: {},
+      desc: "Linh thảo hộ căn cơ, cần khi kết Nhân Đạo Kim Đan.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-dia-long-le", name: "Địa Long Lệ", tag: "Linh Dịch • Kim Đan", rarity: "Thiên",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Địa Đạo Kim Đan", effect: {},
+      desc: "Giọt lệ của địa long, dẫn địa mạch vào đan.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-thien-chi-tinh", name: "Thiên Chi Tinh", tag: "Tinh Hoa • Kim Đan", rarity: "Thiên",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Thiên Đạo Kim Đan", effect: {},
+      desc: "Tinh hoa rơi từ tầng trời, hộ đan trước thiên kiếp.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-thien-loi-dich", name: "Thiên Lôi Dịch", tag: "Linh Dịch • Kim Đan", rarity: "Thiên",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Thiên Đạo Kim Đan", effect: {},
+      desc: "Dịch lôi ngưng tụ, giúp thân chịu được lôi kiếp.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-cuc-am-hon", name: "Cực Âm Hồn", tag: "Hồn Vật • Kim Đan", rarity: "Thiên",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Quỷ Dị Kim Đan", effect: {},
+      desc: "Một sợi hồn cực âm, nuôi đan thành quỷ dị.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-tran-ma-thuy", name: "Trấn Ma Thủy", tag: "Linh Dịch • Kim Đan", rarity: "Địa",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Quỷ Dị Kim Đan", effect: {},
+      desc: "Nước trấn ma, giữ lại lý trí khi đan hóa quỷ dị.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
       id: "mat-na-dong-tien-shard",
       name: "Mảnh Mặt Nạ Đồng Tiền",
       tag: "Vật Liệu • Đạo Quỷ",

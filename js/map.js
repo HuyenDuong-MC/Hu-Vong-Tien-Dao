@@ -639,6 +639,9 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
     logFn(`Bản đồ: đã di chuyển tới ${zone.name} • Nguồn: ${zone.origin || zone.name}${clearedMsg} [Địa mạch: ${tr.name} — ${tr.summary}].`);
   }
   syncZoneMutationState(state, logFn);
+  if (typeof WEATHER_SYSTEM !== "undefined") {
+    WEATHER_SYSTEM.onZoneChange(state, zone, logFn);
+  }
   if (typeof saveGameState === "function") {
     saveGameState(state);
   }

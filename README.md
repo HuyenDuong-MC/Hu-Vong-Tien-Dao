@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.8.11` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.9.0` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,18 +17,111 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## V1.8.11.1 — Logo và favicon
+## V1.9.0 — Giao Diện Màn Ngang 3 Cột, Phẩm Kim Đan UI, Quick-Use & Minigame Hứng Lôi Dịch
 
-- Logo mố chữ Hán 虛網仙道) hiện ở đầu màn khởi tạo đạo đồ.
-- Favicon / icon trình duyệt là con mắt đỏ Quỷ Nhãn 
+- **Giao diện màn ngang 3 cột (`landscape-ui.css`, `index.html`, `js/ui.js`):**
+  - Tự thích ứng: điện thoại xoay ngang / tablet / PC mở bố cục 3 cột (`100dvh`) gồm thanh Top Bar mỏng (icon Quỷ Nhãn, Đạo Hiệu, Khu vực, Weather Badge, Hộp Bát Thanh + Âm thanh gọn), cột trái Sinh Mệnh & Ngũ Tạng Hư Tổn dạng 5 ô 1 hàng, cột giữa không gian chơi chính, và cột phải **Nhật Kí Trực Tiếp** có 4 nút lọc + phân màu tự động. Cầm dọc tự thu về 1 cột gọn kèm gợi ý xoay ngang ẩn được.
+  - Màn Nhập Đạo (`#init-modal`) dàn 2 cột vừa khung ngang; cảnh thăng cấp (`js/thang-cap-fx.js`) giữ tỷ lệ `contain` trên màn ngang không cắt chữ và đồng bộ tắt tiếng với `audio-sync.js`.
+- **Bảng Điều Kiện & Huy Hiệu Phẩm Kim Đan (`js/profile-ui.js`):** Hiển thị đầy đủ 4 phẩm Kim Đan (Quỷ Dị, Thiên Đạo, Địa Đạo, Nhân Đạo) với dấu đạt/chưa đạt từ `getKimDanRequirements`, gợi ý nguồn rơi từng vật phẩm, và huy hiệu phẩm Kim Đan đã thành.
+- **Thanh 3 Ô Dùng Nhanh (`#quick-use-dock`):** Nằm ngay trên thanh hành động Vượt Ải, tự gợi ý vật phẩm tiêu hao trong kho và cho phép tùy chọn gán ô (`⚙`).
+- **Minigame Hứng Lôi Dịch (`js/weather-minigame.js`):** Thanh nhịp ngang chạy mượt 60 FPS xuất hiện khi có thời tiết `⛈️ Lôi Vũ` (hồi chiêu 3 lượt). Chạm trúng vùng sáng để hấp thu Tu Vi và ngưng tụ trực tiếp `[Thiên Lôi Dịch]` ở Tầng 2–3; hụt nhịp mất 5% khí huyết (không gây tử vong).
+- Sửa lỗi `item.canUse` khi mở Kho Đồ lúc đang giữ vật liệu Kim Đan.
+
+## V1.8.21 — Hệ Thống Thời Tiết & Nguồn Rơi Thiên Lôi Dịch
+
+- Thêm `js/weather.js` với 5 loại thời tiết (Âm Trầm, Lôi Vũ, Huyết Vụ, Sương Xám, Hư Không Tĩnh Mịch) theo trọng số riêng của 14 vùng bản đồ, lưu trong `gameState.weather`, kèm hiệu ứng nền Canvas 2D siêu nhẹ.
+- Hợp lý hóa nguồn rơi `Thiên Lôi Dịch`: chỉ ngưng tụ/rơi khi đang có thời tiết `⛈️ Lôi Vũ` (22% Hạch Tâm Hư Vệ, 6% quái tầng 2–3), kèm cộng hưởng thời tiết cho các vật phẩm Kim Đan khác và công thức chế **Cầu Lôi Phù** (`crafting.js`).
+
+## V1.8.20 — Nguồn vật phẩm Kim Đan
+
+- Sáu vật phẩm thăng phẩm Kim Đan giờ có nguồn (bảng `KIM_DAN_MATERIAL_DROPS` trong `kim-dan-pham.js`, hàm `rollKimDanMaterials` gọi từ `rollLootFromFoe`).
+  Chỉ rơi cho nhánh Luyện Khí khi CHƯA lên Kim Đan; mỗi món chỉ cần 1 nên đã có thì không rơi thêm; May Mắn cộng thêm tỉ lệ.
+  - Nhân Căn Thảo: Cổ Mộc Dị Thức (Dị Thú • Rừng Cổ) 10%.
+  - Địa Long Lệ 15%, Thiên Chi Tinh 10%, Thiên Lôi Dịch 10%: Hạch Tâm Hư Vệ (chỉ xuất hiện ở đại cảnh 3). Thiên Chi Tinh còn rơi 3% từ Huyết Tế Dị Tu.
+  - Cực Âm Hồn: U Trạch Quỷ Ảnh 6%, Quỷ Khốc Âm Sát 5%.
+  - Trấn Ma Thủy: chế tạo, tiêu hao 3 vật phẩm thường (công thức `tran-ma-thuy` trong `crafting.js`).
+  - Chỉ dùng quái gặp được ở đại cảnh 1 đến 3. Các quái "thiên" thật (Thiên Khuyết Trấn Linh, Cổ Thiên Cấm Vệ) chỉ xuất hiện từ đại cảnh 5 nên không thể là nguồn trước khi lên Kim Đan.
+- 6 vật phẩm Kim Đan được bảo vệ, không bị lấy làm nguyên liệu khi chế các món khác.
+
+## V1.8.19 — Gemini v2 (cảnh giàu hơn)
+
+- `js/thang-cap-scenes-gemini.js` thay bằng bản Gemini làm lại (12 cảnh, quầng sáng nhiều lớp, vòng quay, hạt bắn, đa giác,
+  cột sáng Thiên Đạo kèm vòng xanh...). Chạy ~22 đến 26 ms/khung khi giả lập CPU chậm 6 lần, không lỗi.
+- Lớp nền chung của lõi nay **mặc định TẮT** (cảnh đã đủ dày). Bật lại: `THANG_CAP_FX.setBase(true)`.
+
+## V1.8.18 — Cảnh thăng cấp do Gemini làm (12 cảnh)
+
+- `js/thang-cap-scenes-gemini.js`: 12 cảnh đăng ký qua `THANG_CAP_FX.registerScene` (Luyện Khí, Trúc Cơ, 6 phẩm Kim Đan,
+  Đạo Quỷ, Quỷ Tu, Luyện Thể, Kiếm Tu). Cột sáng `fx.beam` chỉ còn ở Thiên Đạo (trước đó cảnh nào cũng có).
+- Lõi: `window.THANG_CAP_FX` đã gắn để file ngoài tìm thấy; `fx.helpers.sprites/drawFigure` chấp nhận cả khóa cảnh
+  (`thien-dao`, `default`, ...) lẫn khóa nhánh.
+- **Lớp nền chung** (đàn vệt linh khí, vòng đôi, tia sáng) tự vẽ dưới cảnh ngoài để giữ diện mạo "bản trước".
+  Tắt: `THANG_CAP_FX.setBase(false)` hoặc đặt `base: false` trong cảnh.
+- Tên cảnh giới dài (hơn 11 ký tự) tự thu nhỏ chữ để không tràn.
+
+## V1.8.17 — Khe cắm cảnh thăng cấp
+
+- `THANG_CAP_FX.registerScene(key, { duration, flashAt, init(st), frame(fx, st, e, dt) })`: cho phép cảnh viết ngoài
+  (ví dụ do Gemini làm) thay cảnh có sẵn; lõi vẫn lo màn hình, chữ, âm thanh, rung, tự hạ độ phân giải.
+  Cảnh nào không đăng ký thì dùng cảnh có sẵn. `THANG_CAP_FX.hasScene(key)` để kiểm tra.
+  Khóa cảnh: `luyen-khi`, `truc-co`, `dao-quy`, `quy-tu`, `luyen-the`, `kiem-tu`, `kim-dan:default|nhan-dao|dia-dao|thien-dao|quy-di|me-vong`.
+  Tiện ích cho cảnh ngoài: `fx.helpers` (drawFigure, drawStreaks, sprites, hex, easing, seeded, themes, audio).
+
+## V1.8.16 — Thăng phẩm Kim Đan
+
+- **`js/kim-dan-pham.js` (mới):** khi đột phá Trúc Cơ ➜ Kim Đan (nhánh Luyện Khí), đủ điều kiện của một phẩm thì thăng phẩm
+  đó và phải trải lôi kiếp (mất % khí huyết tối đa, ghi nhật ký từng kiếp, tiêu hao vật phẩm yêu cầu); không đủ = Kim Đan Chuẩn.
+  - Nhân Đạo: Căn Cốt ≥ 50, May Mắn ≥ 45, linh căn Trung phẩm trở lên, có Nhân Căn Thảo. Không có lôi kiếp.
+  - Địa Đạo: Căn Cốt trên 65, May Mắn ≥ 55, linh căn Thượng phẩm trở lên, có Địa Long Lệ. 3 lôi kiếp, mỗi kiếp -6%.
+  - Thiên Đạo: Căn Cốt ≥ 70, May Mắn ≥ 60, linh căn Tiên phẩm trở lên, có Thiên Chi Tinh + Thiên Lôi Dịch.
+    4 lôi kiếp -5% mỗi kiếp, rồi 1 long kiếp -10% đến -35% (ngẫu nhiên).
+  - Quỷ Dị: Quỷ Hóa 45 đến 60, Quỷ Dị Linh Căn từ Thiên phẩm trở lên, có Cực Âm Hồn + Trấn Ma Thủy.
+    6 kiếp lôi -2% mỗi kiếp, 2 sát lôi đầu -10% mỗi kiếp, sát lôi cuối -15%.
+  - Mê Võng: tạm chưa có điều kiện. Ưu tiên khi đủ nhiều phẩm: Quỷ Dị > Thiên Đạo > Địa Đạo > Nhân Đạo.
+  - % máu tính theo khí huyết tối đa; lôi kiếp không giết người (tối thiểu còn 1) — đổi ở `KIM_DAN_KIEP_CAN_KILL`.
+- `items.js`: thêm 6 vật phẩm Kim Đan (Nhân Căn Thảo, Địa Long Lệ, Thiên Chi Tinh, Thiên Lôi Dịch, Cực Âm Hồn, Trấn Ma Thủy).
+  Hiện chưa có nguồn rơi; thêm vào bảng rơi / chế tạo khi muốn người chơi nhặt được.
+- `gameState.kimDanGrade` lưu phẩm đã thành. Hàm `getKimDanRequirements(state, phẩm)` trả danh sách điều kiện đạt/chưa đạt (dùng cho UI sau này).
+
+## V1.8.15 — Cảnh thăng cấp lõi gọn (diện mạo mới)
+
+- `js/thang-cap-fx.js` viết lại theo lõi gọn đã thử mượt trên điện thoại: chiếu dọc toàn màn hình, người ngồi thiền
+  (`assets/nguoi-thien.webp`), hàng trăm vệt linh khí hội tụ về đan điền, vòng đôi + tia sáng khi bùng nổ, khối chữ
+  "ĐỘT PHÁ THÀNH CÔNG / tên cảnh giới / Đại cảnh giới • Tầng N / cũ ➜ mới / Tiên đồ ...". Tự hạ độ phân giải nếu máy chậm.
+  Đếm FPS để thử: `THANG_CAP_FX.debug(true)` trong console.
+- **Chỉ chiếu LẦN ĐẦU mỗi đại cảnh** (Phàm Thai ➜ Luyện Khí, Luyện Khí ➜ Trúc Cơ, ...). Các đại cảnh đã chiếu lưu ở
+  `gameState.thangCapSeen` (có trong save), lên tiểu cảnh không chiếu.
+- Ánh xạ cảnh theo nhánh thật của game: Luyện Khí đại cảnh 2 = Luyện Khí, 3 = Trúc Cơ, từ 4 = Kim Đan; Luyện Khí đã
+  hấp thu Dị Hóa = Đạo Quỷ; Luyện Thể / Quỷ Tu / Kiếm Tu dùng chủ đề riêng ở mọi đại cảnh.
+- **Phẩm Kim Đan:** `resolveKimDanGrade(state, realm)` trong `engine.js` hiện luôn trả `"default"` (Kim Đan Chuẩn).
+  Khi có điều kiện thăng phẩm, hàm này trả `nhan-dao | dia-dao | thien-dao | quy-di | me-vong`; không đủ thì giữ chuẩn.
+  Alias `quy-di-huyet`, `quy-di-kiep` vẫn được hỗ trợ.
+
+## V1.8.14 — Bỏ hoa sen ở cảnh Luyện Khí
+
+- Cảnh thăng cấp Luyện Khí không còn hiệu ứng hoa sen lúc bùng nổ (để dành cho cảnh giới sau). Chỉ còn vòng sáng, tia và sóng.
+
+## V1.8.13 — Cảnh thăng cấp Luyện Khí làm lại
+
+- Nhánh **Luyện Khí**: người ngồi thiền hiện ra, đan điền sáng dần và đập nhanh dần, kinh mạch sáng lên, hạt linh khí
+  có vệt hội tụ về đan điền, rồi bùng nổ; hiện "Cảnh giới cũ ➜ cảnh giới mới" và dòng **"Tiên đồ đã mở."**
+  (từ đại cảnh 3 trở đi là "Tiên đồ lại mở thêm một bậc."). Cảnh dài ~6,4 giây (chạm sau ~2,2 giây để bỏ qua).
+- `performBreakthrough()` truyền thêm `fromName` (cảnh giới cũ). Các nhánh khác giữ nguyên.
+
+## V1.8.12 — Logo và favicon
+
+- Logo mới (`assets/logo-hu-vong.webp`, chữ Hán 虛網仙道) hiện ở đầu màn khởi tạo đạo đồ.
+- Favicon / icon trình duyệt là con mắt đỏ Quỷ Nhãn (`assets/favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`), thêm `theme-color`.
 
 ## V1.8.11 — Cảnh thăng cấp (đại cảnh)
 
-- **(mới):** đột phá thành công lên **đại cảnh giới mới** thì chiếu cảnh toàn màn hình ~4,4 giây
+- **`js/thang-cap-fx.js` (mới):** đột phá thành công lên **đại cảnh giới mới** thì chiếu cảnh toàn màn hình ~4,4 giây
   (chạm sau 1,6 giây để bỏ qua). Lên tiểu cảnh không chiếu. Đại cảnh càng cao hiệu ứng càng mạnh.
 - Không khí theo nhánh: Luyện Khí = linh khí vàng, hoa sen; **Luyện Khí đã hấp thu Dị Hóa (Đạo Quỷ)** = gân đỏ, tim đập,
   mắt dọc mở ra, chữ nhiễu; Quỷ Tu = hồn quỷ xanh tím, xích khóa; Luyện Thể = đồng nóng chảy, chấn động, đá vỡ;
   Kiếm Tu = kiếm quang hội tụ rồi chém chéo.
+- Nối vào `performBreakthrough()` trong `engine.js` (chỉ khi đột phá thành công và `floor` tăng).
+
 ## V1.8.10 — Quỷ Nhãn toàn màn hình + cảnh Phục Tô + gỡ Admin
 
 - **Đã xóa admin panel** (`admin.html`, `js/admin.js`, `js/live-admin-sync.js`). Các mục v1.8.7/v1.8.8 bên dưới về

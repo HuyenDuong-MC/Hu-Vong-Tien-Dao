@@ -35,6 +35,11 @@ function createInitialState() {
     kimThanTurns: 0,
     kimThanReduction: 0,
     nguyenAnhChoice: null,
+    kimDanGrade: null, // phẩm Kim Đan đã thành: null | default | nhan-dao | dia-dao | thien-dao | quy-di
+    thangCapSeen: [], // các đại cảnh (floor) đã chiếu cảnh thăng cấp — chỉ chiếu lần đầu
+    weather: null, // thời tiết hiện tại: { id, turnsLeft, changedAt, forcedByItem }
+    loiMinigameCooldown: 0, // hồi chiêu minigame Hứng Lôi Dịch
+    quickSlots: [null, null, null], // 3 ô dùng nhanh vật phẩm tiêu hao
     dangGiaiCount: 0,
     dangGiaiFreeNext: false,
     dangGiaiActiveUntil: 0,
@@ -224,6 +229,10 @@ function loadGameState() {
     merged.huyetKhi = clamp(Math.floor(Number(merged.huyetKhi) || 0), 0, 100);
     merged.kimThanTurns = clamp(Math.floor(Number(merged.kimThanTurns) || 0), 0, 2);
     merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
+    if (!Array.isArray(merged.thangCapSeen)) merged.thangCapSeen = [];
+    if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.normalize(merged);
+    merged.loiMinigameCooldown = Math.max(0, Math.floor(Number(merged.loiMinigameCooldown) || 0));
+    merged.quickSlots = Array.isArray(parsed.quickSlots) ? [0, 1, 2].map((i) => typeof parsed.quickSlots[i] === "string" ? parsed.quickSlots[i] : null) : [null, null, null];
     if (![null, "pending", "continue", "absorb"].includes(merged.nguyenAnhChoice)) {
       merged.nguyenAnhChoice = null;
     }

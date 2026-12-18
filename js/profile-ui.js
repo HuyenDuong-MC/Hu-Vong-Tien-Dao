@@ -102,9 +102,17 @@ function renderProfileHeaderBox(state) {
   const realmTitle = state.branchId === "kiem-tu"
     ? String(realm.name || "").split(" • ").slice(0, 2).join(" • ")
     : realm.name;
+  const kdGradeMap = {
+    "quy-di": "Quỷ Dị Kim Đan",
+    "thien-dao": "Thiên Đạo Kim Đan",
+    "dia-dao": "Địa Đạo Kim Đan",
+    "nhan-dao": "Nhân Đạo Kim Đan",
+    "default": "Kim Đan Chuẩn"
+  };
+  const kdTag = state.branchId === "luyen-khi" && state.kimDanGrade ? ` • ★ ${kdGradeMap[state.kimDanGrade] || "Kim Đan"}` : "";
   const realmSubtitle = state.branchId === "kiem-tu"
     ? realmTitle
-    : `${branchName} • ${realm.name} (Tầng ${realm.floor})`;
+    : `${branchName} • ${realm.name} (Tầng ${realm.floor})${kdTag}`;
   const rootName = state.root ? `${state.root.name} • ${state.root.quality}` : "Chưa quay";
   const traitName = state.innateTrait ? state.innateTrait.name : "Chưa quay";
   const displayName = typeof getDisplayCharacterName === "function"
@@ -362,6 +370,7 @@ function renderProfileTab() {
     host.innerHTML = `
       <div class="profile-stack">
         <section id="profile-stats-box" class="profile-card"></section>
+        <section id="profile-kimdan-box" class="profile-card" hidden></section>
         <section id="profile-equipment-box" class="profile-card"></section>
         <section id="profile-foundation-box" class="profile-card"></section>
         <section id="profile-corruption-box" class="profile-card"></section>
@@ -371,6 +380,7 @@ function renderProfileTab() {
 
   renderProfileHeaderBox(state);
   renderProfileStatsBox(state);
+  renderProfileKimDanBox(state);
   renderProfileEquipmentBox(state);
   renderProfileFoundationBox(state);
 
@@ -387,4 +397,62 @@ function renderProfileTab() {
       </div>
     `;
   }
+}
+
+
+function renderProfileKimDanBox(state) {
+  const box = document.getElementById("profile-kimdan-box");
+  if (!box || !state) return;
+  const isLuyenKhi = state.branchId === "luyen-khi";
+  if (!isLuyenKhi || typeof KIM_DAN_PHAM === "undefined" || typeof getKimDanRequirements !== "function") {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+
+  const gradeNames = {
+    "quy-di": "Quỷ Dị Kim Đan",
+    "thien-dao": "Thiên Đạo Kim Đan",
+    "dia-dao": "Địa Đạo Kim Đan",
+    "nhan-dao": "Nhân Đạo Kim Đan",
+    "default": "Kim Đan Chuẩn"
+  };
+  const dropHints = {
+    "quy-di": "Cực Âm Hồn (U Trạch Quỷ Ảnh / Quỷ Khốc Âm Sát • ×2 lúc Huyết Vụ) + Trấn Ma Thủy (Chế tạo).",
+    "thien-dao": "Thiên Chi Tinh (Hạch Tâm Hư Vệ / Huyết Tế Dị Tu) + Thiên Lôi Dịch (chỉ ngưng tụ lúc ⛈️ Lôi Vũ hoặc minigame Hứng Lôi Dịch).",
+    "dia-dao": "Địa Long Lệ (Hạch Tâm Hư Vệ tầng 3 • ×1.5 lúc Hư Không Tĩnh Mịch).",
+    "nhan-dao": "Nhân Căn Thảo (Cổ Mộc Dị Thức tầng 1–3 • ×1.5 lúc Sương Xám)."
+  };
+
+  const achieved = state.kimDanGrade;
+  const achievedBanner = achieved
+    ? `<div class="kimdan-grade-banner"><span>Phẩm Kim Đan đã thành:</span><strong>★ ${gradeNames[achieved] || achieved}</strong></div>`
+    : `<div class="kimdan-grade-banner"><span>Ưu tiên khi đột phá Trúc Cơ ➜ Kim Đan:</span><strong>Quỷ Dị &gt; Thiên Đạo &gt; Địa Đạo &gt; Nhân Đạo</strong></div>`;
+
+  const priority = typeof KIM_DAN_PRIORITY !== "undefined" ? KIM_DAN_PRIORITY : ["quy-di", "thien-dao", "dia-dao", "nhan-dao"];
+  const cardsHtml = priority.map((gid) => {
+    const spec = KIM_DAN_PHAM[gid];
+    if (!spec) return "";
+    const reqs = getKimDanRequirements(state, gid);
+    const qualified = typeof meetsKimDanGrade === "function" ? meetsKimDanGrade(state, gid) : reqs.every((r) => r.ok);
+    const kiepCount = (spec.tribulation || []).reduce((s, x) => s + Number(x.n || 0), 0);
+    return `
+      <article class="kimdan-card ${qualified ? "is-qualified" : ""}">
+        <div class="kimdan-card-head">
+          <span>${spec.name}</span>
+          <span class="kimdan-status-pill">${achieved === gid ? "Đã Thành" : qualified ? "Đủ Điều Kiện" : (kiepCount ? `${kiepCount} Kiếp` : "Không Kiếp")}</span>
+        </div>
+        <ul class="kimdan-req-list">
+          ${reqs.map((r) => `<li class="kimdan-req-item ${r.ok ? "is-ok" : "is-miss"}">${r.ok ? "✓" : "✗"} ${escapeProfileText(r.label)}</li>`).join("")}
+        </ul>
+        <div class="kimdan-hint">${dropHints[gid] || ""}</div>
+      </article>
+    `;
+  }).join("");
+
+  box.innerHTML = `
+    <div class="section-label">Điều Kiện &amp; Phẩm Kim Đan</div>
+    ${achievedBanner}
+    <div class="kimdan-grid">${cardsHtml}</div>
+  `;
 }

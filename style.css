@@ -1539,3 +1539,89 @@ body.feedback-boss #event-panel {
   border-radius: 12px;
   background: #0b0a0f;
 }
+
+/* === Hệ thống Thời Tiết (v1.8.21) === */
+.weather-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.72;
+}
+.event-meta {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.event-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.weather-badge {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 18, 28, 0.85);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.weather-badge.is-loi-vu {
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #bae6fd;
+  background: rgba(8, 28, 46, 0.9);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+.weather-badge.is-huyet-vu {
+  border-color: rgba(239, 68, 68, 0.7);
+  color: #fecaca;
+  background: rgba(45, 10, 14, 0.9);
+}
+.weather-badge.is-suong-xam {
+  border-color: rgba(148, 163, 184, 0.65);
+  color: #cbd5e1;
+  background: rgba(24, 29, 38, 0.9);
+}
+.weather-badge.is-hu-khong {
+  border-color: rgba(192, 132, 252, 0.7);
+  color: #e9d5ff;
+  background: rgba(28, 14, 44, 0.9);
+}
+.weather-detail-bar {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(12, 14, 22, 0.92);
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+.weather-detail-bar .weather-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.weather-detail-bar .weather-fx-btn {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 35, 50, 0.85);
+  color: #e2e8f0;
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.weather-detail-bar .weather-drop-hint {
+  margin-top: 3px;
+  color: #fde68a;
+}
