@@ -14,8 +14,16 @@
   --hv-cyan: #38bdf8;
 }
 
+html {
+  background: #040508;
+}
+
 body {
-  padding: 8px;
+  padding:
+    max(6px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
   background: radial-gradient(circle at 50% 0%, #15101a 0%, #07090f 60%, #040508 100%);
   color: var(--text-main);
 }
@@ -31,8 +39,10 @@ body {
   gap: 8px;
 }
 
-/* --- Thanh Top Bar mỏng cố định --- */
+/* --- Thanh Top Bar mỏng cố định (stacking context z-index: 40, dưới #init-modal: 50) --- */
 .hv-topbar {
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -155,16 +165,35 @@ body {
 }
 
 .hv-topbar .music-player-controls {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  position: fixed;
+  top: max(48px, calc(env(safe-area-inset-top) + 42px));
+  right: max(8px, env(safe-area-inset-right));
+  left: auto;
   z-index: 60;
-  width: min(300px, 86vw);
+  width: min(310px, calc(100vw - 20px));
   padding: 9px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.32);
   background: rgba(11, 15, 24, 0.98);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+}
+
+@media (max-width: 600px) {
+  .hv-topbar .music-player-controls {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(320px, calc(100vw - 24px));
+  }
+}
+
+@media (max-width: 860px) {
+  .hv-topbar .music-track-label {
+    display: none;
+  }
+  .hv-topbar-title {
+    font-size: 0.78rem;
+  }
 }
 
 /* Gợi ý xoay ngang khi cầm dọc */
@@ -641,8 +670,9 @@ body {
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(25, 32, 46, 0.85);
   color: #94a3b8;
-  font-size: 0.66rem;
+  font-size: 0.61rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -668,17 +698,61 @@ body {
 .log-item.log-cultivate { border-left: 3px solid #22c55e; }
 .log-item.log-danger { border-left: 3px solid #a855f7; background: rgba(88, 28, 135, 0.22); }
 
+/* Dàn dòng Tu Vi & cảnh giới gọn trong cột trái */
+.hv-col-left .tuvi-row-box .stat-row {
+  align-items: flex-start;
+  gap: 6px;
+}
+.hv-col-left .tuvi-row-box .stat-row > span {
+  min-width: 0;
+}
+.hv-col-left .tuvi-row-box .stat-row > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.hv-col-left .tuvi-sub {
+  display: block;
+  margin-left: 0;
+  font-size: 0.66rem;
+  line-height: 1.25;
+}
+.hv-center-scroll {
+  display: block;
+}
+.hv-center-scroll > .module-pane:not(.is-open) {
+  display: none;
+}
+#profile-header-box.profile-only-header {
+  margin-bottom: 8px;
+}
+.resource-meter .stat-row > strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Màn dọc / ngang hẹp (< 700px): giữ 1 cột, ẩn cột phải, giữ tab Nhật Kí */
+@media (max-width: 699px) {
+  .hv-col-right {
+    display: none;
+  }
+  .hv-col-center .section-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .hv-col-center .tab-btn[data-tab="log"] {
+    display: block;
+  }
+  .hv-col-center .collapsible-log-window {
+    display: block;
+  }
+}
+
 /* ============================================================================
- * CHẾ ĐỘ MÀN NGANG 3 CỘT (Điện thoại xoay ngang >= 560px hoặc Tablet/PC >= 760px)
+ * CHẾ ĐỘ MÀN NGANG 3 CỘT (Điện thoại xoay ngang >= 700px hoặc Tablet/PC >= 780px)
  * ============================================================================ */
-@media (min-width: 760px), (orientation: landscape) and (min-width: 560px) {
+@media (min-width: 780px), (orientation: landscape) and (min-width: 700px) {
   html, body {
     height: 100%;
     overflow: hidden;
-  }
-
-  body {
-    padding: 6px 8px;
   }
 
   .hv-rotate-hint {
@@ -686,14 +760,14 @@ body {
   }
 
   .game-shell {
-    height: calc(100dvh - 12px);
+    height: calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)));
     gap: 6px;
   }
 
   .hv-workspace {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(215px, 27%) minmax(320px, 1fr) minmax(200px, 25%);
+    grid-template-columns: minmax(185px, 25%) minmax(0, 1fr) minmax(175px, 24%);
     gap: 8px;
     min-height: 0;
     overflow: hidden;
@@ -772,7 +846,7 @@ body {
   }
 
   #pane-stage .stage-action-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
     gap: 5px;
   }
 
@@ -819,10 +893,23 @@ body {
 /* Tối ưu riêng cho điện thoại xoay ngang có chiều cao thấp (< 460px) */
 @media (orientation: landscape) and (max-height: 460px) {
   .hv-topbar {
+    flex-wrap: nowrap;
+    gap: 6px;
     padding: 4px 8px;
   }
   .hv-topbar-sub {
     display: none;
+  }
+  .hv-topbar-brand,
+  .hv-topbar-center,
+  .hv-topbar-right {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .hv-zone-pill {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 145px;
   }
   .hv-col-center .tab-btn {
     padding: 5px 4px;

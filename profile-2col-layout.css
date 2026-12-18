@@ -27,25 +27,30 @@
 #profile-tab-content .profile-attr-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 34px;
-  padding: 3px 4px;
-}
-
-#profile-tab-content .profile-attr-row > span {
-  flex: 1;
+  padding: 4px 6px;
   min-width: 0;
 }
 
+#profile-tab-content .profile-attr-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
 #profile-tab-content .profile-attr-row > strong {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
 #profile-tab-content .profile-attr-add {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   padding: 0;
+  line-height: 1;
 }
 
 .equip-slot-card {

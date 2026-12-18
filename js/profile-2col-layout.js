@@ -34,13 +34,23 @@
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
-        gap: 6px !important;
-        padding: 6px 8px !important;
+        gap: 5px !important;
+        padding: 5px 7px !important;
         border-radius: 9px !important;
         background: rgba(255, 255, 255, 0.03) !important;
         border: 1px solid rgba(148, 163, 184, 0.14) !important;
         min-width: 0 !important;
-        font-size: 0.84rem !important;
+        font-size: 0.78rem !important;
+        overflow: hidden !important;
+      }
+      .nv-attr-cell > span {
+        min-width: 0 !important;
+        line-height: 1.2 !important;
+        overflow-wrap: break-word !important;
+      }
+      .nv-attr-cell > strong {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
       }
       .nv-equip-card {
         position: relative !important;
@@ -317,7 +327,8 @@
   let activePickerSlot = null;
 
   function hideDuplicateLegacyUnequipButtons() {
-    const profilePane = document.getElementById("pane-profile") || document.body;
+    const profilePane = document.getElementById("pane-profile");
+    if (!profilePane) return;
     const btns = Array.from(profilePane.querySelectorAll("button"));
     btns.forEach((btn) => {
       if (btn.classList.contains("nv-unequip-btn") || btn.closest(".nv-slot-picker-box")) return;
@@ -329,19 +340,11 @@
   }
 
   function findAttrContainer() {
-    const attrKeys = ["KHI HUYET", "CAN COT", "LINH LUC", "TRI TUE", "SUC MANH", "MINH TAM", "TOC DO", "MAY MAN"];
-    const candidates = Array.from(document.querySelectorAll("div, ul, section"));
     return (
-      candidates.find((el) => {
-        if (el.classList.contains("nv-equip-grid-2col")) return false;
-        const kids = Array.from(el.children);
-        if (kids.length < 4) return false;
-        const hits = kids.filter((k) => {
-          const t = norm(k.textContent);
-          return attrKeys.some((ak) => t.startsWith(ak) || t.includes(ak + " "));
-        });
-        return hits.length >= 4;
-      }) || null
+      document.querySelector("#profile-stats-box .profile-stat-grid") ||
+      document.querySelector("#pane-profile .profile-stat-grid") ||
+      document.querySelector("#attr-list") ||
+      null
     );
   }
 
@@ -358,7 +361,8 @@
       return profileSlots;
     }
 
-    const profilePane = document.getElementById("pane-profile") || document.body;
+    const profilePane = document.getElementById("pane-profile");
+    if (!profilePane) return null;
     const allEls = Array.from(profilePane.querySelectorAll("div, section, article, li"));
 
     const isLeafSlotCard = (el) => {
@@ -870,12 +874,28 @@
   }
 
   let syncTimer = null;
-  function runLayoutSync() {
-    if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
+  let isSyncing = false;
+  let profileObserver = null;
+  let observedRoot = null;
+
+  function performSyncSafely() {
+    if (isSyncing) return;
+    isSyncing = true;
+    if (profileObserver) profileObserver.disconnect();
+    try {
       applyProfileTwoColNow();
       syncDeathLogVisibility();
-    }, 30);
+    } finally {
+      if (profileObserver && observedRoot) {
+        profileObserver.observe(observedRoot, { childList: true, subtree: true });
+      }
+      isSyncing = false;
+    }
+  }
+
+  function runLayoutSync() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(performSyncSafely, 30);
   }
 
   if (typeof render === "function" && !window.__nvForce2ColWrappedV8) {
@@ -883,30 +903,28 @@
     const origRender = render;
     render = function (...args) {
       const r = origRender.apply(this, args);
-      runLayoutSync();
+      performSyncSafely();
       return r;
     };
   }
 
   if (typeof document !== "undefined") {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", runLayoutSync);
-    } else {
+    const startObserver = () => {
       runLayoutSync();
-    }
-
-    if (typeof MutationObserver !== "undefined") {
-      const observer = new MutationObserver(() => {
-        observer.disconnect();
-        runLayoutSync();
-        setTimeout(() => {
-          observer.observe(targetRoot, { childList: true, subtree: true, attributes: false });
-        }, 40);
-      });
-      const targetRoot = document.getElementById("pane-profile") || document.body;
-      if (targetRoot) {
-        observer.observe(targetRoot, { childList: true, subtree: true });
+      if (typeof MutationObserver !== "undefined" && !profileObserver) {
+        observedRoot = document.getElementById("pane-profile");
+        if (observedRoot) {
+          profileObserver = new MutationObserver(() => {
+            if (!isSyncing) runLayoutSync();
+          });
+          profileObserver.observe(observedRoot, { childList: true, subtree: true });
+        }
       }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", startObserver);
+    } else {
+      startObserver();
     }
   }
 })();

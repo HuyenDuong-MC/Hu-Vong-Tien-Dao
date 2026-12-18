@@ -4,7 +4,7 @@ let quickSlotPickerOpen = false;
 
 function isLandscapeLayout() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(min-width: 760px), (orientation: landscape) and (min-width: 560px)").matches;
+  return window.matchMedia("(min-width: 780px), (orientation: landscape) and (min-width: 700px)").matches;
 }
 
 function classifyLogEntry(line) {

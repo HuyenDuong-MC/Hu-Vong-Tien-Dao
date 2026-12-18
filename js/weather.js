@@ -264,10 +264,10 @@ const WEATHER_SYSTEM = (() => {
 
   function isOverlayBlocking() {
     if (document.hidden) return true;
-    const tc = document.getElementById("thang-cap-overlay");
-    if (tc && tc.style.display !== "none" && tc.offsetParent !== null) return true;
+    const tc = document.getElementById("tcfx-stage");
+    if (tc && tc.classList.contains("show")) return true;
     const qn = document.getElementById("quy-nhan-overlay");
-    if (qn && qn.style.display !== "none" && qn.offsetParent !== null) return true;
+    if (qn && qn.style.display !== "none") return true;
     return false;
   }
 

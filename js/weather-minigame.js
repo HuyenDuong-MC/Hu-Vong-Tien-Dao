@@ -16,6 +16,8 @@ const LOI_MINIGAME = (() => {
   let sweetWidth = 0.19;
   let cursorPos = 0;
   let cursorEl = null;
+  let trackEl = null;
+  let trackWidth = 0;
 
   function isAudioAllowed() {
     const sync = typeof window !== "undefined" ? window[Symbol.for("hvtd.audio-sync")] : null;
@@ -63,17 +65,24 @@ const LOI_MINIGAME = (() => {
       rafId = 0;
     }
     cursorEl = null;
+    trackEl = null;
+    trackWidth = 0;
   }
 
   function step(now) {
     if (!active) return;
     rafId = requestAnimationFrame(step);
     const elapsedSec = (now - startTime) / 1000;
-    // Ping-pong mượt từ 0 -> 1 -> 0
+    // Ping-pong mượt từ 0 -> 1 -> 0 (dùng transform để tránh layout thrash)
     const raw = (elapsedSec * speedCyclesPerSec * 2) % 2;
     cursorPos = raw <= 1 ? raw : 2 - raw;
     if (cursorEl) {
-      cursorEl.style.left = `${(cursorPos * 100).toFixed(2)}%`;
+      if (!trackWidth && trackEl) trackWidth = trackEl.clientWidth || 0;
+      if (trackWidth > 0) {
+        cursorEl.style.transform = `translateX(${(cursorPos * trackWidth).toFixed(1)}px)`;
+      } else {
+        cursorEl.style.transform = "translateX(0px)";
+      }
     }
   }
 
@@ -219,9 +228,9 @@ const LOI_MINIGAME = (() => {
           <span>⚡ HỨNG LÔI DỊCH — CHẠM ĐÚNG VÙNG SÁNG</span>
           <small>Phím Space / Chạm nút</small>
         </div>
-        <div class="loi-track-wrap">
+        <div class="loi-track-wrap" id="loi-mg-track">
           <div class="loi-sweet-zone" style="left:${(sweetStart * 100).toFixed(1)}%;width:${(sweetWidth * 100).toFixed(1)}%;"></div>
-          <div class="loi-cursor" id="loi-mg-cursor" style="left:${(cursorPos * 100).toFixed(2)}%;"></div>
+          <div class="loi-cursor" id="loi-mg-cursor" style="transform:translateX(0px);"></div>
         </div>
         <div class="loi-minigame-actions">
           <button type="button" class="loi-catch-btn" data-loi-catch="1">⚡ HỨNG LÔI NGAY!</button>
@@ -229,7 +238,12 @@ const LOI_MINIGAME = (() => {
         </div>
       </div>
     `;
+    trackEl = hostEl.querySelector("#loi-mg-track");
+    trackWidth = trackEl ? (trackEl.clientWidth || 0) : 0;
     cursorEl = hostEl.querySelector("#loi-mg-cursor");
+    if (cursorEl && trackWidth > 0) {
+      cursorEl.style.transform = `translateX(${(cursorPos * trackWidth).toFixed(1)}px)`;
+    }
     const catchBtn = hostEl.querySelector('[data-loi-catch="1"]');
     const cancelBtn = hostEl.querySelector('[data-loi-cancel="1"]');
     if (catchBtn) catchBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); resolveCatch(state); });
@@ -241,6 +255,9 @@ const LOI_MINIGAME = (() => {
   }
 
   if (typeof window !== "undefined") {
+    window.addEventListener("resize", () => {
+      if (trackEl) trackWidth = trackEl.clientWidth || 0;
+    });
     window.addEventListener("keydown", (e) => {
       if (!active) return;
       if (e.code === "Space" || e.code === "Enter") {
