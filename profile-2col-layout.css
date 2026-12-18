@@ -121,3 +121,222 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+ * Profile Hero, Căn Cơ & Tính Trạng, Trang Bị & Tài Nguyên Nhánh (v1.9.2)
+ * ============================================================================ */
+#profile-header-box.profile-only-header {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(125deg, rgba(88, 22, 34, 0.36) 0%, rgba(17, 22, 34, 0.96) 55%, rgba(120, 82, 18, 0.22) 100%);
+  border: 1px solid rgba(245, 194, 91, 0.3);
+  margin-bottom: 8px;
+}
+
+.profile-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.profile-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-hero-top > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.profile-hero-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fde68a;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.profile-hero-sub {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.profile-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #bbf7d0;
+  background: rgba(22, 163, 74, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+.profile-pill.is-dead {
+  color: #fecaca;
+  background: rgba(185, 28, 28, 0.26);
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.profile-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.profile-meta-grid > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(9, 13, 22, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.72rem;
+  min-width: 0;
+}
+
+.profile-meta-grid > div > span {
+  color: var(--text-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.profile-meta-grid > div > strong {
+  color: var(--text-main, #f1f5f9);
+  overflow-wrap: anywhere;
+}
+
+/* Căn Cơ & Tính Trạng */
+.profile-foundation-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: rgba(15, 20, 32, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.profile-foundation-line {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.profile-foundation-line:last-child {
+  border-bottom: none;
+}
+
+.profile-foundation-line > span {
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.profile-foundation-line > div {
+  color: var(--text-sub, #cbd5e1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-foundation-line > div strong {
+  color: var(--text-main, #f1f5f9);
+}
+
+/* Khung trang bị trong Hồ Sơ */
+.equip-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.equip-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted, #94a3b8);
+}
+
+.equip-tag {
+  font-size: 0.64rem;
+  color: #fde68a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.equip-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main, #f1f5f9);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.equip-empty-text {
+  font-size: 0.72rem;
+  color: var(--text-muted, #94a3b8);
+}
+
+.equip-action-btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+.stat-bonus {
+  color: #86efac;
+  font-weight: 600;
+  font-size: 0.7rem;
+}
+
+.branch-resource-profile {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  font-size: 0.76rem;
+}
+
+.fill.branch-resource {
+  background: #38bdf8;
+}
+
+#pane-profile .profile-stack {
+  gap: 8px;
+}
+
+#pane-profile .profile-card {
+  padding: 10px 12px;
+}
+
+@media (max-width: 440px) {
+  .profile-meta-grid,
+  .equip-slots-grid {
+    grid-template-columns: 1fr;
+  }
+  .profile-foundation-line {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

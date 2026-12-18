@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.9.0` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v1.9.2` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -17,7 +17,25 @@
 
 ## ❖ Nhật Ký Cập Nhật
 
-## V1.9.0 — Giao Diện Màn Ngang 3 Cột, Phẩm Kim Đan UI, Quick-Use & Minigame Hứng Lôi Dịch
+## V1.9.2 — Hoàn thiện CSS tab Hồ Sơ, gọn cột trái & hỗ trợ toàn màn hình
+
+- **Bổ sung đầy đủ CSS còn thiếu cho tab Hồ Sơ (`profile-2col-layout.css`, `js/profile-ui.js`):** Tạo style cho `.profile-hero-card`, `.profile-hero-top`, `.profile-hero-title`, `.profile-hero-sub`, `.profile-pill` (có trạng thái `.is-dead`), `.profile-meta-grid` (2 cột gọn cho Linh Căn & Tính Trạng), `.profile-foundation-card` / `.profile-foundation-line` (lưới ngang gọn nhãn trái / nội dung phải), cùng `.equip-slots-grid`, `.equip-slot-head`, `.equip-tag`, `.equip-name`, `.equip-empty-text`, `.equip-action-btn`, `.stat-bonus`, `.branch-resource-profile`.
+- **Sửa gãy dòng đầu cột trái (`landscape-ui.css`):** Đặt `.hv-col-left .stats-top-row` xếp dọc gọn (nhãn `CHỈ SỐ NV` trên 1 hàng, chip tài nguyên nhánh như `Đạo Tâm Nhánh | 80 / 80` trải rộng 100% không còn gãy dòng `80 / 80`) và thu gọn padding hộp `Tu Vi`.
+- **Hỗ trợ ẩn thanh địa chỉ Chrome (`index.html`, `manifest.json`, `landscape-ui.css`, `js/ui.js`):** Gắn `<link rel="manifest" href="manifest.json" />` (đồng bộ màu `#07090f`, icon `192×192` & `180×180`, `display: fullscreen`, `orientation: landscape`) và thêm nút toàn màn hình `⛶` (`#btn-fullscreen`) trên Top Bar (có thử khóa xoay ngang an toàn). Ẩn chữ trạng thái `Đang bật/Tắt` ở màn ngang thấp để Top Bar luôn gọn 1 hàng.
+
+## V1.9.1 — Vá lỗi nghiêm trọng UI màn ngang & tối ưu hiển thị
+
+- **Vá lỗi gốc `js/profile-2col-layout.js` (toàn bộ 5 tab hiện cùng lúc trong `.hv-center-scroll`):** `findAttrContainer()` trước đây quét toàn bộ DOM (`div, ul, section`) nên bắt nhầm `.hv-center-scroll` (vì nhiều tab con đều nhắc tới chữ *Khí Huyết*, *Minh Tâm*, *May Mắn*), ép `.nv-grid-2col` (`grid 2 cột !important`) lên khung chính và `.nv-attr-cell` (`display: flex !important`) lên cả `#profile-header-box` lẫn 5 tab — làm tất cả tab bung song song, bóp nát bản đồ/minigame/kho đồ thành cột hẹp dọc. Đã khóa `findAttrContainer()` chỉ tìm `#profile-stats-box .profile-stat-grid` / `#pane-profile .profile-stat-grid` / `#attr-list`, giới hạn `findOrCreateEquipGrid()` & `hideDuplicateLegacyUnequipButtons()` trong `#pane-profile`, và thay `MutationObserver` bằng hàm đồng bộ an toàn không còn race condition.
+- **Vá chồng chữ ở bảng Thuộc Tính (`profile-2col-layout.css`, `js/profile-2col-layout.js`):** Tinh gọn padding/cỡ chữ `.nv-attr-cell` và `.profile-attr-row`, thêm `flex-shrink: 0` cho số chỉ số và nút `+` để không bao giờ đè lên nhãn tiếng Việt.
+- **Tinh chỉnh `landscape-ui.css` & `js/ui.js`:**
+  - Nâng ngưỡng bật 3 cột lên `(min-width: 780px), (orientation: landscape) and (min-width: 700px)`, giữ cột phải ẩn + tab Nhật Kí hiện khi dưới `700px` để không bị cắt cột trên màn ngang nhỏ.
+  - Thêm `position: relative; z-index: 40` cho `.hv-topbar`, chuyển dropdown Hộp Bát Thanh sang `position: fixed` (nằm gọn dưới `#init-modal` `z-index: 50`, không tràn mép trái màn hẹp), ẩn `.music-track-label` dưới `860px`.
+  - Chừa vùng `env(safe-area-inset-*)` trên màn có lỗ camera/tai thỏ, đặt `html { background: #040508 }`, thu dòng phụ `Tu Vi` xuống dưới tên để `0 / 300` không gãy dòng, giữ `Chiến đấu` trên 1 hàng trong bộ lọc Nhật Kí, và chuyển `.stage-action-grid` sang `repeat(auto-fit, minmax(84px, 1fr))`.
+- **Vá tạm dừng nền thời tiết (`js/weather.js`):** Sửa `isOverlayBlocking()` kiểm tra đúng `#tcfx-stage.show` và `#quy-nhan-overlay` (bỏ `offsetParent` vốn luôn `null` với phần tử `fixed`).
+- **Tối ưu minigame Hứng Lôi Dịch (`js/weather-minigame.js`):** Đổi con trỏ từ `style.left` sang `transform: translateX(...)` để mượt 60 FPS không gây tính lại layout.
+- Sửa lỗi gõ tên `Life's a struggle .mp3` trong `assets/audio/README.md`.
+
+## V1.8.22 — Giao Diện Màn Ngang 3 Cột, Phẩm Kim Đan UI, Quick-Use & Minigame Hứng Lôi Dịch
 
 - **Giao diện màn ngang 3 cột (`landscape-ui.css`, `index.html`, `js/ui.js`):**
   - Tự thích ứng: điện thoại xoay ngang / tablet / PC mở bố cục 3 cột (`100dvh`) gồm thanh Top Bar mỏng (icon Quỷ Nhãn, Đạo Hiệu, Khu vực, Weather Badge, Hộp Bát Thanh + Âm thanh gọn), cột trái Sinh Mệnh & Ngũ Tạng Hư Tổn dạng 5 ô 1 hàng, cột giữa không gian chơi chính, và cột phải **Nhật Kí Trực Tiếp** có 4 nút lọc + phân màu tự động. Cầm dọc tự thu về 1 cột gọn kèm gợi ý xoay ngang ẩn được.

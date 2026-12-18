@@ -1099,6 +1099,38 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  const fsBtn = document.getElementById("btn-fullscreen");
+  const syncFsBtn = () => {
+    if (!fsBtn) return;
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    fsBtn.classList.toggle("is-active", isFs);
+    fsBtn.setAttribute("aria-pressed", String(isFs));
+    fsBtn.textContent = isFs ? "⤡" : "⛶";
+    fsBtn.title = isFs ? "Thoát toàn màn hình" : "Toàn màn hình (ẩn thanh địa chỉ)";
+  };
+  if (fsBtn) {
+    fsBtn.addEventListener("click", () => {
+      const rootEl = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+        if (typeof req === "function") {
+          Promise.resolve(req.call(rootEl)).then(() => {
+            if (screen.orientation && typeof screen.orientation.lock === "function") {
+              screen.orientation.lock("landscape").catch(() => {});
+            }
+          }).catch(() => {});
+        }
+      } else {
+        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof ex === "function") Promise.resolve(ex.call(document)).catch(() => {});
+      }
+    });
+    document.addEventListener("fullscreenchange", syncFsBtn);
+    document.addEventListener("webkitfullscreenchange", syncFsBtn);
+    syncFsBtn();
+  }
+
   window.addEventListener("resize", () => {
     if (isLandscapeLayout() && activeTab === "log") {
       setActiveTab("stage");

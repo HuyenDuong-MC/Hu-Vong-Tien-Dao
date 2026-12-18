@@ -932,3 +932,79 @@ body {
     font-size: 0.78rem;
   }
 }
+
+
+/* --- Tinh chỉnh cột trái & nút Toàn Màn Hình (v1.9.2) --- */
+.hv-col-left .stats-top-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.hv-col-left .stats-top-row .section-label {
+  white-space: nowrap;
+  font-size: 0.68rem;
+}
+
+.hv-col-left .inline-branch-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hv-col-left .inline-branch-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.hv-col-left .inline-branch-chip > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.hv-col-left .tuvi-row-box {
+  margin: 4px 0 6px;
+  padding: 6px 8px;
+}
+
+.hv-fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hv-fullscreen-btn:hover {
+  border-color: rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+}
+
+.hv-fullscreen-btn.is-active {
+  border-color: rgba(56, 189, 248, 0.75);
+  background: rgba(12, 74, 110, 0.55);
+  color: #bae6fd;
+}
+
+@media (orientation: landscape) and (max-height: 460px) {
+  .hv-topbar .sound-toggle-status {
+    display: none;
+  }
+}

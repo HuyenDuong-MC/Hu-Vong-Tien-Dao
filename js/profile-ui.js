@@ -127,7 +127,7 @@ function renderProfileHeaderBox(state) {
           <div class="profile-hero-title">Đạo Hiệu: ${safeDisplayName}</div>
           <div class="profile-hero-sub">${realmSubtitle}</div>
         </div>
-        <span class="profile-pill">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
+        <span class="profile-pill${state.isDead ? " is-dead" : ""}">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
       </div>
       <div class="profile-meta-grid">
         <div><span>Linh Căn:</span> <strong>${rootName}</strong></div>
