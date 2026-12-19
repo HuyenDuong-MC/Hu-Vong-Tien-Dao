@@ -125,7 +125,7 @@ function gainBranchResource(branchId, amount, logFn = typeof addLog === "functio
 function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state || state.branchId !== "luyen-khi" || typeof isBranchResourceUnlocked !== "function" || !isBranchResourceUnlocked(state)) return 0;
   const rules = getLuyenKhiSignatureRules();
-  const max = Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
+  const max = typeof getBranchResourceMax === "function" ? getBranchResourceMax(state, "luyen-khi") : Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
   const equippedBonus = ["weapon", "artifact"].reduce((total, slot) => {
     const item = state.equipped?.[slot] && typeof getEquipmentById === "function"
       ? getEquipmentById(state.equipped[slot])
@@ -1291,13 +1291,36 @@ function performBreakthrough() {
       if (!Array.isArray(gameState.thangCapSeen)) gameState.thangCapSeen = [];
       if (!gameState.thangCapSeen.includes(nextRealm.floor)) {
         gameState.thangCapSeen.push(nextRealm.floor);
+        const lkSig = typeof getLuyenKhiSignatureRules === "function" ? getLuyenKhiSignatureRules() : {};
+        const rewardMaxBonus = Math.max(1, Number(lkSig.thongHuyetMaxBonus) || 5);
+        const rewardInstantGain = Math.max(0, Number(lkSig.thongHuyetInstantGain) || 5);
         THANG_CAP_FX.play({
           branchId: gameState.branchId,
           daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
+          rootName: gameState.root?.name || "",
           name: nextRealm.name,
           fromName: realm.name,
           floor: nextRealm.floor,
           danGrade: kimDanGrade,
+          rewardMaxBonus,
+          onThongHuyet: (ok, info) => {
+            if (!ok || gameState.branchId !== "luyen-khi") return;
+            if (!Array.isArray(gameState.thongHuyetDone)) gameState.thongHuyetDone = [];
+            if (gameState.thongHuyetDone.includes(nextRealm.floor)) return;
+            gameState.thongHuyetDone.push(nextRealm.floor);
+            gameState.chanKhiMaxBonus = Math.max(0, Math.floor(Number(gameState.chanKhiMaxBonus) || 0)) + rewardMaxBonus;
+            const newCap = typeof getBranchResourceMax === "function" ? getBranchResourceMax(gameState, "luyen-khi") : (100 + gameState.chanKhiMaxBonus);
+            gameState.chanKhi = clamp((Number(gameState.chanKhi) || 0) + rewardInstantGain, 0, newCap);
+            if (info?.eldritch === "quy-di") {
+              addLog(`[Thông Huyệt Quỷ Dị] 17 huyệt đạo rung lên quỷ hỏa u minh — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardInstantGain} Chân Khí.`);
+            } else if (info?.eldritch === "o-nhiem") {
+              addLog(`[Thông Huyệt Ô Nhiễm] Huyết khí ô uế cưỡng ép xung khai kinh mạch — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardInstantGain} Chân Khí.`);
+            } else {
+              addLog(`[Thông Huyệt Nhập Đạo] Kinh mạch quán thông tại Đan Điền — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardInstantGain} Chân Khí.`);
+            }
+            if (typeof saveGameState === "function") saveGameState(gameState);
+            if (typeof render === "function") render();
+          },
           onDone: () => { if (typeof render === "function") render(); }
         });
       }
@@ -1403,7 +1426,8 @@ function performSmite() {
   const isLuyenThe = gameState.branchId === "luyen-the" && resourceUnlocked;
   const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, Number(getBranchResourceConfig("kiem-tu")?.max) || 100) : 0;
   const chanKhiRules = getLuyenKhiSignatureRules();
-  const chanKhiMax = Number(getBranchResourceConfig("luyen-khi")?.max) || 100;
+  const chanKhiBaseMax = Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
+  const chanKhiMax = typeof getBranchResourceMax === "function" ? getBranchResourceMax(gameState, "luyen-khi") : chanKhiBaseMax;
   const chanKhiConsumed = isLuyenKhi ? clamp(Number(gameState.chanKhi) || 0, 0, chanKhiMax) : 0;
   const minhHonRules = getBranchReworkRules("minhHon");
   const minhHonMax = Number(getBranchResourceConfig("quy-tu")?.max) || 100;
@@ -1412,7 +1436,7 @@ function performSmite() {
   const huyetKhiMax = Number(getBranchResourceConfig("luyen-the")?.max) || 100;
   const huyetKhiConsumed = isLuyenThe ? clamp(Number(gameState.huyetKhi) || 0, 0, huyetKhiMax) : 0;
   const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
-  const chanKhiMultiplier = 1 + (Number(chanKhiRules.maxBurstBonus) || 0.35) * (chanKhiConsumed / chanKhiMax);
+  const chanKhiMultiplier = 1 + (Number(chanKhiRules.maxBurstBonus) || 0.35) * (chanKhiConsumed / chanKhiBaseMax);
   const minhHonRatio = minhHonConsumed / minhHonMax;
   const minhHonMultiplier = 1 + Number(minhHonRules.maxDamageBonus ?? 0.5) * minhHonRatio;
   const huyetKhiRatio = huyetKhiConsumed / huyetKhiMax;

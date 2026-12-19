@@ -133,10 +133,21 @@
     audio.preload = "none";
     audio.addEventListener("error", showPlaybackFailure);
     audio.addEventListener("ended", () => switchTrack(true));
+    let resumeAfterCutscene = false;
     window.addEventListener("hvtd:sound-change", (event) => {
       isMuted = !Boolean(event.detail?.enabled);
       audio.muted = isMuted;
       updateControls(isMuted ? "Đã tắt tiếng" : "Đã bật tiếng");
+    });
+    window.addEventListener("hvtd:cutscene-audio", (event) => {
+      const active = Boolean(event.detail?.active);
+      if (active) {
+        resumeAfterCutscene = isPlaying && !audio.paused;
+        if (resumeAfterCutscene) audio.pause();
+      } else if (resumeAfterCutscene) {
+        resumeAfterCutscene = false;
+        if (isPlaying && !isMuted) audio.play().catch(() => {});
+      }
     });
 
     panelToggle.addEventListener("click", () => {

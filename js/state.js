@@ -30,6 +30,7 @@ function createInitialState() {
     mutTaint: 0,
     kiemKhi: 0,
     chanKhi: 0,
+    chanKhiMaxBonus: 0,
     minhHon: 0,
     huyetKhi: 0,
     kimThanTurns: 0,
@@ -37,6 +38,7 @@ function createInitialState() {
     nguyenAnhChoice: null,
     kimDanGrade: null, // phẩm Kim Đan đã thành: null | default | nhan-dao | dia-dao | thien-dao | quy-di
     thangCapSeen: [], // các đại cảnh (floor) đã chiếu cảnh thăng cấp — chỉ chiếu lần đầu
+    thongHuyetDone: [], // các đại cảnh (floor) đã nhận thưởng minigame Thông Huyệt
     weather: null, // thời tiết hiện tại: { id, turnsLeft, changedAt, forcedByItem }
     loiMinigameCooldown: 0, // hồi chiêu minigame Hứng Lôi Dịch
     quickSlots: [null, null, null], // 3 ô dùng nhanh vật phẩm tiêu hao
@@ -224,12 +226,15 @@ function loadGameState() {
       : Object.values(merged.equipped).filter(Boolean);
 
     merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
-    merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, 100);
+    merged.chanKhiMaxBonus = Math.max(0, Math.floor(Number(merged.chanKhiMaxBonus) || 0));
+    const chanKhiCap = 100 + merged.chanKhiMaxBonus;
+    merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, chanKhiCap);
     merged.minhHon = clamp(Math.floor(Number(merged.minhHon) || 0), 0, 100);
     merged.huyetKhi = clamp(Math.floor(Number(merged.huyetKhi) || 0), 0, 100);
     merged.kimThanTurns = clamp(Math.floor(Number(merged.kimThanTurns) || 0), 0, 2);
     merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
     if (!Array.isArray(merged.thangCapSeen)) merged.thangCapSeen = [];
+    if (!Array.isArray(merged.thongHuyetDone)) merged.thongHuyetDone = [];
     if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.normalize(merged);
     merged.loiMinigameCooldown = Math.max(0, Math.floor(Number(merged.loiMinigameCooldown) || 0));
     merged.quickSlots = Array.isArray(parsed.quickSlots) ? [0, 1, 2].map((i) => typeof parsed.quickSlots[i] === "string" ? parsed.quickSlots[i] : null) : [null, null, null];

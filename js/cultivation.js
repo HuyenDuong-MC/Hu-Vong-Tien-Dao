@@ -229,7 +229,9 @@ const CULTIVATION_DATA = {
     normalAttackGain: 12,
     maxBurstBonus: 0.35,
     weaponGainBonus: 4,
-    artifactGainBonus: 6
+    artifactGainBonus: 6,
+    thongHuyetMaxBonus: 5,
+    thongHuyetInstantGain: 5
   }
 };
 
@@ -259,11 +261,21 @@ function isBranchResourceUnlocked(state) {
   return Number(realm?.floor || 1) >= Math.max(1, Number(config.unlockFloor) || 2);
 }
 
+function getBranchResourceMax(state, branchId) {
+  const targetBranch = typeof branchId === "string" ? branchId : (state && state.branchId);
+  const config = getBranchResourceConfig(targetBranch);
+  const baseMax = Math.max(1, Number(config && config.max) || 100);
+  if (targetBranch === "luyen-khi" && state) {
+    return baseMax + Math.max(0, Math.floor(Number(state.chanKhiMaxBonus) || 0));
+  }
+  return baseMax;
+}
+
 function getBranchResourceSnapshot(state) {
   if (!state) return null;
   const config = getBranchResourceConfig(state.branchId);
   if (!config) return null;
-  const max = Math.max(1, Number(config.max) || 100);
+  const max = getBranchResourceMax(state, state.branchId);
   const value = Math.max(0, Math.min(max, Math.floor(Number(state[config.stateKey]) || 0)));
   return { ...config, value, max, percent: (value / max) * 100, unlocked: isBranchResourceUnlocked(state), color: config.color || "#38bdf8" };
 }

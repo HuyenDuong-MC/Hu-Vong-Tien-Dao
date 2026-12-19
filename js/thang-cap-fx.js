@@ -393,11 +393,22 @@ var API={
      - luyen-the / quy-tu / kiem-tu: chủ đề riêng ở mọi đại cảnh */
   play:function(opts){
     opts=opts||{};
-    if(!domReady||!FX.ctx){if(opts.onDone)opts.onDone();return}
     var floor=Math.max(2,Math.min(9,parseInt(opts.floor,10)||2)),b=opts.branchId||"luyen-khi",key;
     if(opts.daoQuy)key="dao-quy";
     else if(b==="luyen-khi")key=floor<=2?"luyen-khi":(floor===3?"truc-co":"kim-dan");
     else key=(THEMES[b]&&b!=="quy-di")?b:"luyen-khi";
+    if(key==="luyen-khi"&&typeof window!=="undefined"&&window.LUYEN_KHI_V7&&typeof window.LUYEN_KHI_V7.play==="function"){
+      FX.stopAll();
+      window.LUYEN_KHI_V7.play({
+        elementId:opts.elementId||null,
+        rootName:opts.rootName||"",
+        rewardMaxBonus:opts.rewardMaxBonus,
+        onThongHuyet:opts.onThongHuyet,
+        onDone:opts.onDone
+      });
+      return;
+    }
+    if(!domReady||!FX.ctx){if(opts.onDone)opts.onDone();return}
     var g=ALIASES[opts.danGrade]||opts.danGrade;g=(key==="kim-dan"&&GRADES[g])?g:"default";
     var T=THEMES[key],nm=cleanName(opts.name)||(key==="kim-dan"?GRADES[g].name:T.label);
     if(key==="kim-dan"&&g!=="default")nm=GRADES[g].name;
@@ -409,8 +420,8 @@ var API={
   registerScene:function(key,scene){EXT[key]=scene},
   setBase:function(on){USE_BASE=!!on}, // bật/tắt lớp nền chung dưới cảnh ngoài (mặc định TẮT)
   hasScene:function(key){return !!EXT[key]},
-  stop:function(){FX.stopAll()},
-  isPlaying:function(){return !!FX.st},
+  stop:function(){FX.stopAll();if(typeof window!=="undefined"&&window.LUYEN_KHI_V7)window.LUYEN_KHI_V7.stop()},
+  isPlaying:function(){return !!FX.st||(typeof window!=="undefined"&&window.LUYEN_KHI_V7&&window.LUYEN_KHI_V7.isPlaying())},
   setAudio:function(on){audio.enabled=!!on},
   debug:function(on){FX.stage.classList.toggle("debug",!!on)}
 };
