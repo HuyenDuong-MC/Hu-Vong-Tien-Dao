@@ -659,20 +659,24 @@ body {
 }
 
 .live-log-filters {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
 }
 
 .log-filter-btn {
-  padding: 4px 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 4px;
   border-radius: 6px;
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(25, 32, 46, 0.85);
   color: #94a3b8;
-  font-size: 0.61rem;
+  font-size: 0.59rem;
   font-weight: 700;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -699,22 +703,38 @@ body {
 .log-item.log-danger { border-left: 3px solid #a855f7; background: rgba(88, 28, 135, 0.22); }
 
 /* Dàn dòng Tu Vi & cảnh giới gọn trong cột trái */
-.hv-col-left .tuvi-row-box .stat-row {
-  align-items: flex-start;
+.hv-col-left .tuvi-row-box .tuvi-head-row {
+  align-items: center;
   gap: 6px;
 }
-.hv-col-left .tuvi-row-box .stat-row > span {
-  min-width: 0;
-}
-.hv-col-left .tuvi-row-box .stat-row > strong {
+.hv-col-left .tuvi-row-box .tuvi-head-row > strong:last-child {
   flex-shrink: 0;
   white-space: nowrap;
+  font-size: 0.72rem;
 }
 .hv-col-left .tuvi-sub {
   display: block;
-  margin-left: 0;
-  font-size: 0.66rem;
+  margin: 0 0 4px;
+  font-size: 0.65rem;
   line-height: 1.25;
+  color: #fde68a;
+}
+
+/* Đưa Toast xuống đáy giữa trên màn ngang để không che Topbar */
+@media (min-width: 700px) {
+  .feedback-toast {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: min(84vw, 520px);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    transform: translate(-50%, 10px);
+  }
+  .feedback-toast.is-visible {
+    transform: translate(-50%, 0);
+  }
 }
 .hv-center-scroll {
   display: block;
@@ -846,7 +866,7 @@ body {
   }
 
   #pane-stage .stage-action-grid {
-    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
     gap: 5px;
   }
 

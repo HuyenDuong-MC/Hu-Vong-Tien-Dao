@@ -334,7 +334,7 @@ function renderVitals() {
   if (realmBadge) realmBadge.textContent = `${realmTitle} • Tầng ${realm.floor}`;
 
   const tuviRealmSub = document.getElementById("tuvi-realm-sub");
-  if (tuviRealmSub) tuviRealmSub.textContent = `(${realmTitle} • Tầng ${realm.floor})`;
+  if (tuviRealmSub) tuviRealmSub.textContent = `${realmTitle} • Tầng ${realm.floor}`;
 
   const hpText = document.getElementById("hp-text");
   const hpBar = document.getElementById("hp-bar");
@@ -352,7 +352,7 @@ function renderVitals() {
   const currentXp = Math.max(0, Number(gameState.xp) || 0);
   const shownXp = Math.min(currentXp, xpReq);
   const surplusXp = Math.max(0, currentXp - xpReq);
-  if (xpText) xpText.textContent = `${shownXp} / ${xpReq}${surplusXp > 0 ? ` • Dư ${surplusXp} Tu Vi` : ""}`;
+  if (xpText) xpText.textContent = `${shownXp} / ${xpReq}${surplusXp > 0 ? ` (+${surplusXp})` : ""}`;
   if (xpBar) xpBar.style.width = `${(shownXp / xpReq) * 100}%`;
 
   const nguyenAnhBox = document.getElementById("nguyen-anh-choice-block");

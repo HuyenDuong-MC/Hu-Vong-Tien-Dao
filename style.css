@@ -549,12 +549,10 @@ body {
 }
 
 .branch-resource-hint {
-  overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.64rem;
-  line-height: 1.1;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  white-space: normal;
 }
 
 .stats-divider {

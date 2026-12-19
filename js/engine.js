@@ -1274,7 +1274,11 @@ function performBreakthrough() {
       gameState.branchCore = gameState.branchMaxCore;
     }
     addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}, nhận +${awardedAttrPoints} điểm thuộc tính.`);
-    if (typeof triggerGameFeedback === "function") {
+    const willPlayMajorCutscene =
+      nextRealm.floor > realm.floor &&
+      typeof THANG_CAP_FX !== "undefined" &&
+      (!Array.isArray(gameState.thangCapSeen) || !gameState.thangCapSeen.includes(nextRealm.floor));
+    if (!willPlayMajorCutscene && typeof triggerGameFeedback === "function") {
       triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
     }
     // Trúc Cơ ➜ Kim Đan (nhánh Luyện Khí): xét phẩm Kim Đan; đủ điều kiện thì trải lôi kiếp (js/kim-dan-pham.js).

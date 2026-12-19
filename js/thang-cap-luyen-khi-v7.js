@@ -888,18 +888,18 @@
 
     const toast = document.createElement("div");
     const toastBorder = elem.eldritch === "o-nhiem" ? "rgba(239,68,68,0.82)" : (elem.eldritch === "quy-di" ? "rgba(192,132,252,0.82)" : "rgba(246,207,107,0.72)");
-    toast.style.cssText = `position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%) scale(0.95);max-width:calc(100% - 20px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 12px/1.25 sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:10;`;
+    toast.style.cssText = `position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%) scale(0.95);width:max-content;max-width:min(92vw,420px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
 
     const hint = document.createElement("div");
-    hint.style.cssText = "position:absolute;bottom:22%;left:50%;transform:translateX(-50%);padding:5px 13px;border-radius:999px;background:rgba(6,13,24,0.76);border:1px solid rgba(87,214,255,0.52);color:#e6f7ff;font:600 11.5px/1.2 sans-serif;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;";
+    hint.style.cssText = "position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,380px);padding:6px 14px;border-radius:999px;background:rgba(6,13,24,0.84);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.25 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;";
     hint.textContent = "✦ Chạm đúng nhịp vòng thu vào Đan Điền ✦";
 
     const contHint = document.createElement("div");
-    contHint.style.cssText = "position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:rgba(246,207,107,0.86);font:600 11.5px/1 sans-serif;letter-spacing:0.6px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:10;";
+    contHint.style.cssText = "position:fixed;padding:5px 12px;border-radius:999px;background:rgba(6,12,22,0.82);border:1px solid rgba(246,207,107,0.38);color:rgba(246,207,107,0.92);font:600 11px/1.15 sans-serif;letter-spacing:0.4px;white-space:nowrap;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;";
     contHint.textContent = "Chạm màn hình để tiếp tục";
 
-    wrap.append(glCanvas, ovCanvas, toast, hint, contHint);
-    root.appendChild(wrap);
+    wrap.append(glCanvas, ovCanvas);
+    root.append(wrap, toast, hint, contHint);
     document.body.appendChild(root);
 
     const gl = glCanvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
@@ -1017,6 +1017,18 @@
         glCanvas.height = ovCanvas.height = h;
         gl.viewport(0, 0, w, h);
       }
+      const isLandscape = global.innerWidth > global.innerHeight * 1.1;
+      if (isLandscape) {
+        contHint.style.left = "auto";
+        contHint.style.right = "max(14px, env(safe-area-inset-right))";
+        contHint.style.bottom = "max(12px, env(safe-area-inset-bottom))";
+        contHint.style.transform = "none";
+      } else {
+        contHint.style.right = "auto";
+        contHint.style.left = "50%";
+        contHint.style.bottom = "max(6px, env(safe-area-inset-bottom))";
+        contHint.style.transform = "translateX(-50%)";
+      }
     }
     global.addEventListener("resize", resize);
     resize();
@@ -1040,7 +1052,7 @@
       if (invokeDone && typeof cfg.onDone === "function") cfg.onDone();
     }
 
-    wrap.addEventListener("pointerdown", () => {
+    root.addEventListener("pointerdown", () => {
       sound.ensure();
       if (useVideo && audioEnabled && video.muted) {
         video.muted = false;

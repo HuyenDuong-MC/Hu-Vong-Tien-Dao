@@ -372,3 +372,6 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Tránh nút ADMIN góc phải dưới che dòng cuối Nhật Kí khi đang test */
+.live-log-box { padding-bottom: 44px !important; }
