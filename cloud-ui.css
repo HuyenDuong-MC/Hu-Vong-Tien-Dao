@@ -1,14 +1,21 @@
-.section-tabs {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+.hv-col-center .section-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.section-tabs::-webkit-scrollbar {
-  display: none;
+@media (min-width: 780px), (orientation: landscape) and (min-width: 700px) {
+  .hv-col-center .section-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
-.section-tabs .tab-btn {
-  flex: 1 0 auto;
-  white-space: nowrap;
+
+.tab-btn[data-tab="cloud"] {
+  background: rgba(124, 58, 237, 0.22);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
+.tab-btn.is-active[data-tab="cloud"] {
+  background: #7c3aed;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.45);
 }
 
 .hv-title-badge {
