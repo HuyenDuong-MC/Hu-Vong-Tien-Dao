@@ -725,6 +725,33 @@ function render() {
     topChar.replaceChildren();
     if (eqBadge) topChar.appendChild(eqBadge);
     topChar.appendChild(document.createTextNode(`${dispName} • ${rTitle} (T${realm.floor})${kdTxt}`));
+
+    // Hiển thị danh hiệu luôn ở cột trái CHỈ SỐ NV (vì màn ngang nhỏ ẩn .hv-topbar-sub)
+    const statsPanel = document.querySelector(".hv-col-left .stats-panel");
+    const statsTopRow = statsPanel ? statsPanel.querySelector(".stats-top-row") : null;
+    if (statsPanel && statsTopRow) {
+      let leftBar = document.getElementById("hv-left-title-bar");
+      if (!leftBar) {
+        leftBar = document.createElement("div");
+        leftBar.id = "hv-left-title-bar";
+        leftBar.className = "hv-left-title-bar";
+        statsTopRow.insertAdjacentElement("afterend", leftBar);
+      }
+      const leftBadge = typeof TITLES_CONFIG !== "undefined"
+        ? TITLES_CONFIG.createBadgeEl(activeTitleId, true)
+        : null;
+      leftBar.replaceChildren();
+      if (leftBadge) {
+        leftBar.hidden = false;
+        leftBar.appendChild(leftBadge);
+        const nameEl = document.createElement("span");
+        nameEl.className = "hv-left-title-name";
+        nameEl.textContent = dispName;
+        leftBar.appendChild(nameEl);
+      } else {
+        leftBar.hidden = true;
+      }
+    }
   }
   const topZone = document.getElementById("topbar-zone-pill");
   if (topZone) {

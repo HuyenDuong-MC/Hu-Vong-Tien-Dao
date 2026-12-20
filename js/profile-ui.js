@@ -2,6 +2,14 @@ function getProfileState() {
   return typeof gameState !== "undefined" ? gameState : null;
 }
 
+function getProfileEquippedTitleHtml(state) {
+  const titleId = state?.equippedTitle || (typeof CLOUD_SERVICE !== "undefined" ? CLOUD_SERVICE._equippedTitle : null);
+  if (!titleId || typeof TITLES_CONFIG === "undefined") return "";
+  const def = TITLES_CONFIG.getById(titleId);
+  if (!def) return "";
+  return `<span class="hv-title-badge is-${escapeProfileText(def.rarity)} is-compact" style="color:${escapeProfileText(def.color)};background:${escapeProfileText(def.bg)};border-color:${escapeProfileText(def.border)};" title="${escapeProfileText(def.desc)}">[${escapeProfileText(def.name)}]</span>`;
+}
+
 function escapeProfileText(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -125,7 +133,7 @@ function renderProfileHeaderBox(state) {
     <div class="profile-hero-card">
       <div class="profile-hero-top">
         <div>
-          <div class="profile-hero-title">Đạo Hiệu: ${safeDisplayName}</div>
+          <div class="profile-hero-title">Đạo Hiệu: ${getProfileEquippedTitleHtml(state)}${safeDisplayName}</div>
           <div class="profile-hero-sub">${realmSubtitle}</div>
         </div>
         <span class="profile-pill${state.isDead ? " is-dead" : ""}">${state.isDead ? "Đã Tử Trận" : "Đang Tu Hành"}</span>
@@ -355,7 +363,7 @@ function renderProfileFoundationBox(state) {
   box.innerHTML = `
     <div class="section-label">Căn Cơ &amp; Tính Trạng</div>
     <div class="profile-foundation-card">
-      <div class="profile-foundation-line"><span>Đạo Hiệu:</span> <div><strong>${safeDisplayName}</strong> • ${branchName}</div></div>
+      <div class="profile-foundation-line"><span>Đạo Hiệu:</span> <div>${getProfileEquippedTitleHtml(state)}<strong>${safeDisplayName}</strong> • ${branchName}</div></div>
       <div class="profile-foundation-line"><span>Linh Căn:</span> <div>${rootText}</div></div>
       <div class="profile-foundation-line"><span>Tính Trạng:</span> <div>${traitText}</div></div>
     </div>

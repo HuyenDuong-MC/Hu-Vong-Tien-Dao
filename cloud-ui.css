@@ -306,3 +306,34 @@
 .cloud-kv span {
   color: #94a3b8;
 }
+
+/* Danh hiệu hiển thị luôn trên cột trái CHỈ SỐ NV (không bị ẩn khi xoay ngang) */
+.hv-left-title-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 6px;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+}
+.hv-left-title-bar[hidden] {
+  display: none;
+}
+.hv-left-title-name {
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Vá lỗi thẻ trang bị bị bóp cột hẹp khi nút khóa có chữ dài (như Đại Thiên Lục) */
+#profile-equipment-box .equip-item-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+#profile-equipment-box .equip-item-row > .equip-toggle-btn {
+  justify-self: start;
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  line-height: 1.25;
+}

@@ -23,7 +23,7 @@ const TITLES_CONFIG = {
       color: "#6ee7b7",
       bg: "rgba(16, 185, 129, 0.16)",
       border: "rgba(52, 211, 153, 0.45)",
-      desc: "Vượt ngưỡng Cảnh 2 (Luyện Khí / Khai Mạch / Vọng Hồn / Nhị Chuyển)."
+      desc: "Đạt Cảnh 3 (Trúc Cơ / Ngưng Huyết / Dẫn Quỷ / Tam Chuyển)."
     },
     {
       id: "kim_dan_dai_dao",
@@ -32,7 +32,7 @@ const TITLES_CONFIG = {
       color: "#fcd34d",
       bg: "rgba(245, 158, 11, 0.18)",
       border: "rgba(251, 191, 36, 0.55)",
-      desc: "Chạm mốc Cảnh 3 (Trúc Cơ / Ngưng Huyết / Dẫn Quỷ / Tam Chuyển)."
+      desc: "Đạt Cảnh 4 (Kim Đan / Nghịch Huyết / Hóa Sát / Tứ Chuyển)."
     },
     {
       id: "kiem_tam_thong_minh",
@@ -86,7 +86,7 @@ const TITLES_CONFIG = {
       color: "#fde68a",
       bg: "linear-gradient(90deg, rgba(180,83,9,0.42), rgba(245,158,11,0.34))",
       border: "rgba(252, 211, 77, 0.85)",
-      desc: "Độc bản — Người đầu tiên toàn server đạt Cảnh 3."
+      desc: "Độc bản — Người đầu tiên toàn server đạt Kim Đan (Cảnh 4)."
     },
     {
       id: "sf_kiem_ton_khai_son",
