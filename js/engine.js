@@ -1296,26 +1296,45 @@ function performBreakthrough() {
       if (!gameState.thangCapSeen.includes(nextRealm.floor)) {
         gameState.thangCapSeen.push(nextRealm.floor);
         const lkSig = typeof getLuyenKhiSignatureRules === "function" ? getLuyenKhiSignatureRules() : {};
-        const rewardMaxBonus = Math.max(1, Number(lkSig.thongHuyetMaxBonus) || 5);
-        const rewardInstantGain = Math.max(0, Number(lkSig.thongHuyetInstantGain) || 5);
+        const isTrucCoFloor = gameState.branchId === "luyen-khi" && nextRealm.floor === 3;
+        const rewardMaxBonus = Math.max(1, Number(isTrucCoFloor ? lkSig.trucCoMaxBonus : lkSig.thongHuyetMaxBonus) || 5);
+        const rewardInstantGain = isTrucCoFloor ? 0 : Math.max(0, Number(lkSig.thongHuyetInstantGain) || 5);
+        const rewardCoreBonus = isTrucCoFloor ? Math.max(0, Number(lkSig.trucCoCoreBonus) || 5) : 0;
         THANG_CAP_FX.play({
           branchId: gameState.branchId,
           daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
           rootName: gameState.root?.name || "",
+          ghostTaint: Number(gameState.ghostTaint) || 0,
+          mutTaint: Number(gameState.mutTaint) || 0,
           name: nextRealm.name,
           fromName: realm.name,
           floor: nextRealm.floor,
           danGrade: kimDanGrade,
           rewardMaxBonus,
-          onThongHuyet: (ok, info) => {
+          rewardCoreBonus,
+          onMinigameResult: (ok, info) => {
             if (!ok || gameState.branchId !== "luyen-khi") return;
             if (!Array.isArray(gameState.thongHuyetDone)) gameState.thongHuyetDone = [];
             if (gameState.thongHuyetDone.includes(nextRealm.floor)) return;
             gameState.thongHuyetDone.push(nextRealm.floor);
             gameState.chanKhiMaxBonus = Math.max(0, Math.floor(Number(gameState.chanKhiMaxBonus) || 0)) + rewardMaxBonus;
             const newCap = typeof getBranchResourceMax === "function" ? getBranchResourceMax(gameState, "luyen-khi") : (100 + gameState.chanKhiMaxBonus);
-            gameState.chanKhi = clamp((Number(gameState.chanKhi) || 0) + rewardInstantGain, 0, newCap);
-            if (info?.eldritch === "quy-di") {
+            if (rewardInstantGain > 0) {
+              gameState.chanKhi = clamp((Number(gameState.chanKhi) || 0) + rewardInstantGain, 0, newCap);
+            }
+            if (rewardCoreBonus > 0) {
+              gameState.branchMaxCore = Math.max(1, Number(gameState.branchMaxCore) || 80) + rewardCoreBonus;
+              gameState.branchCore = clamp((Number(gameState.branchCore) || 0) + rewardCoreBonus, 0, gameState.branchMaxCore);
+            }
+            if (isTrucCoFloor) {
+              if (info?.eldritch === "o-nhiem" || info?.eldritch === "taint-mut") {
+                addLog(`[Đạo Đài Dị Biến] Dị lực rạn nứt khắc sâu vào Đạo Đài Trúc Cơ — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardCoreBonus} Đạo Tâm Nhánh. Tiền căn Đạo Quỷ đã lộ.`);
+              } else if (info?.eldritch) {
+                addLog(`[Đạo Đài Dị Biến] Quỷ khí u minh quấn quanh Đạo Đài Trúc Cơ — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardCoreBonus} Đạo Tâm Nhánh. Đạo cơ đã nhiễm dị lực.`);
+              } else {
+                addLog(`[Ngưng Dịch Đúc Đài] Linh khí hóa dịch, Đạo Đài vững vàng — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardCoreBonus} Đạo Tâm Nhánh.`);
+              }
+            } else if (info?.eldritch === "quy-di") {
               addLog(`[Thông Huyệt Quỷ Dị] 17 huyệt đạo rung lên quỷ hỏa u minh — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardInstantGain} Chân Khí.`);
             } else if (info?.eldritch === "o-nhiem") {
               addLog(`[Thông Huyệt Ô Nhiễm] Huyết khí ô uế cưỡng ép xung khai kinh mạch — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${rewardInstantGain} Chân Khí.`);

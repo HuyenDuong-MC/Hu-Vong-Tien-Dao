@@ -28,7 +28,7 @@
     ],
     fxScenes: [
       { id: "luyen-khi", label: "Luyện Khí v7 (Thông Huyệt)", branch: "luyen-khi", floor: 2 },
-      { id: "truc-co", label: "Trúc Cơ", branch: "luyen-khi", floor: 3 },
+      { id: "truc-co", label: "Trúc Cơ v7 (Ngưng Dịch Đúc Đài)", branch: "luyen-khi", floor: 3 },
       { id: "kd-default", label: "Kim Đan • Chuẩn", branch: "luyen-khi", floor: 4, danGrade: "default" },
       { id: "kd-nhan", label: "Kim Đan • Nhân Đạo", branch: "luyen-khi", floor: 4, danGrade: "nhan-dao" },
       { id: "kd-dia", label: "Kim Đan • Địa Đạo", branch: "luyen-khi", floor: 4, danGrade: "dia-dao" },
@@ -649,6 +649,8 @@
         daoQuy: Boolean(spec.daoQuy),
         name: spec.label,
         rootName: (st && st.root && st.root.name) || "Hỏa Linh Căn",
+        ghostTaint: (st && Number(st.ghostTaint)) || 0,
+        mutTaint: (st && Number(st.mutTaint)) || 0,
         onDone: () => {
           if (typeof render === "function") render();
         }

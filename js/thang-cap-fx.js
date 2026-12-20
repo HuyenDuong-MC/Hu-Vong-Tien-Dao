@@ -397,12 +397,16 @@ var API={
     if(opts.daoQuy)key="dao-quy";
     else if(b==="luyen-khi")key=floor<=2?"luyen-khi":(floor===3?"truc-co":"kim-dan");
     else key=(THEMES[b]&&b!=="quy-di")?b:"luyen-khi";
-    if(key==="luyen-khi"&&typeof window!=="undefined"&&window.LUYEN_KHI_V7&&typeof window.LUYEN_KHI_V7.play==="function"){
+    if(typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.hasScene(key)){
       FX.stopAll();
-      window.LUYEN_KHI_V7.play({
+      window.THANG_CAP_HYBRID.play(key,{
         elementId:opts.elementId||null,
         rootName:opts.rootName||"",
+        ghostTaint:opts.ghostTaint||0,
+        mutTaint:opts.mutTaint||0,
         rewardMaxBonus:opts.rewardMaxBonus,
+        rewardCoreBonus:opts.rewardCoreBonus,
+        onMinigameResult:opts.onMinigameResult,
         onThongHuyet:opts.onThongHuyet,
         onDone:opts.onDone
       });
@@ -420,8 +424,8 @@ var API={
   registerScene:function(key,scene){EXT[key]=scene},
   setBase:function(on){USE_BASE=!!on}, // bật/tắt lớp nền chung dưới cảnh ngoài (mặc định TẮT)
   hasScene:function(key){return !!EXT[key]},
-  stop:function(){FX.stopAll();if(typeof window!=="undefined"&&window.LUYEN_KHI_V7)window.LUYEN_KHI_V7.stop()},
-  isPlaying:function(){return !!FX.st||(typeof window!=="undefined"&&window.LUYEN_KHI_V7&&window.LUYEN_KHI_V7.isPlaying())},
+  stop:function(){FX.stopAll();if(typeof window!=="undefined"&&window.THANG_CAP_HYBRID)window.THANG_CAP_HYBRID.stop()},
+  isPlaying:function(){return !!FX.st||(typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.isPlaying())},
   setAudio:function(on){audio.enabled=!!on},
   debug:function(on){FX.stage.classList.toggle("debug",!!on)}
 };

@@ -231,7 +231,10 @@ const CULTIVATION_DATA = {
     weaponGainBonus: 4,
     artifactGainBonus: 6,
     thongHuyetMaxBonus: 5,
-    thongHuyetInstantGain: 5
+    thongHuyetInstantGain: 5,
+    trucCoMaxBonus: 5,
+    trucCoCoreBonus: 5,
+    trucCoTaintThreshold: 30
   }
 };
 
