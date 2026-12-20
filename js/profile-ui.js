@@ -103,6 +103,7 @@ function renderProfileHeaderBox(state) {
     ? String(realm.name || "").split(" • ").slice(0, 2).join(" • ")
     : realm.name;
   const kdGradeMap = {
+    "me-vong": "Mê Võng Kim Đan",
     "quy-di": "Quỷ Dị Kim Đan",
     "thien-dao": "Thiên Đạo Kim Đan",
     "dia-dao": "Địa Đạo Kim Đan",
@@ -411,6 +412,7 @@ function renderProfileKimDanBox(state) {
   box.hidden = false;
 
   const gradeNames = {
+    "me-vong": "Mê Võng Kim Đan",
     "quy-di": "Quỷ Dị Kim Đan",
     "thien-dao": "Thiên Đạo Kim Đan",
     "dia-dao": "Địa Đạo Kim Đan",
@@ -418,6 +420,7 @@ function renderProfileKimDanBox(state) {
     "default": "Kim Đan Chuẩn"
   };
   const dropHints = {
+    "me-vong": "Hư Võng Hạch (Hạch Tâm Hư Vệ / Huyết Tế Dị Tu • ×2 lúc Hư Không Tĩnh Mịch) + Mê Võng Tinh (Chế tạo / Hư Không tầng 2–3).",
     "quy-di": "Cực Âm Hồn (U Trạch Quỷ Ảnh / Quỷ Khốc Âm Sát • ×2 lúc Huyết Vụ) + Trấn Ma Thủy (Chế tạo).",
     "thien-dao": "Thiên Chi Tinh (Hạch Tâm Hư Vệ / Huyết Tế Dị Tu) + Thiên Lôi Dịch (chỉ ngưng tụ lúc ⛈️ Lôi Vũ hoặc minigame Hứng Lôi Dịch).",
     "dia-dao": "Địa Long Lệ (Hạch Tâm Hư Vệ tầng 3 • ×1.5 lúc Hư Không Tĩnh Mịch).",
@@ -427,9 +430,9 @@ function renderProfileKimDanBox(state) {
   const achieved = state.kimDanGrade;
   const achievedBanner = achieved
     ? `<div class="kimdan-grade-banner"><span>Phẩm Kim Đan đã thành:</span><strong>★ ${gradeNames[achieved] || achieved}</strong></div>`
-    : `<div class="kimdan-grade-banner"><span>Ưu tiên khi đột phá Trúc Cơ ➜ Kim Đan:</span><strong>Quỷ Dị &gt; Thiên Đạo &gt; Địa Đạo &gt; Nhân Đạo</strong></div>`;
+    : `<div class="kimdan-grade-banner"><span>Ưu tiên khi đột phá Trúc Cơ ➜ Kim Đan:</span><strong>Mê Võng &gt; Quỷ Dị &gt; Thiên Đạo &gt; Địa Đạo &gt; Nhân Đạo</strong></div>`;
 
-  const priority = typeof KIM_DAN_PRIORITY !== "undefined" ? KIM_DAN_PRIORITY : ["quy-di", "thien-dao", "dia-dao", "nhan-dao"];
+  const priority = typeof KIM_DAN_PRIORITY !== "undefined" ? KIM_DAN_PRIORITY : ["me-vong", "quy-di", "thien-dao", "dia-dao", "nhan-dao"];
   const cardsHtml = priority.map((gid) => {
     const spec = KIM_DAN_PHAM[gid];
     if (!spec) return "";

@@ -39,6 +39,25 @@ const CRAFTING_RECIPES = [
     }
   },
   {
+    id: "me-vong-tinh",
+    name: "Mê Võng Tinh",
+    desc: "Tiêu hao 3 vật phẩm thường trong kho để ngưng luyện Mê Võng Tinh, vật cần cho Mê Võng Kim Đan (không tiêu hao trang bị hay vật phẩm Kim Đan).",
+    requiresAnyCount: 3,
+    outputItemId: "mat-me-vong-tinh",
+    outputItem: {
+      id: "mat-me-vong-tinh",
+      name: "Mê Võng Tinh",
+      tag: "Tinh Thể • Kim Đan",
+      rarity: "Địa",
+      stackable: true,
+      isMaterial: true,
+      condText: "Cần để thăng Mê Võng Kim Đan",
+      effect: {},
+      desc: "Tinh thể hư ảnh kết tụ từ dị lực, định hình lõi Mê Võng Kim Đan.",
+      origin: "Chế tạo"
+    }
+  },
+  {
     id: "thanh-tam-dan",
     name: "Thanh Tâm Hộ Linh Đan",
     desc: "Luyện từ 2 vật phẩm/đan phù thường trong kho để tẩy bớt Quỷ Hóa (-15) & Dị Hóa (-12), hồi +20 Minh Tâm (không tiêu hao trang bị).",

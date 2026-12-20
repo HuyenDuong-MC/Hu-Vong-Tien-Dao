@@ -234,7 +234,12 @@ const CULTIVATION_DATA = {
     thongHuyetInstantGain: 5,
     trucCoMaxBonus: 5,
     trucCoCoreBonus: 5,
-    trucCoTaintThreshold: 30
+    trucCoTaintThreshold: 30,
+    kimDanMaxBonus: 5,
+    kimDanCoreBonus: 5,
+    kimDanPerfectCoreBonus: 8,
+    kimDanTribulationHealPct: 0.40,
+    kimDanPerfectHealPct: 0.55
   }
 };
 

@@ -397,15 +397,23 @@ var API={
     if(opts.daoQuy)key="dao-quy";
     else if(b==="luyen-khi")key=floor<=2?"luyen-khi":(floor===3?"truc-co":"kim-dan");
     else key=(THEMES[b]&&b!=="quy-di")?b:"luyen-khi";
-    if(typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.hasScene(key)){
+    var hybridAllowed=(key==="luyen-khi"&&floor<=2)||(key==="truc-co"&&floor===3)||(key==="kim-dan"&&floor===4);
+    if(hybridAllowed&&typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.hasScene(key)){
+      var gH=ALIASES[opts.danGrade]||opts.danGrade;gH=(key==="kim-dan"&&GRADES[gH])?gH:"default";
       FX.stopAll();
       window.THANG_CAP_HYBRID.play(key,{
         elementId:opts.elementId||null,
         rootName:opts.rootName||"",
+        danGrade:gH,
         ghostTaint:opts.ghostTaint||0,
         mutTaint:opts.mutTaint||0,
+        tribulationCount:opts.tribulationCount||0,
+        tribulationDmg:opts.tribulationDmg||0,
         rewardMaxBonus:opts.rewardMaxBonus,
         rewardCoreBonus:opts.rewardCoreBonus,
+        rewardPerfectCoreBonus:opts.rewardPerfectCoreBonus,
+        rewardHealPct:opts.rewardHealPct,
+        rewardPerfectHealPct:opts.rewardPerfectHealPct,
         onMinigameResult:opts.onMinigameResult,
         onThongHuyet:opts.onThongHuyet,
         onDone:opts.onDone

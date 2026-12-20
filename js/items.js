@@ -1379,6 +1379,16 @@ const ITEM_DATA = {
       desc: "Nước trấn ma, giữ lại lý trí khi đan hóa quỷ dị.", origin: "Cơ Duyên Hư Võng"
     },
     {
+      id: "mat-hu-vong-hach", name: "Hư Võng Hạch", tag: "Dị Hạch • Kim Đan", rarity: "Thiên",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Mê Võng Kim Đan", effect: {},
+      desc: "Hạch tâm vỡ ra từ khe nứt tầng không, rung lên dư ảnh lệch pha.", origin: "Cơ Duyên Hư Võng"
+    },
+    {
+      id: "mat-me-vong-tinh", name: "Mê Võng Tinh", tag: "Tinh Thể • Kim Đan", rarity: "Địa",
+      stackable: true, isMaterial: true, condText: "Cần để thăng Mê Võng Kim Đan", effect: {},
+      desc: "Tinh thể hư ảnh kết tụ từ dị lực, định hình lõi Mê Võng Kim Đan.", origin: "Chế tạo / Hư Không"
+    },
+    {
       id: "mat-na-dong-tien-shard",
       name: "Mảnh Mặt Nạ Đồng Tiền",
       tag: "Vật Liệu • Đạo Quỷ",

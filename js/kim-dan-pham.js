@@ -2,13 +2,23 @@
  * Phẩm Kim Đan (v1.8.16).
  * Khi đột phá Trúc Cơ ➜ Kim Đan (đại cảnh 3 ➜ 4, nhánh Luyện Khí), nếu đáp ứng ĐỦ điều kiện của một phẩm thì
  * thăng phẩm đó (và phải trải lôi kiếp, mất máu); không đủ thì chỉ là Kim Đan Chuẩn.
- * Ưu tiên khi đủ điều kiện nhiều phẩm: Quỷ Dị > Thiên Đạo > Địa Đạo > Nhân Đạo.
- * Mê Võng: tạm chưa có điều kiện.
+ * Ưu tiên khi đủ điều kiện nhiều phẩm: Mê Võng > Quỷ Dị > Thiên Đạo > Địa Đạo > Nhân Đạo.
  *
  * Sửa điều kiện ở KIM_DAN_PHAM bên dưới. Mức phẩm (rank): 1 Hạ, 2 Trung, 3 Thượng, 4 Địa, 5 Linh, 6 Thiên, 7 Tiên, 8 Thần, 9 Thánh.
  * Lôi kiếp: { n: số lần, pct: % khí huyết tối đa mất mỗi lần } hoặc { n, min, max } để mất ngẫu nhiên trong khoảng.
  */
 const KIM_DAN_PHAM = {
+  "me-vong": {
+    name: "Mê Võng Kim Đan",
+    mutTaintRange: [45, 60],                   // điểm Dị Hóa từ 45 đến 60
+    rootName: "Ô Nhiễm Linh Căn", rootRankMin: 6, // Ô Nhiễm Linh Căn từ Thiên phẩm trở lên
+    items: ["mat-hu-vong-hach", "mat-me-vong-tinh"],
+    tribulation: [
+      { label: "Hư kiếp", n: 5, pct: 3 },
+      { label: "Lệch pha lôi", n: 2, pct: 9 },
+      { label: "Võng kiếp cuối", n: 1, min: 14, max: 22 }
+    ]
+  },
   "quy-di": {
     name: "Quỷ Dị Kim Đan",
     ghostTaintRange: [45, 60],              // điểm Quỷ Hóa từ 45 đến 60
@@ -45,7 +55,7 @@ const KIM_DAN_PHAM = {
     tribulation: []
   }
 };
-const KIM_DAN_PRIORITY = ["quy-di", "thien-dao", "dia-dao", "nhan-dao"];
+const KIM_DAN_PRIORITY = ["me-vong", "quy-di", "thien-dao", "dia-dao", "nhan-dao"];
 // Lôi kiếp có thể giết người không? false = tối đa còn 1 khí huyết.
 const KIM_DAN_KIEP_CAN_KILL = false;
 
@@ -77,6 +87,10 @@ function getKimDanRequirements(state, gradeId) {
     const t = Number(state.ghostTaint) || 0;
     out.push({ label: `Quỷ Hóa từ ${spec.ghostTaintRange[0]} đến ${spec.ghostTaintRange[1]} (hiện ${t})`, ok: t >= spec.ghostTaintRange[0] && t <= spec.ghostTaintRange[1] });
   }
+  if (spec.mutTaintRange) {
+    const m = Number(state.mutTaint) || 0;
+    out.push({ label: `Dị Hóa từ ${spec.mutTaintRange[0]} đến ${spec.mutTaintRange[1]} (hiện ${m})`, ok: m >= spec.mutTaintRange[0] && m <= spec.mutTaintRange[1] });
+  }
   if (spec.rootRankMin) {
     const rk = state.root ? Number(state.root.rank) || 0 : 0;
     const nameOk = !spec.rootName || (state.root && state.root.name === spec.rootName);
@@ -101,11 +115,12 @@ function resolveKimDanGrade(state, realm) {
 // Trải lôi kiếp của phẩm: trừ % khí huyết tối đa theo từng lần, ghi nhật ký, tiêu hao vật phẩm yêu cầu.
 function applyKimDanTribulation(state, gradeId, log) {
   const spec = KIM_DAN_PHAM[gradeId];
-  if (!spec) return;
+  if (!spec) return { totalHits: 0, totalDmg: 0 };
   const say = typeof log === "function" ? log : () => {};
   const maxHp = Math.max(1, Number(state.maxHp) || 100);
   const total = spec.tribulation.reduce((a, s) => a + s.n, 0);
   let idx = 0;
+  let totalDmg = 0;
   (spec.items || []).forEach((id) => {
     const at = (state.inventory || []).indexOf(id);
     if (at >= 0) state.inventory.splice(at, 1);
@@ -116,11 +131,14 @@ function applyKimDanTribulation(state, gradeId, log) {
       idx += 1;
       const pct = step.pct != null ? step.pct : step.min + Math.floor(Math.random() * (step.max - step.min + 1));
       const dmg = Math.max(1, Math.round(maxHp * pct / 100));
-      state.hp = KIM_DAN_KIEP_CAN_KILL ? state.hp - dmg : Math.max(1, state.hp - dmg);
+      const beforeHp = Number(state.hp) || 0;
+      state.hp = KIM_DAN_KIEP_CAN_KILL ? beforeHp - dmg : Math.max(1, beforeHp - dmg);
+      totalDmg += Math.max(0, beforeHp - state.hp);
       say(`[Kiếp ${idx}/${total}] ${step.label} giáng xuống, mất ${pct}% khí huyết (-${dmg}).`);
     }
   });
   say(`Kim Đan thành, thăng phẩm: ${spec.name}.`);
+  return { totalHits: total, totalDmg };
 }
 
 
@@ -132,15 +150,20 @@ function applyKimDanTribulation(state, gradeId, log) {
 // ---------------------------------------------------------------------------
 const KIM_DAN_MATERIAL_IDS = [
   "mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh",
-  "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy"
+  "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy",
+  "mat-hu-vong-hach", "mat-me-vong-tinh"
 ];
 const KIM_DAN_MATERIAL_DROPS = {
   "co-moc-di-thuc": [{ id: "mat-nhan-can-thao", chance: 0.10 }],                 // Dị Thú • Rừng Cổ: linh thảo (×1.5 khi Sương Xám)
   "hach-tam-hu-ve": [                                                              // Cấm Vệ • Hạch Tâm (tầng 3): giữ báu vật
     { id: "mat-dia-long-le", chance: 0.15 },
-    { id: "mat-thien-chi-tinh", chance: 0.10 }
+    { id: "mat-thien-chi-tinh", chance: 0.10 },
+    { id: "mat-hu-vong-hach", chance: 0.08 }                                       // Hư Võng Hạch (×2 lúc Hư Không Tĩnh Mịch)
   ],
-  "huyet-te-di-tu": [{ id: "mat-thien-chi-tinh", chance: 0.03 }],                 // Sa Đọa Tu Sĩ • Tế Đàn: lễ vật dâng trời
+  "huyet-te-di-tu": [                                                              // Sa Đọa Tu Sĩ • Tế Đàn
+    { id: "mat-thien-chi-tinh", chance: 0.03 },
+    { id: "mat-hu-vong-hach", chance: 0.07 }
+  ],
   "u-trach-quy-anh": [{ id: "mat-cuc-am-hon", chance: 0.06 }],                    // Quỷ Ảnh • Đầm Lầy (×2 khi Huyết Vụ)
   "quy-khoc-am-sat": [{ id: "mat-cuc-am-hon", chance: 0.05 }]                     // Âm Sát • Cổ Trận (×2 khi Huyết Vụ)
 };
@@ -148,6 +171,7 @@ const KIM_DAN_MATERIAL_DROPS = {
 function getKimDanWeatherDropMult(itemId, weatherId) {
   if (weatherId === "huyet-vu" && itemId === "mat-cuc-am-hon") return 2;
   if (weatherId === "suong-xam" && itemId === "mat-nhan-can-thao") return 1.5;
+  if (weatherId === "hu-khong" && itemId === "mat-hu-vong-hach") return 2;
   if (weatherId === "hu-khong" && (itemId === "mat-thien-chi-tinh" || itemId === "mat-dia-long-le")) return 1.5;
   return 1;
 }
@@ -201,6 +225,17 @@ function rollKimDanMaterials(foe, state, logFn) {
       const chance = typeof getLuckAdjustedDropChance === "function" ? getLuckAdjustedDropChance(loiBase, state, 1) : loiBase;
       if (Math.random() < chance) {
         grantMaterial("mat-thien-loi-dich", `⛈️ Giữa cơn Lôi Vũ [${foe.name}], tinh túy thiên lôi ngưng tụ thành [${kdItemName("mat-thien-loi-dich")}]`);
+      }
+    }
+  }
+
+  // 3. Mê Võng Tinh: kết tụ thêm khi Hư Không Tĩnh Mịch ở tầng 2-3 (song song chế tạo)
+  if (weatherId === "hu-khong" && kdCountItem(state, "mat-me-vong-tinh") < 1) {
+    const realmFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+    if (realmFloor >= 2 && realmFloor <= 3) {
+      const chance = typeof getLuckAdjustedDropChance === "function" ? getLuckAdjustedDropChance(0.05, state, 1) : 0.05;
+      if (Math.random() < chance) {
+        grantMaterial("mat-me-vong-tinh", `🌌 Giữa Hư Không Tĩnh Mịch [${foe.name}], dị ảnh ngưng kết thành [${kdItemName("mat-me-vong-tinh")}]`);
       }
     }
   }

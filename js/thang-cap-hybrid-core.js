@@ -1,13 +1,14 @@
 /*
- * thang-cap-hybrid-core.js — Lõi Cutscene Đột Phá Hybrid (Video + WebGL + Minigame)
+ * thang-cap-hybrid-core.js — Lõi Cutscene Đột Phá Hybrid v1.9.6 (Video + WebGL + Minigame)
  * Kiến trúc Data-Driven 3 lớp độc lập (Config/State — Logic/Minigame — WebGL+Audio Render)
- * Dùng chung cho Luyện Khí, Trúc Cơ và các đại cảnh giới sau của Hư Võng Tiên Đạo.
+ * Dùng chung cho Luyện Khí (Tầng 2), Trúc Cơ (Tầng 3), Kim Đan 6 Phẩm (Tầng 4) & các cảnh sau.
  * - Tương thích 12 Linh Căn thật + Nguyên Bản fallback
- * - Xóa logo góc phải dưới real-time bằng Shader, khóa màu chữ vàng kim
- * - Hỗ trợ 2 cơ chế minigame: "tap-timing" (Thông Huyệt) & "hold-release" (Ngưng Dịch Đúc Đài)
- * - Hỗ trợ biến thể Dị Biến theo Linh Căn Đặc Biệt hoặc ngưỡng Quỷ Hóa / Dị Hóa (Taint >= 30)
+ * - Xóa logo góc phải dưới real-time bằng Shader, hỗ trợ tiêu đề ánh kim động theo phẩm
+ * - 3 cơ chế minigame: "tap-timing" (Thông Huyệt), "hold-release" (Ngưng Dịch Đúc Đài),
+ *   "multi-parry" (Hộ Đan Độ Kiếp — 3 đợt chặn lôi + vòng bóng mờ lệch pha cho Mê Võng)
+ * - Shader đặc dị theo phẩm: Nhật Thực & Gân Huyết (Quỷ Dị), Lệch Pha RGB & Dư Ảnh (Mê Võng),
+ *   Thiên Quang & Tam Trọng Long Lôi (Thiên Đạo), Địa Mạch Chấn Động (Địa Đạo)
  * - Đồng bộ hvtd.audio-sync & tạm dừng nhạc nền qua hvtd:cutscene-audio
- * - Tự động fallback ảnh HD sau 1.5s nếu trình duyệt chặn video hoặc chưa có file mp4
  */
 (function (global) {
   "use strict";
@@ -62,7 +63,14 @@
     return ELEMENTS[0];
   }
 
-  function resolveEldritchState(elem, opts, sceneCfg) {
+  function resolveEldritchState(elem, opts, sceneCfg, gradeCfg) {
+    if (gradeCfg && gradeCfg.forceEldritch) {
+      return {
+        kind: gradeCfg.forceEldritch,
+        source: "grade",
+        col: gradeCfg.eldritchCol || (gradeCfg.forceEldritch === "me-vong" ? [0.96, 0.25, 0.37] : [0.86, 0.10, 0.20])
+      };
+    }
     if (elem.eldritch) {
       return {
         kind: elem.eldritch,
@@ -98,7 +106,7 @@
   }
 
   // =========================================================================
-  // 2. AUDIO ENGINE (12-Element Accents + Bronze Bell + Hold Pressure Hum)
+  // 2. AUDIO ENGINE (12-Element Accents + Bell + Hold Hum + Multi-Parry Thunder)
   // =========================================================================
   class HybridSoundEngine {
     constructor(bellBaseHz) {
@@ -168,7 +176,6 @@
       this.subGain.connect(this.master);
       this.subOsc.start();
 
-      // Continuous harmonic hum for Hold & Release pressure gauge
       this.chargeOsc = this.ctx.createOscillator();
       this.chargeOsc.type = "triangle";
       this.chargeOsc.frequency.value = 84;
@@ -184,7 +191,7 @@
 
       this.started = true;
     }
-    updateFallbackBed(tSec, climaxT, active) {
+    updateFallbackBed(tSec, climaxT, active, glitchPhase) {
       if (!this.started || !this.ctx) return;
       const now = this.ctx.currentTime;
       if (!active || !this.sfxEnabled) {
@@ -204,10 +211,14 @@
       } else {
         sVol = 0.018; freq = 210; subV = 0.012;
       }
+      if (glitchPhase) {
+        subF += Math.sin(tSec * 19.0) * 7.5;
+        freq += Math.cos(tSec * 23.0) * 90.0;
+      }
       this.suctionGain.gain.setTargetAtTime(sVol, now, 0.04);
-      this.suctionFilter.frequency.setTargetAtTime(freq, now, 0.04);
+      this.suctionFilter.frequency.setTargetAtTime(Math.max(80, freq), now, 0.04);
       this.subGain.gain.setTargetAtTime(subV, now, 0.04);
-      this.subOsc.frequency.setTargetAtTime(subF, now, 0.04);
+      this.subOsc.frequency.setTargetAtTime(Math.max(26, subF), now, 0.04);
     }
     updateChargeHum(pressure, holding) {
       if (!this.started || !this.ctx) return;
@@ -221,12 +232,70 @@
       this.chargeOsc.frequency.setTargetAtTime(f, now, 0.03);
       this.chargeGain.gain.setTargetAtTime(v, now, 0.03);
     }
-    playMinigameSuccess(isAltarSeal, eldritchKind) {
+    playParryHit(combo, isGlitch, isEclipse) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const baseF = 330 + (combo - 1) * 110;
+      const o1 = this.ctx.createOscillator();
+      const g1 = this.ctx.createGain();
+      o1.type = isGlitch ? "triangle" : "sine";
+      o1.frequency.setValueAtTime(baseF, now);
+      o1.frequency.exponentialRampToValueAtTime(isGlitch ? baseF * 1.18 : baseF * 1.02, now + 0.18);
+      g1.gain.setValueAtTime(0.0005, now);
+      g1.gain.linearRampToValueAtTime(0.20, now + 0.012);
+      g1.gain.exponentialRampToValueAtTime(0.0004, now + 0.72);
+      o1.connect(g1); g1.connect(this.master);
+      o1.start(now); o1.stop(now + 0.78);
+
+      // Metallic shield ring overtone
+      const o2 = this.ctx.createOscillator();
+      const g2 = this.ctx.createGain();
+      o2.type = "sine";
+      o2.frequency.setValueAtTime(baseF * (isEclipse ? 1.414 : 1.5), now);
+      g2.gain.setValueAtTime(0.0004, now);
+      g2.gain.linearRampToValueAtTime(0.11, now + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0004, now + 0.55);
+      o2.connect(g2); g2.connect(this.master);
+      o2.start(now); o2.stop(now + 0.6);
+
+      // Thunder crack deflected
+      if (this.noiseBuf) {
+        const s = this.ctx.createBufferSource();
+        s.buffer = this.noiseBuf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = "bandpass"; flt.Q.value = 3.2;
+        flt.frequency.setValueAtTime(1800, now);
+        flt.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+        const gn = this.ctx.createGain();
+        gn.gain.setValueAtTime(0.0005, now);
+        gn.gain.linearRampToValueAtTime(0.16, now + 0.01);
+        gn.gain.exponentialRampToValueAtTime(0.0004, now + 0.22);
+        s.connect(flt); flt.connect(gn); gn.connect(this.master);
+        s.start(now); s.stop(now + 0.25);
+      }
+    }
+    playParryMiss() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(140, now);
+      o.frequency.exponentialRampToValueAtTime(48, now + 0.28);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 340;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.20, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.32);
+      o.connect(lp); lp.connect(g); g.connect(this.master);
+      o.start(now); o.stop(now + 0.35);
+    }
+    playMinigameSuccess(isHeavySeal, eldritchKind) {
       if (!this.ensure()) return;
       const now = this.ctx.currentTime;
       const notes = eldritchKind
         ? [[293.66, 0.15, 1.5], [311.13, 0.11, 1.3], [440.0, 0.06, 1.0]]
-        : (isAltarSeal
+        : (isHeavySeal
           ? [[220.0, 0.18, 1.6], [329.63, 0.13, 1.35], [440.0, 0.09, 1.15], [659.25, 0.05, 0.9]]
           : [[329.63, 0.16, 1.4], [493.88, 0.09, 1.1], [659.25, 0.05, 0.85]]);
 
@@ -243,8 +312,7 @@
         osc.start(now + i * 0.05); osc.stop(now + i * 0.05 + dec + 0.08);
       });
 
-      // Heavy ancient stone altar seal thud for Trúc Cơ
-      if (isAltarSeal) {
+      if (isHeavySeal) {
         const sub = this.ctx.createOscillator();
         const sg = this.ctx.createGain();
         sub.type = "sine";
@@ -260,7 +328,7 @@
       if (eldritchKind) {
         const sub = this.ctx.createOscillator();
         const sg = this.ctx.createGain();
-        sub.type = (eldritchKind === "o-nhiem" || eldritchKind === "taint-mut") ? "sawtooth" : "triangle";
+        sub.type = (eldritchKind === "o-nhiem" || eldritchKind === "taint-mut" || eldritchKind === "me-vong") ? "sawtooth" : "triangle";
         sub.frequency.setValueAtTime(74, now);
         sub.frequency.exponentialRampToValueAtTime(34, now + 0.78);
         const lp = this.ctx.createBiquadFilter();
@@ -288,7 +356,7 @@
       o.connect(lp); lp.connect(g); g.connect(this.master);
       o.start(now); o.stop(now + 0.45);
     }
-    playClimaxAccent(elemMode, includeBell) {
+    playClimaxAccent(elemMode, includeBell, gradeSpecial) {
       if (!this.ensure()) return;
       const now = this.ctx.currentTime;
       if (includeBell) {
@@ -296,15 +364,18 @@
         const subG = this.ctx.createGain();
         sub.type = "sine";
         sub.frequency.setValueAtTime(98, now);
-        sub.frequency.exponentialRampToValueAtTime(24, now + 0.68);
+        sub.frequency.exponentialRampToValueAtTime(24, now + 0.72);
         subG.gain.setValueAtTime(0.001, now);
         subG.gain.linearRampToValueAtTime(0.58, now + 0.016);
-        subG.gain.exponentialRampToValueAtTime(0.0008, now + 1.7);
+        subG.gain.exponentialRampToValueAtTime(0.0008, now + 1.75);
         sub.connect(subG); subG.connect(this.master);
-        sub.start(now); sub.stop(now + 1.75);
+        sub.start(now); sub.stop(now + 1.8);
 
         const base = this.bellBaseHz;
-        [[1.0, 0.26, 4.4], [1.003, 0.18, 4.0], [1.998, 0.13, 3.1], [2.756, 0.068, 2.4]].forEach(([r, a, dec]) => {
+        const ratios = gradeSpecial === "glitch"
+          ? [[1.0, 0.24, 4.0], [1.045, 0.18, 3.6], [1.96, 0.13, 2.9], [2.83, 0.07, 2.2]]
+          : [[1.0, 0.26, 4.4], [1.003, 0.18, 4.0], [1.998, 0.13, 3.1], [2.756, 0.068, 2.4]];
+        ratios.forEach(([r, a, dec]) => {
           const o = this.ctx.createOscillator();
           const g = this.ctx.createGain();
           o.type = "sine";
@@ -344,6 +415,17 @@
         o.start(now + delay); o.stop(now + delay + dur + 0.05);
       };
 
+      // Grade-special climax thunder/void accents
+      if (gradeSpecial === "thien-dao") {
+        [0.00, 0.09, 0.20].forEach((d, k) => noiseBurst(2600 + k * 450, 560, 3.2, 0.20, 0.14, d));
+      } else if (gradeSpecial === "eclipse") {
+        tone(68, 30, "sawtooth", 0.11, 1.2, 0.01);
+        noiseBurst(280, 95, 1.5, 0.20, 1.1, 0.02);
+      } else if (gradeSpecial === "glitch") {
+        [0.00, 0.08, 0.16].forEach((d, k) => tone(420 + k * 190, 180, "sawtooth", 0.06, 0.16, d));
+        noiseBurst(1400, 320, 5.2, 0.16, 0.85, 0.02);
+      }
+
       if (elemMode === 7) [0.00, 0.07, 0.15, 0.25].forEach((d, k) => noiseBurst(2400 + k * 420, 720, 3.6, 0.15, 0.09, d));
       else if (elemMode === 4) noiseBurst(420, 130, 1.1, 0.20, 0.95, 0.01);
       else if (elemMode === 6) { tone(62, 30, "triangle", 0.22, 0.85, 0.01); noiseBurst(340, 110, 1.3, 0.20, 0.90, 0.02); }
@@ -367,7 +449,7 @@
   }
 
   // =========================================================================
-  // 3. WEBGL SHADERS (Shared across Luyện Khí, Trúc Cơ & Future Realms)
+  // 3. WEBGL SHADERS (Shared across Luyện Khí, Trúc Cơ, Kim Đan 6 Phẩm)
   // =========================================================================
   const QUAD_VS = `
     attribute vec2 aPos;
@@ -400,6 +482,8 @@
     uniform float uHuyetFlash;
     uniform float uEldritchFlash;
     uniform vec3  uEldritchCol;
+    uniform float uEclipseAmt;
+    uniform float uGlitchAmt;
     uniform vec3  uSecCol;
     uniform vec3  uPriCol;
     uniform float uTintAmt;
@@ -422,6 +506,15 @@
       vec2 aspect = vec2(9.0 / 16.0, 1.0);
       vec2 uv = (vUv - uDantian) / uZoom + uDantian + uShake;
 
+      // Mê Võng horizontal slice tear glitch (active when uGlitchAmt > 0)
+      if (uGlitchAmt > 0.01) {
+        float band = floor(vUv.y * 28.0);
+        float tick = floor(uRunTime * 11.0);
+        float rnd = fract(sin(band * 91.7 + tick * 37.3) * 43758.5453);
+        float tear = step(0.84, rnd) * (rnd - 0.92) * 0.16 * uGlitchAmt;
+        uv.x += tear;
+      }
+
       if (uEldritchFlash > 0.01) {
         float scan = sin(vUv.y * 95.0 + uRunTime * 38.0);
         uv.x += scan * 0.0046 * uEldritchFlash;
@@ -437,6 +530,29 @@
       vec2 sampleUv = uv - (dir * shockWave * 0.016 * (1.0 - bodyLock * 0.92)) / aspect;
 
       vec3 col = sampleSrc(sampleUv);
+
+      // Mê Võng RGB phase-split & dual phantom afterimage core
+      if (uGlitchAmt > 0.01) {
+        float split = (0.0045 + 0.0035 * sin(uRunTime * 9.0)) * uGlitchAmt;
+        vec3 colR = sampleSrc(sampleUv + vec2(split, 0.0));
+        vec3 colB = sampleSrc(sampleUv - vec2(split, 0.0));
+        col.r = mix(col.r, colR.r * 1.12, 0.72 * uGlitchAmt);
+        col.b = mix(col.b, colB.b * 1.15, 0.72 * uGlitchAmt);
+
+        // Two phase-shifted ghost cores oscillating left & right of real core
+        float offX = (0.068 + 0.018 * sin(uRunTime * 5.2)) * uGlitchAmt;
+        float offY = 0.012 * cos(uRunTime * 4.1) * uGlitchAmt;
+        float dGhostL = length((uv - (uDantian + vec2(-offX, offY))) * aspect);
+        float dGhostR = length((uv - (uDantian + vec2( offX, -offY))) * aspect);
+        float orbL = exp(-dGhostL * dGhostL * 520.0) * 0.75 + exp(-pow((dGhostL - 0.055) * 32.0, 2.0)) * 0.45;
+        float orbR = exp(-dGhostR * dGhostR * 520.0) * 0.75 + exp(-pow((dGhostR - 0.055) * 32.0, 2.0)) * 0.45;
+        col += vec3(0.13, 0.83, 0.93) * orbL * uGlitchAmt * 0.85; // Cyan phantom
+        col += vec3(0.96, 0.25, 0.37) * orbR * uGlitchAmt * 0.85; // Rose-red phantom
+
+        // Subtle scanlines
+        float sl = 0.92 + 0.08 * sin(vUv.y * 340.0 + uRunTime * 18.0);
+        col *= mix(1.0, sl, uGlitchAmt);
+      }
 
       if (uEldritchFlash > 0.01) {
         float ca = 0.008 * uEldritchFlash;
@@ -470,7 +586,26 @@
         }
       }
 
-      // Celestial Light Pillar shimmer (Trúc Cơ thông thiên pillar)
+      // Quỷ Dị Kim Đan: Solar Eclipse Core + Pulsing Blood Veins
+      if (uEclipseAmt > 0.01) {
+        // Darken center of Golden Core into obsidian eclipse disk
+        float voidDisk = smoothstep(0.056, 0.032, dist);
+        float corona = exp(-pow((dist - 0.056) * 44.0, 2.0));
+        float outerCrimson = exp(-pow((dist - 0.088) * 18.0, 2.0));
+        col = mix(col, vec3(0.03, 0.008, 0.02), voidDisk * uEclipseAmt * 0.94);
+        col += vec3(1.0, 0.20, 0.28) * corona * uEclipseAmt * 1.35;
+        col += vec3(0.58, 0.08, 0.26) * outerCrimson * uEclipseAmt * 0.65;
+
+        // Branching crimson veins radiating across the dark space
+        float vang = atan(dVec.y, dVec.x);
+        float v1 = pow(max(0.0, abs(sin(vang * 5.0 + sin(dist * 24.0 - uRunTime * 1.4) * 1.6))), 22.0);
+        float v2 = pow(max(0.0, abs(sin(vang * 8.0 - cos(dist * 19.0 + uRunTime * 1.1) * 1.3))), 26.0);
+        float vMask = smoothstep(0.055, 0.12, dist) * smoothstep(0.58, 0.16, dist) * (1.0 - titleGuard);
+        float pulse = 0.65 + 0.35 * sin(uRunTime * 3.2 - dist * 14.0);
+        col += vec3(0.95, 0.12, 0.24) * (v1 * 0.85 + v2 * 0.65) * vMask * pulse * uEclipseAmt * 0.85;
+      }
+
+      // Celestial Light Pillar shimmer (Trúc Cơ & Thiên Đạo Kim Đan)
       if (uPillarAmt > 0.01) {
         float px = abs(uv.x - 0.50);
         float beam = exp(-px * px * 110.0) * smoothstep(uBagua.y, 0.98, uv.y) * (1.0 - bodyLock * 0.72);
@@ -479,7 +614,6 @@
         col += mix(uSecCol, uPriCol, 0.48) * beam * curtain * climb * uPillarAmt * 0.32 * (1.0 - titleGuard);
       }
 
-      // Hold-and-release compression vignette around Altar/Dantian
       if (uChargeAmt > 0.01) {
         float edgeDark = smoothstep(0.14, 0.55, dist);
         col *= 1.0 - uChargeAmt * 0.28 * edgeDark;
@@ -492,7 +626,6 @@
         col += pulseCol * goldMask * uHuyetFlash * 0.58 * (1.0 - titleGuard);
       }
 
-      // Eldritch fissure & vignette rim pulse (Quy Di / O Nhiem / High-Taint Dao Altar)
       if (uEldritchFlash > 0.01) {
         float edge = smoothstep(0.20, 0.70, length((vUv - vec2(0.5, 0.5)) * vec2(0.9, 1.0)));
         float crackAng = atan(uv.y - uBagua.y, uv.x - uBagua.x);
@@ -506,7 +639,6 @@
       float baguaR = length(baguaP);
       float baguaAng = atan(baguaP.y, baguaP.x);
 
-      // Gentle living perspective Bagua rotation glow (especially visible in HD fallback)
       float track = exp(-pow((baguaR - 0.88) / 0.075, 2.0));
       float rot8 = 0.5 + 0.5 * sin(baguaAng * 8.0 - uRunTime * 1.8);
       col += mix(uSecCol, uPriCol, 0.35) * track * (0.10 + 0.18 * rot8) * (1.0 - uIsVideo * 0.55) * (1.0 - bodyLock) * (1.0 - titleGuard);
@@ -647,7 +779,7 @@
   `;
 
   // =========================================================================
-  // 4. GPU PARTICLE ENGINE (12 Elements + Acupoints + Climax + Pillar Motes)
+  // 4. GPU PARTICLE ENGINE (12 Elements + Acupoints + Climax + Burst)
   // =========================================================================
   function createParticleSystem(gl, acupoints, sceneCfg) {
     const N_ELEMENT = sceneCfg.particleScale > 1 ? 128 : 112;
@@ -673,7 +805,7 @@
       spd: 0.16 + rng() * 0.42, size: 0.65 + rng() * 1.05, phase: rng(), kind: rng() < 0.80 ? 1.0 : 0.0
     }));
     const merData = Array.from({ length: N_MERIDIAN }, (_, i) => {
-      const pt = acupoints[i % acupoints.length];
+      const pt = acupoints[i % Math.max(1, acupoints.length)] || [0.5, 0.4, 0];
       return { sx: pt[0], syTop: pt[1], phase: rng(), speed: 0.6 + rng() * 0.5, bend: (rng() - 0.5) * 0.03 };
     });
     const burstData = Array.from({ length: N_BURST }, () => ({
@@ -710,7 +842,6 @@
       const titleClip = (py) => (tSec >= climaxT - 0.1 ? Math.max(0, Math.min(1, (py - 0.24) / 0.06)) : 1.0);
       let idx = 0;
 
-      // 1. 12-Element Materiality Layer
       if (elemMode === 7) {
         const nBolts = Math.floor(N_ELEMENT / 6), segs = 6, tick = Math.floor(runSec * 16.0);
         for (let b = 0; b < nBolts; b++) {
@@ -862,7 +993,6 @@
         }
       }
 
-      // 2. Sequential 4-Tier Acupoint Star Flares
       const starKind = isEldritch ? 1.0 : 0.0;
       for (let i = 0; i < N_ACUSTARS; i++) {
         const pt = acupoints[i];
@@ -878,7 +1008,6 @@
         writeQuad(idx++, pt[0], (1.0 - pt[1]) + dyShift, 0.0, 1.0, r, r, a, starKind, 6.0);
       }
 
-      // 3. Meridian Pulses flowing inward (on hit, charge, or HD fallback)
       const hMer = (hitAge >= 0 && hitAge < 1.6)
         ? Math.sin(Math.min(1, hitAge / 1.6) * Math.PI) * 1.15
         : (chargeAmt > 0.05 ? chargeAmt * 0.78 : (isVideo ? 0.0 : 0.40));
@@ -893,7 +1022,6 @@
         writeQuad(idx++, m.sx + vx0 * ez - vy0 * arch, sy + vy0 * ez + vx0 * arch, vx0 * aspectX, vy0, 0.016, 0.0022, Math.sin(u * Math.PI) * hMer, starKind, 0.0);
       }
 
-      // 4. Climax Burst Sparks
       const dtB = tSec - climaxT;
       for (let i = 0; i < N_BURST; i++) {
         const b = burstData[i];
@@ -922,7 +1050,119 @@
   }
 
   // =========================================================================
-  // 5. UNIFIED PLAYBACK CONTROLLER (Tap-Timing & Hold-Release Minigames)
+  // 5. 2D CANVAS HELPERS (Dragon Bolts & Dynamic Metallic Title Plaque)
+  // =========================================================================
+  function drawLightningBolt2D(ctx, x0, y0, x1, y1, color, glowCol, width, seedVal) {
+    const segs = 9;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    for (let i = 1; i < segs; i++) {
+      const f = i / segs;
+      const h = Math.sin(seedVal * 17.3 + i * 31.7) * 43758.5453;
+      const jitter = ((h - Math.floor(h)) - 0.5) * 2.0 * (1.0 - Math.abs(f - 0.5) * 1.4);
+      ctx.lineTo(x0 + (x1 - x0) * f + jitter * width * 8.5, y0 + (y1 - y0) * f);
+    }
+    ctx.lineTo(x1, y1);
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = width * 2.6;
+    ctx.shadowColor = glowCol;
+    ctx.shadowBlur = width * 5.0;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.shadowBlur = width * 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDynamicTitlePlaque(ctx, w, h, d, gradeCfg, runTime) {
+    if (d <= 0) return;
+    const alpha = Math.min(1, d / 0.35);
+    const scale = 1.0 + 0.09 * Math.exp(-d * 6.5);
+    const superTitle = (gradeCfg && gradeCfg.superTitle) || "ĐỘT PHÁ THÀNH CÔNG";
+    const mainTitle  = (gradeCfg && gradeCfg.title) || "Kim Đan";
+    const subTitle   = (gradeCfg && gradeCfg.subtitle) || "Đan thành quy vị.";
+    const pal        = (gradeCfg && gradeCfg.titleColors) || ["#fff7d1", "#f6cf6b", "#b8791a"];
+    const glowCol    = (gradeCfg && gradeCfg.titleGlow) || "rgba(250, 204, 21, 0.72)";
+    const isGlitch   = Boolean(gradeCfg && gradeCfg.glitchMode);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const cx = w * 0.5;
+    const baseY = h * 0.845;
+    ctx.translate(cx, baseY);
+    ctx.scale(scale, scale);
+
+    // Subtle dark backing aura so title stays legible on any device
+    const bgGrad = ctx.createRadialGradient(0, 0, w * 0.05, 0, 0, w * 0.46);
+    bgGrad.addColorStop(0, "rgba(4, 9, 18, 0.65)");
+    bgGrad.addColorStop(1, "rgba(4, 9, 18, 0)");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(-w * 0.48, -h * 0.11, w * 0.96, h * 0.22);
+
+    // Line 1: Super title flanked by subtle ornaments
+    const fs1 = Math.max(11, Math.round(w * 0.036));
+    ctx.font = `700 ${fs1}px Georgia, "Times New Roman", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = pal[1];
+    ctx.shadowColor = glowCol;
+    ctx.shadowBlur = 10;
+    ctx.fillText(`✦  ${superTitle}  ✦`, 0, -h * 0.056);
+
+    // Line 2: Main metallic title (auto-fit width for long names like "Thiên Đạo Kim Đan")
+    let fs2 = Math.max(20, Math.round(w * (mainTitle.length > 12 ? 0.072 : 0.095)));
+    ctx.font = `800 ${fs2}px Georgia, "Times New Roman", serif`;
+    while (ctx.measureText(mainTitle).width > w * 0.88 && fs2 > 16) {
+      fs2 -= 2;
+      ctx.font = `800 ${fs2}px Georgia, "Times New Roman", serif`;
+    }
+
+    // Mê Võng phase-split ghost letters behind main title
+    if (isGlitch) {
+      const jit = Math.sin(runTime * 14.0) * w * 0.008;
+      ctx.save();
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = "rgba(34, 211, 238, 0.62)";
+      ctx.shadowColor = "#22d3ee";
+      ctx.fillText(mainTitle, -w * 0.011 + jit, 0);
+      ctx.fillStyle = "rgba(244, 63, 94, 0.62)";
+      ctx.shadowColor = "#f43f5e";
+      ctx.fillText(mainTitle, w * 0.011 - jit, 0);
+      ctx.restore();
+    }
+
+    const sheenPos = -0.5 + ((d * 0.48) % 2.2);
+    const grad = ctx.createLinearGradient(-w * 0.35, -fs2 * 0.6, w * 0.35, fs2 * 0.6);
+    grad.addColorStop(0.0, pal[2]);
+    grad.addColorStop(Math.max(0.02, Math.min(0.95, sheenPos - 0.14)), pal[1]);
+    grad.addColorStop(Math.max(0.04, Math.min(0.97, sheenPos)), pal[0]);
+    grad.addColorStop(Math.max(0.06, Math.min(0.99, sheenPos + 0.14)), pal[1]);
+    grad.addColorStop(1.0, pal[2]);
+
+    ctx.shadowColor = glowCol;
+    ctx.shadowBlur = 18 + Math.exp(-d * 2.5) * 18;
+    ctx.lineWidth = Math.max(1.5, w * 0.004);
+    ctx.strokeStyle = "rgba(18, 12, 4, 0.78)";
+    ctx.strokeText(mainTitle, 0, 0);
+    ctx.fillStyle = grad;
+    ctx.fillText(mainTitle, 0, 0);
+
+    // Line 3: Subtitle italic
+    const fs3 = Math.max(11, Math.round(w * 0.034));
+    ctx.font = `italic 600 ${fs3}px Georgia, "Times New Roman", serif`;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = pal[0];
+    ctx.fillText(`✦  ${subTitle}  ✦`, 0, h * 0.056);
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 6. UNIFIED PLAYBACK CONTROLLER (Tap-Timing, Hold-Release & Multi-Parry)
   // =========================================================================
   let activeHandle = null;
 
@@ -937,36 +1177,58 @@
     const cfg = Object.assign({
       elementId: null,
       rootName: "",
+      danGrade: "default",
       ghostTaint: 0,
       mutTaint: 0,
+      tribulationCount: 0,
+      tribulationDmg: 0,
       videoUrl: sceneCfg.videoUrl,
       fallbackArtUrl: sceneCfg.fallbackArtUrl,
       fallbackTitleUrl: sceneCfg.fallbackTitleUrl,
       cleanWatermark: true,
       rewardMaxBonus: sceneCfg.defaultRewardMaxBonus || 5,
       rewardCoreBonus: sceneCfg.defaultRewardCoreBonus || 0,
+      rewardPerfectCoreBonus: sceneCfg.defaultPerfectCoreBonus || 0,
+      rewardHealPct: sceneCfg.defaultHealPct || 0,
+      rewardPerfectHealPct: sceneCfg.defaultPerfectHealPct || 0,
       onMinigameResult: null,
       onThongHuyet: null,
       onDone: null
     }, opts || {});
 
-    const elem = resolveElement(cfg.elementId, cfg.rootName);
-    const eldritchState = resolveEldritchState(elem, cfg, sceneCfg);
-    const mgCfg = sceneCfg.minigame || { type: "tap-timing" };
-    const isHoldGame = mgCfg.type === "hold-release";
+    const gradeId = String(cfg.danGrade || "default");
+    const gradeCfg = (sceneCfg.gradeStyles && (sceneCfg.gradeStyles[gradeId] || sceneCfg.gradeStyles["default"])) || null;
+
+    const baseElem = resolveElement(cfg.elementId, cfg.rootName);
+    // Blend element colors with grade signature colors if specified (e.g. Quỷ Dị crimson, Mê Võng cyan/rose)
+    const elem = gradeCfg && gradeCfg.overrideColors
+      ? Object.assign({}, baseElem, {
+          sec: gradeCfg.sec || baseElem.sec,
+          pri: gradeCfg.pri || baseElem.pri,
+          tintAmt: gradeCfg.tintAmt != null ? gradeCfg.tintAmt : baseElem.tintAmt,
+          warmShift: gradeCfg.warmShift != null ? gradeCfg.warmShift : baseElem.warmShift
+        })
+      : baseElem;
+
+    const eldritchState = resolveEldritchState(baseElem, cfg, sceneCfg, gradeCfg);
+    const mgCfg = Object.assign({}, sceneCfg.minigame || { type: "tap-timing" }, (gradeCfg && gradeCfg.minigameOverrides) || {});
+    const isHoldGame  = mgCfg.type === "hold-release";
+    const isParryGame = mgCfg.type === "multi-parry";
     const videoDur = Number(sceneCfg.videoDur) || 10.0;
     const climaxT = Number(sceneCfg.climaxT) || 6.65;
     const skipAllowT = Number(sceneCfg.skipAllowT) || 8.20;
     const videoTimeoutMs = Number(sceneCfg.videoTimeoutMs) || 1500;
     const acupoints = sceneCfg.acupoints || [];
     const titleBounds = sceneCfg.titleBounds || [0.058, 0.262];
+    const bellHz = (gradeCfg && gradeCfg.bellBaseHz) || sceneCfg.bellBaseHz || 110.0;
+    const gradeSpecial = gradeCfg ? (gradeCfg.eclipseMode ? "eclipse" : (gradeCfg.glitchMode ? "glitch" : (gradeCfg.dragonBolts ? "thien-dao" : null))) : null;
 
     let audioEnabled = isGlobalAudioEnabled();
-    const sound = new HybridSoundEngine(sceneCfg.bellBaseHz || 110.0);
+    const sound = new HybridSoundEngine(bellHz);
     sound.sfxEnabled = audioEnabled;
     notifyCutsceneAudio(true);
 
-    // Viewport-pinned responsive UI (safe for both Portrait & Landscape!)
+    // Viewport-pinned responsive UI (safe for both Portrait & Landscape)
     const root = document.createElement("div");
     root.style.cssText = "position:fixed;inset:0;z-index:99999;background:#040810;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;";
     const wrap = document.createElement("div");
@@ -976,15 +1238,15 @@
     glCanvas.style.cssText = ovCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     ovCanvas.style.pointerEvents = "none";
 
-    const toastBorder = (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut")
+    const toastBorder = (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut" || eldritchState.kind === "quy-di-dan")
       ? "rgba(239,68,68,0.84)"
-      : (eldritchState.kind ? "rgba(192,132,252,0.84)" : "rgba(246,207,107,0.74)");
+      : (eldritchState.kind === "me-vong" ? "rgba(34,211,238,0.86)" : (eldritchState.kind ? "rgba(192,132,252,0.84)" : "rgba(246,207,107,0.74)"));
 
     const toast = document.createElement("div");
     toast.style.cssText = `position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%) scale(0.95);width:max-content;max-width:min(92vw,440px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
 
     const hint = document.createElement("div");
-    hint.style.cssText = "position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,400px);padding:6px 14px;border-radius:999px;background:rgba(6,13,24,0.86);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.25 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;";
+    hint.style.cssText = "position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);padding:6px 14px;border-radius:999px;background:rgba(6,13,24,0.86);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.25 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;";
     hint.textContent = mgCfg.hintText || "✦ Chạm đúng nhịp vòng thu vào Đan Điền ✦";
 
     const contHint = document.createElement("div");
@@ -1016,7 +1278,7 @@
     const progPart   = mkProg(PART_VS, PART_FS);
     const progTitle  = mkProg(QUAD_VS, TITLE_FS);
 
-    const uH = U(progHybrid, ["uTex","uIsVideo","uArtBottom","uCleanWm","uRunTime","uZoom","uShake","uDantian","uBagua","uShockR","uShockAmt","uBaguaWaveR","uBaguaWaveAmt","uPillarAmt","uChargeAmt","uHuyetFlash","uEldritchFlash","uEldritchCol","uSecCol","uPriCol","uTintAmt","uWarmShift","uMode","uTitleSafe"]);
+    const uH = U(progHybrid, ["uTex","uIsVideo","uArtBottom","uCleanWm","uRunTime","uZoom","uShake","uDantian","uBagua","uShockR","uShockAmt","uBaguaWaveR","uBaguaWaveAmt","uPillarAmt","uChargeAmt","uHuyetFlash","uEldritchFlash","uEldritchCol","uEclipseAmt","uGlitchAmt","uSecCol","uPriCol","uTintAmt","uWarmShift","uMode","uTitleSafe"]);
     const uP = U(progPart, ["uZoom","uShake","uDantian","uSecCol","uPriCol"]);
     const uT = U(progTitle, ["uTitle","uTitleBounds","uAlpha","uScale","uSheen","uGlow"]);
 
@@ -1094,6 +1356,20 @@
 
     const parts = createParticleSystem(gl, acupoints, sceneCfg);
 
+    // Multi-parry wave state (for Kim Đan — Hộ Đan Độ Kiếp)
+    const parryWaveTimes = Array.isArray(mgCfg.waves) ? mgCfg.waves : [2.10, 3.45, 4.80];
+    const parryApproach  = Number(mgCfg.approachDur) || 1.15;
+    const parryWindow    = Number(mgCfg.parryWindow) || 0.32;
+    const parryMinHits   = Math.max(1, Number(mgCfg.minHits) || 2);
+    const parryStates    = parryWaveTimes.map((at, i) => ({
+      idx: i,
+      at,
+      status: "pending", // pending | hit | miss
+      resolvedAt: -10
+    }));
+    let parryShieldFlash = 0;
+    let parryBoltFlash   = 0;
+
     let alive = true, rafId = 0, t = 0, runTime = 0, climaxDone = false;
     let mgDone = false, mgOk = false, mgHitTime = -10, hitFlash = 0, eldritchFlash = 0;
     let holding = false, holdPressure = 0, toastTimer = null;
@@ -1131,52 +1407,66 @@
     global.addEventListener("resize", resize);
     resize();
 
-    function showToast(html) {
+    function showToast(html, durMs) {
       toast.innerHTML = html;
       toast.style.opacity = "1";
       toast.style.transform = "translateX(-50%) scale(1)";
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 2500);
+      toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, durMs || 2500);
     }
 
-    function finalizeMinigame(ok, reason) {
+    function finalizeMinigame(ok, reason, extra) {
       if (mgDone) return;
       mgDone = true;
       holding = false;
       sound.updateChargeHum(0, false);
       mgOk = Boolean(ok);
+      const ex = extra || {};
 
       if (mgOk) {
         mgHitTime = runTime;
         hitFlash = 1.0;
         if (eldritchState.kind) eldritchFlash = 1.0;
-        sound.playMinigameSuccess(isHoldGame, eldritchState.kind);
+        sound.playMinigameSuccess(isHoldGame || isParryGame, eldritchState.kind);
 
-        const rewardParts = [`+${cfg.rewardMaxBonus} Max Chân Khí`];
-        if (cfg.rewardCoreBonus > 0) rewardParts.push(`+${cfg.rewardCoreBonus} Đạo Tâm`);
-        const bonusTxt = rewardParts.join(" • ");
-
-        if (isHoldGame) {
-          if (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut") {
-            showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (Ô NHIỄM) • <b style="color:#fca5a5">${bonusTxt}</b> ✦`);
-          } else if (eldritchState.kind) {
-            showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (QUỶ KHÍ) • <b style="color:#d8b4fe">${bonusTxt}</b> ✦`);
-          } else {
-            showToast(`✦ NGƯNG DỊCH ĐÚC ĐÀI • <b style="color:#5eead4">${bonusTxt}</b> ✦`);
-          }
+        if (isParryGame) {
+          const isPerfect = Boolean(ex.perfect);
+          const hasTrib = Number(cfg.tribulationDmg) > 0;
+          const healPct = Math.round((isPerfect ? (cfg.rewardPerfectHealPct || 0.55) : (cfg.rewardHealPct || 0.40)) * 100);
+          const coreGain = isPerfect ? (cfg.rewardPerfectCoreBonus || 8) : (cfg.rewardCoreBonus || 5);
+          const secondReward = hasTrib ? `Hồi ${healPct}% Máu Kiếp` : `+${coreGain} Đạo Tâm`;
+          const bonusTxt = `+${cfg.rewardMaxBonus} Max Chân Khí • ${secondReward}`;
+          const prefix = isPerfect ? "VIÊN MÃN HỘ ĐAN (3/3)" : `HỘ ĐAN THÀNH CÔNG (${ex.hits || 2}/${parryStates.length})`;
+          const accentColor = gradeCfg && gradeCfg.glitchMode ? "#22d3ee" : (gradeCfg && gradeCfg.eclipseMode ? "#fca5a5" : "#fde047");
+          showToast(`✦ ${prefix} • <b style="color:${accentColor}">${bonusTxt}</b> ✦`, 2900);
         } else {
-          if (eldritchState.kind === "quy-di") {
-            showToast(`✦ THÔNG HUYỆT QUỶ DỊ • <b style="color:#d8b4fe">${bonusTxt}</b> ✦`);
-          } else if (eldritchState.kind === "o-nhiem") {
-            showToast(`✦ THÔNG HUYỆT Ô NHIỄM • <b style="color:#fca5a5">${bonusTxt}</b> ✦`);
+          const rewardParts = [`+${cfg.rewardMaxBonus} Max Chân Khí`];
+          if (cfg.rewardCoreBonus > 0) rewardParts.push(`+${cfg.rewardCoreBonus} Đạo Tâm`);
+          const bonusTxt = rewardParts.join(" • ");
+          if (isHoldGame) {
+            if (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut") {
+              showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (Ô NHIỄM) • <b style="color:#fca5a5">${bonusTxt}</b> ✦`);
+            } else if (eldritchState.kind) {
+              showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (QUỶ KHÍ) • <b style="color:#d8b4fe">${bonusTxt}</b> ✦`);
+            } else {
+              showToast(`✦ NGƯNG DỊCH ĐÚC ĐÀI • <b style="color:#5eead4">${bonusTxt}</b> ✦`);
+            }
           } else {
-            showToast(`✦ THÔNG HUYỆT NHẬP ĐẠO • <b style="color:#57d6ff">${bonusTxt}</b> ✦`);
+            if (eldritchState.kind === "quy-di") {
+              showToast(`✦ THÔNG HUYỆT QUỶ DỊ • <b style="color:#d8b4fe">${bonusTxt}</b> ✦`);
+            } else if (eldritchState.kind === "o-nhiem") {
+              showToast(`✦ THÔNG HUYỆT Ô NHIỄM • <b style="color:#fca5a5">${bonusTxt}</b> ✦`);
+            } else {
+              showToast(`✦ THÔNG HUYỆT NHẬP ĐẠO • <b style="color:#57d6ff">${bonusTxt}</b> ✦`);
+            }
           }
         }
       } else {
         hitFlash = 0.25;
-        sound.playMinigameFail(reason === "overpressure");
-        if (reason === "overpressure") {
+        sound.playMinigameFail(reason === "overpressure" || isParryGame);
+        if (isParryGame) {
+          showToast(`Hộ Đan chưa vững (${ex.hits || 0}/${parryStates.length}) • Lôi kiếp xung kích`);
+        } else if (reason === "overpressure") {
           showToast("Xung Khí quá áp • Đạo Đài nứt vỡ!");
         } else if (isHoldGame) {
           showToast("Khí chưa ngưng tụ đủ • Chưa thành ấn Đạo Đài");
@@ -1185,16 +1475,27 @@
         }
       }
 
-      const payload = {
+      const payload = Object.assign({
         sceneId,
-        elementId: elem.id,
-        elementName: elem.name,
+        danGrade: gradeId,
+        elementId: baseElem.id,
+        elementName: baseElem.name,
         eldritch: eldritchState.kind,
         eldritchSource: eldritchState.source,
         reason: reason || (mgOk ? "perfect" : "miss")
-      };
+      }, ex);
       if (typeof cfg.onMinigameResult === "function") cfg.onMinigameResult(mgOk, payload);
       if (typeof cfg.onThongHuyet === "function") cfg.onThongHuyet(mgOk, payload);
+    }
+
+    function checkParryCompletion() {
+      if (!isParryGame || mgDone) return;
+      const allDone = parryStates.every((w) => w.status !== "pending");
+      if (!allDone) return;
+      const hits = parryStates.filter((w) => w.status === "hit").length;
+      const perfect = hits === parryStates.length;
+      const ok = hits >= parryMinHits;
+      finalizeMinigame(ok, perfect ? "perfect" : (ok ? "pass" : "miss"), { hits, total: parryStates.length, perfect });
     }
 
     function destroy(invokeDone) {
@@ -1210,7 +1511,7 @@
       video.removeEventListener("loadeddata", onVideoLoaded);
       video.removeEventListener("error", onVideoError);
       try { video.pause(); video.removeAttribute("src"); video.load(); } catch (_) {}
-      sound.updateFallbackBed(0, climaxT, false);
+      sound.updateFallbackBed(0, climaxT, false, false);
       sound.updateChargeHum(0, false);
       sound.dispose();
       root.remove();
@@ -1226,7 +1527,31 @@
         video.play().catch(() => {});
       }
       if (!mgDone && t >= mgCfg.start && t <= mgCfg.end) {
-        if (isHoldGame) {
+        if (isParryGame) {
+          // Find nearest pending wave currently approaching
+          const target = parryStates.find((w) => w.status === "pending" && t >= w.at - parryApproach * 0.92);
+          if (!target) return;
+          const diff = Math.abs(t - target.at);
+          if (diff <= parryWindow) {
+            target.status = "hit";
+            target.resolvedAt = runTime;
+            parryShieldFlash = 1.0;
+            parryBoltFlash = 0.85;
+            hitFlash = 0.72;
+            const hitCount = parryStates.filter((w) => w.status === "hit").length;
+            sound.playParryHit(hitCount, Boolean(gradeCfg && gradeCfg.glitchMode), Boolean(gradeCfg && gradeCfg.eclipseMode));
+            if (hitCount < parryStates.length) {
+              showToast(`⚡ Hộ Đan chắn lôi ${hitCount}/${parryStates.length}`, 850);
+            }
+          } else {
+            target.status = "miss";
+            target.resolvedAt = runTime;
+            parryBoltFlash = 1.0;
+            sound.playParryMiss();
+            showToast("Lệch nhịp chắn lôi!", 750);
+          }
+          checkParryCompletion();
+        } else if (isHoldGame) {
           holding = true;
         } else {
           const ok = (t >= mgCfg.sweetMin && t <= mgCfg.sweetMax);
@@ -1267,86 +1592,186 @@
     const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
     let lastTs = performance.now();
 
-    function drawMinigameOverlay(dantianUv, baguaUv) {
+    function drawOverlay2D(dantianUv, baguaUv) {
       const w = ovCanvas.width, h = ovCanvas.height;
       ovCtx.clearRect(0, 0, w, h);
+
+      const cxCore = w * dantianUv.x;
+      const cyCore = h * (1.0 - dantianUv.y);
+      const vortexX = w * (sceneCfg.vortex ? sceneCfg.vortex.x : 0.50);
+      const vortexY = h * (1.0 - (sceneCfg.vortex ? sceneCfg.vortex.y : 0.91));
+
+      // 1. Climax Dragon Bolts (Thiên Đạo Kim Đan) & Parry Bolts
+      if (gradeCfg && gradeCfg.dragonBolts && t >= climaxT && t < climaxT + 1.25) {
+        const bEnv = Math.sin(Math.min(1, (t - climaxT) / 1.25) * Math.PI);
+        const tick = Math.floor(runTime * 18);
+        ovCtx.save();
+        ovCtx.globalAlpha = bEnv * 0.92;
+        [-0.14, 0, 0.14].forEach((ox, k) => {
+          drawLightningBolt2D(
+            ovCtx,
+            vortexX + w * ox,
+            vortexY,
+            cxCore + w * ox * 0.25,
+            cyCore,
+            "#fffbeb",
+            "#facc15",
+            Math.max(2.2, w * (k === 1 ? 0.0068 : 0.0046)),
+            tick + k * 7
+          );
+        });
+        ovCtx.restore();
+      }
+
+      if (isParryGame && parryBoltFlash > 0.02) {
+        const boltCol = gradeCfg && gradeCfg.glitchMode ? "#22d3ee" : (gradeCfg && gradeCfg.eclipseMode ? "#fb7185" : "#fef08a");
+        const boltGlow = gradeCfg && gradeCfg.glitchMode ? "#f43f5e" : (gradeCfg && gradeCfg.eclipseMode ? "#be123c" : "#f59e0b");
+        ovCtx.save();
+        ovCtx.globalAlpha = parryBoltFlash;
+        drawLightningBolt2D(ovCtx, vortexX, vortexY, cxCore, cyCore, boltCol, boltGlow, Math.max(2.2, w * 0.0055), Math.floor(runTime * 24));
+        ovCtx.restore();
+      }
+
+      // Shield dome flash on successful parry
+      if (isParryGame && parryShieldFlash > 0.02) {
+        ovCtx.save();
+        ovCtx.beginPath();
+        ovCtx.arc(cxCore, cyCore, w * (0.145 + (1 - parryShieldFlash) * 0.065), 0, Math.PI * 2);
+        ovCtx.strokeStyle = gradeCfg && gradeCfg.glitchMode
+          ? `rgba(34, 211, 238, ${parryShieldFlash})`
+          : (gradeCfg && gradeCfg.eclipseMode ? `rgba(251, 113, 133, ${parryShieldFlash})` : `rgba(254, 240, 138, ${parryShieldFlash})`);
+        ovCtx.lineWidth = Math.max(3, w * 0.0085);
+        ovCtx.shadowColor = "#facc15";
+        ovCtx.shadowBlur = 22;
+        ovCtx.stroke();
+        ovCtx.restore();
+      }
+
+      // 2. Active Minigame Overlay
       const active = !mgDone && t >= mgCfg.start && t <= mgCfg.end;
       hint.style.opacity = active ? "1" : "0";
-      if (!active) return;
+      if (active) {
+        if (isParryGame) {
+          const barrierR = w * 0.145;
+          const isGlitch = Boolean(gradeCfg && gradeCfg.glitchMode);
+          const isEclipse = Boolean(gradeCfg && gradeCfg.eclipseMode);
 
-      if (!isHoldGame) {
-        // TAP-TIMING RING (Luyện Khí — Thông Huyệt)
-        const cx = w * dantianUv.x, cy = h * (1.0 - dantianUv.y);
-        const pr = (t - mgCfg.start) / Math.max(0.1, mgCfg.end - mgCfg.start);
-        const sw = t >= mgCfg.sweetMin && t <= mgCfg.sweetMax;
-        ovCtx.save();
-        ovCtx.beginPath(); ovCtx.arc(cx, cy, w * 0.125, 0, Math.PI * 2);
-        ovCtx.strokeStyle = sw ? "rgba(255,234,138,0.95)" : "rgba(246,207,107,0.38)";
-        ovCtx.lineWidth = Math.max(2, w * 0.0042); ovCtx.setLineDash([w * 0.018, w * 0.012]); ovCtx.stroke(); ovCtx.setLineDash([]);
-        ovCtx.beginPath(); ovCtx.arc(cx, cy, Math.max(w * 0.03, w * (0.34 * (1 - pr) + 0.045 * pr)), 0, Math.PI * 2);
-        ovCtx.strokeStyle = sw ? "#fff4be" : (eldritchState.kind === "o-nhiem" ? "rgba(248,113,113,0.92)" : (eldritchState.kind ? "rgba(216,180,254,0.92)" : "rgba(87,214,255,0.90)"));
-        ovCtx.lineWidth = Math.max(2.5, w * (sw ? 0.0078 : 0.0052));
-        ovCtx.shadowColor = sw ? "#ffd86b" : "#57d6ff"; ovCtx.shadowBlur = sw ? 20 : 12;
-        ovCtx.stroke();
-        ovCtx.restore();
-      } else {
-        // HOLD & RELEASE ALTAR GAUGE (Trúc Cơ — Ngưng Dịch Đúc Đài)
-        const sMin = Number(mgCfg.pressureSweetMin) || 0.75;
-        const sMax = Number(mgCfg.pressureSweetMax) || 0.92;
-        const inSweet = holdPressure >= sMin && holdPressure <= sMax;
-        const cx = w * baguaUv.x, cy = h * (1.0 - baguaUv.y - 0.06);
-        const rad = w * 0.22;
-        const startAng = Math.PI * 0.75;
-        const totalSpan = Math.PI * 1.5;
-
-        ovCtx.save();
-        // Background circular arc track
-        ovCtx.beginPath();
-        ovCtx.arc(cx, cy, rad, startAng, startAng + totalSpan);
-        ovCtx.strokeStyle = "rgba(15, 23, 42, 0.72)";
-        ovCtx.lineWidth = Math.max(6, w * 0.016);
-        ovCtx.lineCap = "round";
-        ovCtx.stroke();
-
-        // Sweet-spot golden arc (75% - 92%)
-        ovCtx.beginPath();
-        ovCtx.arc(cx, cy, rad, startAng + totalSpan * sMin, startAng + totalSpan * sMax);
-        ovCtx.strokeStyle = inSweet ? "rgba(254, 240, 138, 0.98)" : "rgba(246, 207, 107, 0.72)";
-        ovCtx.lineWidth = Math.max(7, w * 0.019);
-        ovCtx.shadowColor = "#facc15";
-        ovCtx.shadowBlur = inSweet ? 22 : 10;
-        ovCtx.stroke();
-
-        // Danger red zone (92% - 100%)
-        ovCtx.shadowBlur = 0;
-        ovCtx.beginPath();
-        ovCtx.arc(cx, cy, rad, startAng + totalSpan * sMax, startAng + totalSpan);
-        ovCtx.strokeStyle = "rgba(239, 68, 68, 0.65)";
-        ovCtx.lineWidth = Math.max(5, w * 0.014);
-        ovCtx.stroke();
-
-        // Active fill arc driven by holdPressure
-        if (holdPressure > 0.005) {
-          const fillCol = holdPressure > sMax
-            ? "#f87171"
-            : (inSweet ? "#fef08a" : (eldritchState.kind ? "#d8b4fe" : "#5eead4"));
+          ovCtx.save();
+          // Golden Core protective barrier circle
+          const anySweet = parryStates.some((ws) => ws.status === "pending" && Math.abs(t - ws.at) <= parryWindow);
           ovCtx.beginPath();
-          ovCtx.arc(cx, cy, rad, startAng, startAng + totalSpan * Math.min(1, holdPressure));
-          ovCtx.strokeStyle = fillCol;
-          ovCtx.lineWidth = Math.max(5, w * 0.013);
-          ovCtx.shadowColor = fillCol;
-          ovCtx.shadowBlur = inSweet ? 22 : 12;
+          ovCtx.arc(cxCore, cyCore, barrierR, 0, Math.PI * 2);
+          ovCtx.strokeStyle = anySweet
+            ? "rgba(254, 240, 138, 0.96)"
+            : (isGlitch ? "rgba(34, 211, 238, 0.55)" : (isEclipse ? "rgba(248, 113, 113, 0.58)" : "rgba(246, 207, 107, 0.48)"));
+          ovCtx.lineWidth = Math.max(2.5, w * (anySweet ? 0.0075 : 0.0045));
+          ovCtx.setLineDash([w * 0.02, w * 0.012]);
           ovCtx.stroke();
-        }
+          ovCtx.setLineDash([]);
 
-        // Percentage readout inside altar gauge
-        ovCtx.shadowBlur = 0;
-        ovCtx.font = `700 ${Math.max(13, Math.round(w * 0.036))}px system-ui, sans-serif`;
-        ovCtx.textAlign = "center";
-        ovCtx.textBaseline = "middle";
-        ovCtx.fillStyle = inSweet ? "#fef08a" : "#e2e8f0";
-        ovCtx.fillText(holding ? `${Math.round(holdPressure * 100)}%` : "NHẤN GIỮ", cx, cy);
-        ovCtx.restore();
+          // Approaching tribulation rings
+          parryStates.forEach((ws) => {
+            if (ws.status !== "pending") return;
+            const dtLeft = ws.at - t;
+            if (dtLeft > parryApproach || dtLeft < -parryWindow) return;
+            const prog = 1.0 - (dtLeft / parryApproach); // 0 -> 1 at exact parry moment
+            const rCur = Math.max(w * 0.04, barrierR + (1.0 - prog) * w * 0.25);
+            const inWin = Math.abs(dtLeft) <= parryWindow;
+
+            // Mê Võng decoy phase-shifted ghost ring on wave 2 & 3!
+            if (isGlitch && ws.idx >= 1) {
+              const fakeR = Math.max(w * 0.04, rCur + Math.sin(runTime * 10 + ws.idx * 2) * w * 0.045);
+              ovCtx.beginPath();
+              ovCtx.arc(cxCore + Math.cos(runTime * 13) * w * 0.016, cyCore, fakeR, 0, Math.PI * 2);
+              ovCtx.strokeStyle = "rgba(244, 63, 94, 0.45)";
+              ovCtx.lineWidth = Math.max(2, w * 0.004);
+              ovCtx.setLineDash([w * 0.015, w * 0.018]);
+              ovCtx.stroke();
+              ovCtx.setLineDash([]);
+            }
+
+            ovCtx.beginPath();
+            ovCtx.arc(cxCore, cyCore, rCur, 0, Math.PI * 2);
+            ovCtx.strokeStyle = inWin
+              ? "#fef08a"
+              : (isGlitch ? "rgba(34, 211, 238, 0.92)" : (isEclipse ? "rgba(248, 113, 113, 0.92)" : "rgba(125, 211, 252, 0.92)"));
+            ovCtx.lineWidth = Math.max(2.5, w * (inWin ? 0.0085 : 0.0055));
+            ovCtx.shadowColor = inWin ? "#facc15" : (isEclipse ? "#ef4444" : "#38bdf8");
+            ovCtx.shadowBlur = inWin ? 22 : 12;
+            ovCtx.stroke();
+          });
+
+          // 3 Parry wave status pips above Core
+          ovCtx.shadowBlur = 0;
+          const pipY = cyCore - barrierR - w * 0.055;
+          const pipGap = w * 0.055;
+          parryStates.forEach((ws, idx) => {
+            const px = cxCore + (idx - (parryStates.length - 1) * 0.5) * pipGap;
+            ovCtx.beginPath();
+            ovCtx.arc(px, pipY, w * 0.014, 0, Math.PI * 2);
+            ovCtx.fillStyle = ws.status === "hit" ? "#fde047" : (ws.status === "miss" ? "#ef4444" : "rgba(148, 163, 184, 0.45)");
+            ovCtx.fill();
+            ovCtx.strokeStyle = "rgba(255,255,255,0.65)";
+            ovCtx.lineWidth = Math.max(1.2, w * 0.0025);
+            ovCtx.stroke();
+          });
+          ovCtx.restore();
+        } else if (!isHoldGame) {
+          // TAP-TIMING RING (Luyện Khí — Thông Huyệt)
+          const pr = (t - mgCfg.start) / Math.max(0.1, mgCfg.end - mgCfg.start);
+          const sw = t >= mgCfg.sweetMin && t <= mgCfg.sweetMax;
+          ovCtx.save();
+          ovCtx.beginPath(); ovCtx.arc(cxCore, cyCore, w * 0.125, 0, Math.PI * 2);
+          ovCtx.strokeStyle = sw ? "rgba(255,234,138,0.95)" : "rgba(246,207,107,0.38)";
+          ovCtx.lineWidth = Math.max(2, w * 0.0042); ovCtx.setLineDash([w * 0.018, w * 0.012]); ovCtx.stroke(); ovCtx.setLineDash([]);
+          ovCtx.beginPath(); ovCtx.arc(cxCore, cyCore, Math.max(w * 0.03, w * (0.34 * (1 - pr) + 0.045 * pr)), 0, Math.PI * 2);
+          ovCtx.strokeStyle = sw ? "#fff4be" : (eldritchState.kind === "o-nhiem" ? "rgba(248,113,113,0.92)" : (eldritchState.kind ? "rgba(216,180,254,0.92)" : "rgba(87,214,255,0.90)"));
+          ovCtx.lineWidth = Math.max(2.5, w * (sw ? 0.0078 : 0.0052));
+          ovCtx.shadowColor = sw ? "#ffd86b" : "#57d6ff"; ovCtx.shadowBlur = sw ? 20 : 12;
+          ovCtx.stroke();
+          ovCtx.restore();
+        } else {
+          // HOLD & RELEASE ALTAR GAUGE (Trúc Cơ — Ngưng Dịch Đúc Đài)
+          const sMin = Number(mgCfg.pressureSweetMin) || 0.75;
+          const sMax = Number(mgCfg.pressureSweetMax) || 0.92;
+          const inSweet = holdPressure >= sMin && holdPressure <= sMax;
+          const cx = w * baguaUv.x, cy = h * (1.0 - baguaUv.y - 0.06);
+          const rad = w * 0.22;
+          const startAng = Math.PI * 0.75;
+          const totalSpan = Math.PI * 1.5;
+
+          ovCtx.save();
+          ovCtx.beginPath(); ovCtx.arc(cx, cy, rad, startAng, startAng + totalSpan);
+          ovCtx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+          ovCtx.lineWidth = Math.max(6, w * 0.016); ovCtx.lineCap = "round"; ovCtx.stroke();
+
+          ovCtx.beginPath(); ovCtx.arc(cx, cy, rad, startAng + totalSpan * sMin, startAng + totalSpan * sMax);
+          ovCtx.strokeStyle = inSweet ? "rgba(254, 240, 138, 0.98)" : "rgba(246, 207, 107, 0.72)";
+          ovCtx.lineWidth = Math.max(7, w * 0.019); ovCtx.shadowColor = "#facc15"; ovCtx.shadowBlur = inSweet ? 22 : 10; ovCtx.stroke();
+
+          ovCtx.shadowBlur = 0;
+          ovCtx.beginPath(); ovCtx.arc(cx, cy, rad, startAng + totalSpan * sMax, startAng + totalSpan);
+          ovCtx.strokeStyle = "rgba(239, 68, 68, 0.65)"; ovCtx.lineWidth = Math.max(5, w * 0.014); ovCtx.stroke();
+
+          if (holdPressure > 0.005) {
+            const fillCol = holdPressure > sMax ? "#f87171" : (inSweet ? "#fef08a" : (eldritchState.kind ? "#d8b4fe" : "#5eead4"));
+            ovCtx.beginPath(); ovCtx.arc(cx, cy, rad, startAng, startAng + totalSpan * Math.min(1, holdPressure));
+            ovCtx.strokeStyle = fillCol; ovCtx.lineWidth = Math.max(5, w * 0.013);
+            ovCtx.shadowColor = fillCol; ovCtx.shadowBlur = inSweet ? 22 : 12; ovCtx.stroke();
+          }
+
+          ovCtx.shadowBlur = 0;
+          ovCtx.font = `700 ${Math.max(13, Math.round(w * 0.036))}px system-ui, sans-serif`;
+          ovCtx.textAlign = "center"; ovCtx.textBaseline = "middle";
+          ovCtx.fillStyle = inSweet ? "#fef08a" : "#e2e8f0";
+          ovCtx.fillText(holding ? `${Math.round(holdPressure * 100)}%` : "NHẤN GIỮ", cx, cy);
+          ovCtx.restore();
+        }
+      }
+
+      // 3. Dynamic Metallic Title Plaque (used by Kim Đan across BOTH Video & 2K Fallback!)
+      if (sceneCfg.dynamicTitle && t >= climaxT) {
+        drawDynamicTitlePlaque(ovCtx, w, h, t - climaxT, gradeCfg, runTime);
       }
     }
 
@@ -1366,32 +1791,44 @@
         t = Math.min(videoDur, t + dt);
       }
 
-      // Hold-and-Release pressure simulation (deltaTime-driven!)
+      // Minigame deltaTime ticks
       if (isHoldGame && !mgDone) {
         if (holding && t >= mgCfg.start && t <= mgCfg.end) {
           const rate = Number(mgCfg.pressureRate) || 0.48;
           holdPressure += dt * rate;
           sound.updateChargeHum(holdPressure, true);
-          if (holdPressure >= 1.0) {
-            finalizeMinigame(false, "overpressure");
-          }
+          if (holdPressure >= 1.0) finalizeMinigame(false, "overpressure");
         } else if (holding && t > mgCfg.end) {
-          // Player kept holding past window end -> evaluate current pressure cleanly
           onPointerUp();
         } else {
           sound.updateChargeHum(0, false);
         }
+      } else if (isParryGame && !mgDone) {
+        let changed = false;
+        for (let i = 0; i < parryStates.length; i++) {
+          const ws = parryStates[i];
+          if (ws.status === "pending" && t > ws.at + parryWindow) {
+            ws.status = "miss";
+            ws.resolvedAt = runTime;
+            parryBoltFlash = 0.85;
+            sound.playParryMiss();
+            changed = true;
+          }
+        }
+        if (changed) checkParryCompletion();
       }
 
       const videoHasSound = useVideo && !video.muted && !video.paused;
-      sound.updateFallbackBed(t, climaxT, !videoHasSound);
+      sound.updateFallbackBed(t, climaxT, !videoHasSound, Boolean(gradeCfg && gradeCfg.glitchMode));
 
       if (!climaxDone && t >= climaxT) {
         climaxDone = true;
-        sound.playClimaxAccent(elem.mode, !videoHasSound);
+        sound.playClimaxAccent(elem.mode, !videoHasSound, gradeSpecial);
       }
       hitFlash = Math.max(0, hitFlash - dt * 1.25);
       eldritchFlash = Math.max(0, eldritchFlash - dt * 1.05);
+      parryShieldFlash = Math.max(0, parryShieldFlash - dt * 2.4);
+      parryBoltFlash   = Math.max(0, parryBoltFlash - dt * 3.8);
       contHint.style.opacity = t >= skipAllowT ? "1" : "0";
 
       const camPull = useVideo ? smooth(sceneCfg.camPullStart || 6.35, sceneCfg.camPullEnd || 7.05, t) : 1.0;
@@ -1402,7 +1839,6 @@
       const baguaUv   = { x: bgBase.x, y: bgBase.y + (useVideo ? camPull * (sceneCfg.baguaPullDy || 0.090) : 0.0) };
       const hitAge    = mgOk ? (runTime - mgHitTime) : -1.0;
 
-      // Dynamic camera zoom & micro-shake
       let zoom = 1.0;
       if (!useVideo) {
         zoom = 1.0 + smooth(0.4, climaxT - 0.1, t) * 0.055;
@@ -1414,13 +1850,13 @@
       if (holding) zoom += holdPressure * 0.028;
 
       let shockR = 0, shockAmt = 0, bWaveR = 0, bWaveAmt = 0, sx = 0, sy = 0;
-      if (t >= climaxT && t <= climaxT + 1.10) {
-        const p = (t - climaxT) / 1.10;
-        shockR = Math.pow(p, 0.70) * 1.26; shockAmt = Math.pow(1 - p, 1.40);
+      if (t >= climaxT && t <= climaxT + 1.15) {
+        const p = (t - climaxT) / 1.15;
+        shockR = Math.pow(p, 0.70) * 1.28; shockAmt = Math.pow(1 - p, 1.40);
         const pb = Math.min(1, (t - climaxT) / 0.80);
         bWaveR = Math.pow(pb, 0.76) * 1.28; bWaveAmt = Math.pow(1 - pb, 1.25);
-        if (!useVideo) {
-          const k = Math.exp(-(t - climaxT) * 6.8) * 0.0085;
+        if (!useVideo || (gradeCfg && gradeCfg.earthPulse)) {
+          const k = Math.exp(-(t - climaxT) * 6.5) * (gradeCfg && gradeCfg.earthPulse ? 0.011 : 0.0085);
           sx += Math.sin((t - climaxT) * 86) * k; sy += Math.cos((t - climaxT) * 72) * k;
         }
       }
@@ -1428,27 +1864,39 @@
         const vib = (holdPressure - 0.35) * 0.0042;
         sx += Math.sin(runTime * 110) * vib; sy += Math.cos(runTime * 94) * vib;
       }
+      if (parryBoltFlash > 0.1) {
+        const bk = parryBoltFlash * 0.0055;
+        sx += Math.sin(runTime * 145) * bk; sy += Math.cos(runTime * 120) * bk;
+      }
       if (hitAge >= 0 && hitAge < 0.45) {
-        const amp = eldritchState.kind ? 0.0085 : (isHoldGame ? 0.0068 : 0.0045);
+        const amp = eldritchState.kind ? 0.0085 : (isHoldGame || isParryGame ? 0.0068 : 0.0045);
         const hk = Math.exp(-hitAge * 9.0) * amp;
         sx += Math.sin(hitAge * 130) * hk; sy += Math.cos(hitAge * 102) * hk;
       }
 
-      const pillarAmt = sceneCfg.pillar
-        ? (0.35 + smooth(0.5, climaxT, t) * 0.55 + (t >= climaxT ? Math.exp(-(t - climaxT) * 1.6) * 0.50 : 0) + (holding ? holdPressure * 0.45 : 0))
+      const pillarBase = (sceneCfg.pillar || (gradeCfg && gradeCfg.heavenBeam)) ? 1.0 : 0.0;
+      const pillarAmt = pillarBase > 0
+        ? (0.35 + smooth(0.5, climaxT, t) * 0.55 + (t >= climaxT ? Math.exp(-(t - climaxT) * 1.5) * 0.65 : 0) + (holding ? holdPressure * 0.45 : 0))
+        : 0.0;
+
+      const eclipseAmt = (gradeCfg && gradeCfg.eclipseMode)
+        ? (0.35 + smooth(1.2, climaxT, t) * 0.65)
+        : 0.0;
+      const glitchAmt = (gradeCfg && gradeCfg.glitchMode)
+        ? (0.45 + smooth(0.8, climaxT, t) * 0.55 + (t >= climaxT && t < climaxT + 0.9 ? 0.35 : 0.0))
         : 0.0;
 
       gl.clearColor(0.024, 0.059, 0.094, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      // DRAW CALL 1: Live Video / 2K Fallback Art + 12 Linh Can + Pillar + Eldritch Fissures
+      // DRAW CALL 1: Live Video / 2K Art + 12 Linh Can + Grade Special Shaders
       gl.disable(gl.BLEND);
       gl.useProgram(progHybrid); bindQuad(progHybrid);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, useVideo ? texVideo : texArt);
       gl.uniform1i(uH.uTex, 0);
       gl.uniform1f(uH.uIsVideo, useVideo ? 1.0 : 0.0);
-      gl.uniform1f(uH.uArtBottom, useVideo ? 0.0 : (sceneCfg.artBottomFallback || 0.264));
+      gl.uniform1f(uH.uArtBottom, useVideo ? 0.0 : (sceneCfg.artBottomFallback != null ? sceneCfg.artBottomFallback : 0.264));
       gl.uniform1f(uH.uCleanWm, cfg.cleanWatermark ? 1.0 : 0.0);
       gl.uniform1f(uH.uRunTime, runTime);
       gl.uniform1f(uH.uZoom, zoom);
@@ -1460,10 +1908,12 @@
       gl.uniform1f(uH.uBaguaWaveR, bWaveR);
       gl.uniform1f(uH.uBaguaWaveAmt, bWaveAmt);
       gl.uniform1f(uH.uPillarAmt, pillarAmt);
-      gl.uniform1f(uH.uChargeAmt, holding ? holdPressure : 0.0);
+      gl.uniform1f(uH.uChargeAmt, holding ? holdPressure : (parryShieldFlash * 0.5));
       gl.uniform1f(uH.uHuyetFlash, hitFlash);
       gl.uniform1f(uH.uEldritchFlash, eldritchFlash);
       gl.uniform3fv(uH.uEldritchCol, eldritchState.col);
+      gl.uniform1f(uH.uEclipseAmt, eclipseAmt);
+      gl.uniform1f(uH.uGlitchAmt, glitchAmt);
       gl.uniform3fv(uH.uSecCol, elem.sec);
       gl.uniform3fv(uH.uPriCol, elem.pri);
       gl.uniform1f(uH.uTintAmt, elem.tintAmt);
@@ -1474,7 +1924,7 @@
 
       // DRAW CALL 2: 12-Element Materiality + Acupoint Flares + Burst
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      parts.update(t, runTime, climaxT, hitAge, holding ? holdPressure : 0.0, elem.mode, Boolean(eldritchState.kind), dantianUv, baguaUv, dyShift, useVideo);
+      parts.update(t, runTime, climaxT, hitAge, holding ? holdPressure : (parryShieldFlash * 0.4), elem.mode, Boolean(eldritchState.kind), dantianUv, baguaUv, dyShift, useVideo);
       gl.useProgram(progPart);
       gl.bindBuffer(gl.ARRAY_BUFFER, parts.buf);
       const stride = parts.FLOATS_PER_V * 4;
@@ -1493,8 +1943,8 @@
         if (l >= 0) gl.disableVertexAttribArray(l);
       });
 
-      // DRAW CALL 3 (Fallback only): 2K Metallic Gold Title Plaque
-      if (!useVideo && t >= climaxT) {
+      // DRAW CALL 3 (Fallback with static title texture, e.g. Luyện Khí / Trúc Cơ)
+      if (!useVideo && !sceneCfg.dynamicTitle && cfg.fallbackTitleUrl && t >= climaxT) {
         const d = t - climaxT;
         gl.useProgram(progTitle); bindQuad(progTitle);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texTitle);
@@ -1507,7 +1957,7 @@
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
-      drawMinigameOverlay(dantianUv, baguaUv);
+      drawOverlay2D(dantianUv, baguaUv);
     }
 
     rafId = requestAnimationFrame(loop);

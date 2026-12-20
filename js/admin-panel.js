@@ -24,16 +24,18 @@
       { id: "nhan-dao", label: "Nhân Đạo Kim Đan" },
       { id: "dia-dao", label: "Địa Đạo Kim Đan" },
       { id: "thien-dao", label: "Thiên Đạo Kim Đan" },
-      { id: "quy-di", label: "Quỷ Dị Kim Đan" }
+      { id: "quy-di", label: "Quỷ Dị Kim Đan" },
+      { id: "me-vong", label: "Mê Võng Kim Đan" }
     ],
     fxScenes: [
       { id: "luyen-khi", label: "Luyện Khí v7 (Thông Huyệt)", branch: "luyen-khi", floor: 2 },
       { id: "truc-co", label: "Trúc Cơ v7 (Ngưng Dịch Đúc Đài)", branch: "luyen-khi", floor: 3 },
-      { id: "kd-default", label: "Kim Đan • Chuẩn", branch: "luyen-khi", floor: 4, danGrade: "default" },
-      { id: "kd-nhan", label: "Kim Đan • Nhân Đạo", branch: "luyen-khi", floor: 4, danGrade: "nhan-dao" },
-      { id: "kd-dia", label: "Kim Đan • Địa Đạo", branch: "luyen-khi", floor: 4, danGrade: "dia-dao" },
-      { id: "kd-thien", label: "Kim Đan • Thiên Đạo", branch: "luyen-khi", floor: 4, danGrade: "thien-dao" },
-      { id: "kd-quy", label: "Kim Đan • Quỷ Dị", branch: "luyen-khi", floor: 4, danGrade: "quy-di" },
+      { id: "kd-default", label: "Kim Đan v7 • Chuẩn", branch: "luyen-khi", floor: 4, danGrade: "default" },
+      { id: "kd-nhan", label: "Kim Đan v7 • Nhân Đạo", branch: "luyen-khi", floor: 4, danGrade: "nhan-dao" },
+      { id: "kd-dia", label: "Kim Đan v7 • Địa Đạo", branch: "luyen-khi", floor: 4, danGrade: "dia-dao" },
+      { id: "kd-thien", label: "Kim Đan v7 • Thiên Đạo", branch: "luyen-khi", floor: 4, danGrade: "thien-dao" },
+      { id: "kd-quy", label: "Kim Đan v7 • Quỷ Dị", branch: "luyen-khi", floor: 4, danGrade: "quy-di" },
+      { id: "kd-me-vong", label: "Kim Đan v7 • Mê Võng", branch: "luyen-khi", floor: 4, danGrade: "me-vong" },
       { id: "dao-quy", label: "Đạo Quỷ Dị Tiên", branch: "luyen-khi", floor: 7, daoQuy: true },
       { id: "quy-tu", label: "Quỷ Tu", branch: "quy-tu", floor: 3 },
       { id: "luyen-the", label: "Luyện Thể", branch: "luyen-the", floor: 3 },
@@ -44,6 +46,16 @@
         id: "kim-dan-thien-dao",
         label: "Kết Thiên Đạo Kim Đan",
         desc: "Trúc Cơ Thượng, XP 100%, Tiên phẩm Linh Căn, Căn Cốt 75, May Mắn 65 + đủ nguyên liệu."
+      },
+      {
+        id: "kim-dan-me-vong",
+        label: "Kết Mê Võng Kim Đan",
+        desc: "Trúc Cơ Thượng, XP 100%, Ô Nhiễm Linh Căn Thiên phẩm, Dị Hóa 52 + Hư Võng Hạch & Mê Võng Tinh."
+      },
+      {
+        id: "kim-dan-quy-di",
+        label: "Kết Quỷ Dị Kim Đan",
+        desc: "Trúc Cơ Thượng, XP 100%, Quỷ Dị Linh Căn Thiên phẩm, Quỷ Hóa 52 + Cực Âm Hồn & Trấn Ma Thủy."
       },
       {
         id: "dao-quy-dang-giai",
@@ -469,7 +481,7 @@
       const mats =
         typeof KIM_DAN_MATERIAL_IDS !== "undefined" && Array.isArray(KIM_DAN_MATERIAL_IDS)
           ? KIM_DAN_MATERIAL_IDS
-          : ["mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh", "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy"];
+          : ["mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh", "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy", "mat-hu-vong-hach", "mat-me-vong-tinh"];
       mats.forEach((id) => st.inventory.push(id));
       ADMIN_ACTIONS.commit(`Đã cấp đủ ${mats.length} nguyên liệu Kim Đan.`);
     },
@@ -642,11 +654,13 @@
       }
       const st = getState();
       ADMIN_UI.close();
+      const hasDemoTrib = spec.floor === 4 && ["dia-dao", "thien-dao", "quy-di", "me-vong"].includes(spec.danGrade);
       THANG_CAP_FX.play({
         branchId: spec.branch,
         floor: spec.floor,
         danGrade: spec.danGrade,
         daoQuy: Boolean(spec.daoQuy),
+        tribulationDmg: hasDemoTrib ? 45 : 0,
         name: spec.label,
         rootName: (st && st.root && st.root.name) || "Hỏa Linh Căn",
         ghostTaint: (st && Number(st.ghostTaint)) || 0,
@@ -702,7 +716,8 @@
       if (presetId === "kim-dan-thien-dao") {
         ADMIN_ACTIONS.setBranch("luyen-khi");
         const realms = getRealmsFor("luyen-khi");
-        let idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name));
+        let idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name) && /Cửu Phẩm/i.test(r.name));
+        if (idx < 0) idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name));
         if (idx < 0) idx = Math.min(8, realms.length - 1);
         st.realmIndex = idx;
         st.xp = Number(realms[idx] ? realms[idx].xpReq : 200);
@@ -717,8 +732,59 @@
           if (!st.inventory.includes(id)) st.inventory.push(id);
         });
         st.thangCapSeen = (st.thangCapSeen || []).filter((f) => f !== 4);
+        st.thongHuyetDone = (st.thongHuyetDone || []).filter((f) => f !== 4);
         if (typeof setActiveTab === "function") setActiveTab("cultivate");
         ADMIN_ACTIONS.commit("Preset sẵn sàng: Bấm Đột Phá để Kết Thiên Đạo Kim Đan!", "Áp dụng Preset Thiên Đạo Kim Đan");
+        return;
+      }
+
+      if (presetId === "kim-dan-me-vong") {
+        ADMIN_ACTIONS.setBranch("luyen-khi");
+        const realms = getRealmsFor("luyen-khi");
+        let idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name) && /Cửu Phẩm/i.test(r.name));
+        if (idx < 0) idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name));
+        if (idx < 0) idx = Math.min(26, realms.length - 1);
+        st.realmIndex = idx;
+        st.xp = Number(realms[idx] ? realms[idx].xpReq : 200);
+        st.kimDanGrade = null;
+        st.hasRolledRoot = true;
+        st.root = { name: "Ô Nhiễm Linh Căn", category: "Đặc Biệt", quality: "Thiên phẩm", rank: 6, xpMult: 1.48 };
+        st.mutTaint = 52;
+        st.ghostTaint = 18;
+        st.hp = st.maxHp;
+        st.sanity = st.maxSanity;
+        ["mat-hu-vong-hach", "mat-me-vong-tinh"].forEach((id) => {
+          if (!st.inventory.includes(id)) st.inventory.push(id);
+        });
+        st.thangCapSeen = (st.thangCapSeen || []).filter((f) => f !== 4);
+        st.thongHuyetDone = (st.thongHuyetDone || []).filter((f) => f !== 4);
+        if (typeof setActiveTab === "function") setActiveTab("cultivate");
+        ADMIN_ACTIONS.commit("Preset sẵn sàng: Bấm Đột Phá để Kết Mê Võng Kim Đan!", "Áp dụng Preset Mê Võng Kim Đan");
+        return;
+      }
+
+      if (presetId === "kim-dan-quy-di") {
+        ADMIN_ACTIONS.setBranch("luyen-khi");
+        const realms = getRealmsFor("luyen-khi");
+        let idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name) && /Cửu Phẩm/i.test(r.name));
+        if (idx < 0) idx = realms.findIndex((r) => r.floor === 3 && /Thượng/i.test(r.name));
+        if (idx < 0) idx = Math.min(26, realms.length - 1);
+        st.realmIndex = idx;
+        st.xp = Number(realms[idx] ? realms[idx].xpReq : 200);
+        st.kimDanGrade = null;
+        st.hasRolledRoot = true;
+        st.root = { name: "Quỷ Dị Linh Căn", category: "Đặc Biệt", quality: "Thiên phẩm", rank: 6, xpMult: 1.48 };
+        st.ghostTaint = 52;
+        st.mutTaint = 18;
+        st.hp = st.maxHp;
+        st.sanity = st.maxSanity;
+        ["mat-cuc-am-hon", "mat-tran-ma-thuy"].forEach((id) => {
+          if (!st.inventory.includes(id)) st.inventory.push(id);
+        });
+        st.thangCapSeen = (st.thangCapSeen || []).filter((f) => f !== 4);
+        st.thongHuyetDone = (st.thongHuyetDone || []).filter((f) => f !== 4);
+        if (typeof setActiveTab === "function") setActiveTab("cultivate");
+        ADMIN_ACTIONS.commit("Preset sẵn sàng: Bấm Đột Phá để Kết Quỷ Dị Kim Đan!", "Áp dụng Preset Quỷ Dị Kim Đan");
         return;
       }
 
