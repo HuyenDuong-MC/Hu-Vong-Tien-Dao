@@ -105,6 +105,14 @@ function createInitialState() {
     lastActionWasGhostSm: false,
     ghostSmStreakTurns: 0,
     devouredTurnsLeft: 0,
+    equippedTitle: null,
+    unlockedTitles: [],
+    cloudMeta: {
+      revision: 0,
+      lastSyncAt: 0,
+      userId: null,
+      daoHao: ""
+    },
     lockedButtonIds: [],
     logs: [
       "Chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng, sau đó bấm Nhập Đạo."
@@ -188,6 +196,9 @@ function saveGameState(state = gameState) {
       }
     }
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
+    if (typeof CLOUD_SERVICE !== "undefined" && typeof CLOUD_SERVICE.onLocalSave === "function") {
+      CLOUD_SERVICE.onLocalSave(compact);
+    }
   } catch (_) {}
 }
 
@@ -301,6 +312,20 @@ function loadGameState() {
     merged.organDamage = typeof sanitizeOrganDamage === "function" ? sanitizeOrganDamage(merged.organDamage) : merged.organDamage;
     merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
     merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
+    merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
+      ? parsed.equippedTitle.trim()
+      : null;
+    merged.unlockedTitles = Array.isArray(parsed.unlockedTitles)
+      ? Array.from(new Set(parsed.unlockedTitles.filter((id) => typeof id === "string" && id.trim())))
+      : [];
+    const cm = parsed.cloudMeta && typeof parsed.cloudMeta === "object" ? parsed.cloudMeta : {};
+    merged.cloudMeta = {
+      revision: Math.max(0, Math.floor(Number(cm.revision) || 0)),
+      lastSyncAt: Math.max(0, Number(cm.lastSyncAt) || 0),
+      userId: typeof cm.userId === "string" && cm.userId ? cm.userId : null,
+      daoHao: typeof cm.daoHao === "string" ? cm.daoHao.trim().slice(0, 28) : ""
+    };
+
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);
 

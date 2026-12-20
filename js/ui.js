@@ -203,6 +203,9 @@ function setActiveTab(tabName) {
   if (headerBox) {
     headerBox.style.display = tabName === "profile" ? "" : "none";
   }
+  if (typeof CLOUD_UI !== "undefined" && typeof CLOUD_UI.onTabChange === "function") {
+    CLOUD_UI.onTabChange(tabName);
+  }
 }
 
 function getGhostStateLabel(ghostTaint) {
@@ -715,7 +718,13 @@ function render() {
     const rTitle = getUiRealmTitle(realm);
     const kdNames = { "quy-di": "Quỷ Dị KĐ", "thien-dao": "Thiên Đạo KĐ", "dia-dao": "Địa Đạo KĐ", "nhan-dao": "Nhân Đạo KĐ", "default": "Kim Đan Chuẩn" };
     const kdTxt = gameState.branchId === "luyen-khi" && gameState.kimDanGrade ? ` • ★ ${kdNames[gameState.kimDanGrade] || "Kim Đan"}` : "";
-    topChar.textContent = `${dispName} • ${rTitle} (T${realm.floor})${kdTxt}`;
+    const activeTitleId = gameState.equippedTitle || (typeof CLOUD_SERVICE !== "undefined" ? CLOUD_SERVICE._equippedTitle : null);
+    const eqBadge = typeof TITLES_CONFIG !== "undefined"
+      ? TITLES_CONFIG.createBadgeEl(activeTitleId, true)
+      : null;
+    topChar.replaceChildren();
+    if (eqBadge) topChar.appendChild(eqBadge);
+    topChar.appendChild(document.createTextNode(`${dispName} • ${rTitle} (T${realm.floor})${kdTxt}`));
   }
   const topZone = document.getElementById("topbar-zone-pill");
   if (topZone) {

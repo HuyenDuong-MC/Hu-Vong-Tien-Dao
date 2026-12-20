@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="style.css?v=1.9.4.1" />
   <link rel="stylesheet" href="profile-2col-layout.css?v=1.9.2" />
   <link rel="stylesheet" href="landscape-ui.css?v=1.9.4.1" />
+  <link rel="stylesheet" href="cloud-ui.css?v=1.0.0" />
 </head>
 <body>
   <canvas id="weather-ambient-canvas" class="weather-ambient-canvas" aria-hidden="true"></canvas>
@@ -167,6 +168,7 @@
           <button type="button" class="tab-btn" data-tab="stage">Vượt Ải</button>
           <button type="button" class="tab-btn" data-tab="inventory">Kho Đồ</button>
           <button type="button" class="tab-btn" data-tab="log">Nhật Kí</button>
+          <button type="button" class="tab-btn" data-tab="cloud">Thiên Bảng</button>
         </nav>
 
         <div class="hv-center-scroll">
@@ -287,6 +289,10 @@
               <div id="log-box" class="log-box" aria-live="polite"></div>
             </section>
           </div>
+
+          <div id="pane-cloud" class="module-pane">
+            <div id="cloud-tab-root"></div>
+          </div>
         </div>
       </section>
 
@@ -395,5 +401,10 @@
   <script src="js/ui.js?v=1.9.4.1"></script>
   <script src="js/ui-name-unified.js?v=1.8.20"></script>
   <script src="js/profile-2col-layout.js?v=1.9.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="js/supabase-config.js?v=1.0.0"></script>
+  <script src="js/titles-config.js?v=1.0.0"></script>
+  <script src="js/cloud-service.js?v=1.0.0"></script>
+  <script src="js/cloud-ui.js?v=1.0.0"></script>
 </body>
 </html>
