@@ -873,3 +873,123 @@ body.hv-lite-ui .realm-node.is-current {
   border-color: #fde047;
   background: linear-gradient(135deg, rgba(180, 114, 15, 0.52), rgba(153, 27, 27, 0.45));
 }
+
+/* === Thương Hội, Vạn Bảo Lâu & P2P (v2.6.0) === */
+.hv-mkt-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(233, 196, 106, 0.45);
+  background: linear-gradient(125deg, rgba(161, 98, 7, 0.24), rgba(14, 18, 30, 0.94));
+}
+
+.hv-mkt-kicker {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--xx-gold, #e9c46a);
+}
+
+.hv-mkt-bal {
+  font-size: 1.02rem;
+  color: #fef08a;
+  margin-top: 2px;
+}
+
+.hv-mkt-note {
+  font-size: 0.69rem;
+  color: #cbd5e1;
+}
+
+.hv-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hv-shop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  background: rgba(10, 14, 24, 0.84);
+}
+
+.hv-shop-row.is-sold {
+  opacity: 0.52;
+}
+
+.hv-shop-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.hv-shop-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.hv-shop-desc {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.hv-rar-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 196, 106, 0.36);
+  background: rgba(233, 196, 106, 0.12);
+  color: #fde68a;
+  font-size: 0.63rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.hv-bm-card {
+  border-color: rgba(248, 113, 113, 0.52) !important;
+  background: linear-gradient(155deg, rgba(64, 14, 22, 0.72), rgba(10, 13, 22, 0.96)) !important;
+}
+
+.hv-mkt-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.hv-mkt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.hv-mkt-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.hv-mkt-input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 21, 35, 0.92);
+  color: #f8fafc;
+  font-size: 0.76rem;
+}

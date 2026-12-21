@@ -218,6 +218,9 @@ function setActiveTab(tabName) {
   if (typeof CLOUD_UI !== "undefined" && typeof CLOUD_UI.onTabChange === "function") {
     CLOUD_UI.onTabChange(tabName);
   }
+  if (typeof MARKET_UI !== "undefined" && typeof MARKET_UI.onTabChange === "function") {
+    MARKET_UI.onTabChange(tabName);
+  }
 }
 
 function getGhostStateLabel(ghostTaint) {
@@ -1315,6 +1318,9 @@ function render() {
   }
   if (typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.renderProfileBox === "function") {
     ATTR_SYSTEM.renderProfileBox(gameState);
+  }
+  if (typeof MARKET_UI !== "undefined" && typeof MARKET_UI.render === "function") {
+    MARKET_UI.render();
   }
   if (typeof SECRET_REALM !== "undefined" && typeof SECRET_REALM.render === "function") {
     SECRET_REALM.render(gameState);

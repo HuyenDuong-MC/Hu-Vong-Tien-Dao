@@ -224,6 +224,7 @@
     // Working copies for Visual Editors
     editInventory: [],
     gcItems: ["thanh-tam-dan", "ho-than-dan"],
+    mailItems: [],
     editingTitleId: null,
     idManuallyEdited: false,
     toastTimer: 0
@@ -319,6 +320,7 @@
 
     refreshItemPicker("#ed-item-cat", "#ed-item-search", "#ed-item-select");
     refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select");
+    refreshItemPicker("#mail-item-cat", "#mail-item-search", "#mail-item-select");
     populateRealmSelect("luyen-khi", 0);
   }
 
@@ -626,6 +628,7 @@
     $("#ed-ghost").value = String(Math.floor(Number(sd.ghostTaint ?? 0)));
     $("#ed-mut").value = String(Math.floor(Number(sd.mutTaint ?? 0)));
     $("#ed-chankhi-bonus").value = String(Math.floor(Number(sd.chanKhiMaxBonus ?? 0)));
+    $("#ed-linh-thach").value = String(Math.floor(Number(sd.linhThach ?? 0)));
 
     $("#ed-eq-weapon").value = sd.equipped?.weapon || "";
     $("#ed-eq-artifact").value = sd.equipped?.artifact || "";
@@ -728,6 +731,7 @@
       ghostTaint: Math.max(0, Math.min(100, Math.floor(Number($("#ed-ghost").value) || 0))),
       mutTaint: Math.max(0, Math.min(100, Math.floor(Number($("#ed-mut").value) || 0))),
       chanKhiMaxBonus: Math.max(0, Math.floor(Number($("#ed-chankhi-bonus").value) || 0)),
+      linhThach: Math.max(0, Math.floor(Number($("#ed-linh-thach").value) || 0)),
       attrs,
       equipped,
       inventory: [...state.editInventory]
@@ -839,6 +843,21 @@
     syncGiftcodePayloadJson();
   }
 
+  function renderMailItemChips() {
+    const box = $("#mail-items-chips");
+    if (!box) return;
+    const groups = groupInventoryCounts(state.mailItems);
+    if (!groups.length) {
+      box.innerHTML = `<div class="adm-muted">Chưa đính kèm vật phẩm nào.</div>`;
+      return;
+    }
+    box.innerHTML = groups.map((g) => {
+      const cls = g.meta ? g.meta.band : "is-unknown";
+      const name = g.meta ? g.meta.name : `[ID lạ: ${g.id}]`;
+      return `<span class="adm-inv-chip ${cls}"><span>${esc(name)}</span>${g.count > 1 ? `<span class="adm-inv-chip-qty">×${g.count}</span>` : ""}<button type="button" class="adm-chip-x" data-mail-del="${esc(g.id)}">✕</button></span>`;
+    }).join("");
+  }
+
   function syncGiftcodePayloadJson() {
     const payload = {};
     const pts = Math.max(0, Math.floor(Number($("#gc-pts")?.value) || 0));
@@ -933,7 +952,7 @@
       </div>
       <div>Nhánh: <b>${esc(Catalog.branchLabel(sd.branchId))}</b> • Cảnh giới: <b>${esc(Catalog.realmLabel(sd.branchId, sd.realmIndex))}</b></div>
       <div>Linh căn: <b>${esc(sd.root ? `${sd.root.name} (${sd.root.quality || ""})` : "Chưa có")}</b> • Kim Đan: <b>${esc(sd.kimDanGrade || "—")}</b></div>
-      <div>HP: <b>${esc(sd.hp ?? 0)}/${esc(sd.maxHp ?? 100)}</b> • Minh Tâm: <b>${esc(sd.sanity ?? 0)}/${esc(sd.maxSanity ?? 100)}</b> • Tu Vi: <b>${esc(sd.xp ?? 0)}</b> • Điểm TT: <b>${esc(sd.freeAttrPoints ?? 0)}</b></div>
+      <div>HP: <b>${esc(sd.hp ?? 0)}/${esc(sd.maxHp ?? 100)}</b> • Minh Tâm: <b>${esc(sd.sanity ?? 0)}/${esc(sd.maxSanity ?? 100)}</b> • Tu Vi: <b>${esc(sd.xp ?? 0)}</b> • Điểm TT: <b>${esc(sd.freeAttrPoints ?? 0)}</b> • 💠 Linh Thạch: <b>${esc(sd.linhThach ?? 0)}</b></div>
       <div>Vũ Khí: <b>${esc(sd.equipped?.weapon ? Catalog.itemName(sd.equipped.weapon) : "Trống")}</b> • Pháp Bảo: <b>${esc(sd.equipped?.artifact ? Catalog.itemName(sd.equipped.artifact) : "Trống")}</b></div>
       <div>Quỷ Hóa: <b>${esc(sd.ghostTaint ?? 0)}</b> • Dị Hóa: <b>${esc(sd.mutTaint ?? 0)}</b> • Kho: <b>${Array.isArray(sd.inventory) ? sd.inventory.length : 0} món</b></div>
     `;
@@ -1148,6 +1167,9 @@
         } else if (key === "attr-50") {
           const nextPts = Math.floor(Number(curSd.freeAttrPoints || 0)) + 50;
           await commitSavePatch({ freeAttrPoints: nextPts }, "merge", `Đã cộng +50 điểm thuộc tính (tổng ${nextPts}).`);
+        } else if (key === "lt-5000") {
+          const nextLt = Math.floor(Number(curSd.linhThach || 0)) + 5000;
+          await commitSavePatch({ linhThach: nextLt }, "merge", `Đã cộng +5.000 Linh Thạch (tổng ${nextLt}).`);
         } else if (key === "kimdan-mats") {
           const curInv = Array.isArray(curSd.inventory) ? curSd.inventory : [];
           const merged = Array.from(new Set([...curInv, ...KIM_DAN_MATS]));
@@ -1221,6 +1243,47 @@
       state.editInventory = [];
       renderEditInventoryChips();
       toast("Đã dọn trống kho trong Form (bấm Lưu để ghi Cloud).");
+    });
+
+    // Direct Mail Compensation Controls
+    $("#mail-item-cat").addEventListener("change", () => refreshItemPicker("#mail-item-cat", "#mail-item-search", "#mail-item-select"));
+    $("#mail-item-search").addEventListener("input", () => refreshItemPicker("#mail-item-cat", "#mail-item-search", "#mail-item-select"));
+    $("#btn-mail-item-add").addEventListener("click", () => {
+      const id = $("#mail-item-select").value;
+      if (!id) return toast("Chưa chọn vật phẩm.");
+      const qty = Math.max(1, Math.min(20, Math.floor(Number($("#mail-item-qty").value) || 1)));
+      for (let i = 0; i < qty; i++) state.mailItems.push(id);
+      renderMailItemChips();
+    });
+    $("#mail-items-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-mail-del]");
+      if (!btn) return;
+      state.mailItems = state.mailItems.filter((id) => id !== btn.dataset.mailDel);
+      renderMailItemChips();
+    });
+    $("#btn-send-direct-mail").addEventListener("click", async () => {
+      if (!state.selectedId) return toast("Chưa chọn người chơi.");
+      const lt = Math.max(0, Math.floor(Number($("#mail-lt").value) || 0));
+      if (lt === 0 && state.mailItems.length === 0) return toast("Cần đính kèm Linh Thạch hoặc ít nhất 1 vật phẩm.");
+      const btn = $("#btn-send-direct-mail");
+      btn.disabled = true;
+      try {
+        await rpc("admin_send_mail", {
+          p_target_id: state.selectedId,
+          p_title: $("#mail-title").value.trim(),
+          p_body: $("#mail-body").value.trim(),
+          p_linh_thach: lt,
+          p_items: [...state.mailItems]
+        });
+        toast("Đã gửi quà vào Hòm Thư người chơi thành công!");
+        state.mailItems = [];
+        renderMailItemChips();
+        await loadAuditLogs();
+      } catch (err) {
+        toast("Lỗi gửi Hòm Thư: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     // Save Visual Form
@@ -1505,6 +1568,7 @@
     Catalog.init();
     populateStaticPickers();
     renderGiftcodeItemChips();
+    renderMailItemChips();
     resetTitleDesignerForm();
     bindEvents();
     if (!initSupabase()) return;

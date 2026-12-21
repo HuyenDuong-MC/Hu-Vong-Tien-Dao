@@ -212,6 +212,12 @@
       ? CLOUD_SERVICE.getSnapshot()
       : null;
     setBadge("cloud", snap && snap.pendingConflict ? "crimson" : "");
+
+    const hasMarketAlert = Boolean(
+      typeof MARKET_SERVICE !== "undefined" &&
+      (MARKET_SERVICE.getUnclaimedMailCount() > 0 || MARKET_SERVICE.getPendingOffersInCount() > 0)
+    );
+    setBadge("market", hasMarketAlert ? "gold" : "");
   }
 
   // --- 4. Phân Cấp Khung Địch (#foe-hud) ---

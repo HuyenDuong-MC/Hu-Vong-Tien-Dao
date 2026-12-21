@@ -332,6 +332,8 @@ function resetGameToStart() {
   gameState.secretRealm = null;
   gameState.activeTribulation = null;
   gameState.sparringSnapshot = null;
+  gameState.linhThach = 0;
+  gameState.npcShopState = null;
   gameState.tempShield = 0;
   gameState.nextAtkBonus = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
@@ -350,6 +352,8 @@ function killPlayer(reason) {
   gameState.kiemKhi = 0;
   gameState.secretRealm = null;
   gameState.activeTribulation = null;
+  gameState.linhThach = 0;
+  gameState.npcShopState = null;
   resetBranchResources(gameState);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
@@ -1083,7 +1087,13 @@ function damageCurrentFoe(dmg, opts = {}) {
     const killXpExtra = attrDerived ? Number(attrDerived.effects.killXpBonus || 0) : 0;
     const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true) + killXpExtra)));
     gameState.xp += rewardXp;
-    addLog(`Hạ gục ${defeatedFoe.name}, nhận +${rewardXp} Tu Vi!`);
+    let ltNote = "";
+    if (typeof ECONOMY_HELPERS !== "undefined") {
+      const ltDrop = ECONOMY_HELPERS.getFoeLinhThachDrop(defeatedFoe, gameState);
+      ECONOMY_HELPERS.addLinhThach(gameState, ltDrop);
+      ltNote = ` & +${ltDrop} Linh Thạch`;
+    }
+    addLog(`Hạ gục ${defeatedFoe.name}, nhận +${rewardXp} Tu Vi${ltNote}!`);
     if (attrDerived && attrDerived.effects.winHealPct > 0) {
       const maxHp = Math.max(1, Number(gameState.maxHp || 100));
       const wHeal = Math.max(2, Math.round(maxHp * attrDerived.effects.winHealPct));
@@ -2209,6 +2219,9 @@ function exploreStage() {
   }
   if (!gameState.isDead && typeof WEATHER_SYSTEM !== "undefined") {
     WEATHER_SYSTEM.tickTurn(gameState, addLog);
+  }
+  if (!gameState.isDead && typeof NPC_SHOP !== "undefined" && typeof NPC_SHOP.onExploreTick === "function") {
+    NPC_SHOP.onExploreTick(gameState, addLog);
   }
   syncTaintThresholds();
 }

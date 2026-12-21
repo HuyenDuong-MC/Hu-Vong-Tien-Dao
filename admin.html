@@ -103,6 +103,7 @@
                   <button type="button" class="adm-btn adm-btn-sm adm-btn-green" data-quick-apply="full-hp">💚 Hồi Sinh / Full HP &amp; MT</button>
                   <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="clear-taint">✨ Tẩy Quỷ/Dị Hóa = 0</button>
                   <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="attr-50">✦ +50 Điểm TT</button>
+                  <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="lt-5000">💠 +5.000 Linh Thạch</button>
                   <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="kimdan-mats">★ Tặng 8 NL Kim Đan</button>
                   <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="reset-cutscene">↻ Reset Cutscene</button>
                 </div>
@@ -197,6 +198,10 @@
                     <span>Max Chân Khí +</span>
                     <input type="number" id="ed-chankhi-bonus" class="adm-input" min="0" />
                   </label>
+                  <label class="adm-field">
+                    <span>💠 Linh Thạch</span>
+                    <input type="number" id="ed-linh-thach" class="adm-input" min="0" />
+                  </label>
                 </div>
 
                 <!-- Equipped Slots (Visual Dropdowns, no IDs) -->
@@ -265,6 +270,48 @@
                 <div class="adm-save-bar">
                   <button type="button" id="btn-ed-save-visual" class="adm-btn adm-btn-gold adm-btn-lg">💾 Lưu Thay Đổi Nhân Vật Lên Cloud</button>
                   <button type="button" id="btn-ed-reset-form" class="adm-btn">Hoàn Tác</button>
+                </div>
+              </div>
+
+              <!-- Send Direct Mail Compensation (No Save Conflict!) -->
+              <div class="adm-section">
+                <div class="adm-section-title">✉ Gửi Quà / Đền Bù Qua Hòm Thư (Không Xung Đột Save)</div>
+                <div class="adm-picker-box">
+                  <div class="adm-form-grid">
+                    <label class="adm-field">
+                      <span>Tiêu đề thư</span>
+                      <input type="text" id="mail-title" class="adm-input" value="Quà Đền Bù Từ Thiên Cơ Các" />
+                    </label>
+                    <label class="adm-field">
+                      <span>💠 Linh Thạch đính kèm</span>
+                      <input type="number" id="mail-lt" class="adm-input" min="0" value="500" />
+                    </label>
+                    <label class="adm-field adm-span-2">
+                      <span>Lời nhắn</span>
+                      <input type="text" id="mail-body" class="adm-input" value="Thiên Cơ Các gửi quà hỗ trợ đạo hữu." />
+                    </label>
+                    <label class="adm-field">
+                      <span>Lọc nhóm vật phẩm</span>
+                      <select id="mail-item-cat" class="adm-input">
+                        <option value="all">Tất cả vật phẩm</option>
+                        <option value="consumable">Đan Dược &amp; Phù Lục</option>
+                        <option value="material">Nguyên Liệu</option>
+                        <option value="weapon">Vũ Khí</option>
+                        <option value="artifact">Pháp Bảo</option>
+                      </select>
+                    </label>
+                    <label class="adm-field">
+                      <span>Tìm tên vật phẩm</span>
+                      <input type="search" id="mail-item-search" class="adm-input" placeholder="Tìm tên vật phẩm..." />
+                    </label>
+                  </div>
+                  <div class="adm-row" style="margin-top:6px">
+                    <select id="mail-item-select" class="adm-input" style="flex:1"></select>
+                    <input type="number" id="mail-item-qty" class="adm-input" min="1" max="20" value="1" style="width:68px" />
+                    <button type="button" id="btn-mail-item-add" class="adm-btn adm-btn-gold">+ Đính kèm</button>
+                  </div>
+                  <div id="mail-items-chips" class="adm-inv-chips" style="margin-top:6px"></div>
+                  <button type="button" id="btn-send-direct-mail" class="adm-btn adm-btn-gold" style="margin-top:8px;width:100%">✉ Gửi Thẳng Vào Hòm Thư Người Chơi Này</button>
                 </div>
               </div>
 
@@ -579,10 +626,10 @@
   <!-- Dữ liệu thuần của game (Data-Driven: tự cập nhật mọi vật phẩm, cảnh giới, danh hiệu) -->
   <script src="js/data.js?v=1.8.20"></script>
   <script src="js/cultivation.js?v=1.9.6"></script>
-  <script src="js/items.js?v=1.9.8"></script>
+  <script src="js/items.js?v=2.5.0"></script>
   <script src="js/titles-config.js?v=2.2.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=2.2.0"></script>
+  <script src="js/admin-dashboard.js?v=2.6.0"></script>
 </body>
 </html>

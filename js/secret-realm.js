@@ -360,7 +360,14 @@
       if (Array.isArray(choice.items) && choice.items.length) {
         choice.items.forEach((id) => state.inventory.push(id));
       }
-      log(`[Rương Bí Cảnh] Mở [${choice.label}]: +${xpGain} Tu Vi${choice.attrPoints ? `, +${choice.attrPoints} Điểm TT` : ""}${choice.items?.length ? `, nhận ${choice.items.map(getItemNameById).join(" & ")}` : ""}!`);
+      let ltBonusTxt = "";
+      if (typeof ECONOMY_HELPERS !== "undefined") {
+        const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 2) : 2;
+        const ltGain = ECONOMY_HELPERS.getSecretRealmLinhThach(sr.modeId, floor);
+        ECONOMY_HELPERS.addLinhThach(state, ltGain);
+        ltBonusTxt = `, +${ltGain} Linh Thạch`;
+      }
+      log(`[Rương Bí Cảnh] Mở [${choice.label}]: +${xpGain} Tu Vi${ltBonusTxt}${choice.attrPoints ? `, +${choice.attrPoints} Điểm TT` : ""}${choice.items?.length ? `, nhận ${choice.items.map(getItemNameById).join(" & ")}` : ""}!`);
       state.secretRealm = null;
       if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã nhận ${choice.label}`);
       if (typeof saveGameState === "function") saveGameState(state);
