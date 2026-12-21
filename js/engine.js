@@ -70,6 +70,9 @@ function getXpBonus(state = gameState, includeZoneBuffs = false) {
       bonus += Number(item?.xpBonus || 0) * requirementMult;
     });
   }
+  if (typeof ATTR_SYSTEM !== "undefined") {
+    bonus += Number(ATTR_SYSTEM.getDerived(state).xpBonus || 0);
+  }
   if (includeZoneBuffs) {
     const trait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
     bonus += Number(trait?.xpMult || 1) - 1;
@@ -78,7 +81,7 @@ function getXpBonus(state = gameState, includeZoneBuffs = false) {
       bonus += Number(WEATHER_SYSTEM.getEffects(state).xpMult || 1) - 1;
     }
   }
-  return clamp(bonus, -0.95, 1);
+  return clamp(bonus, -0.95, 2.0);
 }
 
 function getLuyenKhiSignatureRules() {
@@ -116,7 +119,10 @@ function gainBranchResource(branchId, amount, logFn = typeof addLog === "functio
   if (!state || state.branchId !== branchId || !config || !isBranchResourceUnlocked(state)) return 0;
   const max = Math.max(1, Number(config.max) || 100);
   const previous = clamp(Number(state[config.stateKey]) || 0, 0, max);
-  state[config.stateKey] = Math.min(max, previous + Math.max(0, Number(amount) || 0));
+  const linhExtra = Number(amount) > 0 && typeof ATTR_SYSTEM !== "undefined"
+    ? Number(ATTR_SYSTEM.getDerived(state).branchResBonus || 0)
+    : 0;
+  state[config.stateKey] = Math.min(max, previous + Math.max(0, (Number(amount) || 0) + linhExtra));
   const gained = state[config.stateKey] - previous;
   if (gained > 0 && logFn) logFn(`[${config.label}] Tích lũy +${gained} (${state[config.stateKey]}/${max}).`);
   return gained;
@@ -134,7 +140,10 @@ function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === 
   }, 0);
   const previous = clamp(Number(state.chanKhi) || 0, 0, max);
   const activeMultiplier = isDangGiaiActive(state) ? DAOGUI_CONFIG.dangGiai.chanKhiMultiplier : 1;
-  const gain = Math.max(0, Number(baseGain) || 0) * activeMultiplier + equippedBonus;
+  const linhExtra = Number(baseGain) > 0 && typeof ATTR_SYSTEM !== "undefined"
+    ? Number(ATTR_SYSTEM.getDerived(state).branchResBonus || 0)
+    : 0;
+  const gain = Math.max(0, Number(baseGain) || 0) * activeMultiplier + equippedBonus + linhExtra;
   state.chanKhi = Math.min(max, previous + gain);
   const actualGain = state.chanKhi - previous;
   const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
@@ -818,16 +827,37 @@ function foeRetaliate() {
     if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "CHOÁNG", "stun");
     return 0;
   }
+  if (typeof ATTR_SYSTEM !== "undefined" && ATTR_SYSTEM.rollDodge(gameState)) {
+    const derived = ATTR_SYSTEM.getDerived(gameState);
+    let healTxt = "";
+    if (derived.effects.dodgeHealPct > 0) {
+      const maxHp = Math.max(1, Number(gameState.maxHp || 100));
+      const dHeal = Math.max(2, Math.round(maxHp * derived.effects.dodgeHealPct));
+      gameState.hp = clamp(Number(gameState.hp || 0) + dHeal, 0, maxHp);
+      healTxt = ` (Thân Pháp Quỷ Mị hồi +${dHeal} HP)`;
+      if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${dHeal} HP`, "heal");
+    }
+    addLog(`[Né Tránh] Thân pháp vượt trội — né trọn đòn phản công của ${foe.name}!${healTxt}`);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", "NÉ!", "dodge");
+    return 0;
+  }
   const c = getCombatRules();
   const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
-  const mit = Math.round(canCotVal * c.mitigationPerCanCot);
   const zoneMutAtk = typeof getZoneMutation === "function" ? Number(getZoneMutation(gameState.zoneIndex, gameState)?.foeAtkMult || 1) : 1;
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(gameState.zoneIndex, gameState) : null;
   const leylineImpact = zoneTrait?.leylineRank
     ? ` [${zoneTrait.leylineLabel}: công địch +${zoneTrait.leylinePressurePct}%]`
     : "";
   const offeringDamageTaken = Number(getEquippedCombatEffects(gameState).damageTakenBonus || 0);
-  const raw = Math.max(c.minDamage, Math.round((Math.round(foe.atk * c.retaliateMult * zoneMutAtk) - mit) * (1 + offeringDamageTaken)));
+  const baseIncoming = Math.round(foe.atk * c.retaliateMult * zoneMutAtk);
+  let mitigatedIncoming;
+  if (typeof ATTR_SYSTEM !== "undefined") {
+    const armorPct = ATTR_SYSTEM.getDerived(gameState).armorPct;
+    mitigatedIncoming = Math.round(baseIncoming * (1 - armorPct));
+  } else {
+    mitigatedIncoming = baseIncoming - Math.round(canCotVal * c.mitigationPerCanCot);
+  }
+  const raw = Math.max(c.minDamage, Math.round(mitigatedIncoming * (1 + offeringDamageTaken)));
 
   let dmg = raw;
   let shieldAbsorbed = 0;
@@ -897,9 +927,11 @@ function performFlee() {
   gameState.ghostSmStreakTurns = 0;
 
   if (Math.random() < chance) {
-    gameState.sanity -= f.sanityCost;
+    const sanReduce = typeof ATTR_SYSTEM !== "undefined" ? Number(ATTR_SYSTEM.getDerived(gameState).effects.sanityLossReduce || 0) : 0;
+    const actualSanCost = Math.max(1, Math.round(f.sanityCost * (1 - sanReduce)));
+    gameState.sanity -= actualSanCost;
     gameState.kiemKhi = 0;
-    addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${f.sanityCost} Minh Tâm.`);
+    addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${actualSanCost} Minh Tâm.`);
     gameState.currentFoe = null;
     if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
       COMBAT_STAGE.onFleeSuccess();
@@ -976,15 +1008,32 @@ function applyZoneVictoryTrait(defeatedFoe) {
   }
 }
 
-function damageCurrentFoe(dmg) {
+function damageCurrentFoe(dmg, opts = {}) {
   if (!gameState.currentFoe || dmg <= 0) return;
   const allItems = getSmAndItems();
   const foe = gameState.currentFoe;
-  foe.hp = Math.max(0, foe.hp - dmg);
-  addLog(`Đánh trúng ${foe.name}, gây ${dmg} sát thương.`);
+  let finalDmg = Math.max(1, Math.round(dmg));
+  let isCrit = false;
+  if (opts.allowCrit !== false && typeof ATTR_SYSTEM !== "undefined") {
+    const critRoll = ATTR_SYSTEM.rollCrit(gameState);
+    if (critRoll.isCrit) {
+      isCrit = true;
+      finalDmg = Math.max(1, Math.round(finalDmg * critRoll.mult));
+    }
+  }
+  foe.hp = Math.max(0, foe.hp - finalDmg);
+  if (opts.isCombo) {
+    addLog(`[Liên Kích]${isCrit ? " CHÍ MẠNG!" : ""} Bồi thêm 1 đòn vào ${foe.name}, gây ${finalDmg} sát thương!`);
+  } else if (isCrit) {
+    addLog(`[CHÍ MẠNG!] Đánh trúng tử huyệt ${foe.name}, gây ${finalDmg} sát thương!`);
+  } else {
+    addLog(`Đánh trúng ${foe.name}, gây ${finalDmg} sát thương.`);
+  }
   if (typeof UI_FX !== "undefined") {
-    const isHeavy = dmg >= Math.round(Math.max(1, Number(foe.maxHp || foe.hp || 1)) * 0.25);
-    UI_FX.pop("foe", `-${dmg}`, isHeavy ? "crit" : "dmg");
+    const isHeavy = isCrit || finalDmg >= Math.round(Math.max(1, Number(foe.maxHp || foe.hp || 1)) * 0.25);
+    const fxText = opts.isCombo ? `LIÊN KÍCH -${finalDmg}` : (isCrit ? `CHÍ MẠNG -${finalDmg}!` : `-${finalDmg}`);
+    const fxKind = opts.isCombo ? "combo" : (isHeavy ? "crit" : "dmg");
+    UI_FX.pop("foe", fxText, fxKind);
     UI_FX.shake("foe", isHeavy);
   }
   if (isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.sword, gameState)) {
@@ -1010,9 +1059,18 @@ function damageCurrentFoe(dmg) {
   }
   if (gameState.currentFoe.hp <= 0) {
     const defeatedFoe = gameState.currentFoe;
-    const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true))));
+    const attrDerived = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
+    const killXpExtra = attrDerived ? Number(attrDerived.effects.killXpBonus || 0) : 0;
+    const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true) + killXpExtra)));
     gameState.xp += rewardXp;
     addLog(`Hạ gục ${defeatedFoe.name}, nhận +${rewardXp} Tu Vi!`);
+    if (attrDerived && attrDerived.effects.winHealPct > 0) {
+      const maxHp = Math.max(1, Number(gameState.maxHp || 100));
+      const wHeal = Math.max(2, Math.round(maxHp * attrDerived.effects.winHealPct));
+      gameState.hp = clamp(Number(gameState.hp || 0) + wHeal, 0, maxHp);
+      addLog(`[Sinh Cơ Bất Tuyệt] Hồi phục +${wHeal} Khí Huyết sau khi thắng trận.`);
+      if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${wHeal} HP`, "heal");
+    }
     if (typeof UI_FX !== "undefined" && typeof UI_FX.onFoeDefeated === "function") {
       UI_FX.onFoeDefeated(defeatedFoe, rewardXp);
     }
@@ -1025,6 +1083,10 @@ function damageCurrentFoe(dmg) {
 
     if (typeof rollLootFromFoe === "function") {
       rollLootFromFoe(defeatedFoe, gameState, addLog);
+      if (attrDerived && Math.random() < attrDerived.bonusLootChance) {
+        addLog(`[Phúc Duyên May Mắn] Khí vận bộc phát — kích hoạt thêm 1 lượt rơi chiến lợi phẩm!`);
+        rollLootFromFoe(defeatedFoe, gameState, addLog);
+      }
     } else if (defeatedFoe.kind.includes("Vượt Cấp") && gameState.inventory.length < allItems.length) {
       const nextItem = allItems.find(
         (it) => isItemAllowedForBranch(it, gameState) && !gameState.inventory.includes(it.id)
@@ -1225,7 +1287,8 @@ function performNourish() {
     typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
   const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
   const rawHeal = 18 + Math.round(canCotVal * 0.6);
-  const healHp = Math.max(2, Math.round(rawHeal * healMult));
+  const attrHealMult = typeof ATTR_SYSTEM !== "undefined" ? (1 + ATTR_SYSTEM.getDerived(gameState).healBonus) : 1;
+  const healHp = Math.max(2, Math.round(rawHeal * healMult * attrHealMult));
 
   gameState.hp += healHp;
   gameState.branchCore += 5;
@@ -1282,6 +1345,9 @@ function performBreakthrough(bypassTribulation = false) {
   let failChance = bypassTribulation ? 0 : realm.riskBase;
   if (!bypassTribulation && realm.floor >= rules.highFloorMin && gameState.exposedToSpiritOrGhost) {
     failChance += rules.exposedBreakthroughExtraRisk;
+  }
+  if (!bypassTribulation && failChance > 0 && typeof ATTR_SYSTEM !== "undefined") {
+    failChance = Math.max(0.01, failChance * (1 - ATTR_SYSTEM.getDerived(gameState).breakthroughRiskReduction));
   }
 
   gameState.xp -= realm.xpReq;
@@ -1483,7 +1549,8 @@ function performCalm() {
     addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemaining(getActionResourceWaitMs("stamina"))}.`);
     return;
   }
-  const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
+  const attrDerived = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
+  const cleanseMult = getBranchTaintCleanseMultiplier(gameState) * (attrDerived ? (1 + attrDerived.cleanseBonus) : 1);
   const ghostCleanse = Math.round(10 * cleanseMult);
   const mutCleanse = Math.round(8 * cleanseMult);
   gameState.ghostTaint -= ghostCleanse;
@@ -1493,10 +1560,19 @@ function performCalm() {
   if (gameState.branchId === "kiem-tu" && typeof applyEquipmentStatsAndSync === "function") {
     applyEquipmentStatsAndSync(gameState, true);
   }
+  let calmXpNote = "";
+  if (attrDerived && attrDerived.effects.calmXpRatio > 0) {
+    const realm = getCurrentRealm();
+    const bal = GAME_DATA.balance;
+    const baseCult = bal.tuLuyenKillEquivalent * bal.baseKillXp * Math.pow(bal.killXpGrowthPerFloor, Number(realm.floor || 1) - 1);
+    const bonusXp = Math.max(4, Math.round(baseCult * attrDerived.effects.calmXpRatio));
+    gameState.xp += bonusXp;
+    calmXpNote = ` • Ngộ Tính +${bonusXp} Tu Vi`;
+  }
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
-  addLog(`Tĩnh tâm điều tức: -${ghostCleanse} Quỷ Hóa, -${mutCleanse} Dị Hóa, +12 Minh Tâm.`);
+  addLog(`Tĩnh tâm điều tức: -${ghostCleanse} Quỷ Hóa, -${mutCleanse} Dị Hóa, +12 Minh Tâm.${calmXpNote}`);
   if (syncAndCheckDeath()) return;
   foeRetaliate();
   tickDevourTurn();
@@ -1660,12 +1736,24 @@ function useSmOrItem(itemId) {
   const eff = item.effect || {};
   const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
 
-  if (eff.dmg) damageCurrentFoe(scalePlayerDamage(eff.dmg));
+  const attrDerivedUse = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
+  if (eff.resetAllocatedAttrs && typeof ATTR_SYSTEM !== "undefined") {
+    ATTR_SYSTEM.resetAllocatedAttrs(gameState, addLog);
+  }
+  if (eff.dmg) {
+    const smMult = attrDerivedUse ? attrDerivedUse.smDmgMult : 1;
+    damageCurrentFoe(scalePlayerDamage(Math.round(eff.dmg * smMult)));
+    if (attrDerivedUse && attrDerivedUse.effects.smSanityGain > 0) {
+      gameState.sanity += attrDerivedUse.effects.smSanityGain;
+      if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${attrDerivedUse.effects.smSanityGain} MT`, "shield");
+    }
+  }
   if (eff.hpGain || eff.hpGainPct) {
     const healMult =
       typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
+    const attrHealMult = attrDerivedUse ? (1 + attrDerivedUse.healBonus) : 1;
     const pctHeal = eff.hpGainPct ? Math.round(Math.max(1, Number(gameState.maxHp || 100)) * Number(eff.hpGainPct)) : 0;
-    const actualHeal = Math.max(1, Math.round((Number(eff.hpGain || 0) + pctHeal) * healMult));
+    const actualHeal = Math.max(1, Math.round((Number(eff.hpGain || 0) + pctHeal) * healMult * attrHealMult));
     gameState.hp += actualHeal;
     if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${actualHeal} HP`, "heal");
   }
@@ -1752,6 +1840,13 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  if (!gameState.isDead && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0 && typeof ATTR_SYSTEM !== "undefined") {
+    const combo = ATTR_SYSTEM.rollCombo(gameState);
+    if (combo.triggered) {
+      const comboDmg = Math.max(3, Math.round(dmg * combo.ratio));
+      damageCurrentFoe(comboDmg, { isCombo: true, allowCrit: true });
+    }
+  }
   if (gameState.branchId === "quy-tu") {
     gainBranchResource("quy-tu", getBranchReworkRules("minhHon").normalAttackGain);
   } else if (gameState.branchId === "luyen-the") {
@@ -1761,7 +1856,8 @@ function performNormalAttack() {
   if (gameState.branchId === "kiem-tu" && typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState) && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
     const kiemKhiMax = Number(getBranchResourceConfig("kiem-tu")?.max) || 100;
     const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, kiemKhiMax);
-    const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain;
+    const linhResExtra = typeof ATTR_SYSTEM !== "undefined" ? Number(ATTR_SYSTEM.getDerived(gameState).branchResBonus || 0) : 0;
+    const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain + linhResExtra;
     gameState.kiemKhi = Math.min(kiemKhiMax, previousKiemKhi + kiemKhiGain);
     const gained = gameState.kiemKhi - previousKiemKhi;
     if (gained > 0) addLog(`Đánh Thường tích lũy +${gained} Kiếm Khí (${gameState.kiemKhi}/100).`);
@@ -1813,11 +1909,12 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     const adjustment = combat.dynamicAdjustment || {};
     const expectedDamage = Number(adjustment.expectedDamage?.[floor - 1] || adjustment.expectedDamage?.at(-1) || 459);
     const expectedHp = Number(adjustment.expectedHpBase || 203) + Number(adjustment.expectedHpPerFloor || 177) * (floor - 1);
+    const softClamp = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.config.dynamicAdjustClamp : { min: 0.92, max: 1.08 };
     const foeMult = adjustment.enabled
       ? clamp(
           Math.sqrt((baseDamage * baseHp) / Math.max(1, expectedDamage * expectedHp)),
-          Number(adjustment.min || 0.8),
-          Number(adjustment.max || 1.25)
+          softClamp.min,
+          softClamp.max
         )
       : 1;
     const power = Number(zone.foePower || 1);
@@ -1847,6 +1944,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       gameState.currentFoe = buildScaledFoe(pick);
       gameState.hienTeStance = 0;
       addLog(`PHÚ QUÝ HIỂM TRUNG CẦU! Chạm trán ${pick.name} vượt cấp • Nguồn: ${gameState.currentFoe.origin} — phần thưởng lớn nhưng sát khí ngập trời!`);
+      if (typeof ATTR_SYSTEM !== "undefined") ATTR_SYSTEM.onBattleStart(gameState, addLog);
       if (typeof triggerGameFeedback === "function") {
         triggerGameFeedback("boss", `Chạm trán vượt cấp: ${pick.name}`);
       }
@@ -1872,6 +1970,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   gameState.currentFoe = buildScaledFoe(pick);
   gameState.hienTeStance = 0;
   addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} • Nguồn: ${gameState.currentFoe.origin} (${gameState.currentFoe.hp} HP).`);
+  if (typeof ATTR_SYSTEM !== "undefined") ATTR_SYSTEM.onBattleStart(gameState, addLog);
   if (typeof triggerGameFeedback === "function") {
     const isBoss = gameState.currentFoe.kind === "Boss" || String(gameState.currentFoe.kind || "").includes("Vượt Cấp");
     triggerGameFeedback(isBoss ? "boss" : "encounter", `Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name}`);

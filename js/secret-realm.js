@@ -195,6 +195,7 @@
     };
     state.hienTeStance = 0;
     log(`[${sr.modeName}] Tiến vào Ải ${sr.stage}/${sr.totalStages} — chạm trán ${state.currentFoe.name}!`);
+    if (typeof ATTR_SYSTEM !== "undefined") ATTR_SYSTEM.onBattleStart(state, log);
     if (typeof triggerGameFeedback === "function") {
       triggerGameFeedback(isFinal ? "boss" : "encounter", `Bí Cảnh Ải ${sr.stage}/${sr.totalStages}: ${pick.name}`);
     }

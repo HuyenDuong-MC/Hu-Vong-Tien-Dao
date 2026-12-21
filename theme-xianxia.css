@@ -708,3 +708,123 @@ body.hv-lite-ui .realm-node.is-current {
   font-size: 0.68rem;
   color: #94a3b8;
 }
+
+/* === Chỉ Số Thực Chiến Quy Đổi & Mốc Cộng Hưởng (v2.5.0) === */
+.hv-derived-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+@media (max-width: 440px) {
+  .hv-derived-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hv-derived-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(233, 196, 106, 0.18);
+  background: rgba(8, 11, 19, 0.78);
+}
+
+.hv-derived-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.hv-derived-top strong {
+  color: #fef08a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hv-derived-cell small {
+  font-size: 0.66rem;
+  color: #94a3b8;
+  line-height: 1.25;
+}
+
+.hv-ms-details {
+  margin-top: 9px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(233, 196, 106, 0.22);
+  background: rgba(7, 10, 17, 0.75);
+}
+
+.hv-ms-details summary {
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--xx-gold, #e9c46a);
+  user-select: none;
+}
+
+.hv-ms-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .hv-ms-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hv-ms-item {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(14, 18, 29, 0.72);
+  opacity: 0.66;
+}
+
+.hv-ms-item.is-active {
+  opacity: 1;
+  border-color: rgba(233, 196, 106, 0.56);
+  background: linear-gradient(145deg, rgba(161, 98, 7, 0.22), rgba(14, 18, 29, 0.92));
+}
+
+.hv-ms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: #f8fafc;
+}
+
+.hv-ms-item.is-active .hv-ms-head strong {
+  color: #fef08a;
+}
+
+.hv-ms-tier {
+  font-size: 0.64rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.hv-ms-item.is-active .hv-ms-tier {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.hv-ms-desc {
+  margin-top: 2px;
+  font-size: 0.67rem;
+  color: #cbd5e1;
+  line-height: 1.28;
+}

@@ -1313,6 +1313,9 @@ function render() {
   if (typeof UI_V2 !== "undefined" && typeof UI_V2.sync === "function") {
     UI_V2.sync(gameState);
   }
+  if (typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.renderProfileBox === "function") {
+    ATTR_SYSTEM.renderProfileBox(gameState);
+  }
   if (typeof SECRET_REALM !== "undefined" && typeof SECRET_REALM.render === "function") {
     SECRET_REALM.render(gameState);
   }

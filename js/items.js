@@ -1920,6 +1920,20 @@ const ITEM_DATA = {
       effect: { ghost: -18, mut: -12, sanityGain: 15 }
     },
     {
+      id: "vp-tay-tuy-dan",
+      name: "VP: Tẩy Tủy Đan",
+      tag: "Đan Dược • Tẩy Điểm",
+      rarity: "Huyền",
+      origin: "Luyện Đan / Thiên Cơ Các",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: true,
+      condText: "Đã cộng ít nhất 1 điểm thuộc tính",
+      desc: "Rửa sạch kinh mạch, hoàn lại 100% điểm thuộc tính đã cộng về Điểm Tự Do để đổi lối build.",
+      canUse: (s) => typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getTotalAllocated(s) > 0 : true,
+      effect: { resetAllocatedAttrs: true }
+    },
+    {
       id: "sm-kiem-khi-hoa-hong",
       name: "SM: Kiếm Ý Hóa Hình",
       tag: "Thần Thông • Kiếm Tu",
