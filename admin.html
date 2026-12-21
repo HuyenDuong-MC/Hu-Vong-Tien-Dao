@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin)</title>
-  <link rel="stylesheet" href="admin.css?v=1.0.0" />
+  <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin v2)</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="stylesheet" href="admin.css?v=2.0.0" />
 </head>
 <body>
   <div class="adm-shell">
@@ -14,11 +15,12 @@
       <div class="adm-brand">
         <span class="adm-seal">天</span>
         <div>
-          <h1>THIÊN CƠ CÁC • ADMIN</h1>
+          <h1>THIÊN CƠ CÁC • QUẢN TRỊ</h1>
           <p id="adm-whoami-sub">Chưa đăng nhập phiên quản trị</p>
         </div>
       </div>
       <div class="adm-top-actions">
+        <button type="button" id="btn-adm-self" class="adm-btn adm-btn-gold" hidden>👤 Acc Của Tôi</button>
         <button type="button" id="btn-adm-refresh" class="adm-btn adm-btn-ghost" hidden>↻ Làm mới</button>
         <button type="button" id="btn-adm-logout" class="adm-btn adm-btn-danger" hidden>Đăng xuất</button>
       </div>
@@ -42,7 +44,7 @@
       <div id="adm-login-error" class="adm-alert adm-alert-err" hidden></div>
     </section>
 
-    <!-- Main Dashboard (Hidden until admin_whoami() returns is_admin: true) -->
+    <!-- Main Dashboard -->
     <main id="adm-app-view" hidden>
       <nav class="adm-tabs" role="tablist">
         <button type="button" class="adm-tab is-active" data-tab="players">Người Chơi &amp; Save</button>
@@ -51,61 +53,234 @@
         <button type="button" class="adm-tab" data-tab="audit">Nhật Kí Audit</button>
       </nav>
 
-      <!-- TAB 1: PLAYERS & SAVE -->
+      <!-- TAB 1: PLAYERS & VISUAL SAVE EDITOR -->
       <section id="tab-players" class="adm-pane is-active">
         <div class="adm-grid-2">
-          <!-- Left: Search & List -->
+          <!-- Left: Search, Filter & List -->
           <div class="adm-card">
             <div class="adm-card-head">
               <h3>Danh Sách Tu Sĩ</h3>
-              <span id="adm-player-count" class="adm-pill">0</span>
+              <span id="adm-player-count" class="adm-pill adm-pill-gold">0</span>
             </div>
             <div class="adm-row">
               <input type="search" id="adm-search-input" class="adm-input" placeholder="Tìm theo Đạo Hiệu hoặc UUID..." />
               <button type="button" id="btn-adm-search" class="adm-btn adm-btn-gold">Tìm</button>
             </div>
+            <div class="adm-chip-bar" id="adm-player-filters">
+              <button type="button" class="adm-chip is-active" data-player-filter="all">Tất cả</button>
+              <button type="button" class="adm-chip" data-player-filter="test">Acc Test</button>
+              <button type="button" class="adm-chip" data-player-filter="banned">Bị Ban</button>
+              <button type="button" class="adm-chip" data-player-filter="admin">Admin</button>
+            </div>
             <div id="adm-player-list" class="adm-list"></div>
           </div>
 
-          <!-- Right: Player Inspector -->
+          <!-- Right: Player Inspector & Visual Editor -->
           <div class="adm-card" id="adm-inspector-card">
             <div class="adm-card-head">
               <h3>Hồ Sơ &amp; Can Thiệp Save</h3>
               <span id="adm-insp-rev" class="adm-pill">Chưa chọn</span>
             </div>
-            <div id="adm-inspector-empty" class="adm-muted">Chọn một người chơi ở danh sách bên trái để xem chi tiết, bật Miễn BXH, khóa tài khoản hoặc sửa Save.</div>
+            <div id="adm-inspector-empty" class="adm-muted">Chọn một người chơi bên trái (hoặc bấm <strong>👤 Acc Của Tôi</strong> trên thanh tiêu đề) để xem và chỉnh sửa trực quan.</div>
             <div id="adm-inspector-body" hidden>
               <div id="adm-insp-meta" class="adm-meta-box"></div>
 
+              <!-- Account Status -->
               <div class="adm-section">
                 <div class="adm-section-title">Trạng Thái Tài Khoản</div>
                 <div class="adm-row-wrap">
-                  <button type="button" id="btn-toggle-test-mode" class="adm-btn">Acc Test / Miễn BXH: OFF</button>
+                  <button type="button" id="btn-toggle-test-mode" class="adm-btn">Acc Test / Miễn BXH: TẮT</button>
                   <button type="button" id="btn-toggle-ban" class="adm-btn adm-btn-danger">Khóa Tài Khoản (Ban)</button>
+                  <button type="button" id="btn-copy-uuid" class="adm-btn adm-btn-sm">Copy UUID</button>
                 </div>
                 <input type="text" id="adm-ban-reason" class="adm-input" placeholder="Lý do khóa (nếu Ban)..." />
               </div>
 
+              <!-- Quick Actions & Test Scenarios -->
               <div class="adm-section">
-                <div class="adm-section-title">Bơm Nhanh Cho Acc Test / Đền Bù</div>
+                <div class="adm-section-title">Thao Tác Nhanh (Bấm Là Áp Dụng Ngay)</div>
                 <div class="adm-row-wrap">
-                  <button type="button" class="adm-btn adm-btn-sm" data-quick-patch="full-hp">Hồi Full HP/Minh Tâm</button>
-                  <button type="button" class="adm-btn adm-btn-sm" data-quick-patch="attr-50">+50 Điểm TT</button>
-                  <button type="button" class="adm-btn adm-btn-sm" data-quick-patch="kimdan-mats">Đủ NL Kim Đan (8 món)</button>
-                  <button type="button" class="adm-btn adm-btn-sm" data-quick-patch="reset-cutscene">Reset Cờ Cutscene</button>
-                  <button type="button" class="adm-btn adm-btn-sm" data-quick-patch="clear-taint">Tẩy Quỷ/Dị Hóa = 0</button>
+                  <button type="button" class="adm-btn adm-btn-sm adm-btn-green" data-quick-apply="full-hp">💚 Hồi Sinh / Full HP &amp; MT</button>
+                  <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="clear-taint">✨ Tẩy Quỷ/Dị Hóa = 0</button>
+                  <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="attr-50">✦ +50 Điểm TT</button>
+                  <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="kimdan-mats">★ Tặng 8 NL Kim Đan</button>
+                  <button type="button" class="adm-btn adm-btn-sm" data-quick-apply="reset-cutscene">↻ Reset Cutscene</button>
+                </div>
+                <div class="adm-section-sub">Kịch Bản Test 1 Chạm (Tự điền vào Form bên dưới để bạn duyệt rồi Lưu)</div>
+                <div class="adm-row-wrap">
+                  <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-scenario="ready-lk">⚡ Sẵn Sàng Đột Phá Luyện Khí</button>
+                  <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-scenario="ready-kimdan">★ Sẵn Sàng Kết 6 Phẩm Kim Đan</button>
+                  <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-scenario="daogui-na">🩸 Đạo Quỷ Nguyên Anh</button>
+                  <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-scenario="boss-t8">👑 Full Đồ Tầng 8 Test Boss</button>
                 </div>
               </div>
 
+              <!-- Visual Save Editor -->
               <div class="adm-section">
-                <div class="adm-section-title">Sửa Save JSON (Merge Patch)</div>
-                <textarea id="adm-save-patch" class="adm-textarea" rows="7" placeholder='{"xp": 9999, "freeAttrPoints": 50}'></textarea>
-                <div class="adm-row-wrap">
-                  <button type="button" id="btn-load-full-save" class="adm-btn adm-btn-sm">Nạp toàn bộ Save</button>
-                  <button type="button" id="btn-apply-merge" class="adm-btn adm-btn-gold adm-btn-sm">Áp Dụng Merge</button>
-                  <button type="button" id="btn-apply-replace" class="adm-btn adm-btn-danger adm-btn-sm">Ghi Đè Toàn Bộ</button>
+                <div class="adm-section-title">Chỉnh Sửa Nhân Vật Trực Quan</div>
+                <div class="adm-form-grid">
+                  <label class="adm-field">
+                    <span>Nhánh Chủ Tu</span>
+                    <select id="ed-branch" class="adm-input"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Trạng Thái Nhân Vật</span>
+                    <select id="ed-dead" class="adm-input">
+                      <option value="0">Đang sống</option>
+                      <option value="1">Đã tử vong (isDead)</option>
+                    </select>
+                  </label>
+                  <label class="adm-field adm-span-2">
+                    <span>Cảnh Giới (81 bậc theo nhánh)</span>
+                    <div class="adm-row">
+                      <select id="ed-realm" class="adm-input" style="flex:1"></select>
+                      <button type="button" id="btn-ed-full-xp" class="adm-btn adm-btn-sm adm-btn-gold" title="Điền đủ Tu Vi để đột phá bậc này">Đầy Tu Vi</button>
+                    </div>
+                  </label>
+                  <label class="adm-field">
+                    <span>Linh Căn</span>
+                    <select id="ed-root-name" class="adm-input"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Phẩm Chất Linh Căn</span>
+                    <select id="ed-root-rank" class="adm-input"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Phẩm Kim Đan</span>
+                    <select id="ed-kimdan" class="adm-input">
+                      <option value="">Chưa kết đan</option>
+                      <option value="default">Kim Đan Chuẩn</option>
+                      <option value="nhan-dao">Nhân Đạo Kim Đan</option>
+                      <option value="dia-dao">Địa Đạo Kim Đan</option>
+                      <option value="thien-dao">Thiên Đạo Kim Đan</option>
+                      <option value="quy-di">Quỷ Dị Kim Đan</option>
+                      <option value="me-vong">Mê Võng Kim Đan</option>
+                    </select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Ngã Rẽ Nguyên Anh</span>
+                    <select id="ed-nguyenanh" class="adm-input">
+                      <option value="">Chưa tới</option>
+                      <option value="pending">Đang chờ chọn</option>
+                      <option value="continue">Tu tiếp (Chính Đạo)</option>
+                      <option value="absorb">Hấp thu Dị Hóa (Đạo Quỷ)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="adm-num-grid">
+                  <label class="adm-field">
+                    <span>Khí Huyết (HP)</span>
+                    <input type="number" id="ed-hp" class="adm-input" min="0" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Minh Tâm</span>
+                    <input type="number" id="ed-sanity" class="adm-input" min="0" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Tu Vi (XP)</span>
+                    <input type="number" id="ed-xp" class="adm-input" min="0" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Điểm Thuộc Tính</span>
+                    <input type="number" id="ed-free-pts" class="adm-input" min="0" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Quỷ Hóa (0–100)</span>
+                    <input type="number" id="ed-ghost" class="adm-input" min="0" max="100" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Dị Hóa (0–100)</span>
+                    <input type="number" id="ed-mut" class="adm-input" min="0" max="100" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Max Chân Khí +</span>
+                    <input type="number" id="ed-chankhi-bonus" class="adm-input" min="0" />
+                  </label>
+                </div>
+
+                <!-- Equipped Slots (Visual Dropdowns, no IDs) -->
+                <div class="adm-subsection">
+                  <div class="adm-section-sub">Trang Bị Đang Đeo (Chọn trực tiếp theo tên)</div>
+                  <div class="adm-form-grid">
+                    <label class="adm-field">
+                      <span>Vũ Khí đang đeo</span>
+                      <select id="ed-eq-weapon" class="adm-input"></select>
+                    </label>
+                    <label class="adm-field">
+                      <span>Pháp Bảo đang đeo</span>
+                      <select id="ed-eq-artifact" class="adm-input"></select>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Collapsible 8 Base Attributes -->
+                <details class="adm-details">
+                  <summary>Chỉnh 8 Chỉ Số Gốc (Căn Cốt, Linh Lực, May Mắn...)</summary>
+                  <div id="ed-attrs-grid" class="adm-num-grid" style="margin-top:8px"></div>
+                </details>
+
+                <!-- Visual Inventory Picker & Editor (NO Item IDs to memorize!) -->
+                <div class="adm-subsection">
+                  <div class="adm-card-head" style="margin-bottom:6px">
+                    <div class="adm-section-sub" style="margin:0">Kho Đồ Người Chơi (<span id="ed-inv-count">0</span> món)</div>
+                    <div class="adm-row-wrap" style="margin:0">
+                      <button type="button" id="btn-ed-inv-clean" class="adm-btn adm-btn-sm">Dọn đồ lỗi</button>
+                      <button type="button" id="btn-ed-inv-clear" class="adm-btn adm-btn-sm adm-btn-danger">Xóa hết kho</button>
+                    </div>
+                  </div>
+
+                  <!-- Item Picker Box -->
+                  <div class="adm-picker-box">
+                    <div class="adm-form-grid">
+                      <label class="adm-field">
+                        <span>Lọc nhóm vật phẩm</span>
+                        <select id="ed-item-cat" class="adm-input">
+                          <option value="all">Tất cả vật phẩm</option>
+                          <option value="consumable">Đan Dược &amp; Phù Lục</option>
+                          <option value="material">Nguyên Liệu Kim Đan / Quỷ Hạp</option>
+                          <option value="sm">Thần Thông (SM)</option>
+                          <option value="weapon">Trang Bị — Vũ Khí</option>
+                          <option value="artifact">Trang Bị — Pháp Bảo</option>
+                        </select>
+                      </label>
+                      <label class="adm-field">
+                        <span>Tìm nhanh theo tên</span>
+                        <input type="search" id="ed-item-search" class="adm-input" placeholder="Gõ tên (vd: Thanh Tâm, Thiên Lôi...)" />
+                      </label>
+                    </div>
+                    <div class="adm-row" style="margin-top:6px">
+                      <select id="ed-item-select" class="adm-input" style="flex:1"></select>
+                      <input type="number" id="ed-item-qty" class="adm-input" min="1" max="99" value="1" style="width:70px" title="Số lượng thêm" />
+                      <button type="button" id="btn-ed-item-add" class="adm-btn adm-btn-gold">+ Thêm</button>
+                    </div>
+                  </div>
+
+                  <!-- Current Inventory Chips -->
+                  <input type="search" id="ed-inv-filter" class="adm-input" placeholder="Lọc món đang có trong kho người chơi..." style="margin:8px 0 6px" />
+                  <div id="ed-inv-chips" class="adm-inv-chips"></div>
+                </div>
+
+                <!-- Primary Save Button -->
+                <div class="adm-save-bar">
+                  <button type="button" id="btn-ed-save-visual" class="adm-btn adm-btn-gold adm-btn-lg">💾 Lưu Thay Đổi Nhân Vật Lên Cloud</button>
+                  <button type="button" id="btn-ed-reset-form" class="adm-btn">Hoàn Tác</button>
                 </div>
               </div>
+
+              <!-- Advanced JSON (Collapsed) -->
+              <details class="adm-details">
+                <summary>Nâng Cao: Sửa JSON Thô (Dành khi cần can thiệp sâu)</summary>
+                <div style="margin-top:8px">
+                  <textarea id="adm-save-patch" class="adm-textarea" rows="7" placeholder='{"xp": 9999, "freeAttrPoints": 50}'></textarea>
+                  <div class="adm-row-wrap" style="margin-top:6px;margin-bottom:0">
+                    <button type="button" id="btn-preview-visual-json" class="adm-btn adm-btn-sm">Xem JSON từ Form</button>
+                    <button type="button" id="btn-load-full-save" class="adm-btn adm-btn-sm">Nạp toàn bộ Save</button>
+                    <button type="button" id="btn-apply-merge" class="adm-btn adm-btn-gold adm-btn-sm">Áp Dụng Merge</button>
+                    <button type="button" id="btn-apply-replace" class="adm-btn adm-btn-danger adm-btn-sm">Ghi Đè Toàn Bộ</button>
+                  </div>
+                </div>
+              </details>
             </div>
           </div>
         </div>
@@ -123,13 +298,13 @@
               <span>UUID Người Chơi (tự điền khi chọn ở Tab Người Chơi)</span>
               <input type="text" id="adm-title-target" class="adm-input" placeholder="00000000-0000-0000-0000-000000000000" />
             </label>
-            <div class="adm-row">
-              <label class="adm-field" style="flex:1">
-                <span>Chọn Danh Hiệu từ DB (title_rules)</span>
+            <div class="adm-form-grid">
+              <label class="adm-field">
+                <span>Chọn Danh Hiệu (tên tiếng Việt)</span>
                 <select id="adm-title-select" class="adm-input"></select>
               </label>
-              <label class="adm-field" style="flex:1">
-                <span>Hoặc nhập mã title_id thủ công</span>
+              <label class="adm-field">
+                <span>Hoặc nhập mã riêng (nếu chưa có trong danh sách)</span>
                 <input type="text" id="adm-title-custom" class="adm-input" placeholder="vd: beta-pioneer" />
               </label>
             </div>
@@ -139,14 +314,14 @@
             </label>
             <div class="adm-row-wrap">
               <button type="button" id="btn-grant-title" class="adm-btn adm-btn-gold">★ Cấp Danh Hiệu</button>
-              <button type="button" id="btn-revoke-title" class="adm-btn adm-btn-danger">Thu Hồi Danh Hiệu</button>
+              <button type="button" id="btn-revoke-title" class="adm-btn adm-btn-danger">Thu Hồi Danh Hiệu Đang Chọn</button>
             </div>
           </div>
           <div id="adm-target-titles" class="adm-section"></div>
         </div>
       </section>
 
-      <!-- TAB 3: GIFTCODES -->
+      <!-- TAB 3: GIFTCODES (100% VISUAL ITEM PICKER) -->
       <section id="tab-codes" class="adm-pane">
         <div class="adm-grid-2">
           <div class="adm-card">
@@ -177,16 +352,59 @@
                 <span>Hạn dùng (để trống = vĩnh viễn)</span>
                 <input type="datetime-local" id="gc-expires" class="adm-input" />
               </label>
+
               <div class="adm-row-wrap">
                 <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="beta">Mẫu Quà Beta</button>
                 <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="maint">Mẫu Đền Bù Bảo Trì</button>
-                <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="kimdan">Mẫu Nguyên Liệu Kim Đan</button>
+                <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="kimdan">Mẫu 8 NL Kim Đan</button>
               </div>
-              <label class="adm-field">
-                <span>Reward Payload (JSON)</span>
-                <textarea id="gc-payload" class="adm-textarea" rows="5">{"freeAttrPoints": 10, "items": ["thanh-tam-dan", "ho-than-dan"], "xp": 150}</textarea>
-              </label>
-              <button type="submit" class="adm-btn adm-btn-gold">✦ Phát Hành Giftcode</button>
+
+              <!-- Visual Giftcode Reward Builder -->
+              <div class="adm-picker-box">
+                <div class="adm-section-sub" style="margin-top:0">Cấu Hình Quà Tặng Trực Quan</div>
+                <div class="adm-form-grid">
+                  <label class="adm-field">
+                    <span>Điểm Thuộc Tính (+Free Attr)</span>
+                    <input type="number" id="gc-pts" class="adm-input" min="0" value="10" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Tu Vi (+XP)</span>
+                    <input type="number" id="gc-xp" class="adm-input" min="0" value="150" />
+                  </label>
+                  <label class="adm-field adm-span-2">
+                    <span>Tặng Kèm Danh Hiệu (tùy chọn)</span>
+                    <select id="gc-title-reward" class="adm-input"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Lọc nhóm vật phẩm</span>
+                    <select id="gc-item-cat" class="adm-input">
+                      <option value="all">Tất cả vật phẩm</option>
+                      <option value="consumable">Đan Dược &amp; Phù Lục</option>
+                      <option value="material">Nguyên Liệu Kim Đan / Quỷ Hạp</option>
+                      <option value="sm">Thần Thông (SM)</option>
+                      <option value="weapon">Trang Bị — Vũ Khí</option>
+                      <option value="artifact">Trang Bị — Pháp Bảo</option>
+                    </select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Tìm tên vật phẩm</span>
+                    <input type="search" id="gc-item-search" class="adm-input" placeholder="Tìm tên món quà..." />
+                  </label>
+                </div>
+                <div class="adm-row" style="margin-top:6px">
+                  <select id="gc-item-select" class="adm-input" style="flex:1"></select>
+                  <input type="number" id="gc-item-qty" class="adm-input" min="1" max="50" value="1" style="width:68px" title="Số lượng" />
+                  <button type="button" id="btn-gc-item-add" class="adm-btn adm-btn-gold">+ Thêm</button>
+                </div>
+                <div id="gc-items-chips" class="adm-inv-chips" style="margin-top:8px"></div>
+              </div>
+
+              <details class="adm-details">
+                <summary>Xem / Sửa JSON Payload Tự Sinh</summary>
+                <textarea id="gc-payload" class="adm-textarea" rows="4" style="margin-top:6px"></textarea>
+              </details>
+
+              <button type="submit" class="adm-btn adm-btn-gold adm-btn-lg">✦ Phát Hành Giftcode</button>
             </form>
           </div>
 
@@ -207,6 +425,13 @@
             <h3>Nhật Kí Quản Trị (50 thao tác gần nhất)</h3>
             <button type="button" id="btn-reload-audit" class="adm-btn adm-btn-sm">↻ Tải lại</button>
           </div>
+          <div class="adm-chip-bar" id="adm-audit-filters">
+            <button type="button" class="adm-chip is-active" data-audit-filter="all">Tất cả</button>
+            <button type="button" class="adm-chip" data-audit-filter="save">Sửa Save</button>
+            <button type="button" class="adm-chip" data-audit-filter="account">Ban / Test</button>
+            <button type="button" class="adm-chip" data-audit-filter="title">Danh Hiệu</button>
+            <button type="button" class="adm-chip" data-audit-filter="code">Giftcode</button>
+          </div>
           <div id="adm-audit-list" class="adm-list"></div>
         </div>
       </section>
@@ -215,8 +440,13 @@
 
   <div id="adm-toast" class="adm-toast" role="status" aria-live="polite"></div>
 
+  <!-- Dữ liệu thuần của game (Data-Driven: tự cập nhật mọi vật phẩm, cảnh giới, danh hiệu) -->
+  <script src="js/data.js?v=1.8.20"></script>
+  <script src="js/cultivation.js?v=1.9.6"></script>
+  <script src="js/items.js?v=1.9.8"></script>
+  <script src="js/titles-config.js?v=1.0.2"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=1.0.0"></script>
+  <script src="js/admin-dashboard.js?v=2.0.0"></script>
 </body>
 </html>

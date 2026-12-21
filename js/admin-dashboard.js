@@ -1,68 +1,228 @@
 /*
- * js/admin-dashboard.js — Logic & UI cho Thiên Cơ Các (Supabase Backend-Verified Admin)
- * Không chứa service_role key; mọi hành động gọi RPC SECURITY DEFINER trên PostgreSQL.
+ * js/admin-dashboard.js — Thiên Cơ Các v2.0.0 (Data-Driven Visual Admin)
+ * - Đọc trực tiếp GAME_DATA, CULTIVATION_DATA, ITEM_DATA, TITLES_CONFIG (0 hard-code ID)
+ * - Toàn bộ chọn vật phẩm / trang bị / Giftcode dùng ô lọc + dropdown tên tiếng Việt
+ * - Gộp sub-object an toàn (root, attrs, equipped, inventory) trước khi gọi admin_patch_save
+ * - Giữ nguyên 100% RPC SECURITY DEFINER hiện có trên Supabase (không cần sửa SQL)
  */
 (function () {
   "use strict";
 
-  const QUICK_PATCHES = {
-    "full-hp": { isDead: false, deathReason: "", hp: 999, sanity: 999 },
-    "attr-50": { freeAttrPoints: 50 },
-    "kimdan-mats": {
-      inventory: [
-        "mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh",
-        "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy",
-        "mat-hu-vong-hach", "mat-me-vong-tinh"
-      ]
-    },
-    "reset-cutscene": { thangCapSeen: [], thongHuyetDone: [] },
-    "clear-taint": { ghostTaint: 0, mutTaint: 0 }
-  };
+  const KIM_DAN_MATS = [
+    "mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh",
+    "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy",
+    "mat-hu-vong-hach", "mat-me-vong-tinh"
+  ];
 
   const GIFTCODE_PRESETS = {
     beta: {
       code: "HUVONGBETA",
       title: "Quà Khai Mở Beta Hư Võng",
       desc: "Chào mừng đạo hữu bước vào bản thử nghiệm Beta!",
-      payload: { freeAttrPoints: 10, xp: 120, items: ["thanh-tam-dan", "ho-than-dan"] }
+      pts: 10,
+      xp: 120,
+      titleId: "",
+      items: ["thanh-tam-dan", "ho-than-dan"]
     },
     maint: {
       code: "DENBUBAOTRI",
       title: "Thư Đền Bù Bảo Trì",
       desc: "Thành thật cáo lỗi vì gián đoạn máy chủ. Chúc đạo hữu tu hành thuận lợi.",
-      payload: { freeAttrPoints: 5, items: ["thanh-tam-dan", "cau-loi-phu"] }
+      pts: 5,
+      xp: 0,
+      titleId: "",
+      items: ["thanh-tam-dan", "cau-loi-phu"]
     },
     kimdan: {
       code: "KIMDANTEST",
       title: "Hộp Nguyên Liệu Kết Đan",
       desc: "Gói nguyên liệu hỗ trợ thử nghiệm 6 phẩm Kim Đan.",
-      payload: {
-        items: [
-          "mat-nhan-can-thao", "mat-dia-long-le", "mat-thien-chi-tinh",
-          "mat-thien-loi-dich", "mat-cuc-am-hon", "mat-tran-ma-thuy",
-          "mat-hu-vong-hach", "mat-me-vong-tinh"
-        ]
-      }
+      pts: 0,
+      xp: 0,
+      titleId: "",
+      items: [...KIM_DAN_MATS]
     }
   };
 
-  // --- STATE ---
+  // =========================================================================
+  // 1. CATALOG (Đọc trực tiếp dữ liệu từ game)
+  // =========================================================================
+  const Catalog = {
+    items: [],
+    itemMap: new Map(),
+    weapons: [],
+    artifacts: [],
+    branches: [],
+    roots: [],
+    rootQualities: [],
+    attrLabels: {},
+
+    init() {
+      const gd = typeof GAME_DATA !== "undefined" ? GAME_DATA : {};
+      const idata = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : { equipment: [], smAndItems: [] };
+
+      this.branches = Array.isArray(gd.branches) ? gd.branches : [
+        { id: "luyen-khi", name: "Luyện Khí Chủ Tu" },
+        { id: "luyen-the", name: "Luyện Thể Chủ Tu" },
+        { id: "quy-tu", name: "Quỷ Tu Chủ Tu" },
+        { id: "kiem-tu", name: "Kiếm Tu Chủ Tu" }
+      ];
+      this.attrLabels = gd.attrLabels || {
+        khiHuyet: "Khí Huyết", canCot: "Căn Cốt", linhLuc: "Linh Lực", triTue: "Trí Tuệ",
+        sucManh: "Sức Mạnh", minhTam: "Minh Tâm", tocDo: "Tốc Độ", mayMan: "May Mắn"
+      };
+      this.rootQualities = Array.isArray(gd.rootQualities) ? gd.rootQualities : [];
+
+      this.roots = [
+        ...(gd.fiveElementsRoots || []).map((name) => ({ name, category: "Ngũ Hành" })),
+        ...(gd.mutantRoots || []).map((name) => ({ name, category: "Biến Dị" })),
+        ...(gd.specialRoots || []).map((r) => ({ name: r.name, category: "Đặc Biệt" }))
+      ];
+
+      this.items = [];
+      this.itemMap.clear();
+      this.weapons = [];
+      this.artifacts = [];
+
+      const rarityIdx = (r) => {
+        if (typeof ITEM_RARITY_ORDER !== "undefined") {
+          const i = ITEM_RARITY_ORDER.indexOf(String(r || ""));
+          return i >= 0 ? i : 0;
+        }
+        return 0;
+      };
+      const rarityBand = (r) => {
+        const i = rarityIdx(r);
+        if (i <= 3) return "band-ground";
+        if (i <= 6) return "band-spirit";
+        return "band-celestial";
+      };
+
+      (idata.smAndItems || []).forEach((it) => {
+        const cat = (it.isMaterial || it.id === "hoang-kim-quy-hap")
+          ? "material"
+          : (String(it.id).startsWith("sm-") || it.consumable === false ? "sm" : "consumable");
+        const rec = {
+          id: it.id,
+          name: it.name || it.id,
+          rarity: it.rarity || "Phàm",
+          rarityIdx: rarityIdx(it.rarity),
+          band: rarityBand(it.rarity),
+          category: cat,
+          slot: null,
+          branchOnly: it.branchOnly || null,
+          tag: it.tag || "",
+          desc: it.desc || ""
+        };
+        this.items.push(rec);
+        this.itemMap.set(rec.id, rec);
+      });
+
+      (idata.equipment || []).forEach((eq) => {
+        const slot = eq.slot === "artifact" ? "artifact" : "weapon";
+        const rec = {
+          id: eq.id,
+          name: eq.name || eq.id,
+          rarity: eq.rarity || "Phàm",
+          rarityIdx: rarityIdx(eq.rarity),
+          band: rarityBand(eq.rarity),
+          category: slot,
+          slot,
+          branchOnly: eq.branchOnly || null,
+          tag: eq.tag || "",
+          desc: eq.desc || ""
+        };
+        this.items.push(rec);
+        this.itemMap.set(rec.id, rec);
+        if (slot === "weapon") this.weapons.push(rec);
+        else this.artifacts.push(rec);
+      });
+
+      const sorter = (a, b) => b.rarityIdx - a.rarityIdx || a.name.localeCompare(b.name, "vi");
+      this.weapons.sort(sorter);
+      this.artifacts.sort(sorter);
+      this.items.sort((a, b) => {
+        const order = { consumable: 0, material: 1, sm: 2, weapon: 3, artifact: 4 };
+        return (order[a.category] ?? 9) - (order[b.category] ?? 9) || sorter(a, b);
+      });
+    },
+
+    branchLabel(branchId) {
+      const b = this.branches.find((x) => x.id === branchId);
+      return b ? b.name.replace(" Chủ Tu", "") : (branchId || "Luyện Khí");
+    },
+
+    realmsOf(branchId) {
+      if (typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.realmsByBranch) {
+        return CULTIVATION_DATA.realmsByBranch[branchId] || CULTIVATION_DATA.realmsByBranch["luyen-khi"] || [];
+      }
+      return [];
+    },
+
+    realmLabel(branchId, realmIndex) {
+      const idx = Math.max(0, Math.min(80, Math.floor(Number(realmIndex) || 0)));
+      const list = this.realmsOf(branchId);
+      const r = list[idx];
+      return r ? `${r.name} (T${r.floor})` : `Bậc ${idx}`;
+    },
+
+    itemName(id) {
+      const it = this.itemMap.get(id);
+      return it ? it.name : `[ID lạ: ${id}]`;
+    },
+
+    itemOptionLabel(rec) {
+      const catTag = { consumable: "Đan/Phù", material: "NL", sm: "SM", weapon: "Vũ Khí", artifact: "Pháp Bảo" }[rec.category] || "";
+      const brTxt = rec.branchOnly ? ` • ${[].concat(rec.branchOnly).map((b) => this.branchLabel(b)).join("/")}` : "";
+      return `[${rec.rarity}] ${rec.name} (${catTag}${brTxt})`;
+    },
+
+    filterItems(category, query) {
+      const q = normText(query);
+      return this.items.filter((it) => {
+        if (category && category !== "all" && it.category !== category) return false;
+        if (!q) return true;
+        return normText(`${it.name} ${it.rarity} ${it.tag} ${it.id}`).includes(q);
+      });
+    },
+
+    titleName(titleId) {
+      const dbMatch = state.titles.find((t) => (t.id || t.title_id) === titleId);
+      if (dbMatch && (dbMatch.name || dbMatch.label)) return dbMatch.name || dbMatch.label;
+      if (typeof TITLES_CONFIG !== "undefined") {
+        const def = TITLES_CONFIG.getById(titleId);
+        if (def) return def.name;
+      }
+      return titleId;
+    }
+  };
+
+  // =========================================================================
+  // 2. STATE & HELPERS
+  // =========================================================================
   const state = {
     sb: null,
     admin: null,
     activeTab: "players",
+    playerFilter: "all",
+    auditFilter: "all",
     players: [],
     selectedId: null,
     selectedDetail: null,
     titles: [],
     codes: [],
     audits: [],
+    // Working copies for Visual Editors
+    editInventory: [],
+    gcItems: ["thanh-tam-dan", "ho-than-dan"],
     toastTimer: 0
   };
 
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const normText = (s) => String(s || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
   function toast(msg) {
     const el = $("#adm-toast");
@@ -70,7 +230,7 @@
     el.textContent = msg;
     el.classList.add("is-show");
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => el.classList.remove("is-show"), 2600);
+    state.toastTimer = setTimeout(() => el.classList.remove("is-show"), 2700);
   }
 
   function showLoginError(msg) {
@@ -86,7 +246,94 @@
     return data;
   }
 
-  // --- AUTH & BOOT ---
+  function groupInventoryCounts(list) {
+    const map = new Map();
+    (Array.isArray(list) ? list : []).forEach((id) => {
+      if (typeof id !== "string" || !id) return;
+      map.set(id, (map.get(id) || 0) + 1);
+    });
+    return Array.from(map.entries()).map(([id, count]) => ({ id, count, meta: Catalog.itemMap.get(id) || null }));
+  }
+
+  function fillSelect(selectEl, optionsHtml, keepValue) {
+    if (!selectEl) return;
+    const prev = keepValue ? selectEl.value : null;
+    selectEl.innerHTML = optionsHtml;
+    if (prev !== null && Array.from(selectEl.options).some((o) => o.value === prev)) {
+      selectEl.value = prev;
+    }
+  }
+
+  // =========================================================================
+  // 3. STATIC DROPDOWNS & ITEM PICKERS
+  // =========================================================================
+  function populateStaticPickers() {
+    fillSelect(
+      $("#ed-branch"),
+      Catalog.branches.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")
+    );
+
+    fillSelect(
+      $("#ed-root-name"),
+      `<option value="">— Chưa quay Linh Căn —</option>` +
+      Catalog.roots.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.category)})</option>`).join("")
+    );
+
+    fillSelect(
+      $("#ed-root-rank"),
+      Catalog.rootQualities.map((q) => `<option value="${q.rank}">${q.rank}. ${esc(q.name)} (Tu Vi ×${q.xpMult})</option>`).join("")
+    );
+
+    fillSelect(
+      $("#ed-eq-weapon"),
+      `<option value="">— Trống (Không đeo Vũ Khí) —</option>` +
+      Catalog.weapons.map((w) => `<option value="${esc(w.id)}">${esc(Catalog.itemOptionLabel(w))}</option>`).join("")
+    );
+
+    fillSelect(
+      $("#ed-eq-artifact"),
+      `<option value="">— Trống (Không đeo Pháp Bảo) —</option>` +
+      Catalog.artifacts.map((a) => `<option value="${esc(a.id)}">${esc(Catalog.itemOptionLabel(a))}</option>`).join("")
+    );
+
+    const attrsGrid = $("#ed-attrs-grid");
+    if (attrsGrid) {
+      attrsGrid.innerHTML = Object.entries(Catalog.attrLabels).map(([k, label]) => `
+        <label class="adm-field">
+          <span>${esc(label)}</span>
+          <input type="number" class="adm-input" data-ed-attr="${esc(k)}" min="0" max="550" value="10" />
+        </label>
+      `).join("");
+    }
+
+    refreshItemPicker("#ed-item-cat", "#ed-item-search", "#ed-item-select");
+    refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select");
+    populateRealmSelect("luyen-khi", 0);
+  }
+
+  function populateRealmSelect(branchId, selectedIdx) {
+    const realms = Catalog.realmsOf(branchId);
+    const html = realms.map((r, i) =>
+      `<option value="${i}">[T${r.floor}] ${esc(r.name)} — Cần ${r.xpReq} Tu Vi</option>`
+    ).join("");
+    fillSelect($("#ed-realm"), html, false);
+    const clamped = Math.max(0, Math.min(Math.max(0, realms.length - 1), Math.floor(Number(selectedIdx) || 0)));
+    if ($("#ed-realm")) $("#ed-realm").value = String(clamped);
+  }
+
+  function refreshItemPicker(catSel, searchSel, targetSel) {
+    const cat = $(catSel)?.value || "all";
+    const q = $(searchSel)?.value || "";
+    const matched = Catalog.filterItems(cat, q);
+    const html = matched.length
+      ? matched.map((it) => `<option value="${esc(it.id)}">${esc(Catalog.itemOptionLabel(it))}</option>`).join("")
+      : `<option value="">— Không tìm thấy vật phẩm khớp —</option>`;
+    fillSelect($(targetSel), html, true);
+  }
+
+  // =========================================================================
+  // 4. AUTH & DATA LOADERS
+  // =========================================================================
   function initSupabase() {
     const cfg = window.HVTD_ADMIN_CONFIG || {};
     if (!window.supabase || !cfg.supabaseUrl || cfg.supabaseUrl.includes("YOUR_PROJECT_ID")) {
@@ -104,6 +351,7 @@
       state.admin = null;
       $("#adm-login-view").hidden = false;
       $("#adm-app-view").hidden = true;
+      $("#btn-adm-self").hidden = true;
       $("#btn-adm-logout").hidden = true;
       $("#btn-adm-refresh").hidden = true;
       $("#adm-whoami-sub").textContent = "Chưa đăng nhập phiên quản trị";
@@ -112,6 +360,7 @@
     state.admin = info;
     $("#adm-login-view").hidden = true;
     $("#adm-app-view").hidden = false;
+    $("#btn-adm-self").hidden = false;
     $("#btn-adm-logout").hidden = false;
     $("#btn-adm-refresh").hidden = false;
     $("#adm-whoami-sub").textContent = `${info.dao_hao || "Đạo Chủ"} • ${info.email || info.user_id}`;
@@ -119,14 +368,13 @@
     return true;
   }
 
-  // --- DATA LOADERS ---
   async function loadPlayers() {
     const q = ($("#adm-search-input") && $("#adm-search-input").value) || "";
-    state.players = (await rpc("admin_search_players", { p_query: q, p_limit: 40 })) || [];
+    state.players = (await rpc("admin_search_players", { p_query: q, p_limit: 50 })) || [];
     renderPlayerList();
   }
 
-  async function selectPlayer(userId) {
+  async function selectPlayer(userId, autoScroll) {
     state.selectedId = userId;
     renderPlayerList();
     try {
@@ -134,28 +382,45 @@
       $("#adm-title-target").value = userId;
       renderInspector();
       renderTargetTitles();
+      if (autoScroll && window.innerWidth < 860) {
+        $("#adm-inspector-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } catch (e) {
       toast("Lỗi tải hồ sơ: " + e.message);
     }
   }
 
   async function loadTitleCatalog() {
+    let dbTitles = [];
     try {
-      state.titles = (await rpc("admin_list_titles")) || [];
+      dbTitles = (await rpc("admin_list_titles")) || [];
     } catch (_) {
-      state.titles = [];
+      dbTitles = [];
     }
-    const sel = $("#adm-title-select");
-    if (!sel) return;
-    if (!state.titles.length) {
-      sel.innerHTML = `<option value="">-- Nhập tay ở ô bên cạnh --</option>`;
-      return;
+    const merged = new Map();
+    if (typeof TITLES_CONFIG !== "undefined" && Array.isArray(TITLES_CONFIG.list)) {
+      TITLES_CONFIG.list.forEach((t) => merged.set(t.id, { id: t.id, name: t.name, rarity: t.rarity, desc: t.desc }));
     }
-    sel.innerHTML = `<option value="">-- Chọn danh hiệu --</option>` + state.titles.map((t) => {
-      const id = t.id || t.title_id || "";
-      const name = t.name || t.label || id;
-      return `<option value="${esc(id)}">${esc(name)} (${esc(id)})</option>`;
+    dbTitles.forEach((t) => {
+      const id = t.id || t.title_id;
+      if (!id) return;
+      const existing = merged.get(id) || {};
+      merged.set(id, {
+        id,
+        name: t.name || t.label || existing.name || id,
+        rarity: t.rarity || existing.rarity || "",
+        desc: t.description || existing.desc || ""
+      });
+    });
+    state.titles = Array.from(merged.values());
+
+    const opts = state.titles.map((t) => {
+      const rar = (typeof TITLES_CONFIG !== "undefined" && TITLES_CONFIG.rarityLabels[t.rarity]) || t.rarity;
+      return `<option value="${esc(t.id)}">${rar ? `[${esc(rar)}] ` : ""}${esc(t.name)} (${esc(t.id)})</option>`;
     }).join("");
+
+    fillSelect($("#adm-title-select"), `<option value="">— Chọn danh hiệu —</option>` + opts, true);
+    fillSelect($("#gc-title-reward"), `<option value="">— Không tặng kèm danh hiệu —</option>` + opts, true);
   }
 
   async function loadRedeemCodes() {
@@ -168,15 +433,285 @@
     renderAuditLogs();
   }
 
-  // --- RENDERERS ---
-  function renderPlayerList() {
-    const box = $("#adm-player-list");
-    $("#adm-player-count").textContent = String(state.players.length);
-    if (!state.players.length) {
-      box.innerHTML = `<div class="adm-muted">Không tìm thấy người chơi nào.</div>`;
+  // =========================================================================
+  // 5. VISUAL SAVE EDITOR LOGIC (Safe Merge Builder)
+  // =========================================================================
+  function hydrateVisualEditor(sd) {
+    const branchId = sd.branchId || "luyen-khi";
+    $("#ed-branch").value = Catalog.branches.some((b) => b.id === branchId) ? branchId : "luyen-khi";
+    populateRealmSelect($("#ed-branch").value, sd.realmIndex || 0);
+    $("#ed-dead").value = sd.isDead ? "1" : "0";
+
+    const rootName = sd.root?.name || "";
+    $("#ed-root-name").value = Catalog.roots.some((r) => r.name === rootName) ? rootName : "";
+    const rootRank = Number(sd.root?.rank) || 1;
+    $("#ed-root-rank").value = String(Math.max(1, Math.min(9, rootRank)));
+
+    $("#ed-kimdan").value = sd.kimDanGrade || "";
+    $("#ed-nguyenanh").value = sd.nguyenAnhChoice || "";
+    $("#ed-hp").value = String(Math.floor(Number(sd.hp ?? 100)));
+    $("#ed-sanity").value = String(Math.floor(Number(sd.sanity ?? 100)));
+    $("#ed-xp").value = String(Math.floor(Number(sd.xp ?? 0)));
+    $("#ed-free-pts").value = String(Math.floor(Number(sd.freeAttrPoints ?? 0)));
+    $("#ed-ghost").value = String(Math.floor(Number(sd.ghostTaint ?? 0)));
+    $("#ed-mut").value = String(Math.floor(Number(sd.mutTaint ?? 0)));
+    $("#ed-chankhi-bonus").value = String(Math.floor(Number(sd.chanKhiMaxBonus ?? 0)));
+
+    $("#ed-eq-weapon").value = sd.equipped?.weapon || "";
+    $("#ed-eq-artifact").value = sd.equipped?.artifact || "";
+
+    const attrs = sd.attrs || {};
+    document.querySelectorAll("[data-ed-attr]").forEach((inp) => {
+      const k = inp.dataset.edAttr;
+      inp.value = String(Math.floor(Number(attrs[k] ?? (k === "khiHuyet" || k === "minhTam" ? 100 : 10))));
+    });
+
+    state.editInventory = Array.isArray(sd.inventory) ? [...sd.inventory] : [];
+    renderEditInventoryChips();
+  }
+
+  function renderEditInventoryChips() {
+    const box = $("#ed-inv-chips");
+    const cntEl = $("#ed-inv-count");
+    if (cntEl) cntEl.textContent = String(state.editInventory.length);
+    if (!box) return;
+
+    const filterQ = normText($("#ed-inv-filter")?.value || "");
+    const groups = groupInventoryCounts(state.editInventory).filter((g) => {
+      if (!filterQ) return true;
+      const label = g.meta ? `${g.meta.name} ${g.meta.rarity} ${g.id}` : g.id;
+      return normText(label).includes(filterQ);
+    });
+
+    if (!groups.length) {
+      box.innerHTML = `<div class="adm-muted">${state.editInventory.length ? "Không có món nào khớp bộ lọc." : "Kho đồ đang trống."}</div>`;
       return;
     }
-    box.innerHTML = state.players.map((row) => {
+
+    box.innerHTML = groups.map((g) => {
+      const cls = g.meta ? g.meta.band : "is-unknown";
+      const name = g.meta ? g.meta.name : `[ID lạ: ${g.id}]`;
+      return `
+        <span class="adm-inv-chip ${cls}" title="${esc(g.id)}">
+          <span>${esc(name)}</span>
+          ${g.count > 1 ? `<span class="adm-inv-chip-qty">×${g.count}</span>` : ""}
+          ${g.count > 1 ? `<button type="button" class="adm-chip-x" data-inv-dec="${esc(g.id)}" title="Bớt 1">−1</button>` : ""}
+          <button type="button" class="adm-chip-x" data-inv-del="${esc(g.id)}" title="Xóa khỏi kho">✕</button>
+        </span>
+      `;
+    }).join("");
+  }
+
+  function buildPatchFromVisualForm() {
+    const curSd = (state.selectedDetail?.save?.save_data) || {};
+    const branchId = $("#ed-branch").value || "luyen-khi";
+    const realmIndex = Math.max(0, Math.min(80, Math.floor(Number($("#ed-realm").value) || 0)));
+    const isDead = $("#ed-dead").value === "1";
+
+    const rootName = $("#ed-root-name").value;
+    const rootRank = Math.max(1, Math.min(9, Math.floor(Number($("#ed-root-rank").value) || 1)));
+    let rootObj = null;
+    if (rootName) {
+      const rDef = Catalog.roots.find((r) => r.name === rootName);
+      const qDef = Catalog.rootQualities.find((q) => q.rank === rootRank) || { name: "Hạ phẩm", xpMult: 0.85 };
+      rootObj = {
+        name: rootName,
+        category: rDef ? rDef.category : "Ngũ Hành",
+        quality: qDef.name,
+        rank: rootRank,
+        xpMult: qDef.xpMult
+      };
+    }
+
+    const attrs = { ...(curSd.attrs || {}) };
+    document.querySelectorAll("[data-ed-attr]").forEach((inp) => {
+      const k = inp.dataset.edAttr;
+      attrs[k] = Math.max(0, Math.min(550, Math.floor(Number(inp.value) || 0)));
+    });
+
+    const hp = Math.max(0, Math.floor(Number($("#ed-hp").value) || 0));
+    const sanity = Math.max(0, Math.floor(Number($("#ed-sanity").value) || 0));
+    const maxHp = Math.max(Number(curSd.maxHp || 100), attrs.khiHuyet || 100, hp);
+    const maxSanity = Math.max(Number(curSd.maxSanity || 100), attrs.minhTam || 100, sanity);
+
+    const equipped = {
+      weapon: $("#ed-eq-weapon").value || null,
+      artifact: $("#ed-eq-artifact").value || null
+    };
+
+    return {
+      started: true,
+      branchId,
+      realmIndex,
+      isDead,
+      deathReason: isDead ? (curSd.deathReason || "Admin đánh dấu tọa hóa") : "",
+      hasRolledRoot: Boolean(rootObj),
+      root: rootObj,
+      kimDanGrade: $("#ed-kimdan").value || null,
+      nguyenAnhChoice: $("#ed-nguyenanh").value || null,
+      hp: isDead ? 0 : hp,
+      maxHp,
+      sanity,
+      maxSanity,
+      xp: Math.max(0, Math.floor(Number($("#ed-xp").value) || 0)),
+      freeAttrPoints: Math.max(0, Math.floor(Number($("#ed-free-pts").value) || 0)),
+      ghostTaint: Math.max(0, Math.min(100, Math.floor(Number($("#ed-ghost").value) || 0))),
+      mutTaint: Math.max(0, Math.min(100, Math.floor(Number($("#ed-mut").value) || 0))),
+      chanKhiMaxBonus: Math.max(0, Math.floor(Number($("#ed-chankhi-bonus").value) || 0)),
+      attrs,
+      equipped,
+      inventory: [...state.editInventory]
+    };
+  }
+
+  function applyTestScenarioToForm(key) {
+    const curSd = (state.selectedDetail?.save?.save_data) || {};
+    const curBranch = $("#ed-branch").value || curSd.branchId || "luyen-khi";
+
+    if (key === "ready-lk") {
+      $("#ed-branch").value = "luyen-khi";
+      populateRealmSelect("luyen-khi", 8); // Phàm Thai Thượng Cửu Phẩm
+      const r = Catalog.realmsOf("luyen-khi")[8];
+      $("#ed-dead").value = "0";
+      $("#ed-xp").value = String(r ? r.xpReq : 500);
+      $("#ed-root-name").value = "Lôi Linh Căn";
+      $("#ed-root-rank").value = "7";
+      $("#ed-kimdan").value = "";
+      $("#ed-nguyenanh").value = "";
+      $("#ed-ghost").value = "0";
+      $("#ed-mut").value = "0";
+      toast("Đã nạp kịch bản: Sẵn Sàng Đột Phá Luyện Khí. Bấm Lưu để áp dụng!");
+    } else if (key === "ready-kimdan") {
+      $("#ed-branch").value = "luyen-khi";
+      populateRealmSelect("luyen-khi", 26); // Trúc Cơ Thượng Cửu Phẩm
+      const r = Catalog.realmsOf("luyen-khi")[26];
+      $("#ed-dead").value = "0";
+      $("#ed-xp").value = String(r ? r.xpReq : 1200);
+      $("#ed-root-name").value = "Lôi Linh Căn";
+      $("#ed-root-rank").value = "7"; // Tiên phẩm
+      $("#ed-kimdan").value = "";
+      $("#ed-free-pts").value = "60";
+      const setAttr = (k, v) => { const el = $(`[data-ed-attr="${k}"]`); if (el) el.value = String(v); };
+      setAttr("canCot", 80);
+      setAttr("mayMan", 70);
+      setAttr("khiHuyet", 260);
+      $("#ed-hp").value = "260";
+      $("#ed-sanity").value = "160";
+      state.editInventory = Array.from(new Set([...state.editInventory, ...KIM_DAN_MATS, "cau-loi-phu", "thanh-tam-dan"]));
+      renderEditInventoryChips();
+      toast("Đã nạp kịch bản: Sẵn Sàng Kết 6 Phẩm Kim Đan (đủ 8 NL + chỉ số). Bấm Lưu!");
+    } else if (key === "daogui-na") {
+      $("#ed-branch").value = "luyen-khi";
+      populateRealmSelect("luyen-khi", 36); // Nguyên Anh Hạ Nhất Phẩm
+      $("#ed-dead").value = "0";
+      $("#ed-root-name").value = "Ô Nhiễm Linh Căn";
+      $("#ed-root-rank").value = "7";
+      $("#ed-kimdan").value = "me-vong";
+      $("#ed-nguyenanh").value = "absorb";
+      $("#ed-mut").value = "55";
+      $("#ed-ghost").value = "35";
+      $("#ed-eq-weapon").value = "vk-tam-to-xuong-song-kiem";
+      $("#ed-eq-artifact").value = "pb-dai-thien-luc-dao-quy";
+      state.editInventory = Array.from(new Set([
+        ...state.editInventory,
+        "pb-mat-na-dong-tien-tam-truc-loa",
+        "vp-huyet-hoan", "vp-huyet-hoan",
+        "dai-duong-tang-dan", "dai-duong-tang-dan", "thanh-tam-dan"
+      ]));
+      renderEditInventoryChips();
+      toast("Đã nạp kịch bản: Đạo Quỷ Nguyên Anh (đủ 3 bảo vật + Huyết Thiềm Hoàn). Bấm Lưu!");
+    } else if (key === "boss-t8") {
+      populateRealmSelect(curBranch, 63); // Tầng 8 Hạ Nhất Phẩm
+      $("#ed-dead").value = "0";
+      const wPick = Catalog.weapons.find((w) => w.branchOnly === curBranch) || Catalog.weapons[0];
+      const aPick = Catalog.artifacts.find((a) => a.branchOnly === curBranch) || Catalog.artifacts[0];
+      if (wPick) $("#ed-eq-weapon").value = wPick.id;
+      if (aPick) $("#ed-eq-artifact").value = aPick.id;
+      document.querySelectorAll("[data-ed-attr]").forEach((inp) => {
+        const k = inp.dataset.edAttr;
+        inp.value = (k === "khiHuyet" || k === "minhTam") ? "450" : "180";
+      });
+      $("#ed-hp").value = "450";
+      $("#ed-sanity").value = "450";
+      $("#ed-free-pts").value = "100";
+      state.editInventory = Array.from(new Set([
+        ...state.editInventory,
+        "vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "ho-than-dan", "thanh-tam-dan", "cau-loi-phu"
+      ]));
+      renderEditInventoryChips();
+      toast("Đã nạp kịch bản: Full Đồ Tầng 8 Test Boss. Bấm Lưu!");
+    }
+  }
+
+  // =========================================================================
+  // 6. GIFTCODE VISUAL BUILDER
+  // =========================================================================
+  function renderGiftcodeItemChips() {
+    const box = $("#gc-items-chips");
+    if (!box) return;
+    const groups = groupInventoryCounts(state.gcItems);
+    if (!groups.length) {
+      box.innerHTML = `<div class="adm-muted">Chưa chọn vật phẩm thưởng nào.</div>`;
+    } else {
+      box.innerHTML = groups.map((g) => {
+        const cls = g.meta ? g.meta.band : "is-unknown";
+        const name = g.meta ? g.meta.name : `[ID lạ: ${g.id}]`;
+        return `
+          <span class="adm-inv-chip ${cls}" title="${esc(g.id)}">
+            <span>${esc(name)}</span>
+            ${g.count > 1 ? `<span class="adm-inv-chip-qty">×${g.count}</span>` : ""}
+            ${g.count > 1 ? `<button type="button" class="adm-chip-x" data-gc-dec="${esc(g.id)}">−1</button>` : ""}
+            <button type="button" class="adm-chip-x" data-gc-del="${esc(g.id)}">✕</button>
+          </span>
+        `;
+      }).join("");
+    }
+    syncGiftcodePayloadJson();
+  }
+
+  function syncGiftcodePayloadJson() {
+    const payload = {};
+    const pts = Math.max(0, Math.floor(Number($("#gc-pts")?.value) || 0));
+    const xp = Math.max(0, Math.floor(Number($("#gc-xp")?.value) || 0));
+    const tid = ($("#gc-title-reward")?.value || "").trim();
+    if (pts > 0) payload.freeAttrPoints = pts;
+    if (xp > 0) payload.xp = xp;
+    if (state.gcItems.length > 0) payload.items = [...state.gcItems];
+    if (tid) payload.titleId = tid;
+    if ($("#gc-payload")) $("#gc-payload").value = JSON.stringify(payload, null, 2);
+  }
+
+  function formatRewardSummary(payload) {
+    if (!payload || typeof payload !== "object") return "Không có quà";
+    const parts = [];
+    if (Number(payload.freeAttrPoints) > 0) parts.push(`+${payload.freeAttrPoints} Điểm TT`);
+    if (Number(payload.xp) > 0) parts.push(`+${payload.xp} Tu Vi`);
+    if (payload.titleId) parts.push(`Danh hiệu [${Catalog.titleName(payload.titleId)}]`);
+    if (Array.isArray(payload.items) && payload.items.length) {
+      const grouped = groupInventoryCounts(payload.items);
+      parts.push(grouped.map((g) => `${Catalog.itemName(g.id)}${g.count > 1 ? ` ×${g.count}` : ""}`).join(", "));
+    }
+    return parts.length ? parts.join(" • ") : "Không có quà";
+  }
+
+  // =========================================================================
+  // 7. RENDERERS
+  // =========================================================================
+  function renderPlayerList() {
+    const box = $("#adm-player-list");
+    const filtered = state.players.filter((row) => {
+      const p = row.profile || {};
+      if (state.playerFilter === "test") return Boolean(p.exclude_from_leaderboard);
+      if (state.playerFilter === "banned") return Boolean(p.is_banned);
+      if (state.playerFilter === "admin") return p.role === "admin";
+      return true;
+    });
+    $("#adm-player-count").textContent = `${filtered.length}/${state.players.length}`;
+    if (!filtered.length) {
+      box.innerHTML = `<div class="adm-muted">Không có tu sĩ nào khớp bộ lọc.</div>`;
+      return;
+    }
+    box.innerHTML = filtered.map((row) => {
       const p = row.profile || {};
       const name = p.dao_hao || p.display_name || p.username || "Vô Danh";
       const badges = [];
@@ -184,6 +719,8 @@
       if (p.exclude_from_leaderboard) badges.push(`<span class="adm-pill adm-pill-cyan">MIỄN BXH</span>`);
       if (p.is_banned) badges.push(`<span class="adm-pill adm-pill-red">BANNED</span>`);
       const selCls = state.selectedId === p.id ? "is-selected" : "";
+      const branchTxt = row.branch_id ? Catalog.branchLabel(row.branch_id) : "Chưa nhập đạo";
+      const realmTxt = row.realm_index != null ? Catalog.realmLabel(row.branch_id, row.realm_index) : "—";
       return `
         <div class="adm-item ${selCls}" data-pick-player="${esc(p.id)}">
           <div class="adm-item-top">
@@ -191,9 +728,9 @@
             <div>${badges.join(" ")}</div>
           </div>
           <div class="adm-item-sub">
-            Nhánh: <b>${esc(row.branch_id || "—")}</b> • Bậc: ${esc(row.realm_index ?? "—")} • ${esc(row.root_name || "Chưa linh căn")} • Rev ${esc(row.save_revision)}
+            <b>${esc(branchTxt)}</b> • ${esc(realmTxt)} • Rev ${esc(row.save_revision)}
           </div>
-          <div class="adm-item-sub"><code>${esc(p.id)}</code></div>
+          <div class="adm-item-sub">${esc(row.root_name || "Chưa linh căn")} • <code>${esc(String(p.id).slice(0, 8))}…</code></div>
         </div>
       `;
     }).join("");
@@ -214,13 +751,21 @@
     const sv = det.save || {};
     const sd = sv.save_data || sv.state || {};
     const name = p.dao_hao || p.display_name || p.username || "Vô Danh";
-    $("#adm-insp-rev").textContent = `Rev ${sv.revision || 0}`;
+    const alivePill = sd.isDead
+      ? `<span class="adm-pill adm-pill-red">ĐÃ TỬ VONG</span>`
+      : `<span class="adm-pill adm-pill-green">ĐANG SỐNG</span>`;
 
+    $("#adm-insp-rev").textContent = `Rev ${sv.revision || 0}`;
     $("#adm-insp-meta").innerHTML = `
-      <div><strong>${esc(name)}</strong> • <code>${esc(p.id)}</code></div>
-      <div>Role: <b>${esc(p.role || "player")}</b> • Ban: <b>${p.is_banned ? "CÓ (" + esc(p.ban_reason || "") + ")" : "Không"}</b> • Miễn BXH: <b>${p.exclude_from_leaderboard ? "BẬT" : "Tắt"}</b></div>
-      <div>Nhánh: <b>${esc(sd.branchId || "—")}</b> • Bậc: <b>${esc(sd.realmIndex ?? "—")}</b> • Linh Căn: <b>${esc(sd.root && sd.root.name || "—")}</b> • Kim Đan: <b>${esc(sd.kimDanGrade || "—")}</b></div>
-      <div>Quỷ Hóa: <b>${esc(sd.ghostTaint ?? 0)}</b> • Dị Hóa: <b>${esc(sd.mutTaint ?? 0)}</b> • Max Chân Khí Bonus: <b>+${esc(sd.chanKhiMaxBonus ?? 0)}</b> • Kho Đồ: <b>${Array.isArray(sd.inventory) ? sd.inventory.length : 0} món</b></div>
+      <div class="adm-item-top">
+        <span><strong>${esc(name)}</strong> • <code>${esc(p.id)}</code></span>
+        ${alivePill}
+      </div>
+      <div>Nhánh: <b>${esc(Catalog.branchLabel(sd.branchId))}</b> • Cảnh giới: <b>${esc(Catalog.realmLabel(sd.branchId, sd.realmIndex))}</b></div>
+      <div>Linh căn: <b>${esc(sd.root ? `${sd.root.name} (${sd.root.quality || ""})` : "Chưa có")}</b> • Kim Đan: <b>${esc(sd.kimDanGrade || "—")}</b></div>
+      <div>HP: <b>${esc(sd.hp ?? 0)}/${esc(sd.maxHp ?? 100)}</b> • Minh Tâm: <b>${esc(sd.sanity ?? 0)}/${esc(sd.maxSanity ?? 100)}</b> • Tu Vi: <b>${esc(sd.xp ?? 0)}</b> • Điểm TT: <b>${esc(sd.freeAttrPoints ?? 0)}</b></div>
+      <div>Vũ Khí: <b>${esc(sd.equipped?.weapon ? Catalog.itemName(sd.equipped.weapon) : "Trống")}</b> • Pháp Bảo: <b>${esc(sd.equipped?.artifact ? Catalog.itemName(sd.equipped.artifact) : "Trống")}</b></div>
+      <div>Quỷ Hóa: <b>${esc(sd.ghostTaint ?? 0)}</b> • Dị Hóa: <b>${esc(sd.mutTaint ?? 0)}</b> • Kho: <b>${Array.isArray(sd.inventory) ? sd.inventory.length : 0} món</b></div>
     `;
 
     const btnTest = $("#btn-toggle-test-mode");
@@ -231,6 +776,8 @@
     btnBan.textContent = p.is_banned ? "Mở Khóa Tài Khoản (Unban)" : "Khóa Tài Khoản (Ban)";
     btnBan.className = p.is_banned ? "adm-btn adm-btn-green" : "adm-btn adm-btn-danger";
     $("#adm-ban-reason").value = p.ban_reason || "";
+
+    hydrateVisualEditor(sd);
   }
 
   function renderTargetTitles() {
@@ -238,9 +785,12 @@
     const det = state.selectedDetail;
     if (!box || !det) return;
     const list = Array.isArray(det.titles) ? det.titles : [];
-    box.innerHTML = `<div class="adm-section-title">Danh hiệu đang sở hữu (${list.length})</div>` +
+    box.innerHTML = `<div class="adm-section-title">Danh hiệu đang sở hữu (${list.length}) — bấm ✕ để thu hồi ngay</div>` +
       (list.length
-        ? `<div class="adm-row-wrap">${list.map((t) => `<span class="adm-pill adm-pill-gold">${esc(t.title_id || t.id)}</span>`).join("")}</div>`
+        ? `<div class="adm-title-badge-row">${list.map((t) => {
+            const tid = t.title_id || t.id;
+            return `<span class="adm-title-chip" title="${esc(tid)}"><span>★ ${esc(Catalog.titleName(tid))}</span><button type="button" class="adm-chip-x" data-quick-revoke="${esc(tid)}">✕</button></span>`;
+          }).join("")}</div>`
         : `<div class="adm-muted">Chưa có danh hiệu nào.</div>`);
   }
 
@@ -256,13 +806,13 @@
         : `<span class="adm-pill adm-pill-red">ĐÃ ĐÓNG</span>`;
       const exp = c.expires_at ? ` • Hết hạn: ${new Date(c.expires_at).toLocaleString("vi-VN")}` : " • Vĩnh viễn";
       return `
-        <div class="adm-item">
+        <div class="adm-item" style="cursor:default">
           <div class="adm-item-top">
             <span class="adm-item-name"><code>${esc(c.code)}</code> — ${esc(c.title)}</span>
             ${status}
           </div>
           <div class="adm-item-sub">Đã nhận: <b>${c.used_count} / ${c.max_uses}</b>${esc(exp)}</div>
-          <div class="adm-item-sub"><code>${esc(JSON.stringify(c.reward_payload))}</code></div>
+          <div class="adm-item-sub">Quà: <b>${esc(formatRewardSummary(c.reward_payload))}</b></div>
           <div class="adm-row-wrap" style="margin-top:8px;margin-bottom:0">
             <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-copy-code="${esc(c.code)}">Copy Mã</button>
             <button type="button" class="adm-btn adm-btn-sm ${c.is_active ? "adm-btn-danger" : "adm-btn-green"}" data-toggle-code="${esc(c.code)}" data-next-active="${c.is_active ? "0" : "1"}">${c.is_active ? "Đóng Mã" : "Mở Lại"}</button>
@@ -274,11 +824,19 @@
 
   function renderAuditLogs() {
     const box = $("#adm-audit-list");
-    if (!state.audits.length) {
-      box.innerHTML = `<div class="adm-muted">Chưa có nhật kí quản trị nào.</div>`;
+    const filtered = state.audits.filter((a) => {
+      const act = String(a.action || "").toLowerCase();
+      if (state.auditFilter === "save") return act.includes("save");
+      if (state.auditFilter === "account") return act.includes("ban") || act.includes("test");
+      if (state.auditFilter === "title") return act.includes("title");
+      if (state.auditFilter === "code") return act.includes("code") || act.includes("redeem");
+      return true;
+    });
+    if (!filtered.length) {
+      box.innerHTML = `<div class="adm-muted">Chưa có nhật kí quản trị thuộc mục này.</div>`;
       return;
     }
-    box.innerHTML = state.audits.map((a) => `
+    box.innerHTML = filtered.map((a) => `
       <div class="adm-item" style="cursor:default">
         <div class="adm-item-top">
           <span class="adm-item-name">${esc(a.action)}</span>
@@ -290,7 +848,24 @@
     `).join("");
   }
 
-  // --- EVENT BINDING ---
+  // =========================================================================
+  // 8. SAVE PATCH EXECUTOR & EVENTS
+  // =========================================================================
+  async function commitSavePatch(patchObj, mode, successMsg) {
+    if (!state.selectedId) return toast("Chưa chọn người chơi.");
+    try {
+      const res = await rpc("admin_patch_save", {
+        p_target_id: state.selectedId,
+        p_patch: patchObj,
+        p_mode: mode || "merge"
+      });
+      toast(successMsg || `Đã cập nhật Save (Rev ${res.revision}).`);
+      await Promise.all([selectPlayer(state.selectedId, false), loadPlayers(), loadAuditLogs()]);
+    } catch (e) {
+      toast("Lỗi sửa Save: " + e.message);
+    }
+  }
+
   function bindEvents() {
     // Login
     $("#adm-login-form").addEventListener("submit", async (e) => {
@@ -313,6 +888,16 @@
       }
     });
 
+    $("#btn-adm-self").addEventListener("click", async () => {
+      if (!state.admin?.user_id) return;
+      // Switch to tab players & select self
+      state.activeTab = "players";
+      document.querySelectorAll(".adm-tab").forEach((b) => b.classList.toggle("is-active", b.dataset.tab === "players"));
+      document.querySelectorAll(".adm-pane").forEach((p) => p.classList.toggle("is-active", p.id === "tab-players"));
+      await selectPlayer(state.admin.user_id, true);
+      toast("Đã mở hồ sơ tài khoản của bạn.");
+    });
+
     $("#btn-adm-logout").addEventListener("click", async () => {
       if (state.sb) await state.sb.auth.signOut();
       state.admin = null;
@@ -321,7 +906,7 @@
 
     $("#btn-adm-refresh").addEventListener("click", async () => {
       await Promise.all([loadPlayers(), loadRedeemCodes(), loadAuditLogs()]);
-      if (state.selectedId) await selectPlayer(state.selectedId);
+      if (state.selectedId) await selectPlayer(state.selectedId, false);
       toast("Đã làm mới dữ liệu.");
     });
 
@@ -334,26 +919,38 @@
       });
     });
 
-    // Search players
+    // Player Search & Filter
     $("#btn-adm-search").addEventListener("click", () => loadPlayers());
     $("#adm-search-input").addEventListener("keydown", (e) => { if (e.key === "Enter") loadPlayers(); });
+    $("#adm-player-filters").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-player-filter]");
+      if (!chip) return;
+      state.playerFilter = chip.dataset.playerFilter || "all";
+      $("#adm-player-filters").querySelectorAll(".adm-chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+      renderPlayerList();
+    });
     $("#adm-player-list").addEventListener("click", (e) => {
       const item = e.target.closest("[data-pick-player]");
-      if (item) selectPlayer(item.dataset.pickPlayer);
+      if (item) selectPlayer(item.dataset.pickPlayer, true);
     });
 
-    // Toggle Test Mode (Miễn BXH)
+    $("#btn-copy-uuid").addEventListener("click", () => {
+      if (!state.selectedId) return;
+      if (navigator.clipboard) navigator.clipboard.writeText(state.selectedId).catch(() => {});
+      toast("Đã copy UUID người chơi.");
+    });
+
+    // Account Toggles
     $("#btn-toggle-test-mode").addEventListener("click", async () => {
       if (!state.selectedDetail) return;
       const next = !Boolean(state.selectedDetail.profile.exclude_from_leaderboard);
       try {
         await rpc("admin_set_test_mode", { p_target_id: state.selectedId, p_exclude: next });
         toast(next ? "Đã bật Miễn BXH & xóa khỏi Thiên Bảng." : "Đã tắt chế độ Miễn BXH.");
-        await Promise.all([selectPlayer(state.selectedId), loadPlayers(), loadAuditLogs()]);
+        await Promise.all([selectPlayer(state.selectedId, false), loadPlayers(), loadAuditLogs()]);
       } catch (e) { toast("Lỗi: " + e.message); }
     });
 
-    // Toggle Ban
     $("#btn-toggle-ban").addEventListener("click", async () => {
       if (!state.selectedDetail) return;
       const nextBan = !Boolean(state.selectedDetail.profile.is_banned);
@@ -362,51 +959,131 @@
       try {
         await rpc("admin_toggle_ban", { p_target_id: state.selectedId, p_banned: nextBan, p_reason: reason || null });
         toast(nextBan ? "Đã khóa tài khoản." : "Đã mở khóa tài khoản.");
-        await Promise.all([selectPlayer(state.selectedId), loadPlayers(), loadAuditLogs()]);
+        await Promise.all([selectPlayer(state.selectedId, false), loadPlayers(), loadAuditLogs()]);
       } catch (e) { toast("Lỗi: " + e.message); }
     });
 
-    // Quick Save Patches
-    document.querySelectorAll("[data-quick-patch]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.dataset.quickPatch;
-        const patchObj = QUICK_PATCHES[key];
-        if (!patchObj) return;
-        // For inventory quick patch, merge with existing inventory if loaded
-        if (key === "kimdan-mats" && state.selectedDetail && state.selectedDetail.save) {
-          const curInv = Array.isArray((state.selectedDetail.save.save_data || {}).inventory)
-            ? state.selectedDetail.save.save_data.inventory
-            : [];
-          const mergedInv = Array.from(new Set(curInv.concat(patchObj.inventory)));
-          $("#adm-save-patch").value = JSON.stringify({ inventory: mergedInv }, null, 2);
-        } else {
-          $("#adm-save-patch").value = JSON.stringify(patchObj, null, 2);
+    // 1-Click Quick Apply Actions
+    document.querySelectorAll("[data-quick-apply]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!state.selectedId) return toast("Chưa chọn người chơi.");
+        const curSd = (state.selectedDetail?.save?.save_data) || {};
+        const key = btn.dataset.quickApply;
+        if (key === "full-hp") {
+          const maxHp = Math.max(100, Number(curSd.maxHp) || 100);
+          const maxSan = Math.max(100, Number(curSd.maxSanity) || 100);
+          await commitSavePatch({ isDead: false, deathReason: "", hp: maxHp, sanity: maxSan }, "merge", "Đã hồi sinh & hồi full HP/Minh Tâm.");
+        } else if (key === "clear-taint") {
+          await commitSavePatch({ ghostTaint: 0, mutTaint: 0 }, "merge", "Đã tẩy sạch Quỷ Hóa & Dị Hóa về 0.");
+        } else if (key === "attr-50") {
+          const nextPts = Math.floor(Number(curSd.freeAttrPoints || 0)) + 50;
+          await commitSavePatch({ freeAttrPoints: nextPts }, "merge", `Đã cộng +50 điểm thuộc tính (tổng ${nextPts}).`);
+        } else if (key === "kimdan-mats") {
+          const curInv = Array.isArray(curSd.inventory) ? curSd.inventory : [];
+          const merged = Array.from(new Set([...curInv, ...KIM_DAN_MATS]));
+          await commitSavePatch({ inventory: merged }, "merge", "Đã thêm đủ 8 Nguyên Liệu Kim Đan vào kho.");
+        } else if (key === "reset-cutscene") {
+          await commitSavePatch({ thangCapSeen: [], thongHuyetDone: [] }, "merge", "Đã reset cờ Cutscene & Thông Huyệt.");
         }
-        toast("Đã nạp mẫu Patch vào ô JSON. Bấm Áp Dụng Merge để lưu.");
       });
     });
 
-    $("#btn-load-full-save").addEventListener("click", () => {
-      if (!state.selectedDetail || !state.selectedDetail.save) return toast("Người chơi chưa có Save.");
-      $("#adm-save-patch").value = JSON.stringify(state.selectedDetail.save.save_data || {}, null, 2);
+    // Test Scenarios (load into visual form)
+    document.querySelectorAll("[data-scenario]").forEach((btn) => {
+      btn.addEventListener("click", () => applyTestScenarioToForm(btn.dataset.scenario));
     });
 
-    async function applySavePatch(mode) {
-      if (!state.selectedId) return toast("Chưa chọn người chơi.");
+    // Visual Form Controls
+    $("#ed-branch").addEventListener("change", () => {
+      populateRealmSelect($("#ed-branch").value, Number($("#ed-realm").value) || 0);
+    });
+    $("#btn-ed-full-xp").addEventListener("click", () => {
+      const realms = Catalog.realmsOf($("#ed-branch").value);
+      const idx = Math.max(0, Math.min(realms.length - 1, Math.floor(Number($("#ed-realm").value) || 0)));
+      const r = realms[idx];
+      if (r) {
+        $("#ed-xp").value = String(r.xpReq);
+        toast(`Đã điền đủ ${r.xpReq} Tu Vi cho ${r.name}.`);
+      }
+    });
+
+    // Visual Inventory Picker (Tab 1)
+    $("#ed-item-cat").addEventListener("change", () => refreshItemPicker("#ed-item-cat", "#ed-item-search", "#ed-item-select"));
+    $("#ed-item-search").addEventListener("input", () => refreshItemPicker("#ed-item-cat", "#ed-item-search", "#ed-item-select"));
+    $("#ed-inv-filter").addEventListener("input", () => renderEditInventoryChips());
+
+    $("#btn-ed-item-add").addEventListener("click", () => {
+      const id = $("#ed-item-select").value;
+      if (!id) return toast("Chưa chọn vật phẩm.");
+      const qty = Math.max(1, Math.min(99, Math.floor(Number($("#ed-item-qty").value) || 1)));
+      for (let i = 0; i < qty; i++) state.editInventory.push(id);
+      renderEditInventoryChips();
+      toast(`Đã thêm ${Catalog.itemName(id)} ×${qty} vào kho (bấm Lưu để ghi Cloud).`);
+    });
+
+    $("#ed-inv-chips").addEventListener("click", (e) => {
+      const decBtn = e.target.closest("[data-inv-dec]");
+      if (decBtn) {
+        const idx = state.editInventory.lastIndexOf(decBtn.dataset.invDec);
+        if (idx >= 0) state.editInventory.splice(idx, 1);
+        renderEditInventoryChips();
+        return;
+      }
+      const delBtn = e.target.closest("[data-inv-del]");
+      if (delBtn) {
+        const target = delBtn.dataset.invDel;
+        state.editInventory = state.editInventory.filter((id) => id !== target);
+        renderEditInventoryChips();
+      }
+    });
+
+    $("#btn-ed-inv-clean").addEventListener("click", () => {
+      const before = state.editInventory.length;
+      state.editInventory = state.editInventory.filter((id) => Catalog.itemMap.has(id));
+      const removed = before - state.editInventory.length;
+      renderEditInventoryChips();
+      toast(removed > 0 ? `Đã dọn ${removed} vật phẩm lỗi không tồn tại.` : "Kho đồ sạch, không có ID lỗi.");
+    });
+
+    $("#btn-ed-inv-clear").addEventListener("click", () => {
+      if (!state.editInventory.length) return;
+      if (!confirm("Xóa sạch toàn bộ vật phẩm trong kho (nhớ bấm Lưu để xác nhận)?")) return;
+      state.editInventory = [];
+      renderEditInventoryChips();
+      toast("Đã dọn trống kho trong Form (bấm Lưu để ghi Cloud).");
+    });
+
+    // Save Visual Form
+    $("#btn-ed-save-visual").addEventListener("click", async () => {
+      const patch = buildPatchFromVisualForm();
+      await commitSavePatch(patch, "merge", "Đã lưu toàn bộ chỉnh sửa nhân vật lên Cloud!");
+    });
+    $("#btn-ed-reset-form").addEventListener("click", () => {
+      if (!state.selectedDetail) return;
+      hydrateVisualEditor(state.selectedDetail.save?.save_data || {});
+      toast("Đã hoàn tác Form về bản Save hiện tại.");
+    });
+
+    // Advanced JSON Controls
+    $("#btn-preview-visual-json").addEventListener("click", () => {
+      $("#adm-save-patch").value = JSON.stringify(buildPatchFromVisualForm(), null, 2);
+      toast("Đã xuất JSON từ Form trực quan.");
+    });
+    $("#btn-load-full-save").addEventListener("click", () => {
+      if (!state.selectedDetail?.save) return toast("Người chơi chưa có Save.");
+      $("#adm-save-patch").value = JSON.stringify(state.selectedDetail.save.save_data || {}, null, 2);
+    });
+    async function applyRawJson(mode) {
       let parsed;
       try { parsed = JSON.parse($("#adm-save-patch").value); }
       catch (e) { return toast("JSON không hợp lệ: " + e.message); }
       if (mode === "replace" && !confirm("Ghi đè TOÀN BỘ Save của người chơi này?")) return;
-      try {
-        const res = await rpc("admin_patch_save", { p_target_id: state.selectedId, p_patch: parsed, p_mode: mode });
-        toast(`Đã cập nhật Save (Rev ${res.revision}).`);
-        await Promise.all([selectPlayer(state.selectedId), loadPlayers(), loadAuditLogs()]);
-      } catch (e) { toast("Lỗi sửa Save: " + e.message); }
+      await commitSavePatch(parsed, mode);
     }
-    $("#btn-apply-merge").addEventListener("click", () => applySavePatch("merge"));
-    $("#btn-apply-replace").addEventListener("click", () => applySavePatch("replace"));
+    $("#btn-apply-merge").addEventListener("click", () => applyRawJson("merge"));
+    $("#btn-apply-replace").addEventListener("click", () => applyRawJson("replace"));
 
-    // Titles
+    // Titles Tab
     function getTargetTitleArgs() {
       const targetId = $("#adm-title-target").value.trim();
       const titleId = ($("#adm-title-custom").value.trim() || $("#adm-title-select").value.trim());
@@ -414,26 +1091,68 @@
     }
     $("#btn-grant-title").addEventListener("click", async () => {
       const { targetId, titleId } = getTargetTitleArgs();
-      if (!targetId || !titleId) return toast("Cần nhập UUID người chơi và chọn/nhập title_id.");
+      if (!targetId || !titleId) return toast("Cần chọn người chơi và danh hiệu.");
       try {
         await rpc("admin_grant_title", { p_target_id: targetId, p_title_id: titleId, p_note: $("#adm-title-note").value.trim() });
-        toast(`Đã cấp danh hiệu [${titleId}].`);
-        if (state.selectedId === targetId) await selectPlayer(targetId);
+        toast(`Đã cấp danh hiệu [${Catalog.titleName(titleId)}].`);
+        if (state.selectedId === targetId) await selectPlayer(targetId, false);
         await loadAuditLogs();
       } catch (e) { toast("Lỗi cấp danh hiệu: " + e.message); }
     });
     $("#btn-revoke-title").addEventListener("click", async () => {
       const { targetId, titleId } = getTargetTitleArgs();
-      if (!targetId || !titleId) return toast("Cần nhập UUID người chơi và chọn/nhập title_id.");
+      if (!targetId || !titleId) return toast("Cần chọn người chơi và danh hiệu.");
       try {
         await rpc("admin_revoke_title", { p_target_id: targetId, p_title_id: titleId });
-        toast(`Đã thu hồi danh hiệu [${titleId}].`);
-        if (state.selectedId === targetId) await selectPlayer(targetId);
+        toast(`Đã thu hồi danh hiệu [${Catalog.titleName(titleId)}].`);
+        if (state.selectedId === targetId) await selectPlayer(targetId, false);
         await loadAuditLogs();
       } catch (e) { toast("Lỗi thu hồi: " + e.message); }
     });
+    // 1-click revoke right on title chip
+    $("#adm-target-titles").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-quick-revoke]");
+      if (!btn || !state.selectedId) return;
+      const tid = btn.dataset.quickRevoke;
+      if (!confirm(`Thu hồi danh hiệu [${Catalog.titleName(tid)}]?`)) return;
+      try {
+        await rpc("admin_revoke_title", { p_target_id: state.selectedId, p_title_id: tid });
+        toast(`Đã thu hồi [${Catalog.titleName(tid)}].`);
+        await selectPlayer(state.selectedId, false);
+        await loadAuditLogs();
+      } catch (err) { toast("Lỗi thu hồi: " + err.message); }
+    });
 
-    // Giftcode presets & create
+    // Giftcode Visual Builder
+    $("#gc-item-cat").addEventListener("change", () => refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select"));
+    $("#gc-item-search").addEventListener("input", () => refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select"));
+    $("#gc-pts").addEventListener("input", syncGiftcodePayloadJson);
+    $("#gc-xp").addEventListener("input", syncGiftcodePayloadJson);
+    $("#gc-title-reward").addEventListener("change", syncGiftcodePayloadJson);
+
+    $("#btn-gc-item-add").addEventListener("click", () => {
+      const id = $("#gc-item-select").value;
+      if (!id) return toast("Chưa chọn vật phẩm thưởng.");
+      const qty = Math.max(1, Math.min(50, Math.floor(Number($("#gc-item-qty").value) || 1)));
+      for (let i = 0; i < qty; i++) state.gcItems.push(id);
+      renderGiftcodeItemChips();
+    });
+
+    $("#gc-items-chips").addEventListener("click", (e) => {
+      const decBtn = e.target.closest("[data-gc-dec]");
+      if (decBtn) {
+        const idx = state.gcItems.lastIndexOf(decBtn.dataset.gcDec);
+        if (idx >= 0) state.gcItems.splice(idx, 1);
+        renderGiftcodeItemChips();
+        return;
+      }
+      const delBtn = e.target.closest("[data-gc-del]");
+      if (delBtn) {
+        state.gcItems = state.gcItems.filter((id) => id !== delBtn.dataset.gcDel);
+        renderGiftcodeItemChips();
+      }
+    });
+
     document.querySelectorAll("[data-gc-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = GIFTCODE_PRESETS[btn.dataset.gcPreset];
@@ -441,7 +1160,11 @@
         $("#gc-code").value = p.code;
         $("#gc-title").value = p.title;
         $("#gc-desc").value = p.desc;
-        $("#gc-payload").value = JSON.stringify(p.payload, null, 2);
+        $("#gc-pts").value = String(p.pts || 0);
+        $("#gc-xp").value = String(p.xp || 0);
+        $("#gc-title-reward").value = p.titleId || "";
+        state.gcItems = [...(p.items || [])];
+        renderGiftcodeItemChips();
       });
     });
 
@@ -487,11 +1210,23 @@
       }
     });
 
+    // Audit filters
+    $("#adm-audit-filters").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-audit-filter]");
+      if (!chip) return;
+      state.auditFilter = chip.dataset.auditFilter || "all";
+      $("#adm-audit-filters").querySelectorAll(".adm-chip").forEach((c) => c.classList.toggle("is-active", c === chip));
+      renderAuditLogs();
+    });
+
     $("#btn-reload-codes").addEventListener("click", () => loadRedeemCodes());
     $("#btn-reload-audit").addEventListener("click", () => loadAuditLogs());
   }
 
   async function boot() {
+    Catalog.init();
+    populateStaticPickers();
+    renderGiftcodeItemChips();
     bindEvents();
     if (!initSupabase()) return;
     const { data } = await state.sb.auth.getSession();
