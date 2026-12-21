@@ -1310,6 +1310,9 @@ function render() {
   if (typeof renderDeathRestartBanner === "function") {
     renderDeathRestartBanner();
   }
+  if (typeof UI_V2 !== "undefined" && typeof UI_V2.sync === "function") {
+    UI_V2.sync(gameState);
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
