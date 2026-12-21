@@ -28,6 +28,7 @@ const CLOUD_SERVICE = {
 
   _lbCache: new Map(),
   _firstsCache: { at: 0, data: [] },
+  _fallenCache: { at: 0, data: [] },
   _titlesLoadedAt: 0,
 
   isConfigured() {
@@ -783,5 +784,28 @@ const CLOUD_SERVICE = {
     if (error) throw error;
     this._firstsCache = { at: Date.now(), data: Array.isArray(data) ? data : [] };
     return this._firstsCache.data;
+  },
+
+  async getFallenLeaderboard(force = false, limit = 40) {
+    if (!this._client) return [];
+    const ttl = 120000;
+    if (!force && this._fallenCache.at > 0 && Date.now() - this._fallenCache.at < ttl) {
+      return this._fallenCache.data;
+    }
+    let rows = null;
+    const rpcRes = await this._client.rpc("get_fallen_leaderboard", { p_limit: limit });
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+      rows = rpcRes.data;
+    } else {
+      const tblRes = await this._client
+        .from("fallen_leaderboard")
+        .select("user_id, dao_hao, realm_index, branch_id, death_reason, died_at")
+        .order("died_at", { ascending: false })
+        .limit(limit);
+      if (tblRes.error) throw tblRes.error;
+      rows = Array.isArray(tblRes.data) ? tblRes.data : [];
+    }
+    this._fallenCache = { at: Date.now(), data: rows };
+    return rows;
   }
 };

@@ -320,6 +320,10 @@ function resetGameToStart() {
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   gameState.nguyenAnhChoice = null;
+  gameState.secretRealm = null;
+  gameState.activeTribulation = null;
+  gameState.tempShield = 0;
+  gameState.nextAtkBonus = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -330,6 +334,8 @@ function killPlayer(reason) {
   if (gameState.isDead) return;
   if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(gameState);
   gameState.kiemKhi = 0;
+  gameState.secretRealm = null;
+  gameState.activeTribulation = null;
   resetBranchResources(gameState);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
@@ -743,7 +749,8 @@ function scalePlayerDamage(dmg) {
     stanceBonus += Number(gameState.nextAtkBonus || 0);
     gameState.nextAtkBonus = 0;
   }
-  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus;
+  const srBonus = typeof SECRET_REALM !== "undefined" ? SECRET_REALM.getOutgoingDmgBonus(gameState) : 0;
+  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus;
   const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
   const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
   return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult));
@@ -761,6 +768,7 @@ function getKiemTuSmiteSelfCost() {
 function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
   if (typeof ORGAN_SYSTEM !== "undefined") rawDmg = Number(rawDmg || 0) * ORGAN_SYSTEM.getCombatMultipliers(gameState).incoming;
+  if (typeof SECRET_REALM !== "undefined") rawDmg = Number(rawDmg || 0) * SECRET_REALM.getIncomingDmgMultiplier(gameState);
   const tempShield = Math.max(0, Number(gameState.tempShield || 0));
   const dgShield = Math.max(0, Number(gameState.dangGiaiShield || 0));
   const shield = tempShield + dgShield;
@@ -896,6 +904,9 @@ function performFlee() {
     if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
       COMBAT_STAGE.onFleeSuccess();
     }
+    if (foe.isSecretRealm && typeof SECRET_REALM !== "undefined" && typeof SECRET_REALM.retreat === "function") {
+      SECRET_REALM.retreat(gameState, addLog, true);
+    }
     if (typeof clearStageTurnBuffs === "function") {
       clearStageTurnBuffs(gameState, addLog, "rút lui thành công");
     }
@@ -1028,6 +1039,9 @@ function damageCurrentFoe(dmg) {
     if (gameState.branchId === "kiem-tu") gameState.kiemKhi = 0;
     if (typeof clearStageTurnBuffs === "function") {
       clearStageTurnBuffs(gameState, addLog, "hạ gục mục tiêu");
+    }
+    if (typeof SECRET_REALM !== "undefined" && typeof SECRET_REALM.onFoeDefeated === "function") {
+      SECRET_REALM.onFoeDefeated(defeatedFoe, rewardXp, gameState, addLog);
     }
   }
 }
@@ -1239,8 +1253,9 @@ function performNourish() {
   syncTaintThresholds();
 }
 
-function performBreakthrough() {
+function performBreakthrough(bypassTribulation = false) {
   if (gameState.isDead) return;
+  if (gameState.activeTribulation && !bypassTribulation) return;
   const realms = getBranchRealms();
   const realm = getCurrentRealm();
   const rules = getCultivationRules();
@@ -1254,8 +1269,18 @@ function performBreakthrough() {
     return;
   }
 
-  let failChance = realm.riskBase;
-  if (realm.floor >= rules.highFloorMin && gameState.exposedToSpiritOrGhost) {
+  const upcomingRealm = realms[gameState.realmIndex + 1];
+  if (
+    !bypassTribulation &&
+    typeof TRIBULATION_SYSTEM !== "undefined" &&
+    TRIBULATION_SYSTEM.shouldTrigger(gameState, realm, upcomingRealm)
+  ) {
+    TRIBULATION_SYSTEM.start(gameState, realm, upcomingRealm, addLog);
+    return;
+  }
+
+  let failChance = bypassTribulation ? 0 : realm.riskBase;
+  if (!bypassTribulation && realm.floor >= rules.highFloorMin && gameState.exposedToSpiritOrGhost) {
     failChance += rules.exposedBreakthroughExtraRisk;
   }
 

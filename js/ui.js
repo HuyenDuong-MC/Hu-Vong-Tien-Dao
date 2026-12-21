@@ -1313,6 +1313,12 @@ function render() {
   if (typeof UI_V2 !== "undefined" && typeof UI_V2.sync === "function") {
     UI_V2.sync(gameState);
   }
+  if (typeof SECRET_REALM !== "undefined" && typeof SECRET_REALM.render === "function") {
+    SECRET_REALM.render(gameState);
+  }
+  if (typeof TRIBULATION_SYSTEM !== "undefined" && typeof TRIBULATION_SYSTEM.render === "function") {
+    TRIBULATION_SYSTEM.render(gameState);
+  }
   if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
     COMBAT_STAGE.sync(gameState);
   }

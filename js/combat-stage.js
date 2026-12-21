@@ -548,7 +548,9 @@
       const zone = typeof getCurrentMapZone === "function" ? getCurrentMapZone(state) : { name: "Hư Võng" };
       const weather = typeof WEATHER_SYSTEM !== "undefined" ? WEATHER_SYSTEM.getCurrent(state) : null;
       const hacTrieu = typeof WORLD_DECAY !== "undefined" && WORLD_DECAY.isHacTrieuActive(state);
-      const pills = [`<span class="cs-pill">🧭 ${escHtml(zone.name)}</span>`];
+      const pills = foeObj.isSecretRealm && state.secretRealm
+        ? [`<span class="cs-pill is-danger">🌌 ${escHtml(state.secretRealm.modeName)} • Ải ${state.secretRealm.stage}/${state.secretRealm.totalStages}</span>`]
+        : [`<span class="cs-pill">🧭 ${escHtml(zone.name)}</span>`];
       if (weather) pills.push(`<span class="cs-pill">${escHtml(weather.icon)} ${escHtml(weather.name)} (${weather.turnsLeft})</span>`);
       if (hacTrieu) pills.push(`<span class="cs-pill is-danger">⚠ Hắc Triều</span>`);
       if (state.activeZoneMutation?.name) pills.push(`<span class="cs-pill is-danger">${escHtml(state.activeZoneMutation.name)}</span>`);
@@ -879,7 +881,7 @@
       }
 
       // Đang có biến cố / minigame xen ngang giữa trận (vd: Rút Xương Sống Rèn Kiếm): tạm ẩn lớp phủ
-      if (s.activeScenario || s.activeMinigame) {
+      if (s.activeScenario || s.activeMinigame || s.activeTribulation) {
         root.hidden = true;
         if (s.currentFoe) {
           reopen.hidden = true;

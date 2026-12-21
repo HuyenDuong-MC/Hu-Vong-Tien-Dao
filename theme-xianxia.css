@@ -516,3 +516,195 @@ body.hv-lite-ui .realm-node.is-current {
   background: rgba(20, 83, 45, 0.52);
   color: #bbf7d0;
 }
+
+/* === Bí Cảnh Liên Hoàn, Tâm Ma Độ Kiếp & Bia Mộ (v2.4.0) === */
+.hv-sr-panel {
+  border-color: rgba(168, 85, 247, 0.36);
+}
+
+.hv-sr-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .hv-sr-mode-grid { grid-template-columns: 1fr; }
+}
+
+.hv-sr-buffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0 8px;
+}
+
+.hv-sr-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  background: rgba(88, 28, 135, 0.35);
+  color: #e9d5ff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.hv-sr-choice.is-chest {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.28), rgba(24, 28, 42, 0.94));
+}
+
+/* --- Tâm Ma Độ Kiếp Overlay (z-index: 68) --- */
+.hv-trib-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 68;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: rgba(5, 6, 11, 0.94);
+  overflow-y: auto;
+}
+
+.hv-trib-overlay[hidden] {
+  display: none !important;
+}
+
+.hv-trib-card {
+  width: min(560px, 100%);
+  max-height: 94dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 14px;
+  border: 1px solid rgba(233, 196, 106, 0.72);
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 0%, rgba(153, 27, 27, 0.30), transparent 70%),
+    linear-gradient(180deg, #111524 0%, #090c14 100%);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8), 0 0 24px rgba(200, 51, 63, 0.25);
+}
+
+.hv-trib-kicker {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: rgba(161, 98, 7, 0.28);
+  color: #fef08a;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.hv-trib-title {
+  margin: 6px 0 4px;
+  font-family: var(--xx-serif);
+  font-size: 1.05rem;
+  color: #fff6d6;
+}
+
+.hv-trib-prompt {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.hv-trib-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 196, 106, 0.24);
+  background: rgba(8, 11, 18, 0.86);
+}
+
+.hv-trib-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.hv-trib-logs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(6, 9, 15, 0.85);
+  font-size: 0.72rem;
+  color: #d6dce6;
+  line-height: 1.32;
+}
+
+/* --- Bia Mộ Thiên Bảng & 4 Sub-tabs --- */
+.cloud-subtabs.is-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+@media (max-width: 460px) {
+  .cloud-subtabs.is-4col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.hv-fallen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hv-fallen-card {
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  background: linear-gradient(150deg, rgba(34, 14, 22, 0.72), rgba(11, 14, 22, 0.94));
+}
+
+.hv-fallen-card.is-me {
+  border-color: rgba(233, 196, 106, 0.7);
+}
+
+.hv-fallen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hv-fallen-name {
+  font-family: var(--xx-serif);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #fecaca;
+}
+
+.hv-fallen-realm {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.hv-fallen-reason {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.hv-fallen-time {
+  margin-top: 3px;
+  font-size: 0.68rem;
+  color: #94a3b8;
+}

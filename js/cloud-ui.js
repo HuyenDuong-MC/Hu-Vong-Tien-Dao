@@ -6,6 +6,9 @@ const CLOUD_UI = {
   _firsts: [],
   _loadingLb: false,
   _lbError: "",
+  _fallen: [],
+  _loadingFallen: false,
+  _fallenError: "",
   _unsub: null,
   _initialized: false,
 
@@ -38,6 +41,8 @@ const CLOUD_UI = {
       this.render();
       if (this._subTab === "leaderboard") {
         this.refreshLeaderboard(false);
+      } else if (this._subTab === "fallen") {
+        this.refreshFallen(false);
       }
     }
   },
@@ -107,6 +112,35 @@ const CLOUD_UI = {
     }
   },
 
+  _formatRealmIndex(realmIndex, branchId) {
+    const idx = Math.max(0, Math.floor(Number(realmIndex) || 0));
+    const realms = typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.realmsByBranch
+      ? (CULTIVATION_DATA.realmsByBranch[branchId] || CULTIVATION_DATA.realmsByBranch["luyen-khi"] || [])
+      : [];
+    const r = realms[idx];
+    if (r && r.name) {
+      const shortName = String(r.name).split(" • ").slice(0, 2).join(" • ");
+      return `${shortName} (T${r.floor})`;
+    }
+    return `Cảnh bậc ${idx + 1}`;
+  },
+
+  async refreshFallen(force = false) {
+    if (typeof CLOUD_SERVICE === "undefined" || !CLOUD_SERVICE.isConfigured()) return;
+    this._loadingFallen = true;
+    this._fallenError = "";
+    this.render();
+    try {
+      const rows = await CLOUD_SERVICE.getFallenLeaderboard(force, 40);
+      this._fallen = Array.isArray(rows) ? rows : [];
+    } catch (err) {
+      this._fallenError = err?.message || "Không tải được Bia Mộ Thiên Bảng";
+    } finally {
+      this._loadingFallen = false;
+      this.render();
+    }
+  },
+
   _renderBadgeHtml(titleId, compact = true) {
     if (!titleId || typeof TITLES_CONFIG === "undefined") return "";
     const def = TITLES_CONFIG.getById(titleId);
@@ -145,6 +179,8 @@ const CLOUD_UI = {
       `;
     } else if (this._subTab === "leaderboard") {
       bodyHtml = this._renderLeaderboardPane(snap);
+    } else if (this._subTab === "fallen") {
+      bodyHtml = this._renderFallenPane(snap);
     } else if (this._subTab === "titles") {
       bodyHtml = this._renderTitlesPane(snap);
     } else {
@@ -153,8 +189,9 @@ const CLOUD_UI = {
 
     root.innerHTML = `
       <div class="cloud-shell">
-        <div class="cloud-subtabs" role="tablist">
+        <div class="cloud-subtabs is-4col" role="tablist">
           <button type="button" class="cloud-subtab ${this._subTab === "leaderboard" ? "is-active" : ""}" data-cloud-tab="leaderboard">Thiên Bảng</button>
+          <button type="button" class="cloud-subtab ${this._subTab === "fallen" ? "is-active" : ""}" data-cloud-tab="fallen">Bia Mộ</button>
           <button type="button" class="cloud-subtab ${this._subTab === "titles" ? "is-active" : ""}" data-cloud-tab="titles">Danh Hiệu (${snap.unlockedTitles.length})</button>
           <button type="button" class="cloud-subtab ${this._subTab === "account" ? "is-active" : ""}" data-cloud-tab="account">${snap.loggedIn ? "Tài Khoản" : "Đăng Nhập"}</button>
         </div>
@@ -245,6 +282,39 @@ const CLOUD_UI = {
         </div>
         ${meHtml}
         <div class="cloud-lb-list">${rowsHtml}</div>
+      </section>
+    `;
+  },
+
+  _renderFallenPane(snap) {
+    const listHtml = this._loadingFallen
+      ? `<div class="cloud-muted">Đang khấn đọc Bia Mộ Cổ...</div>`
+      : this._fallenError
+        ? `<div class="cloud-error">${this._esc(this._fallenError)}</div>`
+        : this._fallen.length === 0
+          ? `<div class="cloud-muted">Chưa có đạo hữu nào khắc tên trên Bia Mộ.</div>`
+          : this._fallen.map((row, idx) => {
+              const isMe = snap.userId && row.user_id === snap.userId;
+              return `
+                <article class="hv-fallen-card ${isMe ? "is-me" : ""}">
+                  <div class="hv-fallen-head">
+                    <span class="hv-fallen-name">🪦 ${this._esc(row.dao_hao || "Vô Danh Đạo Nhân")}</span>
+                    <span class="hv-fallen-realm">${this._esc(this._branchName(row.branch_id))} • ${this._esc(this._formatRealmIndex(row.realm_index, row.branch_id))}</span>
+                  </div>
+                  <div class="hv-fallen-reason">Tử nhân: ${this._esc(row.death_reason || "Tọa hóa giữa hư võng")}</div>
+                  <div class="hv-fallen-time">#${idx + 1} • Tọa hóa lúc ${this._esc(this._formatTime(row.died_at))}</div>
+                </article>
+              `;
+            }).join("");
+
+    return `
+      <section class="event-panel cloud-card">
+        <div class="collapsible-header-row">
+          <div class="section-label" style="margin-bottom:0;">Bia Mộ Thiên Bảng (Tu Sĩ Đã Tọa Hóa)</div>
+          <button type="button" class="cloud-btn is-sm" data-fallen-refresh="1">Làm mới</button>
+        </div>
+        <p class="cloud-muted" style="margin:6px 0 10px;">Lưu danh những tu sĩ đã ngã xuống trên con đường cầu đạo (Permadeath) cùng nguyên nhân tử trận cuối cùng.</p>
+        <div class="hv-fallen-list">${listHtml}</div>
       </section>
     `;
   },
@@ -358,6 +428,7 @@ const CLOUD_UI = {
         this._subTab = btn.dataset.cloudTab || "leaderboard";
         this.render();
         if (this._subTab === "leaderboard") this.refreshLeaderboard(false);
+        else if (this._subTab === "fallen") this.refreshFallen(false);
       });
     });
 
@@ -370,6 +441,10 @@ const CLOUD_UI = {
     root.querySelector("[data-cloud-refresh]")?.addEventListener("click", () => {
       if (typeof CLOUD_SERVICE.loadTitleCatalog === "function") CLOUD_SERVICE.loadTitleCatalog(true);
       this.refreshLeaderboard(true);
+    });
+
+    root.querySelector("[data-fallen-refresh]")?.addEventListener("click", () => {
+      this.refreshFallen(true);
     });
 
     root.querySelectorAll("[data-cloud-sort]").forEach((btn) => {
