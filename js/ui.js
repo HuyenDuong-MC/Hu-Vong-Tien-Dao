@@ -1,6 +1,17 @@
 let activeTab = "cultivate";
 let activeLogFilter = "all";
 let quickSlotPickerOpen = false;
+let activeInventoryFilter = "all";
+let craftingPanelCollapsed = false;
+
+const INVENTORY_FILTERS = [
+  { id: "all", label: "Tất cả" },
+  { id: "usable", label: "Dùng ngay" },
+  { id: "consumable", label: "Đan & Phù" },
+  { id: "sm", label: "Thần Thông" },
+  { id: "material", label: "Vật liệu" },
+  { id: "equip", label: "Trang bị" }
+];
 
 function isLandscapeLayout() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
@@ -55,13 +66,14 @@ function renderQuickUseDock() {
   const allItems = getUiSmAndItems();
   const countOf = (id) => (gameState.inventory || []).filter((x) => x === id).length;
 
-  // Tự gợi ý điền ô trống bằng vật phẩm tiêu hao hữu ích đang có trong kho
-  const priorityAuto = ["cau-loi-phu", "thanh-tam-dan", "vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "ho-than-dan", "tran-ma-phu", "vp-huyet-hoan", "tieu-duong-tang-dan"];
+  // Tự gợi ý điền ô trống bằng vật phẩm tiêu hao hữu ích hợp nhánh đang có trong kho
+  const priorityAuto = ["cau-loi-phu", "thanh-tam-dan", "vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "vp-cuu-menh-huyet-ngoc", "ho-than-dan", "tran-ma-phu", "vp-huyet-hoan", "tieu-duong-tang-dan"];
+  const candidateIds = new Set(candidates.map((c) => c.item.id));
   const usedIds = new Set(gameState.quickSlots.filter((id) => id && countOf(id) > 0));
   const resolvedSlots = [0, 1, 2].map((idx) => {
     const pinned = gameState.quickSlots[idx];
     if (pinned && allItems.some((x) => x.id === pinned)) return { id: pinned, pinned: true };
-    const autoPick = priorityAuto.find((pid) => countOf(pid) > 0 && !usedIds.has(pid))
+    const autoPick = priorityAuto.find((pid) => candidateIds.has(pid) && countOf(pid) > 0 && !usedIds.has(pid))
       || (candidates.find((c) => !usedIds.has(c.item.id))?.item.id || null);
     if (autoPick) {
       usedIds.add(autoPick);
@@ -630,6 +642,288 @@ function renderWorldMap() {
   });
 }
 
+function escapeUiHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getInventoryItemCategory(item, isEquip) {
+  if (isEquip) return "equip";
+  if (item.isMaterial || item.id === "hoang-kim-quy-hap") return "material";
+  if (String(item.id).startsWith("sm-") || item.consumable === false) return "sm";
+  return "consumable";
+}
+
+function togglePinQuickSlot(itemId) {
+  if (!itemId || typeof gameState === "undefined") return;
+  if (!Array.isArray(gameState.quickSlots) || gameState.quickSlots.length !== 3) {
+    gameState.quickSlots = [null, null, null];
+  }
+  const existingIdx = gameState.quickSlots.indexOf(itemId);
+  if (existingIdx >= 0) {
+    gameState.quickSlots[existingIdx] = null;
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã gỡ khỏi Ô dùng nhanh #${existingIdx + 1}`);
+    return;
+  }
+  let targetIdx = gameState.quickSlots.findIndex((s) => !s);
+  if (targetIdx < 0) targetIdx = 2;
+  gameState.quickSlots[targetIdx] = itemId;
+  if (typeof saveGameState === "function") saveGameState(gameState);
+  if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã ghim vào Ô dùng nhanh #${targetIdx + 1}`);
+}
+
+function renderInventoryPanel(blockedByMinigame) {
+  const smGrid = document.getElementById("sm-item-grid");
+  if (!smGrid || typeof gameState === "undefined") return;
+
+  const container = smGrid.parentElement;
+  if (container) {
+    const labelEl = container.querySelector(".section-label");
+    const totalCount = Array.isArray(gameState.inventory) ? gameState.inventory.length : 0;
+    if (labelEl) {
+      labelEl.textContent = `Kho Đồ (${totalCount} vật phẩm)`;
+    }
+    let toolbar = document.getElementById("inv-toolbar");
+    if (!toolbar) {
+      toolbar = document.createElement("div");
+      toolbar.id = "inv-toolbar";
+      toolbar.className = "inv-toolbar";
+      smGrid.before(toolbar);
+      toolbar.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-inv-filter]");
+        if (!btn) return;
+        activeInventoryFilter = btn.dataset.invFilter || "all";
+        render();
+      });
+    }
+  }
+
+  if (!smGrid.dataset.invBound) {
+    smGrid.dataset.invBound = "1";
+    smGrid.addEventListener("click", (ev) => {
+      const pinBtn = ev.target.closest("button[data-inv-pin]");
+      if (pinBtn) {
+        togglePinQuickSlot(pinBtn.dataset.invPin);
+        render();
+        return;
+      }
+      const equipBtn = ev.target.closest("button[data-inv-equip]");
+      if (equipBtn && !equipBtn.disabled) {
+        if (typeof equipItem === "function") {
+          equipItem(equipBtn.dataset.invEquip, gameState, typeof addLog === "function" ? addLog : null);
+        }
+        render();
+        return;
+      }
+      const useBtn = ev.target.closest("button[data-inv-use]");
+      if (useBtn && !useBtn.disabled) {
+        if (typeof useSmOrItem === "function") useSmOrItem(useBtn.dataset.invUse);
+        render();
+      }
+    });
+  }
+
+  const allSmItems = getUiSmAndItems();
+  const allEquipItems = typeof getEquipmentList === "function" ? getEquipmentList() : [];
+  const smMap = new Map(allSmItems.map((it) => [it.id, it]));
+  const eqMap = new Map(allEquipItems.map((it) => [it.id, it]));
+
+  const grouped = new Map();
+  (gameState.inventory || []).forEach((itemId) => {
+    const smItem = smMap.get(itemId);
+    const eqItem = smItem ? null : eqMap.get(itemId);
+    const item = smItem || eqItem;
+    if (!item) return;
+    if (!grouped.has(itemId)) {
+      grouped.set(itemId, { id: itemId, item, isEquip: Boolean(eqItem), count: 0 });
+    }
+    grouped.get(itemId).count += 1;
+  });
+
+  const branchNameOf = (id) => {
+    const b = ((typeof GAME_DATA !== "undefined" && GAME_DATA.branches) || []).find((x) => x.id === id);
+    return b ? b.name.replace(" Chủ Tu", "") : id;
+  };
+  const rarityRankOf = (r) => {
+    if (typeof ITEM_RARITY_ORDER !== "undefined") {
+      const idx = ITEM_RARITY_ORDER.indexOf(String(r || ""));
+      return idx >= 0 ? idx : 0;
+    }
+    return 0;
+  };
+  const quickSlots = Array.isArray(gameState.quickSlots) ? gameState.quickSlots : [];
+  const curHpPct = Math.round((Math.max(0, Number(gameState.hp || 0)) / Math.max(1, Number(gameState.maxHp || 100))) * 100);
+
+  const entries = Array.from(grouped.values()).map((entry) => {
+    const { item, isEquip } = entry;
+    const category = getInventoryItemCategory(item, isEquip);
+    const isShard = typeof DAOGUI_CONFIG !== "undefined" && item.id === DAOGUI_CONFIG.itemIds.shard;
+    const displayCount = isShard ? Math.max(entry.count, Number(gameState.maskShards || 0)) : entry.count;
+    const allowedBranch = typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(item, gameState) : true;
+    const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
+    const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(gameState.branchId);
+    const needsDaoGui = item.requiresNguyenAnhAbsorb === true;
+
+    let unlocked = false;
+    let lockReason = "";
+
+    if (isEquip) {
+      const eqCheck = typeof canEquipItem === "function" ? canEquipItem(item, gameState) : { ok: true, reason: "" };
+      unlocked = !gameState.isDead && !blockedByMinigame && allowedBranch && eqCheck.ok;
+      if (!unlocked) {
+        if (gameState.isDead) lockReason = "Nhân vật đã tử vong";
+        else if (blockedByMinigame) lockReason = "Hoàn tất minigame trước";
+        else if (!allowedBranch) {
+          lockReason = needsDaoGui
+            ? "Chỉ Đạo Quỷ (Hấp thu Dị Hóa ở Nguyên Anh)"
+            : wrongBranch
+              ? `Chỉ nhánh ${branchRestrictions.map(branchNameOf).join(" / ")}`
+              : "Không hợp nhánh hiện tại";
+        } else {
+          lockReason = eqCheck.reason || "Chưa đủ chỉ số trang bị";
+        }
+      }
+    } else {
+      const canUseOk = typeof item.canUse === "function" ? Boolean(item.canUse(gameState)) : false;
+      unlocked =
+        !gameState.isDead &&
+        !blockedByMinigame &&
+        allowedBranch &&
+        canUseOk &&
+        Number(gameState.devouredTurnsLeft || 0) === 0;
+      if (!unlocked) {
+        if (gameState.isDead) lockReason = "Nhân vật đã tử vong";
+        else if (blockedByMinigame) lockReason = "Hoàn tất minigame trước";
+        else if (Number(gameState.devouredTurnsLeft || 0) > 0) lockReason = `Bị Quỷ Dị Thôn Phệ (còn ${gameState.devouredTurnsLeft} lượt)`;
+        else if (!allowedBranch) {
+          lockReason = needsDaoGui
+            ? "Chỉ Đạo Quỷ (Hấp thu Dị Hóa ở Nguyên Anh)"
+            : wrongBranch
+              ? `Chỉ nhánh ${branchRestrictions.map(branchNameOf).join(" / ")}`
+              : "Không hợp nhánh hiện tại";
+        } else if (category === "material") {
+          lockReason = item.condText || "Vật liệu chế tạo / đột phá";
+        } else if (!canUseOk) {
+          if (typeof item.hpPctMax === "number") {
+            lockReason = `Cần Khí Huyết ≤ ${Math.round(item.hpPctMax * 100)}% (hiện ${curHpPct}%)`;
+          } else {
+            lockReason = item.condText || "Chưa đủ điều kiện sử dụng";
+          }
+        }
+      }
+    }
+
+    const canPin = !isEquip && category === "consumable" && allowedBranch && !item.isMaterial && typeof item.canUse === "function";
+    const pinnedIdx = canPin ? quickSlots.indexOf(item.id) : -1;
+    const sortGroup = unlocked ? (isEquip ? 1 : 0) : (category === "material" ? 4 : isEquip ? 3 : 2);
+
+    return {
+      ...entry,
+      category,
+      displayCount,
+      unlocked,
+      lockReason,
+      canPin,
+      pinnedIdx,
+      sortGroup,
+      rarityRank: rarityRankOf(item.rarity)
+    };
+  });
+
+  entries.sort((a, b) =>
+    a.sortGroup - b.sortGroup ||
+    b.rarityRank - a.rarityRank ||
+    String(a.item.name || "").localeCompare(String(b.item.name || ""), "vi")
+  );
+
+  const countByFilter = {
+    all: entries.length,
+    usable: entries.filter((e) => e.unlocked).length,
+    consumable: entries.filter((e) => e.category === "consumable").length,
+    sm: entries.filter((e) => e.category === "sm").length,
+    material: entries.filter((e) => e.category === "material").length,
+    equip: entries.filter((e) => e.category === "equip").length
+  };
+
+  const toolbar = document.getElementById("inv-toolbar");
+  if (toolbar) {
+    toolbar.innerHTML = INVENTORY_FILTERS.map((f) => {
+      const cnt = countByFilter[f.id] || 0;
+      const active = activeInventoryFilter === f.id ? "is-active" : "";
+      return `<button type="button" class="inv-filter-btn ${active}" data-inv-filter="${f.id}">${f.label} <span class="inv-filter-cnt">${cnt}</span></button>`;
+    }).join("");
+  }
+
+  const visibleEntries = entries.filter((e) => {
+    if (activeInventoryFilter === "all") return true;
+    if (activeInventoryFilter === "usable") return e.unlocked;
+    return e.category === activeInventoryFilter;
+  });
+
+  if (entries.length === 0) {
+    smGrid.innerHTML = `<div class="event-desc" style="grid-column: 1 / -1;">Kho đồ hiện trống. Hãy đi ải hoặc gặp cơ duyên để thu thập vật phẩm.</div>`;
+    return;
+  }
+
+  if (visibleEntries.length === 0) {
+    smGrid.innerHTML = `<div class="event-desc" style="grid-column: 1 / -1;">Không có vật phẩm nào trong mục này.</div>`;
+    return;
+  }
+
+  smGrid.innerHTML = visibleEntries.map((e) => {
+    const { item, isEquip, displayCount, unlocked, lockReason, canPin, pinnedIdx, category } = e;
+    const rarityClass = typeof getItemRarityBandClass === "function"
+      ? getItemRarityBandClass(item.rarity)
+      : "nv-rarity-band-ground";
+    const qtyBadge = displayCount > 1 || (typeof DAOGUI_CONFIG !== "undefined" && item.id === DAOGUI_CONFIG.itemIds.shard)
+      ? `<span class="inv-qty-badge">×${displayCount}</span>`
+      : "";
+    const capNotice = item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : "";
+    const slotTag = isEquip ? `${item.slotLabel || "Trang bị"} • ` : "";
+    const descHtml = item.desc ? `<div class="inv-desc">${escapeUiHtml(item.desc)}</div>` : "";
+    const lockHtml = !unlocked && lockReason
+      ? `<div class="inv-lock-reason">${category === "material" ? "• " : "🔒 "}${escapeUiHtml(lockReason)}</div>`
+      : "";
+    const actionLabel = isEquip
+      ? (unlocked ? "Trang bị" : "Chưa thể đeo")
+      : category === "material"
+        ? "Vật liệu"
+        : (unlocked ? "Dùng ngay" : "Đang khóa");
+    const actionAttr = isEquip
+      ? `data-inv-equip="${escapeUiHtml(item.id)}"`
+      : `data-inv-use="${escapeUiHtml(item.id)}"`;
+    const pinHtml = canPin
+      ? `<button type="button" class="inv-pin-btn ${pinnedIdx >= 0 ? "is-pinned" : ""}" data-inv-pin="${escapeUiHtml(item.id)}" title="Ghim lên thanh Dùng Nhanh">${pinnedIdx >= 0 ? `⚡ Ô ${pinnedIdx + 1}` : "⚡ Ghim"}</button>`
+      : "";
+
+    return `
+      <article class="inv-card ${unlocked ? "is-ready" : "is-locked"}">
+        <div class="inv-card-head">
+          <strong class="inv-card-name">${escapeUiHtml(item.name)}</strong>
+          ${qtyBadge}
+        </div>
+        <div class="inv-card-meta">
+          <span class="item-rarity-badge ${rarityClass}">${escapeUiHtml(item.rarity || "Phàm")}</span>
+          ${capNotice}
+          <span class="inv-card-tag">${escapeUiHtml(slotTag + (item.tag || ""))}</span>
+        </div>
+        ${descHtml}
+        <small class="item-origin-tag">Nguồn: ${escapeUiHtml(item.origin || "Cơ Duyên Hư Võng")}</small>
+        ${lockHtml}
+        <div class="inv-card-actions">
+          <button type="button" class="inv-action-btn ${unlocked ? "is-ready" : ""}" ${actionAttr} ${unlocked ? "" : "disabled"}>${actionLabel}</button>
+          ${pinHtml}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
 function renderCraftingInInventoryTab() {
   const pane = document.getElementById("pane-inventory");
   if (!pane || typeof getCraftingRecipes !== "function" || typeof craftItem !== "function") return;
@@ -641,8 +935,27 @@ function renderCraftingInInventoryTab() {
     craftBox.className = "event-panel";
     pane.append(craftBox);
   }
+  if (!craftBox.dataset.craftBound) {
+    craftBox.dataset.craftBound = "1";
+    craftBox.addEventListener("click", (ev) => {
+      const toggleBtn = ev.target.closest("button[data-craft-toggle]");
+      if (toggleBtn) {
+        craftingPanelCollapsed = !craftingPanelCollapsed;
+        renderCraftingInInventoryTab();
+        return;
+      }
+      const btn = ev.target.closest("button[data-craft-id]");
+      if (btn && !btn.disabled) {
+        craftItem(btn.dataset.craftId, gameState, typeof addLog === "function" ? addLog : null);
+        render();
+      }
+    });
+  }
 
   const recipes = getCraftingRecipes(gameState);
+  const availMats = typeof getCraftableInventoryIndices === "function"
+    ? getCraftableInventoryIndices(gameState).length
+    : 0;
   if (!Array.isArray(recipes) || recipes.length === 0) {
     craftBox.innerHTML = `<div class="section-label">Chế Đồ / Luyện Đan</div><div class="event-desc">Chưa có công thức chế tạo.</div>`;
     return;
@@ -658,7 +971,7 @@ function renderCraftingInInventoryTab() {
           data-craft-id="${rec.id}"
           ${disabled ? "disabled" : ""}
         >
-          <strong>${rec.name}</strong> (Cần ${rec.requiresAnyCount} món trong kho)
+          <strong>${rec.name}</strong> <small class="craft-req-pill">(${availMats}/${rec.requiresAnyCount} món thường)</small>
           <br><small>${rec.desc}</small>
         </button>
       `;
@@ -666,16 +979,14 @@ function renderCraftingInInventoryTab() {
     .join("");
 
   craftBox.innerHTML = `
-    <div class="section-label">Chế Đồ / Luyện Đan</div>
-    <div class="option-list" id="crafting-recipe-list">${listHtml}</div>
+    <div class="collapsible-header-row">
+      <div class="section-label" style="margin-bottom: 0;">Chế Đồ / Luyện Đan • NL thường: ${availMats}</div>
+      <button type="button" class="collapse-toggle-btn" data-craft-toggle="1" aria-expanded="${!craftingPanelCollapsed}">${craftingPanelCollapsed ? "Mở rộng" : "Thu gọn"}</button>
+    </div>
+    <div class="collapsible-body ${craftingPanelCollapsed ? "is-collapsed" : ""}">
+      <div class="option-list" id="crafting-recipe-list">${listHtml}</div>
+    </div>
   `;
-
-  craftBox.querySelectorAll("button[data-craft-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      craftItem(btn.dataset.craftId, gameState, typeof addLog === "function" ? addLog : null);
-      render();
-    });
-  });
 }
 
 function render() {
@@ -967,46 +1278,7 @@ function render() {
   });
   renderActionResources();
 
-  const smGrid = document.getElementById("sm-item-grid");
-  if (smGrid) {
-    smGrid.innerHTML = "";
-    if (gameState.inventory.length === 0) {
-      smGrid.innerHTML = `<div class="event-desc" style="grid-column: 1 / -1;">Kho đồ hiện trống. Hãy đi ải hoặc gặp cơ duyên để thu thập SM / Vật phẩm.</div>`;
-    } else {
-      gameState.inventory.forEach((itemId) => {
-        const item = allItems.find((i) => i.id === itemId);
-        if (!item) return;
-        const allowedBranch = typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(item, gameState) : true;
-        const branchRestrictions = item.branchOnly ? (Array.isArray(item.branchOnly) ? item.branchOnly : [item.branchOnly]) : [];
-        const wrongBranch = branchRestrictions.length > 0 && !branchRestrictions.includes(gameState.branchId);
-        const needsAbsorb = item.requiresNguyenAnhAbsorb === true && gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice !== "absorb";
-        const canUseOk = typeof item.canUse === "function" ? Boolean(item.canUse(gameState)) : false;
-        const unlocked =
-          !gameState.isDead &&
-          !blockedByMinigame &&
-          allowedBranch &&
-          canUseOk &&
-          gameState.devouredTurnsLeft === 0;
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = `btn ${unlocked ? "" : "is-locked"}`;
-        b.disabled = !unlocked;
-        const branchNote = allowedBranch ? "" : wrongBranch ? " • Không hợp nhánh" : needsAbsorb ? " • Cần hấp thu SM của Dị Hóa ở Nguyên Anh" : " • Không khả dụng";
-        const isShard = typeof DAOGUI_CONFIG !== "undefined" && item.id === DAOGUI_CONFIG.itemIds.shard;
-        const stackCount = isShard ? ` • Số lượng: ${Number(gameState.maskShards || 0)}` : "";
-        const rarityClass = typeof getItemRarityBandClass === "function"
-          ? getItemRarityBandClass(item.rarity)
-          : "nv-rarity-band-ground";
-        const capNotice = item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : "";
-        b.innerHTML = `<strong>${item.name}</strong><span class="item-rarity-badge ${rarityClass}">${item.rarity || "Phàm"}</span>${capNotice}<span>${item.tag} • ${item.condText}${stackCount}${branchNote}</span><small class="item-origin-tag">Nguồn: ${item.origin || "Cơ Duyên Hư Võng"}</small>`;
-        b.addEventListener("click", () => {
-          useSmOrItem(item.id);
-          render();
-        });
-        smGrid.appendChild(b);
-      });
-    }
-  }
+  renderInventoryPanel(blockedByMinigame);
 
   const allLogs = Array.isArray(gameState.logs) ? gameState.logs : [];
   const logHtml = allLogs

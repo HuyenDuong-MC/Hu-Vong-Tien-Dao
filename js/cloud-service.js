@@ -266,8 +266,12 @@ const CLOUD_SERVICE = {
       ...state,
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
+    const worldDecay = typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.getMeta === "function"
+      ? WORLD_DECAY.getMeta()
+      : (state.worldDecay || null);
     return {
       ...compact,
+      worldDecay,
       branch: String(state.branchId || "luyen-khi"),
       realmScore: this.computeRealmScore(state),
       combatPower: this.computeCombatPower(state),
@@ -417,6 +421,9 @@ const CLOUD_SERVICE = {
       this._lastSyncedAt = cloudSave.last_sync_at ? Date.parse(cloudSave.last_sync_at) || 0 : 0;
       const cloudEq = cloudSave.save_data?.equippedTitle || null;
       this._equippedTitle = cloudEq && this._unlockedTitles.includes(cloudEq) ? cloudEq : null;
+      if (cloudSave.save_data?.worldDecay && typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.mergeMeta === "function") {
+        WORLD_DECAY.mergeMeta(cloudSave.save_data.worldDecay);
+      }
     } else {
       this._serverRevision = 0;
       this._equippedTitle = null;
@@ -480,6 +487,9 @@ const CLOUD_SERVICE = {
   applyCloudSave(cloudRow) {
     if (!cloudRow || !cloudRow.save_data || typeof localStorage === "undefined") return;
     const raw = cloudRow.save_data;
+    if (raw.worldDecay && typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.mergeMeta === "function") {
+      WORLD_DECAY.mergeMeta(raw.worldDecay);
+    }
     const nextRev = Math.max(0, Number(cloudRow.revision ?? cloudRow.serverRevision) || 0);
     const nextSyncAt = cloudRow.last_sync_at || cloudRow.lastSyncAt
       ? Date.parse(cloudRow.last_sync_at || cloudRow.lastSyncAt) || Date.now()

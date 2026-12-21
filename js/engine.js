@@ -1576,6 +1576,10 @@ function useSmOrItem(itemId) {
   if (!item) return;
 
   if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, gameState)) {
+    if (item.requiresNguyenAnhAbsorb === true) {
+      addLog(`[${item.name}] chỉ Đạo Quỷ (Luyện Khí đã hấp thu Dị Hóa ở Nguyên Anh) mới vận dụng được.`);
+      return;
+    }
     const need = [].concat(item.branchOnly).map((id) => {
       const b = ((typeof GAME_DATA !== "undefined" && GAME_DATA.branches) || []).find((x) => x.id === id);
       return b ? b.name : id;

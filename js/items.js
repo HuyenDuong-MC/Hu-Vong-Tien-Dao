@@ -17,6 +17,18 @@ function rollRandomCharacterName() {
   return RANDOM_CULTIVATOR_NAMES[Math.floor(Math.random() * RANDOM_CULTIVATOR_NAMES.length)];
 }
 
+function getHpRatio(state) {
+  if (!state) return 1;
+  const maxHp = Math.max(1, Number(state.maxHp) || 100);
+  const hp = Math.max(0, Number(state.hp) || 0);
+  return hp / maxHp;
+}
+
+function isHpAtMostPct(state, maxRatio) {
+  if (!state) return false;
+  return getHpRatio(state) <= Number(maxRatio) + 1e-9;
+}
+
 const ITEM_DATA = {
   equipment: [
     {
@@ -1430,12 +1442,15 @@ const ITEM_DATA = {
       id: "vp-huyet-hoan",
       name: "VP: Huyết Thiềm Hoàn",
       tag: "Đạo Quỷ",
+      branchOnly: "luyen-khi",
+      requiresNguyenAnhAbsorb: true,
       isGhostSm: false,
       consumable: true,
       requiresCondition: true,
-      condText: "Cần Khí Huyết <= 70",
+      hpPctMax: 0.7,
+      condText: "Chỉ Đạo Quỷ • Khí Huyết ≤ 70%",
       desc: "Hồi 34 Khí Huyết, nhưng +10 Quỷ Hóa và +8 Dị Hóa.",
-      canUse: (s) => s.hp <= 70,
+      canUse: (s) => isHpAtMostPct(s, 0.7),
       effect: { dmg: 0, hpGain: 34, ghost: 10, mut: 8, sanityLoss: 8, hpLoss: 0 }
     },
     {
@@ -1790,9 +1805,10 @@ const ITEM_DATA = {
       isGhostSm: false,
       consumable: true,
       requiresCondition: true,
-      condText: "Cần Khí Huyết <= 65",
+      hpPctMax: 0.65,
+      condText: "Khí Huyết ≤ 65%",
       desc: "Hồi +42 Khí Huyết, +14 Minh Tâm khi lâm nguy.",
-      canUse: (s) => s.hp <= 65,
+      canUse: (s) => isHpAtMostPct(s, 0.65),
       effect: { hpGain: 42, sanityGain: 14 }
     },
     {

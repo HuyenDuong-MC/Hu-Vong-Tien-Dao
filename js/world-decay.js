@@ -48,19 +48,21 @@ function worldDecayClamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function loadWorldDecayMeta() {
+function readStoredWorldDecayMeta() {
   try {
-    if (typeof localStorage === "undefined") return;
+    if (typeof localStorage === "undefined") return null;
     const raw = localStorage.getItem(WORLD_DECAY_STORAGE_KEY);
-    if (!raw) return;
+    if (!raw) return null;
     const p = JSON.parse(raw);
-    if (!p || typeof p !== "object") return;
-    worldDecayMeta = {
+    if (!p || typeof p !== "object") return null;
+    return {
       decay: worldDecayClamp(Number(p.decay) || 0, 0, 100),
       deaths: Math.max(0, Math.floor(Number(p.deaths) || 0)),
       reachedFull: p.reachedFull === true
     };
-  } catch (_) {}
+  } catch (_) {
+    return null;
+  }
 }
 
 function saveWorldDecayMeta() {
@@ -68,6 +70,27 @@ function saveWorldDecayMeta() {
     if (typeof localStorage === "undefined") return;
     localStorage.setItem(WORLD_DECAY_STORAGE_KEY, JSON.stringify(worldDecayMeta));
   } catch (_) {}
+}
+
+function mergeWorldDecayMeta(incoming, saveAfter = false) {
+  if (!incoming || typeof incoming !== "object") return false;
+  const inDecay = worldDecayClamp(Number(incoming.decay) || 0, 0, 100);
+  const inDeaths = Math.max(0, Math.floor(Number(incoming.deaths) || 0));
+  const nextDecay = Math.max(worldDecayMeta.decay, inDecay);
+  const nextDeaths = Math.max(worldDecayMeta.deaths, inDeaths);
+  const nextFull = Boolean(worldDecayMeta.reachedFull || incoming.reachedFull === true || nextDecay >= 100);
+  const changed =
+    nextDecay !== worldDecayMeta.decay ||
+    nextDeaths !== worldDecayMeta.deaths ||
+    nextFull !== worldDecayMeta.reachedFull;
+  worldDecayMeta = { decay: nextDecay, deaths: nextDeaths, reachedFull: nextFull };
+  if (changed && saveAfter) saveWorldDecayMeta();
+  return changed;
+}
+
+function loadWorldDecayMeta() {
+  const stored = readStoredWorldDecayMeta();
+  if (stored) mergeWorldDecayMeta(stored, false);
 }
 
 function getHacTrieuState(state) {
@@ -86,7 +109,17 @@ const WORLD_DECAY = {
   },
 
   getMeta() {
+    loadWorldDecayMeta();
     return { ...worldDecayMeta };
+  },
+
+  mergeMeta(incoming) {
+    loadWorldDecayMeta();
+    const changed = mergeWorldDecayMeta(incoming, true);
+    if (changed && typeof gameState !== "undefined") {
+      this.render(gameState);
+    }
+    return changed;
   },
 
   getTier(decay = worldDecayMeta.decay) {
@@ -146,6 +179,7 @@ const WORLD_DECAY = {
   },
 
   onPlayerDeath(reason, logFn) {
+    loadWorldDecayMeta();
     const gain = WORLD_DECAY_CONFIG.deathGain;
     worldDecayMeta.deaths += 1;
     worldDecayMeta.decay = worldDecayClamp(worldDecayMeta.decay + gain, 0, 100);
@@ -226,3 +260,19 @@ const WORLD_DECAY = {
 };
 
 loadWorldDecayMeta();
+
+if (typeof window !== "undefined") {
+  const syncWorldDecayAcrossTabs = () => {
+    const stored = readStoredWorldDecayMeta();
+    if (stored && mergeWorldDecayMeta(stored, false) && typeof gameState !== "undefined") {
+      WORLD_DECAY.render(gameState);
+    }
+  };
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === WORLD_DECAY_STORAGE_KEY) syncWorldDecayAcrossTabs();
+  });
+  window.addEventListener("pageshow", syncWorldDecayAcrossTabs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncWorldDecayAcrossTabs();
+  });
+}

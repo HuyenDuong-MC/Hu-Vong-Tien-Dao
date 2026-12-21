@@ -1623,3 +1623,178 @@ body.feedback-boss #event-panel {
   margin-top: 3px;
   color: #fde68a;
 }
+
+/* === Tối Ưu Kho Đồ (v1.9.8) === */
+.inv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.inv-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-sub);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.inv-filter-btn.is-active {
+  border-color: rgba(250, 204, 21, 0.75);
+  background: rgba(202, 138, 4, 0.28);
+  color: #fef08a;
+}
+
+.inv-filter-cnt {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.inv-filter-btn.is-active .inv-filter-cnt {
+  color: #fef08a;
+}
+
+.inv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+}
+
+.inv-card.is-ready {
+  border-color: rgba(74, 222, 128, 0.36);
+}
+
+.inv-card.is-locked {
+  opacity: 0.82;
+}
+
+.inv-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.inv-card-name {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.inv-qty-badge {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde68a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.inv-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.inv-card-tag {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.inv-desc {
+  font-size: 0.74rem;
+  line-height: 1.32;
+  color: var(--text-sub);
+}
+
+.inv-lock-reason {
+  font-size: 0.7rem;
+  line-height: 1.28;
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.inv-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.inv-action-btn {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.85);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inv-action-btn.is-ready {
+  border-color: rgba(34, 197, 94, 0.65);
+  background: rgba(22, 163, 74, 0.28);
+  color: #dcfce7;
+}
+
+.inv-action-btn.is-ready:hover {
+  background: rgba(22, 163, 74, 0.44);
+}
+
+.inv-action-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.inv-pin-btn {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-sub);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inv-pin-btn.is-pinned {
+  border-color: rgba(250, 204, 21, 0.75);
+  background: rgba(202, 138, 4, 0.3);
+  color: #fef08a;
+}
+
+.craft-req-pill {
+  color: #fde68a;
+  font-weight: 600;
+}
