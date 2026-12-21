@@ -250,7 +250,9 @@ const CLOUD_UI = {
   },
 
   _renderTitlesPane(snap) {
-    const allTitles = typeof TITLES_CONFIG !== "undefined" ? TITLES_CONFIG.list : [];
+    const allTitles = typeof TITLES_CONFIG !== "undefined"
+      ? (typeof TITLES_CONFIG.getVisibleList === "function" ? TITLES_CONFIG.getVisibleList(snap.unlockedTitles) : TITLES_CONFIG.list)
+      : [];
     const unlockedSet = new Set(snap.unlockedTitles || []);
 
     const cards = allTitles.map((t) => {
@@ -365,7 +367,10 @@ const CLOUD_UI = {
       });
     });
 
-    root.querySelector("[data-cloud-refresh]")?.addEventListener("click", () => this.refreshLeaderboard(true));
+    root.querySelector("[data-cloud-refresh]")?.addEventListener("click", () => {
+      if (typeof CLOUD_SERVICE.loadTitleCatalog === "function") CLOUD_SERVICE.loadTitleCatalog(true);
+      this.refreshLeaderboard(true);
+    });
 
     root.querySelectorAll("[data-cloud-sort]").forEach((btn) => {
       btn.addEventListener("click", () => {

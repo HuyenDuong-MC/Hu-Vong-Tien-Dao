@@ -442,3 +442,71 @@ html, body {
   text-align: center;
 }
 .adm-toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+
+/* --- Title Designer & Live Preview (v2.2.0) --- */
+.adm-title-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(233, 196, 106, 0.38);
+  background: rgba(6, 9, 16, 0.88);
+}
+
+.adm-title-preview-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+}
+
+.adm-live-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.2px;
+}
+
+.adm-color-pick {
+  width: 38px;
+  min-width: 38px;
+  height: 34px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+.adm-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 6px 2px;
+}
+
+.adm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.adm-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}

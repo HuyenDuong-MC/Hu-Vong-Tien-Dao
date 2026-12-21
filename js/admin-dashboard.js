@@ -14,6 +14,15 @@
     "mat-hu-vong-hach", "mat-me-vong-tinh"
   ];
 
+  const TITLE_PALETTES = {
+    jade:    { color: "#6ee7b7", bg: "rgba(16, 185, 129, 0.18)", border: "rgba(52, 211, 153, 0.52)", rarity: "common" },
+    gold:    { color: "#fcd34d", bg: "rgba(245, 158, 11, 0.20)", border: "rgba(251, 191, 36, 0.62)", rarity: "rare" },
+    crimson: { color: "#fca5a5", bg: "rgba(153, 27, 27, 0.34)", border: "rgba(248, 113, 113, 0.70)", rarity: "hidden" },
+    ice:     { color: "#7dd3fc", bg: "rgba(14, 165, 233, 0.20)", border: "rgba(56, 189, 248, 0.60)", rarity: "branch" },
+    violet:  { color: "#c4b5fd", bg: "rgba(124, 58, 237, 0.24)", border: "rgba(167, 139, 250, 0.62)", rarity: "event" },
+    unique:  { color: "#fde68a", bg: "linear-gradient(90deg, rgba(180,83,9,0.46), rgba(245,158,11,0.34))", border: "rgba(252, 211, 77, 0.88)", rarity: "server_first" }
+  };
+
   const GIFTCODE_PRESETS = {
     beta: {
       code: "HUVONGBETA",
@@ -215,6 +224,8 @@
     // Working copies for Visual Editors
     editInventory: [],
     gcItems: ["thanh-tam-dan", "ho-than-dan"],
+    editingTitleId: null,
+    idManuallyEdited: false,
     toastTimer: 0
   };
 
@@ -393,34 +404,193 @@
   async function loadTitleCatalog() {
     let dbTitles = [];
     try {
-      dbTitles = (await rpc("admin_list_titles")) || [];
+      const pub = await rpc("get_public_titles");
+      if (Array.isArray(pub)) dbTitles = pub;
     } catch (_) {
-      dbTitles = [];
+      try {
+        dbTitles = (await rpc("admin_list_titles")) || [];
+      } catch (_2) {
+        dbTitles = [];
+      }
     }
+    if (typeof TITLES_CONFIG !== "undefined" && typeof TITLES_CONFIG.mergeRemote === "function") {
+      TITLES_CONFIG.mergeRemote(dbTitles, false);
+    }
+
     const merged = new Map();
-    if (typeof TITLES_CONFIG !== "undefined" && Array.isArray(TITLES_CONFIG.list)) {
-      TITLES_CONFIG.list.forEach((t) => merged.set(t.id, { id: t.id, name: t.name, rarity: t.rarity, desc: t.desc }));
-    }
+    const defaults = (typeof TITLES_CONFIG !== "undefined" && Array.isArray(TITLES_CONFIG.defaultList))
+      ? TITLES_CONFIG.defaultList
+      : ((typeof TITLES_CONFIG !== "undefined" && Array.isArray(TITLES_CONFIG.list)) ? TITLES_CONFIG.list : []);
+    defaults.forEach((t) => merged.set(t.id, {
+      id: t.id,
+      name: t.name,
+      rarity: t.rarity || "common",
+      color: t.color || "#fcd34d",
+      bg: t.bg || "rgba(245, 158, 11, 0.18)",
+      border: t.border || "rgba(251, 191, 36, 0.55)",
+      desc: t.desc || "",
+      secret: Boolean(t.secret),
+      is_manual_only: false,
+      is_active: true,
+      min_realm_score: 0,
+      min_combat_power: 0,
+      required_branch: "",
+      requires_dao_gui: false,
+      inDb: false
+    }));
+
     dbTitles.forEach((t) => {
       const id = t.id || t.title_id;
       if (!id) return;
-      const existing = merged.get(id) || {};
+      const ex = merged.get(id) || {};
       merged.set(id, {
         id,
-        name: t.name || t.label || existing.name || id,
-        rarity: t.rarity || existing.rarity || "",
-        desc: t.description || existing.desc || ""
+        name: t.name || t.label || ex.name || id,
+        rarity: t.rarity || ex.rarity || "rare",
+        color: t.color || ex.color || "#fcd34d",
+        bg: t.bg || ex.bg || "rgba(245, 158, 11, 0.18)",
+        border: t.border || ex.border || "rgba(251, 191, 36, 0.55)",
+        desc: t.desc ?? t.description ?? ex.desc ?? "",
+        secret: Boolean(t.secret ?? t.is_secret ?? ex.secret ?? false),
+        is_manual_only: Boolean(t.is_manual_only ?? ex.is_manual_only ?? false),
+        is_active: t.is_active !== false,
+        min_realm_score: Number(t.min_realm_score ?? ex.min_realm_score ?? 0) || 0,
+        min_combat_power: Number(t.min_combat_power ?? ex.min_combat_power ?? 0) || 0,
+        required_branch: t.required_branch || ex.required_branch || "",
+        requires_dao_gui: Boolean(t.requires_dao_gui ?? ex.requires_dao_gui ?? false),
+        inDb: true
       });
     });
+
     state.titles = Array.from(merged.values());
 
     const opts = state.titles.map((t) => {
       const rar = (typeof TITLES_CONFIG !== "undefined" && TITLES_CONFIG.rarityLabels[t.rarity]) || t.rarity;
-      return `<option value="${esc(t.id)}">${rar ? `[${esc(rar)}] ` : ""}${esc(t.name)} (${esc(t.id)})</option>`;
+      const inactiveTag = t.is_active === false ? " [Đang ẩn]" : "";
+      return `<option value="${esc(t.id)}">${rar ? `[${esc(rar)}] ` : ""}${esc(t.name)}${inactiveTag}</option>`;
     }).join("");
 
     fillSelect($("#adm-title-select"), `<option value="">— Chọn danh hiệu —</option>` + opts, true);
     fillSelect($("#gc-title-reward"), `<option value="">— Không tặng kèm danh hiệu —</option>` + opts, true);
+    renderTitleCatalogList();
+  }
+
+  function slugifyTitleId(raw) {
+    return String(raw || "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[đĐ]/g, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 44);
+  }
+
+  function updateTitleLivePreview() {
+    const badge = $("#td-preview-badge");
+    if (!badge) return;
+    const name = ($("#td-name")?.value || "").trim() || "Danh Hiệu Mới";
+    const color = ($("#td-color")?.value || "").trim() || "#fcd34d";
+    const bg = ($("#td-bg")?.value || "").trim() || "rgba(245, 158, 11, 0.18)";
+    const border = ($("#td-border")?.value || "").trim() || "rgba(251, 191, 36, 0.55)";
+    badge.textContent = `[${name}]`;
+    badge.style.color = color;
+    badge.style.background = bg;
+    badge.style.borderColor = border;
+  }
+
+  function resetTitleDesignerForm() {
+    state.editingTitleId = null;
+    state.idManuallyEdited = false;
+    $("#td-mode-pill").textContent = "Tạo mới";
+    $("#td-id").readOnly = false;
+    $("#td-name").value = "";
+    $("#td-id").value = "";
+    $("#td-desc").value = "";
+    $("#td-rarity").value = "rare";
+    $("#td-color").value = "#fcd34d";
+    $("#td-color-pick").value = "#fcd34d";
+    $("#td-bg").value = "rgba(245, 158, 11, 0.20)";
+    $("#td-border").value = "rgba(251, 191, 36, 0.62)";
+    $("#td-manual").checked = true;
+    $("#td-secret").checked = false;
+    $("#td-active").checked = true;
+    $("#td-min-floor").value = "0";
+    $("#td-min-power").value = "0";
+    $("#td-req-branch").value = "";
+    $("#td-req-daogui").checked = false;
+    $("#td-auto-rules").hidden = true;
+    updateTitleLivePreview();
+  }
+
+  function loadTitleIntoDesigner(titleId) {
+    const t = state.titles.find((x) => x.id === titleId);
+    if (!t) return;
+    state.editingTitleId = t.id;
+    state.idManuallyEdited = true;
+    $("#td-mode-pill").textContent = `Đang sửa: ${t.id}`;
+    $("#td-id").value = t.id;
+    $("#td-id").readOnly = true;
+    $("#td-name").value = t.name || "";
+    $("#td-desc").value = t.desc || "";
+    $("#td-rarity").value = t.rarity || "rare";
+    const hexColor = /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#fcd34d";
+    $("#td-color").value = t.color || "#fcd34d";
+    $("#td-color-pick").value = hexColor;
+    $("#td-bg").value = t.bg || "rgba(245, 158, 11, 0.18)";
+    $("#td-border").value = t.border || "rgba(251, 191, 36, 0.55)";
+    $("#td-manual").checked = Boolean(t.is_manual_only);
+    $("#td-secret").checked = Boolean(t.secret);
+    $("#td-active").checked = t.is_active !== false;
+    const floorVal = t.min_realm_score >= 101 && t.min_realm_score < 99999 ? String(t.min_realm_score) : "0";
+    $("#td-min-floor").value = Array.from($("#td-min-floor").options).some((o) => o.value === floorVal) ? floorVal : "0";
+    $("#td-min-power").value = t.min_combat_power < 99999999 ? String(t.min_combat_power || 0) : "0";
+    $("#td-req-branch").value = t.required_branch || "";
+    $("#td-req-daogui").checked = Boolean(t.requires_dao_gui);
+    $("#td-auto-rules").hidden = $("#td-manual").checked;
+    updateTitleLivePreview();
+    $("#adm-title-designer-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function renderTitleCatalogList() {
+    const box = $("#adm-title-catalog-list");
+    const cntEl = $("#adm-title-catalog-count");
+    if (cntEl) cntEl.textContent = String(state.titles.length);
+    if (!box) return;
+
+    const q = normText($("#adm-title-search")?.value || "");
+    const list = state.titles.filter((t) => !q || normText(`${t.name} ${t.id} ${t.desc}`).includes(q));
+    if (!list.length) {
+      box.innerHTML = `<div class="adm-muted">Không có danh hiệu nào khớp từ khóa.</div>`;
+      return;
+    }
+
+    box.innerHTML = list.map((t) => {
+      const rarLabel = (typeof TITLES_CONFIG !== "undefined" && TITLES_CONFIG.rarityLabels[t.rarity]) || t.rarity;
+      const pills = [
+        `<span class="adm-pill">${esc(rarLabel)}</span>`,
+        t.is_manual_only
+          ? `<span class="adm-pill adm-pill-cyan">Thủ công / Giftcode</span>`
+          : `<span class="adm-pill adm-pill-green">Tự mở khóa</span>`
+      ];
+      if (t.secret) pills.push(`<span class="adm-pill adm-pill-purple">Ẩn (Secret)</span>`);
+      if (t.is_active === false) pills.push(`<span class="adm-pill adm-pill-red">Đang ẩn</span>`);
+      return `
+        <div class="adm-item" style="cursor:default">
+          <div class="adm-item-top">
+            <span class="adm-live-badge" style="color:${esc(t.color)};background:${esc(t.bg)};border-color:${esc(t.border)}">[${esc(t.name)}]</span>
+            <div>${pills.join(" ")}</div>
+          </div>
+          <div class="adm-item-sub">${esc(t.desc || "Chưa có mô tả.")}</div>
+          <div class="adm-item-sub">Mã: <code>${esc(t.id)}</code>${t.inDb ? " • DB" : " • Mặc định (chưa lưu DB)"}</div>
+          <div class="adm-row-wrap" style="margin-top:6px;margin-bottom:0">
+            <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-td-edit="${esc(t.id)}">✎ Sửa</button>
+            <button type="button" class="adm-btn adm-btn-sm" data-td-pick="${esc(t.id)}">Chọn để Cấp</button>
+            ${t.inDb ? `<button type="button" class="adm-btn adm-btn-sm adm-btn-danger" data-td-delete="${esc(t.id)}">Xóa / Ẩn</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   async function loadRedeemCodes() {
@@ -905,7 +1075,7 @@
     });
 
     $("#btn-adm-refresh").addEventListener("click", async () => {
-      await Promise.all([loadPlayers(), loadRedeemCodes(), loadAuditLogs()]);
+      await Promise.all([loadPlayers(), loadTitleCatalog(), loadRedeemCodes(), loadAuditLogs()]);
       if (state.selectedId) await selectPlayer(state.selectedId, false);
       toast("Đã làm mới dữ liệu.");
     });
@@ -1123,6 +1293,114 @@
       } catch (err) { toast("Lỗi thu hồi: " + err.message); }
     });
 
+    // Title Designer (Create / Edit / Delete)
+    $("#td-name").addEventListener("input", () => {
+      if (!state.editingTitleId && !state.idManuallyEdited) {
+        $("#td-id").value = slugifyTitleId($("#td-name").value);
+      }
+      updateTitleLivePreview();
+    });
+    $("#td-id").addEventListener("input", () => { state.idManuallyEdited = true; });
+    $("#td-color-pick").addEventListener("input", () => {
+      $("#td-color").value = $("#td-color-pick").value;
+      updateTitleLivePreview();
+    });
+    $("#td-color").addEventListener("input", () => {
+      if (/^#[0-9a-f]{6}$/i.test($("#td-color").value.trim())) {
+        $("#td-color-pick").value = $("#td-color").value.trim();
+      }
+      updateTitleLivePreview();
+    });
+    $("#td-bg").addEventListener("input", updateTitleLivePreview);
+    $("#td-border").addEventListener("input", updateTitleLivePreview);
+    $("#td-manual").addEventListener("change", () => {
+      $("#td-auto-rules").hidden = $("#td-manual").checked;
+    });
+
+    $("#td-palette-presets").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-td-palette]");
+      if (!btn) return;
+      const pal = TITLE_PALETTES[btn.dataset.tdPalette];
+      if (!pal) return;
+      $("#td-color").value = pal.color;
+      $("#td-color-pick").value = pal.color;
+      $("#td-bg").value = pal.bg;
+      $("#td-border").value = pal.border;
+      $("#td-rarity").value = pal.rarity;
+      updateTitleLivePreview();
+    });
+
+    $("#btn-td-reset").addEventListener("click", () => {
+      resetTitleDesignerForm();
+      toast("Đã đưa Form về chế độ tạo danh hiệu mới.");
+    });
+
+    $("#adm-title-designer-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const titleId = slugifyTitleId($("#td-id").value || $("#td-name").value);
+      const name = $("#td-name").value.trim();
+      if (!titleId || !name) return toast("Cần nhập Tên và Mã danh hiệu.");
+      const manualOnly = $("#td-manual").checked;
+      const btn = $("#btn-td-save");
+      btn.disabled = true;
+      try {
+        const res = await rpc("admin_upsert_title", {
+          p_title_id: titleId,
+          p_name: name,
+          p_description: $("#td-desc").value.trim(),
+          p_rarity: $("#td-rarity").value,
+          p_color: $("#td-color").value.trim(),
+          p_bg: $("#td-bg").value.trim(),
+          p_border: $("#td-border").value.trim(),
+          p_is_secret: $("#td-secret").checked,
+          p_is_manual_only: manualOnly,
+          p_is_active: $("#td-active").checked,
+          p_min_realm_score: manualOnly ? 999999 : (Number($("#td-min-floor").value) || 0),
+          p_min_combat_power: manualOnly ? 999999999 : (Number($("#td-min-power").value) || 0),
+          p_required_branch: manualOnly ? null : ($("#td-req-branch").value || null),
+          p_requires_dao_gui: manualOnly ? false : $("#td-req-daogui").checked
+        });
+        toast(`Đã lưu danh hiệu [${res.name || name}] (${res.id || titleId})!`);
+        resetTitleDesignerForm();
+        await Promise.all([loadTitleCatalog(), loadAuditLogs()]);
+      } catch (err) {
+        toast("Lỗi lưu danh hiệu: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("#adm-title-search").addEventListener("input", () => renderTitleCatalogList());
+    $("#btn-reload-titles").addEventListener("click", () => loadTitleCatalog());
+    $("#adm-title-catalog-list").addEventListener("click", async (e) => {
+      const editBtn = e.target.closest("[data-td-edit]");
+      if (editBtn) {
+        loadTitleIntoDesigner(editBtn.dataset.tdEdit);
+        return;
+      }
+      const pickBtn = e.target.closest("[data-td-pick]");
+      if (pickBtn) {
+        const tid = pickBtn.dataset.tdPick;
+        $("#adm-title-select").value = tid;
+        $("#adm-title-custom").value = "";
+        toast(`Đã chọn [${Catalog.titleName(tid)}] để cấp.`);
+        return;
+      }
+      const delBtn = e.target.closest("[data-td-delete]");
+      if (delBtn) {
+        const tid = delBtn.dataset.tdDelete;
+        if (!confirm(`Xóa / ẩn danh hiệu [${Catalog.titleName(tid)}]? (Nếu đã có người sở hữu sẽ chuyển sang Ẩn)`)) return;
+        try {
+          const res = await rpc("admin_delete_title", { p_title_id: tid });
+          toast(res.mode === "hidden" ? "Đã ẩn danh hiệu (do đã có người sở hữu)." : "Đã xóa danh hiệu khỏi hệ thống.");
+          if (state.editingTitleId === tid) resetTitleDesignerForm();
+          await Promise.all([loadTitleCatalog(), loadAuditLogs()]);
+        } catch (err) {
+          toast("Lỗi xóa/ẩn: " + err.message);
+        }
+      }
+    });
+
     // Giftcode Visual Builder
     $("#gc-item-cat").addEventListener("change", () => refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select"));
     $("#gc-item-search").addEventListener("input", () => refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select"));
@@ -1227,6 +1505,7 @@
     Catalog.init();
     populateStaticPickers();
     renderGiftcodeItemChips();
+    resetTitleDesignerForm();
     bindEvents();
     if (!initSupabase()) return;
     const { data } = await state.sb.auth.getSession();

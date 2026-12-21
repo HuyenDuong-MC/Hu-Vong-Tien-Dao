@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin v2)</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
-  <link rel="stylesheet" href="admin.css?v=2.0.0" />
+  <link rel="stylesheet" href="admin.css?v=2.2.0" />
 </head>
 <body>
   <div class="adm-shell">
@@ -286,38 +286,174 @@
         </div>
       </section>
 
-      <!-- TAB 2: TITLES -->
+      <!-- TAB 2: TITLES (CREATE / EDIT + GRANT / REVOKE) -->
       <section id="tab-titles" class="adm-pane">
-        <div class="adm-card">
-          <div class="adm-card-head">
-            <h3>Cấp &amp; Thu Hồi Danh Hiệu</h3>
-            <span class="adm-pill">user_titles</span>
-          </div>
-          <div class="adm-form">
-            <label class="adm-field">
-              <span>UUID Người Chơi (tự điền khi chọn ở Tab Người Chơi)</span>
-              <input type="text" id="adm-title-target" class="adm-input" placeholder="00000000-0000-0000-0000-000000000000" />
-            </label>
-            <div class="adm-form-grid">
-              <label class="adm-field">
-                <span>Chọn Danh Hiệu (tên tiếng Việt)</span>
-                <select id="adm-title-select" class="adm-input"></select>
-              </label>
-              <label class="adm-field">
-                <span>Hoặc nhập mã riêng (nếu chưa có trong danh sách)</span>
-                <input type="text" id="adm-title-custom" class="adm-input" placeholder="vd: beta-pioneer" />
-              </label>
+        <div class="adm-grid-2">
+          <!-- Left: Title Creator & Editor -->
+          <div class="adm-card" id="adm-title-designer-card">
+            <div class="adm-card-head">
+              <h3>Tạo / Sửa Danh Hiệu Mới</h3>
+              <span id="td-mode-pill" class="adm-pill adm-pill-gold">Tạo mới</span>
             </div>
-            <label class="adm-field">
-              <span>Ghi chú Audit</span>
-              <input type="text" id="adm-title-note" class="adm-input" value="Thưởng sự kiện / tìm bug Beta" />
-            </label>
-            <div class="adm-row-wrap">
-              <button type="button" id="btn-grant-title" class="adm-btn adm-btn-gold">★ Cấp Danh Hiệu</button>
-              <button type="button" id="btn-revoke-title" class="adm-btn adm-btn-danger">Thu Hồi Danh Hiệu Đang Chọn</button>
+
+            <!-- Live Badge Preview -->
+            <div class="adm-title-preview-box">
+              <span class="adm-muted" style="font-size:0.7rem">Xem trước trên Thiên Bảng:</span>
+              <div class="adm-title-preview-line">
+                <span id="td-preview-badge" class="adm-live-badge">[Danh Hiệu Mới]</span>
+                <strong style="color:#f8fafc">Huyền Dương Đạo Nhân</strong>
+              </div>
+            </div>
+
+            <!-- 6 Preset Palettes -->
+            <div class="adm-section-sub">Chọn nhanh bảng màu (6 mẫu)</div>
+            <div class="adm-row-wrap" id="td-palette-presets">
+              <button type="button" class="adm-btn adm-btn-sm" data-td-palette="jade">Phàm Ngọc</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-td-palette="gold">Kim Cổ</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-danger" data-td-palette="crimson">Huyết Quỷ</button>
+              <button type="button" class="adm-btn adm-btn-sm" data-td-palette="ice">Băng Kiếm</button>
+              <button type="button" class="adm-btn adm-btn-sm" data-td-palette="violet">U Minh</button>
+              <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-td-palette="unique">★ Độc Bản</button>
+            </div>
+
+            <form id="adm-title-designer-form" class="adm-form">
+              <div class="adm-form-grid">
+                <label class="adm-field">
+                  <span>Tên Danh Hiệu (hiển thị)</span>
+                  <input type="text" id="td-name" class="adm-input" maxlength="40" required placeholder="vd: Tiên Phong Khai Mở" />
+                </label>
+                <label class="adm-field">
+                  <span>Mã ID (tự sinh từ tên)</span>
+                  <input type="text" id="td-id" class="adm-input" maxlength="48" required placeholder="vd: tien_phong_khai_mo" />
+                </label>
+                <label class="adm-field">
+                  <span>Độ Hiếm</span>
+                  <select id="td-rarity" class="adm-input">
+                    <option value="common">Phàm</option>
+                    <option value="rare" selected>Hiếm</option>
+                    <option value="branch">Tông Phái</option>
+                    <option value="event">Sự Kiện</option>
+                    <option value="hidden">Ẩn</option>
+                    <option value="server_first">Độc Bản</option>
+                  </select>
+                </label>
+                <label class="adm-field">
+                  <span>Màu Chữ</span>
+                  <div class="adm-row">
+                    <input type="color" id="td-color-pick" value="#fcd34d" class="adm-color-pick" title="Chọn màu chữ" />
+                    <input type="text" id="td-color" class="adm-input" value="#fcd34d" />
+                  </div>
+                </label>
+                <label class="adm-field">
+                  <span>Màu Nền (rgba / gradient)</span>
+                  <input type="text" id="td-bg" class="adm-input" value="rgba(245, 158, 11, 0.18)" />
+                </label>
+                <label class="adm-field">
+                  <span>Màu Viền</span>
+                  <input type="text" id="td-border" class="adm-input" value="rgba(251, 191, 36, 0.55)" />
+                </label>
+              </div>
+
+              <label class="adm-field">
+                <span>Mô Tả Danh Hiệu</span>
+                <input type="text" id="td-desc" class="adm-input" maxlength="160" placeholder="vd: Danh hiệu tri ân đạo hữu tham gia Beta sớm." />
+              </label>
+
+              <div class="adm-check-row">
+                <label class="adm-check"><input type="checkbox" id="td-manual" checked /> <span>Chỉ cấp thủ công / Giftcode</span></label>
+                <label class="adm-check"><input type="checkbox" id="td-secret" /> <span>Ẩn cho tới khi mở khóa (Secret)</span></label>
+                <label class="adm-check"><input type="checkbox" id="td-active" checked /> <span>Đang hoạt động</span></label>
+              </div>
+
+              <!-- Auto-unlock conditions (hidden when manual-only is checked) -->
+              <div id="td-auto-rules" class="adm-picker-box" hidden>
+                <div class="adm-section-sub" style="margin-top:0">Điều Kiện Tự Mở Khóa Khi Đồng Bộ</div>
+                <div class="adm-form-grid">
+                  <label class="adm-field">
+                    <span>Cảnh Giới Tối Thiểu</span>
+                    <select id="td-min-floor" class="adm-input">
+                      <option value="0">Không yêu cầu (0)</option>
+                      <option value="101">Tầng 1 (101)</option>
+                      <option value="201">Tầng 2 (201)</option>
+                      <option value="301">Tầng 3 (301)</option>
+                      <option value="401">Tầng 4 — Kim Đan (401)</option>
+                      <option value="501">Tầng 5 — Nguyên Anh (501)</option>
+                      <option value="601">Tầng 6 (601)</option>
+                      <option value="701">Tầng 7 (701)</option>
+                      <option value="801">Tầng 8 (801)</option>
+                      <option value="901">Tầng 9 (901)</option>
+                    </select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Lực Chiến Tối Thiểu</span>
+                    <input type="number" id="td-min-power" class="adm-input" min="0" value="0" />
+                  </label>
+                  <label class="adm-field">
+                    <span>Nhánh Yêu Cầu</span>
+                    <select id="td-req-branch" class="adm-input">
+                      <option value="">Tất cả nhánh</option>
+                      <option value="luyen-khi">Luyện Khí</option>
+                      <option value="luyen-the">Luyện Thể</option>
+                      <option value="quy-tu">Quỷ Tu</option>
+                      <option value="kiem-tu">Kiếm Tu</option>
+                    </select>
+                  </label>
+                  <label class="adm-field" style="justify-content:center">
+                    <label class="adm-check" style="margin-top:14px"><input type="checkbox" id="td-req-daogui" /> <span>Yêu cầu dấu ấn Đạo Quỷ</span></label>
+                  </label>
+                </div>
+              </div>
+
+              <div class="adm-row-wrap" style="margin-bottom:0">
+                <button type="submit" id="btn-td-save" class="adm-btn adm-btn-gold adm-btn-lg">✦ Lưu Danh Hiệu Lên Server</button>
+                <button type="button" id="btn-td-reset" class="adm-btn">Tạo Mới</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Grant/Revoke + Title Catalog List -->
+          <div>
+            <div class="adm-card">
+              <div class="adm-card-head">
+                <h3>Cấp &amp; Thu Hồi Cho Người Chơi</h3>
+                <span class="adm-pill">user_titles</span>
+              </div>
+              <div class="adm-form">
+                <label class="adm-field">
+                  <span>UUID Người Chơi (tự điền khi chọn ở Tab Người Chơi)</span>
+                  <input type="text" id="adm-title-target" class="adm-input" placeholder="00000000-0000-0000-0000-000000000000" />
+                </label>
+                <div class="adm-form-grid">
+                  <label class="adm-field">
+                    <span>Chọn Danh Hiệu (tên tiếng Việt)</span>
+                    <select id="adm-title-select" class="adm-input"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span>Hoặc nhập mã riêng (tùy chọn)</span>
+                    <input type="text" id="adm-title-custom" class="adm-input" placeholder="vd: beta_pioneer" />
+                  </label>
+                </div>
+                <label class="adm-field">
+                  <span>Ghi chú Audit</span>
+                  <input type="text" id="adm-title-note" class="adm-input" value="Thưởng sự kiện / tìm bug Beta" />
+                </label>
+                <div class="adm-row-wrap" style="margin-bottom:0">
+                  <button type="button" id="btn-grant-title" class="adm-btn adm-btn-gold">★ Cấp Danh Hiệu</button>
+                  <button type="button" id="btn-revoke-title" class="adm-btn adm-btn-danger">Thu Hồi Đang Chọn</button>
+                </div>
+              </div>
+              <div id="adm-target-titles" class="adm-section"></div>
+            </div>
+
+            <div class="adm-card">
+              <div class="adm-card-head">
+                <h3>Kho Danh Hiệu Hệ Thống (<span id="adm-title-catalog-count">0</span>)</h3>
+                <button type="button" id="btn-reload-titles" class="adm-btn adm-btn-sm">↻ Tải lại</button>
+              </div>
+              <input type="search" id="adm-title-search" class="adm-input" placeholder="Tìm danh hiệu theo tên hoặc mã..." />
+              <div id="adm-title-catalog-list" class="adm-list"></div>
             </div>
           </div>
-          <div id="adm-target-titles" class="adm-section"></div>
         </div>
       </section>
 
@@ -444,9 +580,9 @@
   <script src="js/data.js?v=1.8.20"></script>
   <script src="js/cultivation.js?v=1.9.6"></script>
   <script src="js/items.js?v=1.9.8"></script>
-  <script src="js/titles-config.js?v=1.0.2"></script>
+  <script src="js/titles-config.js?v=2.2.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=2.0.0"></script>
+  <script src="js/admin-dashboard.js?v=2.2.0"></script>
 </body>
 </html>

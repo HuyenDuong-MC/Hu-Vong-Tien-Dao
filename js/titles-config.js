@@ -1,12 +1,15 @@
 const TITLES_CONFIG = {
+  CACHE_KEY: "hvtd_titles_catalog_v1",
+  CACHE_TTL_MS: 600000,
   rarityLabels: {
     common: "Phàm",
     rare: "Hiếm",
     branch: "Tông Phái",
+    event: "Sự Kiện",
     hidden: "Ẩn",
     server_first: "Độc Bản"
   },
-  list: [
+  defaultList: [
     {
       id: "so_nhap_tien_do",
       name: "Sơ Nhập Tiên Đồ",
@@ -98,10 +101,83 @@ const TITLES_CONFIG = {
       desc: "Độc bản — Kiếm Tu đầu tiên toàn server đạt Kiếm Thánh (Cảnh 8)."
     }
   ],
+  list: [],
+  _allMap: new Map(),
+
+  _normalize(raw, fallback) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = String(raw.id || raw.title_id || "").trim();
+    if (!id) return null;
+    const fb = fallback || {};
+    return {
+      id,
+      name: String(raw.name || raw.label || fb.name || id).trim(),
+      rarity: String(raw.rarity || fb.rarity || "rare").trim(),
+      color: String(raw.color || fb.color || "#fcd34d").trim(),
+      bg: String(raw.bg || fb.bg || "rgba(245, 158, 11, 0.18)").trim(),
+      border: String(raw.border || fb.border || "rgba(251, 191, 36, 0.55)").trim(),
+      desc: String(raw.desc ?? raw.description ?? fb.desc ?? "").trim(),
+      secret: Boolean(raw.secret ?? raw.is_secret ?? fb.secret ?? false),
+      isManualOnly: Boolean(raw.is_manual_only ?? raw.isManualOnly ?? fb.isManualOnly ?? false),
+      active: raw.is_active !== false && raw.active !== false
+    };
+  },
+
+  mergeRemote(rows, persist = true) {
+    const map = new Map();
+    this.defaultList.forEach((d) => {
+      const norm = this._normalize(d, null);
+      if (norm) map.set(norm.id, norm);
+    });
+    if (Array.isArray(rows)) {
+      rows.forEach((r) => {
+        const key = String(r?.id || r?.title_id || "").trim();
+        if (!key) return;
+        const norm = this._normalize(r, map.get(key));
+        if (norm) map.set(norm.id, norm);
+      });
+    }
+    this._allMap = map;
+    this.list = Array.from(map.values()).filter((t) => t.active !== false);
+
+    if (persist && Array.isArray(rows) && typeof localStorage !== "undefined") {
+      try {
+        localStorage.setItem(this.CACHE_KEY, JSON.stringify({ at: Date.now(), rows }));
+      } catch (_) {}
+    }
+    return this.list;
+  },
+
+  loadCached() {
+    this.mergeRemote([], false);
+    if (typeof localStorage === "undefined") return;
+    try {
+      const raw = localStorage.getItem(this.CACHE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.rows) && parsed.rows.length) {
+        this.mergeRemote(parsed.rows, false);
+      }
+    } catch (_) {}
+  },
 
   getById(titleId) {
     if (!titleId || typeof titleId !== "string") return null;
-    return this.list.find((t) => t.id === titleId) || null;
+    return this._allMap.get(titleId) || this.list.find((t) => t.id === titleId) || null;
+  },
+
+  getVisibleList(ownedIds) {
+    const owned = new Set(Array.isArray(ownedIds) ? ownedIds : []);
+    const out = [];
+    this._allMap.forEach((t) => {
+      const isOwned = owned.has(t.id);
+      if (isOwned) {
+        out.push(t);
+      } else if (t.active !== false && !t.secret) {
+        out.push(t);
+      }
+    });
+    return out;
   },
 
   createBadgeEl(titleId, compact = false) {
@@ -117,3 +193,5 @@ const TITLES_CONFIG = {
     return span;
   }
 };
+
+TITLES_CONFIG.loadCached();

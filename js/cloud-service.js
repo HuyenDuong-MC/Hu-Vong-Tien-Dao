@@ -28,6 +28,7 @@ const CLOUD_SERVICE = {
 
   _lbCache: new Map(),
   _firstsCache: { at: 0, data: [] },
+  _titlesLoadedAt: 0,
 
   isConfigured() {
     if (typeof SUPABASE_CONFIG === "undefined") return false;
@@ -86,6 +87,8 @@ const CLOUD_SERVICE = {
       }, 0);
     });
     this._authSub = data?.subscription || null;
+
+    this.loadTitleCatalog(false).catch(() => {});
 
     this._client.auth.getSession().then(({ data: sData }) => {
       if (sData?.session && !this._session) {
@@ -401,6 +404,8 @@ const CLOUD_SERVICE = {
     this._lastStatusMsg = "Đang tải dữ liệu Cloud...";
     this._lastError = "";
     this._emit();
+
+    this.loadTitleCatalog(false).catch(() => {});
 
     const [profileRes, titlesRes, saveRes] = await Promise.all([
       this._client.from("profiles").select("dao_hao, is_banned").eq("id", uid).maybeSingle(),
@@ -738,6 +743,31 @@ const CLOUD_SERVICE = {
     const payload = data || { top: [], me: null };
     this._lbCache.set(cacheKey, { at: Date.now(), data: payload });
     return payload;
+  },
+
+  async loadTitleCatalog(force = false) {
+    if (!this._client || typeof TITLES_CONFIG === "undefined" || typeof TITLES_CONFIG.mergeRemote !== "function") return [];
+    const ttl = Number(TITLES_CONFIG.CACHE_TTL_MS) || 600000;
+    if (!force && this._titlesLoadedAt > 0 && Date.now() - this._titlesLoadedAt < ttl) {
+      return TITLES_CONFIG.list;
+    }
+    try {
+      let rows = null;
+      const rpcRes = await this._client.rpc("get_public_titles");
+      if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+        rows = rpcRes.data;
+      } else {
+        const tblRes = await this._client.from("title_rules").select("*");
+        if (!tblRes.error && Array.isArray(tblRes.data)) rows = tblRes.data;
+      }
+      if (Array.isArray(rows)) {
+        this._titlesLoadedAt = Date.now();
+        TITLES_CONFIG.mergeRemote(rows, true);
+        this._emit();
+        if (typeof render === "function") render();
+      }
+    } catch (_) {}
+    return TITLES_CONFIG.list;
   },
 
   async getServerFirsts(force = false) {
