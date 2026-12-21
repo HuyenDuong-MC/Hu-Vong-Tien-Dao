@@ -797,6 +797,7 @@ function foeRetaliate() {
   if (foe.skipNextRetaliation) {
     foe.skipNextRetaliation = false;
     addLog(`${foe.name} choáng váng, bỏ lỡ lần phản kích.`);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "CHOÁNG", "stun");
     return 0;
   }
   const c = getCombatRules();
@@ -828,6 +829,12 @@ function foeRetaliate() {
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
   const shieldNote = shieldAbsorbed > 0 ? ` • Khiên đỡ ${shieldAbsorbed}` : "";
   addLog(`[Đòn đánh] ${foe.name} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${shieldNote}${amp}.`);
+  if (typeof UI_FX !== "undefined") {
+    const netHpLoss = Math.max(0, dmg - shieldAbsorbed);
+    if (netHpLoss > 0) UI_FX.pop("player", `-${netHpLoss}`, "hurt");
+    if (shieldAbsorbed > 0) UI_FX.pop("player", `Đỡ ${shieldAbsorbed}`, "shield");
+    UI_FX.shake("player", dmg >= Math.round(maxHp * 0.18));
+  }
   if (dmg > 0 && gameState.branchId === "luyen-the") {
     gainBranchResource("luyen-the", getBranchReworkRules("huyetKhi").incomingHitGain);
     if (Number(gameState.kimThanTurns || 0) > 0) {
@@ -876,6 +883,9 @@ function performFlee() {
     gameState.kiemKhi = 0;
     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${f.sanityCost} Minh Tâm.`);
     gameState.currentFoe = null;
+    if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
+      COMBAT_STAGE.onFleeSuccess();
+    }
     if (typeof clearStageTurnBuffs === "function") {
       clearStageTurnBuffs(gameState, addLog, "rút lui thành công");
     }
@@ -951,6 +961,11 @@ function damageCurrentFoe(dmg) {
   const foe = gameState.currentFoe;
   foe.hp = Math.max(0, foe.hp - dmg);
   addLog(`Đánh trúng ${foe.name}, gây ${dmg} sát thương.`);
+  if (typeof UI_FX !== "undefined") {
+    const isHeavy = dmg >= Math.round(Math.max(1, Number(foe.maxHp || foe.hp || 1)) * 0.25);
+    UI_FX.pop("foe", `-${dmg}`, isHeavy ? "crit" : "dmg");
+    UI_FX.shake("foe", isHeavy);
+  }
   if (isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.sword, gameState)) {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
     const healPct = hpRatio < DAOGUI_CONFIG.sword.lowHpThreshold
@@ -958,15 +973,18 @@ function damageCurrentFoe(dmg) {
       : DAOGUI_CONFIG.sword.healPct;
     const heal = Math.round(Number(gameState.maxHp || 100) * healPct);
     gameState.hp = clamp(Number(gameState.hp || 0) + heal, 0, Number(gameState.maxHp || 100));
+    if (heal > 0 && typeof UI_FX !== "undefined") UI_FX.pop("player", `+${heal} HP`, "heal");
     if (foe.hp > 0 && Math.random() < DAOGUI_CONFIG.sword.mutationChance) foe.daoguiMutation = true;
     if (foe.hp > 0 && foe.daoguiMutation) {
       const mutationDamage = Math.max(1, Math.round(Number(foe.maxHp || foe.hp) * DAOGUI_CONFIG.sword.mutationDamagePct));
       foe.hp = Math.max(0, Number(foe.hp || 0) - mutationDamage);
       addLog(`Dị biến từ kiếm cốt rút ${mutationDamage} sinh lực của ${foe.name}.`);
+      if (typeof UI_FX !== "undefined") UI_FX.pop("foe", `-${mutationDamage}`, "taint");
     }
     if (foe.hp > 0 && Math.random() < DAOGUI_CONFIG.sword.stunChance) {
       foe.skipNextRetaliation = true;
       addLog(`${foe.name} bị kiếm cốt làm choáng, bỏ lỡ lần phản kích kế tiếp.`);
+      if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "CHOÁNG!", "stun");
     }
   }
   if (gameState.currentFoe.hp <= 0) {
@@ -974,6 +992,9 @@ function damageCurrentFoe(dmg) {
     const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true))));
     gameState.xp += rewardXp;
     addLog(`Hạ gục ${defeatedFoe.name}, nhận +${rewardXp} Tu Vi!`);
+    if (typeof UI_FX !== "undefined" && typeof UI_FX.onFoeDefeated === "function") {
+      UI_FX.onFoeDefeated(defeatedFoe, rewardXp);
+    }
 
     if (typeof recordZoneVictory === "function") {
       recordZoneVictory(gameState.zoneIndex, gameState, addLog);
@@ -1608,9 +1629,14 @@ function useSmOrItem(itemId) {
   if (eff.hpGain) {
     const healMult =
       typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
-    gameState.hp += Math.max(1, Math.round(eff.hpGain * healMult));
+    const actualHeal = Math.max(1, Math.round(eff.hpGain * healMult));
+    gameState.hp += actualHeal;
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${actualHeal} HP`, "heal");
   }
-  if (eff.sanityGain) gameState.sanity += eff.sanityGain;
+  if (eff.sanityGain) {
+    gameState.sanity += eff.sanityGain;
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${eff.sanityGain} MT`, "shield");
+  }
   if (eff.hpLoss) gameState.hp -= eff.hpLoss;
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
   if (eff.organHeal && typeof ORGAN_SYSTEM !== "undefined") {

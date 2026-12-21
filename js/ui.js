@@ -1313,6 +1313,9 @@ function render() {
   if (typeof UI_V2 !== "undefined" && typeof UI_V2.sync === "function") {
     UI_V2.sync(gameState);
   }
+  if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
+    COMBAT_STAGE.sync(gameState);
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1597,6 +1600,9 @@ function updateDaoGuiCombatButtonTimers() {
     if (label) label.textContent = status.label;
     if (hint) hint.textContent = status.hint;
   });
+  if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.tickTimers === "function") {
+    COMBAT_STAGE.tickTimers(state);
+  }
 }
 
 function renderStageActionBar(containerEl, state) {

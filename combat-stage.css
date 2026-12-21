@@ -1,0 +1,814 @@
+/* ============================================================================
+ * Hư Võng Tiên Đạo — Võ Đài Chiến Đấu Toàn Màn Hình & Combat UI-FX (v2.1.0)
+ * z-index chuẩn:
+ *   40 topbar | 50 init-modal | 64 nút mở lại trận | 65 màn chiến đấu
+ *   66 viền ám khí ô nhiễm | 75 số bay FX | 80 toast | 9000+ Quỷ Nhãn / Tử Vong / Thăng Cấp
+ * Không dùng backdrop-filter để giữ mượt 60 FPS trên điện thoại.
+ * ============================================================================ */
+
+/* --- Viền Ám Khí Ô Nhiễm Toàn Màn Hình --- */
+#hv-corruption-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+#hv-corruption-vignette.is-ghost {
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 56%, rgba(88, 28, 135, 0.42) 100%);
+  box-shadow: inset 0 0 42px rgba(147, 51, 234, 0.36);
+}
+
+#hv-corruption-vignette.is-mut {
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 56%, rgba(127, 29, 29, 0.44) 100%);
+  box-shadow: inset 0 0 42px rgba(220, 38, 38, 0.38);
+}
+
+#hv-corruption-vignette.is-both,
+#hv-corruption-vignette.is-hactrieu {
+  background: radial-gradient(ellipse 72% 68% at 50% 50%, transparent 50%, rgba(76, 12, 34, 0.56) 100%);
+  box-shadow: inset 0 0 54px rgba(153, 27, 27, 0.48);
+}
+
+#hv-corruption-vignette.is-mid { opacity: 0.62; }
+#hv-corruption-vignette.is-high { opacity: 0.95; }
+
+body.hv-lite-ui #hv-corruption-vignette {
+  display: none !important;
+}
+
+/* --- Lớp Số Sát Thương / Hồi Máu Bay (Object Pool) --- */
+#hv-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hv-float-txt {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: none;
+  pointer-events: none;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.7);
+  will-change: transform, opacity;
+}
+
+.hv-float-txt.kind-dmg { color: #fef08a; }
+.hv-float-txt.kind-crit { color: #fde047; font-size: 1.18rem; text-shadow: 0 0 12px rgba(250, 204, 21, 0.85), 0 2px 6px #000; }
+.hv-float-txt.kind-hurt { color: #f87171; }
+.hv-float-txt.kind-heal { color: #4ade80; }
+.hv-float-txt.kind-shield { color: #38bdf8; }
+.hv-float-txt.kind-xp { color: #fcd34d; font-size: 1.04rem; }
+.hv-float-txt.kind-stun { color: #d8b4fe; }
+.hv-float-txt.kind-taint { color: #f472b6; }
+
+/* --- Nút Mở Lại Màn Chiến Đấu Khi Thu Nhỏ --- */
+#hv-combat-reopen {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 64;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 196, 106, 0.82);
+  background: linear-gradient(135deg, rgba(136, 24, 42, 0.96), rgba(32, 18, 26, 0.98));
+  color: #fff6d6;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 14px rgba(200, 51, 63, 0.45);
+  cursor: pointer;
+}
+
+#hv-combat-reopen[hidden] {
+  display: none !important;
+}
+
+/* --- Màn Chiến Đấu Toàn Màn Hình --- */
+#hv-combat-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 90% 42% at 50% 0%, rgba(124, 24, 38, 0.30), transparent 68%),
+    radial-gradient(ellipse 65% 36% at 50% 100%, rgba(161, 110, 28, 0.14), transparent 72%),
+    linear-gradient(180deg, #070911 0%, #040509 100%);
+  color: #f3efe6;
+  overflow: hidden;
+}
+
+#hv-combat-stage[hidden] {
+  display: none !important;
+}
+
+.cs-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 1120px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+/* Header Trận */
+.cs-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(233, 196, 106, 0.30);
+  background: linear-gradient(90deg, rgba(64, 15, 24, 0.94), rgba(14, 18, 28, 0.96));
+}
+
+.cs-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 196, 106, 0.28);
+  background: rgba(15, 20, 32, 0.88);
+  color: #f3e8d2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cs-pill.is-danger {
+  border-color: rgba(248, 113, 113, 0.72);
+  background: rgba(127, 29, 29, 0.48);
+  color: #fecaca;
+}
+
+.cs-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cs-top-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(233, 196, 106, 0.36);
+  background: rgba(22, 28, 42, 0.92);
+  color: #fef0b8;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cs-top-btn:hover {
+  border-color: rgba(254, 240, 184, 0.78);
+  background: rgba(44, 34, 24, 0.92);
+}
+
+.cs-top-btn.is-active {
+  border-color: #fde047;
+  background: rgba(161, 98, 7, 0.45);
+}
+
+/* Võ Đài Đối Đầu (Trọng Tâm Nhìn Máu) */
+.cs-arena {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.cs-versus {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* Trên màn dọc: đặt thẻ Địch lên trên, thẻ Bản Thân gần ngón tay ở dưới */
+#cs-foe-card { order: -1; }
+#cs-player-card { order: 1; }
+
+.cs-fighter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(233, 196, 106, 0.26);
+  background:
+    linear-gradient(180deg, rgba(233, 196, 106, 0.05) 0%, rgba(11, 14, 22, 0) 44px),
+    linear-gradient(160deg, rgba(16, 20, 32, 0.96) 0%, rgba(9, 12, 20, 0.98) 100%);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 184, 0.08), 0 6px 20px rgba(0, 0, 0, 0.4);
+  will-change: transform;
+}
+
+#cs-foe-card.cs-tier-boss {
+  border-color: rgba(233, 196, 106, 0.85);
+  background: linear-gradient(155deg, rgba(76, 18, 24, 0.95), rgba(26, 17, 13, 0.97));
+  box-shadow: inset 0 0 18px rgba(233, 196, 106, 0.14), 0 0 16px rgba(200, 51, 63, 0.35);
+}
+
+#cs-foe-card.cs-tier-overleveled {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: linear-gradient(155deg, rgba(66, 14, 46, 0.95), rgba(26, 10, 18, 0.97));
+}
+
+#cs-foe-card.cs-tier-quydi {
+  border-color: rgba(192, 132, 252, 0.82);
+  background: linear-gradient(155deg, rgba(46, 12, 66, 0.95), rgba(16, 10, 26, 0.97));
+}
+
+#cs-foe-card.is-defeated {
+  border-color: rgba(74, 222, 128, 0.72);
+  opacity: 0.92;
+}
+
+#cs-player-card.is-critical {
+  border-color: rgba(239, 68, 68, 0.88);
+  box-shadow: inset 0 0 18px rgba(239, 68, 68, 0.24), 0 0 14px rgba(239, 68, 68, 0.3);
+}
+
+.cs-fighter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-fighter-titles {
+  min-width: 0;
+}
+
+.cs-role-tag {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d7be82;
+}
+
+.cs-fighter-name {
+  margin: 1px 0 0;
+  font-family: var(--xx-serif, Georgia, serif);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #fff6d6;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.cs-fighter-sub {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.cs-tier-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.cs-tier-badge.is-boss {
+  border-color: rgba(250, 204, 21, 0.8);
+  background: rgba(161, 98, 7, 0.42);
+  color: #fef08a;
+}
+
+.cs-tier-badge.is-overleveled {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: rgba(159, 18, 57, 0.48);
+  color: #fecdd3;
+}
+
+.cs-tier-badge.is-quydi {
+  border-color: rgba(192, 132, 252, 0.8);
+  background: rgba(88, 28, 135, 0.48);
+  color: #e9d5ff;
+}
+
+.cs-tier-badge.is-victory {
+  border-color: rgba(74, 222, 128, 0.85);
+  background: rgba(20, 83, 45, 0.65);
+  color: #bbf7d0;
+}
+
+/* Thanh Khí Huyết Lớn (Đọc Rõ Tức Thì) */
+.cs-hp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cs-hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: #e2e8f0;
+}
+
+.cs-hp-bar {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(6, 9, 16, 0.94);
+  border: 1px solid rgba(233, 196, 106, 0.28);
+  overflow: hidden;
+}
+
+.cs-hp-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.cs-hp-fill.is-foe {
+  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 58%, #fb7185 100%);
+}
+
+.cs-hp-fill.is-player {
+  background: linear-gradient(90deg, #991b1b 0%, #e11d48 58%, #f87171 100%);
+}
+
+.cs-hp-fill.is-player.is-low {
+  background: linear-gradient(90deg, #7f1d1d 0%, #ef4444 100%);
+  animation: cs-low-hp-pulse 1s ease-in-out infinite;
+}
+
+.cs-hp-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+@keyframes cs-low-hp-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+
+/* Nút Cứu Mạng Khi HP < 35% */
+.cs-rescue-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 222, 128, 0.85);
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.82), rgba(153, 27, 27, 0.68));
+  color: #ecfdf5;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: cs-low-hp-pulse 1.1s ease-in-out infinite;
+}
+
+.cs-rescue-btn[hidden] {
+  display: none !important;
+}
+
+/* Hàng Thanh Phụ Của Bản Thân */
+.cs-sub-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+
+.cs-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cs-meter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.69rem;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cs-meter-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(7, 10, 18, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.cs-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.cs-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #cbd5e1;
+}
+
+.cs-chip.is-buff {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(12, 74, 110, 0.38);
+  color: #bae6fd;
+}
+
+.cs-chip.is-warn {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(113, 63, 18, 0.36);
+  color: #fef08a;
+}
+
+.cs-chip.is-danger {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(127, 29, 29, 0.42);
+  color: #fecaca;
+}
+
+/* Dải Nhật Kí Trận 2-3 Dòng */
+.cs-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 196, 106, 0.18);
+  background: rgba(8, 11, 18, 0.88);
+}
+
+.cs-feed-line {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: #d6dce6;
+  padding-left: 7px;
+  border-left: 2px solid rgba(233, 196, 106, 0.45);
+}
+
+.cs-feed-line:first-child {
+  color: #fff6d6;
+  font-weight: 600;
+}
+
+.cs-feed-line.log-danger { border-left-color: #f87171; color: #fecaca; }
+.cs-feed-line.log-combat { border-left-color: #fb923c; }
+.cs-feed-line.log-loot { border-left-color: #facc15; color: #fef08a; }
+
+/* Bảng Thao Tác Chiến Đấu (Ghim Đáy) */
+.cs-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cs-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cs-quick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(233, 196, 106, 0.25);
+  background: rgba(16, 21, 33, 0.94);
+  color: #f3e8d2;
+  font: inherit;
+  font-size: 0.71rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cs-quick-btn:hover:not(:disabled) {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(44, 34, 20, 0.86);
+}
+
+.cs-quick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cs-quick-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-quick-qty {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde68a;
+  font-size: 0.64rem;
+}
+
+.cs-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cs-act-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 196, 106, 0.28);
+  background: linear-gradient(180deg, rgba(24, 31, 46, 0.96), rgba(14, 18, 28, 0.98));
+  color: #f8fafc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-act-btn:hover:not(:disabled) {
+  border-color: rgba(254, 240, 184, 0.78);
+  background: linear-gradient(180deg, rgba(38, 45, 64, 0.98), rgba(20, 25, 38, 0.98));
+}
+
+.cs-act-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.cs-act-btn.is-primary {
+  border-color: rgba(233, 196, 106, 0.72);
+  background: linear-gradient(135deg, rgba(136, 24, 42, 0.76), rgba(44, 26, 22, 0.96));
+}
+
+.cs-act-btn.is-smite {
+  border-color: rgba(56, 189, 248, 0.58);
+  background: linear-gradient(135deg, rgba(14, 74, 110, 0.62), rgba(18, 24, 38, 0.96));
+}
+
+.cs-act-btn.is-ghost {
+  border-color: rgba(168, 85, 247, 0.58);
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.56), rgba(18, 18, 34, 0.96));
+}
+
+.cs-act-btn.is-special {
+  border-color: rgba(248, 113, 113, 0.45);
+  min-height: 44px;
+  padding: 6px 8px;
+}
+
+.cs-act-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.cs-act-sub {
+  font-size: 0.64rem;
+  color: #cbd5e1;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+
+.cs-special-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+/* Ngăn Kéo Túi Chiến Đấu */
+#cs-bag-drawer {
+  position: absolute;
+  inset: 46px 0 0 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(233, 196, 106, 0.52);
+  background: rgba(9, 12, 20, 0.98);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+}
+
+#cs-bag-drawer[hidden] {
+  display: none !important;
+}
+
+.cs-bag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-bag-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  align-content: start;
+}
+
+.cs-bag-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(233, 196, 106, 0.24);
+  background: rgba(18, 24, 38, 0.94);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-bag-item:hover:not(:disabled) {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: rgba(20, 46, 38, 0.82);
+}
+
+.cs-bag-item:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.cs-bag-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.cs-bag-item-desc {
+  font-size: 0.69rem;
+  color: #cbd5e1;
+  line-height: 1.28;
+}
+
+/* Rung Khung Khi Trúng Đòn */
+.cs-shake-hit {
+  animation: cs-kf-shake 0.24s ease-out;
+}
+
+.cs-shake-heavy {
+  animation: cs-kf-shake-heavy 0.32s ease-out;
+}
+
+@keyframes cs-kf-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-5px, 1px, 0); }
+  55% { transform: translate3d(5px, -1px, 0); }
+  80% { transform: translate3d(-2px, 0, 0); }
+}
+
+@keyframes cs-kf-shake-heavy {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-8px, 2px, 0); }
+  45% { transform: translate3d(8px, -2px, 0); }
+  70% { transform: translate3d(-5px, 1px, 0); }
+}
+
+/* Màn Ngang: 2 Thẻ Đối Đầu Trái (Bản Thân) – Phải (Địch) */
+@media (min-width: 720px), (orientation: landscape) and (min-width: 640px) {
+  .cs-versus {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  #cs-player-card { order: 0; }
+  #cs-foe-card { order: 1; }
+
+  .cs-bag-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Điện Thoại Màn Dọc Nhỏ */
+@media (max-width: 520px) {
+  .cs-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cs-bag-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Điện Thoại Xoay Ngang Chiều Cao Thấp (< 460px): Gọn Vừa Khít 1 Màn Không Cần Cuộn */
+@media (orientation: landscape) and (max-height: 460px) {
+  #hv-combat-stage {
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  .cs-shell { gap: 5px; }
+  .cs-topbar { padding: 4px 8px; }
+  .cs-fighter { padding: 7px 10px; gap: 4px; }
+  .cs-fighter-name { font-size: 0.9rem; }
+  .cs-hp-bar { height: 18px; }
+  .cs-hp-overlay { font-size: 0.72rem; }
+  .cs-feed { padding: 4px 8px; gap: 2px; }
+  .cs-feed-line { font-size: 0.68rem; }
+  .cs-feed-line:nth-child(n+3) { display: none; }
+  .cs-quick-btn { min-height: 26px; padding: 3px 7px; font-size: 0.66rem; }
+  .cs-act-btn { min-height: 40px; padding: 5px 7px; }
+  .cs-act-title { font-size: 0.72rem; }
+  .cs-act-sub { font-size: 0.6rem; }
+}
