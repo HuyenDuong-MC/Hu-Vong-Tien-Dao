@@ -24,6 +24,7 @@
       mutHigh: 75
     },
     rescuePriorityIds: [
+      "vp-ho-mach-linh-dan",
       "vp-cuu-menh-huyet-ngoc",
       "vp-thien-tang-huyen-tinh",
       "vp-huyen-cot-hoan-dan",
@@ -624,7 +625,7 @@
       pHpFill.classList.toggle("is-low", isLowHp);
     }
     if (pHpText) {
-      const shieldVal = Math.round(Number(state.dangGiaiShield || 0));
+      const shieldVal = Math.round(Number(state.dangGiaiShield || 0) + Number(state.tempShield || 0));
       pHpText.textContent = `${pCurHp} / ${pMaxHp} (${Math.round(pHpPct)}%)${shieldVal > 0 ? ` • Khiên +${shieldVal}` : ""}`;
     }
 
@@ -691,6 +692,12 @@
       if (typeof isDangGiaiActive === "function" && isDangGiaiActive(state)) {
         const rem = typeof formatDaoGuiRemaining === "function" ? formatDaoGuiRemaining(state.dangGiaiActiveUntil - Date.now()) : "";
         chips.push(`<span class="cs-chip is-danger" data-cs-dg-chip="1">🔥 Đăng Giai ${rem}</span>`);
+      }
+      if (Number(state.tempShield || 0) > 0) {
+        chips.push(`<span class="cs-chip is-buff">🛡 Khiên +${Math.round(state.tempShield)}</span>`);
+      }
+      if (Number(state.nextAtkBonus || 0) > 0) {
+        chips.push(`<span class="cs-chip is-warn">🔥 Đòn kế +${Math.round(state.nextAtkBonus * 100)}% Công</span>`);
       }
       if (Number(state.kimThanTurns || 0) > 0) {
         chips.push(`<span class="cs-chip is-buff">🛡 Kim Thân (${state.kimThanTurns} lượt)</span>`);

@@ -739,6 +739,10 @@ function scalePlayerDamage(dmg) {
     stanceBonus += DAOGUI_CONFIG.mask.nextTurnDamageBonus;
     gameState.maskDamageReady = false;
   }
+  if (Number(gameState.nextAtkBonus || 0) > 0) {
+    stanceBonus += Number(gameState.nextAtkBonus || 0);
+    gameState.nextAtkBonus = 0;
+  }
   const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus;
   const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
   const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
@@ -757,7 +761,9 @@ function getKiemTuSmiteSelfCost() {
 function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
   if (typeof ORGAN_SYSTEM !== "undefined") rawDmg = Number(rawDmg || 0) * ORGAN_SYSTEM.getCombatMultipliers(gameState).incoming;
-  const shield = Math.max(0, Number(gameState.dangGiaiShield || 0));
+  const tempShield = Math.max(0, Number(gameState.tempShield || 0));
+  const dgShield = Math.max(0, Number(gameState.dangGiaiShield || 0));
+  const shield = tempShield + dgShield;
   if (shield <= 0) {
     const damage = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.applyIncomingDamage(gameState, rawDmg, sourceLabel, logFn, category)
@@ -773,7 +779,11 @@ function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố"
   if (typeof ELDRITCH_RULES_SYSTEM === "undefined") virtualState.hp -= damage;
   const remaining = Math.max(0, Number(virtualState.hp || 0));
   gameState.hp = Math.min(hpBefore, remaining);
-  gameState.dangGiaiShield = Math.max(0, remaining - hpBefore);
+  const shieldLeft = Math.max(0, remaining - hpBefore);
+  const shieldUsed = Math.max(0, shield - shieldLeft);
+  const tempUsed = Math.min(tempShield, shieldUsed);
+  gameState.tempShield = Math.max(0, tempShield - tempUsed);
+  gameState.dangGiaiShield = Math.max(0, dgShield - Math.max(0, shieldUsed - tempUsed));
   const hpDamage = hpBefore - gameState.hp;
   const absorbed = Math.min(shield, Math.max(0, damage - hpDamage));
   if (logFn) {
@@ -1626,10 +1636,11 @@ function useSmOrItem(itemId) {
   const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
 
   if (eff.dmg) damageCurrentFoe(scalePlayerDamage(eff.dmg));
-  if (eff.hpGain) {
+  if (eff.hpGain || eff.hpGainPct) {
     const healMult =
       typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
-    const actualHeal = Math.max(1, Math.round(eff.hpGain * healMult));
+    const pctHeal = eff.hpGainPct ? Math.round(Math.max(1, Number(gameState.maxHp || 100)) * Number(eff.hpGainPct)) : 0;
+    const actualHeal = Math.max(1, Math.round((Number(eff.hpGain || 0) + pctHeal) * healMult));
     gameState.hp += actualHeal;
     if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${actualHeal} HP`, "heal");
   }
@@ -1638,6 +1649,20 @@ function useSmOrItem(itemId) {
     if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${eff.sanityGain} MT`, "shield");
   }
   if (eff.hpLoss) gameState.hp -= eff.hpLoss;
+  if (eff.hpLossPct) {
+    const pctLoss = Math.max(1, Math.round(Math.max(1, Number(gameState.hp || 1)) * Number(eff.hpLossPct)));
+    gameState.hp = Math.max(1, Number(gameState.hp || 1) - pctLoss);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `-${pctLoss}`, "hurt");
+  }
+  if (eff.shieldGain) {
+    const sGain = Math.max(1, Math.round(Number(eff.shieldGain)));
+    gameState.tempShield = Math.max(0, Number(gameState.tempShield || 0)) + sGain;
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `Khiên +${sGain}`, "shield");
+  }
+  if (eff.nextAtkBonus) {
+    gameState.nextAtkBonus = Number(gameState.nextAtkBonus || 0) + Number(eff.nextAtkBonus);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${Math.round(Number(eff.nextAtkBonus) * 100)}% Công`, "crit");
+  }
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
   if (eff.organHeal && typeof ORGAN_SYSTEM !== "undefined") {
     ORGAN_SYSTEM.heal(gameState, eff.organHeal, addLog);
@@ -2046,6 +2071,18 @@ function chooseScenarioOption(optionIndex) {
   const opt = scenario.options[optionIndex];
   if (!opt) return;
 
+  if (scenario.kind === "dark-encounter" && typeof CONTENT_PACK_V23 !== "undefined") {
+    CONTENT_PACK_V23.resolveDarkEncounter(scenario, opt, gameState, addLog);
+    gameState.activeScenario = null;
+    tickDevourTurn();
+    if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
+      ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
+    }
+    syncTaintThresholds();
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
   if (scenario.kind === "daogui-altar") {
     const scripture = getEquipmentById(DAOGUI_CONFIG.itemIds.scripture);
     if (
@@ -2123,10 +2160,18 @@ function chooseScenarioOption(optionIndex) {
           clearStageTurnBuffs(gameState, addLog, "hoàn tất dò xét lượt ải");
         }
       } else if (scoutRoll >= 0.42) {
-        const step1List = scenarios.filter((s) => s.step === 1);
-        const pool = step1List.length > 0 ? step1List : scenarios;
-        gameState.activeScenario = pool[Math.floor(Math.random() * pool.length)] || null;
-        addLog("Nhìn quanh dò xét sương mù (+8 Tu Vi), ngươi lần ra manh mối một biến cố phía trước.");
+        const darkPick = typeof CONTENT_PACK_V23 !== "undefined" && Math.random() < 0.5
+          ? CONTENT_PACK_V23.pickDarkEncounter(gameState)
+          : null;
+        if (darkPick) {
+          gameState.activeScenario = darkPick;
+          addLog(`Nhìn quanh dò xét sương mù (+8 Tu Vi), ngươi bắt gặp ${darkPick.title}.`);
+        } else {
+          const step1List = scenarios.filter((s) => s.step === 1);
+          const pool = step1List.length > 0 ? step1List : scenarios;
+          gameState.activeScenario = pool[Math.floor(Math.random() * pool.length)] || null;
+          addLog("Nhìn quanh dò xét sương mù (+8 Tu Vi), ngươi lần ra manh mối một biến cố phía trước.");
+        }
       } else {
         addLog("Nhìn quanh chưa kịp thu mình thì sát khí đã áp sát (+8 Tu Vi)!");
         gameState.activeScenario = null;
@@ -2138,10 +2183,18 @@ function chooseScenarioOption(optionIndex) {
         addLog("Quyết đoán đi tiếp tiến sâu vào vùng sương...");
         spawnFoeForCurrentRealm(false);
       } else {
-        const step1List = scenarios.filter((s) => s.step === 1);
-        const pool = step1List.length > 0 ? step1List : scenarios;
-        gameState.activeScenario = pool[Math.floor(Math.random() * pool.length)] || null;
-        addLog("Đi tiếp vào sâu, một biến cố bất ngờ ập tới trước mặt.");
+        const darkPick = typeof CONTENT_PACK_V23 !== "undefined" && Math.random() < 0.45
+          ? CONTENT_PACK_V23.pickDarkEncounter(gameState)
+          : null;
+        if (darkPick) {
+          gameState.activeScenario = darkPick;
+          addLog(`Đi tiếp vào sâu, trước mặt hiện ra ${darkPick.title}!`);
+        } else {
+          const step1List = scenarios.filter((s) => s.step === 1);
+          const pool = step1List.length > 0 ? step1List : scenarios;
+          gameState.activeScenario = pool[Math.floor(Math.random() * pool.length)] || null;
+          addLog("Đi tiếp vào sâu, một biến cố bất ngờ ập tới trước mặt.");
+        }
       }
     }
 
