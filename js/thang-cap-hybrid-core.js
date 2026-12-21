@@ -1862,7 +1862,7 @@
       // 2.5 Custom Scene Signature Overlay FX (Nguyên Anh / Hóa Thần / Luyện Hư / Đại Thừa / Độ Kiếp / Đạo Quỷ)
       if (typeof sceneCfg.customOverlay2D === "function") {
         sceneCfg.customOverlay2D(ovCtx, w, h, {
-          t, runTime, climaxT, videoDur,
+          t, runTime, climaxT, videoDur, useVideo,
           cxCore, cyCore, vortexX, vortexY,
           dantianUv, baguaUv,
           mgDone, mgOk, hitFlash, eldritchFlash,
@@ -1886,10 +1886,15 @@
       runTime += dt;
 
       if (useVideo && video.readyState >= 2) {
-        t = video.currentTime;
-        gl.bindTexture(gl.TEXTURE_2D, texVideo);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        if (!video.ended) {
+          t = Math.max(t, video.currentTime);
+          gl.bindTexture(gl.TEXTURE_2D, texVideo);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        } else {
+          // Video kết thúc sớm hơn videoDur (vd clip 8s): giữ nguyên khung cuối & tiếp tục đếm t để không kẹt skip/title
+          t = Math.min(videoDur, t + dt);
+        }
       } else {
         t = Math.min(videoDur, t + dt);
       }

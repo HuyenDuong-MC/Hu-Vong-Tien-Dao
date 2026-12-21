@@ -205,13 +205,13 @@
   });
 
   CORE.registerScene("nguyen-anh", {
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/nguyen-anh.mp4",
     fallbackArtUrl: "assets/cutscenes/nguyen-anh-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 9.8,
-    climaxT: 6.10,
-    skipAllowT: 7.85,
+    videoDur: 8.8,
+    climaxT: 5.45,
+    skipAllowT: 7.05,
     bellBaseHz: 87.31,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.502, y: 0.590 },
@@ -229,10 +229,10 @@
     gradeStyles: NGUYEN_ANH_GRADES,
     minigame: {
       type: "multi-parry",
-      start: 1.05,
-      end: 5.55,
-      waves: [2.10, 3.35, 4.65],
-      approachDur: 1.08,
+      start: 1.00,
+      end: 5.05,
+      waves: [1.85, 3.05, 4.25],
+      approachDur: 1.00,
       parryWindow: 0.31,
       minHits: 2,
       passLabel: "PHÁ ĐAN KHAI ANH",
@@ -261,8 +261,8 @@
       const after = env.t >= env.climaxT ? Math.min(1, (env.t - env.climaxT) / 1.1) : 0;
       const rCore = w * 0.088;
 
-      if (after < 0.85) {
-        // Vỏ Kim Đan rạn nứt dần theo tiến độ -> vỡ thành mảnh khi climax
+      if (!env.useVideo && after < 0.85) {
+        // Vỏ Kim Đan rạn nứt dần theo tiến độ -> vỡ thành mảnh khi climax (chỉ vẽ khi chạy fallback ảnh tĩnh)
         const crackProg = Math.min(1, Math.max(0, (pre - 0.18) / 0.82));
         const shardSpread = after * w * 0.24;
         const shellAlpha = 1 - after * 1.15;
@@ -289,11 +289,13 @@
         }
       }
 
-      // Nguyên Anh sơ sinh hiện dần lên sau khi phá vỏ
+      // Vòng đạo ấn xoay quanh Nguyên Anh (chỉ vẽ bóng 2D khi dùng fallback; khi có video MP4 giữ vòng quang mảnh)
       if (after > 0.05) {
         const riseY = env.cyCore - after * h * 0.028 + Math.sin(env.runTime * 3.2) * h * 0.006;
-        drawDaoRing(ctx, env.cxCore, riseY, w * 0.135, 6, env.runTime * 0.7, sh.glow, Math.max(2, w * 0.004), after * 0.75, true);
-        drawNascentSoulSilhouette(ctx, env.cxCore, riseY, w * 0.115 * (0.7 + 0.3 * after), sh.soul, sh.glow, after);
+        drawDaoRing(ctx, env.cxCore, riseY, w * 0.135, 6, env.runTime * 0.7, sh.glow, Math.max(2, w * 0.004), after * (env.useVideo ? 0.55 : 0.75), true);
+        if (!env.useVideo) {
+          drawNascentSoulSilhouette(ctx, env.cxCore, riseY, w * 0.115 * (0.7 + 0.3 * after), sh.soul, sh.glow, after);
+        }
       }
     }
   });
@@ -302,13 +304,13 @@
   // 2. TẦNG 6 CHÍNH ĐẠO: HÓA THẦN — PHÁP TƯỚNG XUẤT KHIẾU
   // =========================================================================
   CORE.registerScene("hoa-than", {
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/hoa-than.mp4",
     fallbackArtUrl: "assets/cutscenes/hoa-than-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 9.8,
-    climaxT: 6.20,
-    skipAllowT: 7.90,
+    videoDur: 8.8,
+    climaxT: 5.55,
+    skipAllowT: 7.10,
     bellBaseHz: 77.78,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.585 },
@@ -335,8 +337,8 @@
     },
     minigame: {
       type: "hold-release",
-      start: 1.45,
-      end: 5.70,
+      start: 1.25,
+      end: 5.15,
       pressureRate: 0.50,
       pressureSweetMin: 0.76,
       pressureSweetMax: 0.92,
@@ -365,7 +367,7 @@
       // Tinh đồ pháp tướng khổng lồ sau lưng tu sĩ
       drawDaoRing(ctx, w * 0.5, figY, w * 0.31, 8, env.runTime * 0.35, "rgba(94,234,212,0.75)", Math.max(2, w * 0.004), auraAlpha * 0.8, false);
       drawDaoRing(ctx, w * 0.5, figY, w * 0.24, 6, -env.runTime * 0.55, "rgba(253,224,71,0.78)", Math.max(1.8, w * 0.0036), auraAlpha * 0.85, true);
-      if (auraAlpha > 0.06) {
+      if (!env.useVideo && auraAlpha > 0.06) {
         drawNascentSoulSilhouette(ctx, w * 0.5, figY - after * h * 0.03, w * 0.27, "rgba(204,251,241,0.34)", "#2dd4bf", auraAlpha * 0.9);
       }
     }
@@ -376,13 +378,13 @@
   // =========================================================================
   CORE.registerScene("dao-quy-hoa-than", {
     isDaoQuyScene: true,
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/dao-quy-hoa-than.mp4",
     fallbackArtUrl: "assets/cutscenes/dao-quy-hoa-than-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 9.8,
-    climaxT: 6.20,
-    skipAllowT: 7.90,
+    videoDur: 8.8,
+    climaxT: 5.55,
+    skipAllowT: 7.10,
     bellBaseHz: 61.74,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.585 },
@@ -415,8 +417,8 @@
     },
     minigame: {
       type: "hold-release",
-      start: 1.40,
-      end: 5.70,
+      start: 1.25,
+      end: 5.15,
       pressureRate: 0.54,
       pressureSweetMin: 0.75,
       pressureSweetMax: 0.91,
@@ -446,8 +448,8 @@
       // Vòng ấn ngược chu sa xoay nghịch chiều
       drawDaoRing(ctx, ex, ey, w * 0.22, 6, -env.runTime * 0.9, "rgba(248,113,113,0.72)", Math.max(2, w * 0.004), 0.3 + openAmt * 0.65, true);
 
-      // Đồng tử dọc Chu Sa mở ra trên đỉnh pháp tướng
-      if (openAmt > 0.05) {
+      // Đồng tử dọc Chu Sa mở ra trên đỉnh pháp tướng (tự ẩn khi video MP4 đã có Quỷ Tướng thật)
+      if (!env.useVideo && openAmt > 0.05) {
         const ew = w * 0.24;
         const eh = w * 0.095 * openAmt;
         ctx.save();
@@ -483,13 +485,13 @@
   // 4. TẦNG 7 CHÍNH ĐẠO: LUYỆN HƯ — XÉ HƯ QUY NGUYÊN
   // =========================================================================
   CORE.registerScene("luyen-hu", {
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/luyen-hu.mp4",
     fallbackArtUrl: "assets/cutscenes/luyen-hu-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 9.9,
-    climaxT: 6.15,
-    skipAllowT: 7.95,
+    videoDur: 8.9,
+    climaxT: 5.55,
+    skipAllowT: 7.15,
     bellBaseHz: 73.42,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.588 },
@@ -518,10 +520,10 @@
     },
     minigame: {
       type: "multi-parry",
-      start: 1.00,
-      end: 5.55,
-      waves: [2.05, 3.30, 4.55],
-      approachDur: 1.02,
+      start: 0.95,
+      end: 5.10,
+      waves: [1.85, 3.05, 4.25],
+      approachDur: 0.98,
       parryWindow: 0.28,
       minHits: 2,
       passLabel: "ĐỊNH HƯ ĐẠO ẤN",
@@ -574,13 +576,13 @@
   // =========================================================================
   CORE.registerScene("dao-quy-luyen-hu", {
     isDaoQuyScene: true,
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/dao-quy-luyen-hu.mp4",
     fallbackArtUrl: "assets/cutscenes/dao-quy-luyen-hu-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 9.9,
-    climaxT: 6.15,
-    skipAllowT: 7.95,
+    videoDur: 8.9,
+    climaxT: 5.55,
+    skipAllowT: 7.15,
     bellBaseHz: 58.27,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.588 },
@@ -616,10 +618,10 @@
     },
     minigame: {
       type: "multi-parry",
-      start: 1.00,
-      end: 5.55,
-      waves: [2.00, 3.25, 4.50],
-      approachDur: 0.98,
+      start: 0.95,
+      end: 5.10,
+      waves: [1.80, 3.00, 4.20],
+      approachDur: 0.95,
       parryWindow: 0.27,
       minHits: 2,
       passLabel: "CƯỠNG NUỐT HƯ VÕNG",
@@ -674,13 +676,13 @@
   // 6. TẦNG 8 CHÍNH ĐẠO: ĐẠI THỪA — THIÊN ĐỊA CỘNG HƯỞNG
   // =========================================================================
   CORE.registerScene("dai-thua", {
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/dai-thua.mp4",
     fallbackArtUrl: "assets/cutscenes/dai-thua-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 10.0,
-    climaxT: 6.25,
-    skipAllowT: 8.05,
+    videoDur: 9.0,
+    climaxT: 5.65,
+    skipAllowT: 7.20,
     bellBaseHz: 69.30,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.585 },
@@ -707,8 +709,8 @@
     },
     minigame: {
       type: "hold-release",
-      start: 1.35,
-      end: 5.75,
+      start: 1.20,
+      end: 5.20,
       pressureRate: 0.56,
       pressureSweetMin: 0.78,
       pressureSweetMax: 0.92,
@@ -761,13 +763,13 @@
   // =========================================================================
   CORE.registerScene("dao-quy-dai-thua", {
     isDaoQuyScene: true,
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/dao-quy-dai-thua.mp4",
     fallbackArtUrl: "assets/cutscenes/dao-quy-dai-thua-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 10.0,
-    climaxT: 6.25,
-    skipAllowT: 8.05,
+    videoDur: 9.0,
+    climaxT: 5.65,
+    skipAllowT: 7.20,
     bellBaseHz: 55.00,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.585 },
@@ -802,8 +804,8 @@
     },
     minigame: {
       type: "hold-release",
-      start: 1.35,
-      end: 5.75,
+      start: 1.20,
+      end: 5.20,
       pressureRate: 0.58,
       pressureSweetMin: 0.78,
       pressureSweetMax: 0.92,
@@ -853,13 +855,13 @@
   // 8. TẦNG 9 CHÍNH ĐẠO: ĐỘ KIẾP — CỬU TRỌNG THIÊN LÔI & QUANG MÔN PHI THĂNG
   // =========================================================================
   CORE.registerScene("do-kiep", {
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/do-kiep.mp4",
     fallbackArtUrl: "assets/cutscenes/do-kiep-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 10.6,
-    climaxT: 6.75,
-    skipAllowT: 8.55,
+    videoDur: 9.4,
+    climaxT: 5.95,
+    skipAllowT: 7.45,
     bellBaseHz: 82.41,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.590 },
@@ -888,10 +890,10 @@
     },
     minigame: {
       type: "multi-parry",
-      start: 0.95,
-      end: 6.20,
-      waves: [1.95, 3.15, 4.35, 5.50],
-      approachDur: 0.95,
+      start: 0.85,
+      end: 5.55,
+      waves: [1.65, 2.75, 3.85, 4.95],
+      approachDur: 0.90,
       parryWindow: 0.27,
       minHits: 3,
       passLabel: "CỬU TRỌNG ĐỘ KIẾP",
@@ -953,13 +955,13 @@
   // =========================================================================
   CORE.registerScene("dao-quy-do-kiep", {
     isDaoQuyScene: true,
-    videoUrl: null,
+    videoUrl: "assets/cutscenes/dao-quy-do-kiep.mp4",
     fallbackArtUrl: "assets/cutscenes/dao-quy-do-kiep-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true,
-    videoDur: 10.6,
-    climaxT: 6.75,
-    skipAllowT: 8.55,
+    videoDur: 9.4,
+    climaxT: 5.95,
+    skipAllowT: 7.45,
     bellBaseHz: 51.91,
     artBottomFallback: 0.0,
     dantianVid: { x: 0.500, y: 0.590 },
@@ -998,10 +1000,10 @@
     },
     minigame: {
       type: "multi-parry",
-      start: 0.95,
-      end: 6.20,
-      waves: [1.90, 3.10, 4.30, 5.45],
-      approachDur: 0.92,
+      start: 0.85,
+      end: 5.55,
+      waves: [1.60, 2.70, 3.80, 4.90],
+      approachDur: 0.88,
       parryWindow: 0.26,
       minHits: 3,
       passLabel: "NGHỊCH THIÊN PHÁ KIẾP",
@@ -1041,7 +1043,8 @@
         ctx.lineTo(w * 0.14, h * 0.42);
         ctx.stroke();
 
-        // Mặt Nạ Đạo Quỷ tối giản hiện giữa Thiên Môn đỏ
+        // Mặt Nạ Đạo Quỷ tối giản hiện giữa Thiên Môn đỏ (chỉ vẽ khi dùng fallback)
+        if (env.useVideo) { ctx.restore(); return; }
         const mx = w * 0.5, my = h * 0.24, mr = w * 0.115 * after;
         ctx.fillStyle = "rgba(18, 3, 7, 0.85)";
         ctx.strokeStyle = "#fb7185";
