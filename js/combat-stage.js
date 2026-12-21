@@ -156,6 +156,9 @@
 
   const UI_FX = {
     pop(target, text, kind = "dmg") {
+      if (text && typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
+        COMBAT_SFX.play(kind);
+      }
       if (!text || isLiteMode() || !ensureFxDom()) return;
       const rect = resolveAnchorRect(target);
       if (!rect) return;
@@ -239,6 +242,9 @@
     },
 
     onFoeDefeated(foe, rewardXp) {
+      if (typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
+        COMBAT_SFX.play("victory");
+      }
       COMBAT_STAGE.onFoeDefeated(foe, rewardXp);
       if (rewardXp > 0) {
         this.pop("xp", `+${rewardXp} Tu Vi`, "xp");
@@ -548,9 +554,11 @@
       const zone = typeof getCurrentMapZone === "function" ? getCurrentMapZone(state) : { name: "Hư Võng" };
       const weather = typeof WEATHER_SYSTEM !== "undefined" ? WEATHER_SYSTEM.getCurrent(state) : null;
       const hacTrieu = typeof WORLD_DECAY !== "undefined" && WORLD_DECAY.isHacTrieuActive(state);
-      const pills = foeObj.isSecretRealm && state.secretRealm
-        ? [`<span class="cs-pill is-danger">🌌 ${escHtml(state.secretRealm.modeName)} • Ải ${state.secretRealm.stage}/${state.secretRealm.totalStages}</span>`]
-        : [`<span class="cs-pill">🧭 ${escHtml(zone.name)}</span>`];
+      const pills = foeObj.isSparring
+        ? [`<span class="cs-pill">⚔ Luận Đạo Hư Ảnh • Không Tử Vong</span>`]
+        : (foeObj.isSecretRealm && state.secretRealm
+          ? [`<span class="cs-pill is-danger">🌌 ${escHtml(state.secretRealm.modeName)} • Ải ${state.secretRealm.stage}/${state.secretRealm.totalStages}</span>`]
+          : [`<span class="cs-pill">🧭 ${escHtml(zone.name)}</span>`]);
       if (weather) pills.push(`<span class="cs-pill">${escHtml(weather.icon)} ${escHtml(weather.name)} (${weather.turnsLeft})</span>`);
       if (hacTrieu) pills.push(`<span class="cs-pill is-danger">⚠ Hắc Triều</span>`);
       if (state.activeZoneMutation?.name) pills.push(`<span class="cs-pill is-danger">${escHtml(state.activeZoneMutation.name)}</span>`);

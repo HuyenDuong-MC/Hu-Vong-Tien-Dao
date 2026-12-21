@@ -247,7 +247,16 @@ const CLOUD_SERVICE = {
     const gradeBonus = gradeMap[state.kimDanGrade] || 0;
     const equipBonus = (state.equipped?.weapon ? 150 : 0) + (state.equipped?.artifact ? 180 : 0);
     const realmBonus = tier * 120 + (floor - 1) * 350;
-    return Math.max(0, Math.min(999999999, Math.round(realmBonus + statSum + vitalSum + gradeBonus + equipBonus)));
+    const rawPower = realmBonus + statSum + vitalSum + gradeBonus + equipBonus;
+    let derivedMult = 1;
+    if (typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.getDerived === "function") {
+      const d = ATTR_SYSTEM.getDerived(state);
+      const critFactor = d.critChance * (d.critDmgMult - 1) * 0.45;
+      const survivalFactor = d.armorPct * 0.35 + d.dodgeChance * 0.35 + d.taintResist * 0.12;
+      const offenseFactor = d.comboChance * 0.28 + d.smDmgBonus * 0.14;
+      derivedMult = 1 + Math.min(0.65, critFactor + survivalFactor + offenseFactor);
+    }
+    return Math.max(0, Math.min(999999999, Math.round(rawPower * derivedMult)));
   },
 
   detectIsDaoGui(state = gameState) {

@@ -116,6 +116,7 @@
         logs: [`Tâm Ma trỗi dậy khi phá quan tiến vào ${nextRealm.name} (Tầng ${nextRealm.floor}) — Đạo Tâm khởi đầu ${initStab}%.`]
       };
       log(`[Tâm Ma Độ Kiếp] Phá quan lên Tầng ${nextRealm.floor}: bước vào 3 lượt Trấn Áp Tâm Ma!`);
+      if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("tribulation");
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
     },
@@ -175,6 +176,7 @@
         state.activeTribulation = null;
         state.freeAttrPoints = Number(state.freeAttrPoints || 0) + TRIBULATION_CONFIG.bonusAttrPoints;
         log(`[Tâm Ma Độ Kiếp] VƯỢT KIẾP THÀNH CÔNG (${tb.stability}%)! Thưởng +${TRIBULATION_CONFIG.bonusAttrPoints} Điểm Thuộc Tính, tiến hành phá quan lên Tầng ${tb.targetFloor}!`);
+        if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("victory");
         if (typeof performBreakthrough === "function") {
           performBreakthrough(true);
         }
@@ -190,6 +192,7 @@
         state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 10);
         state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 8);
         log(`[Tâm Ma Độ Kiếp] Độ kiếp thất bại (${tb.stability}% < ${TRIBULATION_CONFIG.survivePassThreshold}%): trọng thương -${hpDmg} HP, tiêu tán ${xpLoss} Tu Vi (20%), +10 Quỷ Hóa, +8 Dị Hóa.`);
+        if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("hurt");
         if (state.hp <= 0 && typeof killPlayer === "function") {
           killPlayer("Tâm Ma phản phệ đến cạn sinh cơ khi độ kiếp đại cảnh");
         } else if (typeof syncTaintThresholds === "function") {

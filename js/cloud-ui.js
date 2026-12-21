@@ -232,9 +232,10 @@ const CLOUD_UI = {
         ? `<div class="cloud-error">${this._esc(this._lbError)}</div>`
         : topRows.length === 0
           ? `<div class="cloud-muted">Chưa có dữ liệu bảng xếp hạng. Hãy đăng nhập và đồng bộ nhân vật!</div>`
-          : topRows.map((r) => {
+          : topRows.map((r, idx) => {
               const isMe = snap.userId && r.user_id === snap.userId;
               const rankCls = r.rank <= 3 ? `is-top-${r.rank}` : "";
+              const sparLabel = isMe ? "⚔ Tập Luyện" : "⚔ Tỷ Thí";
               return `
                 <div class="cloud-lb-row ${isMe ? "is-me" : ""}">
                   <div class="cloud-lb-rank ${rankCls}">#${this._esc(r.rank)}</div>
@@ -245,7 +246,10 @@ const CLOUD_UI = {
                     </div>
                     <div class="cloud-lb-sub">${this._esc(this._branchName(r.branch))} • ${this._esc(this._formatRealmScore(r.realm_score, r.branch))}</div>
                   </div>
-                  <div class="cloud-lb-score">${Number(r.combat_power || 0).toLocaleString("vi-VN")}<small>Lực chiến</small></div>
+                  <div class="cloud-lb-right">
+                    <div class="cloud-lb-score">${Number(r.combat_power || 0).toLocaleString("vi-VN")}<small>Lực chiến</small></div>
+                    <button type="button" class="hv-spar-btn" data-cloud-spar="${idx}" title="Tỷ thí Hư Ảnh (không tử vong, không tốn đan)">${sparLabel}</button>
+                  </div>
                 </div>
               `;
             }).join("");
@@ -445,6 +449,16 @@ const CLOUD_UI = {
 
     root.querySelector("[data-fallen-refresh]")?.addEventListener("click", () => {
       this.refreshFallen(true);
+    });
+
+    root.querySelectorAll("[data-cloud-spar]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.cloudSpar);
+        const row = Array.isArray(this._lbData?.top) ? this._lbData.top[idx] : null;
+        if (!row || typeof SPARRING_SYSTEM === "undefined") return;
+        const ok = SPARRING_SYSTEM.start(row, gameState, typeof addLog === "function" ? addLog : null);
+        if (ok && typeof render === "function") render();
+      });
     });
 
     root.querySelectorAll("[data-cloud-sort]").forEach((btn) => {

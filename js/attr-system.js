@@ -18,6 +18,7 @@
     tocDo:    { dodgeK: 170, dodgeCap: 0.32, comboK: 190, comboCap: 0.25, comboDmgRatio: 0.45 },
     mayMan:   { critBase: 0.05, critK: 160, critAddCap: 0.40, lootK: 200, lootCap: 0.30 },
     dynamicAdjustClamp: { min: 0.92, max: 1.08 },
+    tempShieldMaxHpMult: 1.5,
     milestones: [
       {
         key: "khiHuyet",
@@ -226,13 +227,48 @@
     return { triggered: Math.random() < d.comboChance, ratio: d.comboDmgRatio };
   }
 
+  function getTempShieldCap(state) {
+    const maxHp = Math.max(50, Number(state?.maxHp || 100));
+    return Math.round(maxHp * (ATTR_BALANCE_CONFIG.tempShieldMaxHpMult || 1.5));
+  }
+
+  function addTempShield(state, amount) {
+    if (!state) return 0;
+    const add = Math.max(0, Math.round(Number(amount || 0)));
+    const cur = Math.max(0, Number(state.tempShield || 0));
+    const cap = getTempShieldCap(state);
+    const next = Math.min(cap, cur + add);
+    state.tempShield = next;
+    return Math.max(0, next - cur);
+  }
+
+  function estimateAttackPower(state) {
+    const d = getDerived(state);
+    const str = d.raw.sucManh;
+    const body = d.raw.canCot;
+    const linh = d.raw.linhLuc;
+    const floor = typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm().floor || 1)) : 1;
+    const floorScale = 1 + (floor - 1) * 0.3;
+    const eqBonus = typeof global.getEquippedCombatEffects === "function"
+      ? Number(global.getEquippedCombatEffects(state).dmgMultBonus || 0)
+      : 0;
+    const normalBase = 14 + Math.round(str * 0.75 + body * 0.35);
+    const smiteBase = 24 + Math.round(linh * 0.9);
+    const normalEst = Math.max(1, Math.round(normalBase * floorScale * (1 + eqBonus)));
+    const smiteEst = Math.max(1, Math.round(smiteBase * floorScale * (1 + eqBonus)));
+    const critMultExpected = 1 + d.critChance * (d.critDmgMult - 1);
+    const comboMultExpected = 1 + d.comboChance * d.comboDmgRatio;
+    const avgNormal = Math.max(1, Math.round(normalEst * critMultExpected * comboMultExpected));
+    return { normalEst, smiteEst, avgNormal, shieldCap: getTempShieldCap(state) };
+  }
+
   function onBattleStart(state, logFn) {
     if (!state || state.isDead || !state.currentFoe) return;
     const d = getDerived(state);
     const shieldPct = Number(d.effects.battleStartShieldPct || 0);
     if (shieldPct <= 0) return;
     const maxHp = Math.max(1, Number(state.maxHp || 100));
-    const gain = Math.max(10, Math.round(maxHp * shieldPct));
+    const gain = Math.min(getTempShieldCap(state), Math.max(10, Math.round(maxHp * shieldPct)));
     const cur = Math.max(0, Number(state.tempShield || 0));
     if (cur < gain) {
       state.tempShield = gain;
@@ -365,7 +401,8 @@
     }
 
     const d = getDerived(state);
-    const sig = Object.values(d.raw).join("|");
+    const est = estimateAttackPower(state);
+    const sig = `${Object.values(d.raw).join("|")}|${est.normalEst}|${est.smiteEst}|${est.shieldCap}`;
     if (sig === lastProfileBoxSig && box.childElementCount > 0) return;
     lastProfileBoxSig = sig;
 
@@ -398,6 +435,10 @@
 
     box.innerHTML = `
       <div class="section-label">Chỉ Số Thực Chiến Quy Đổi &amp; Mốc Cộng Hưởng (${activeCount}/8)</div>
+      <div class="hv-est-atk-bar">
+        <span>⚔ Đánh Thường: <b>~${est.normalEst}</b> (TB +Crit/Liên: <b>~${est.avgNormal}</b>)</span>
+        <span>✦ Phá Tà: <b>~${est.smiteEst}</b> • Trần Khiên: <b>${est.shieldCap}</b></span>
+      </div>
       <div class="hv-derived-grid">
         ${rows.map((r) => `
           <div class="hv-derived-cell">
@@ -423,6 +464,9 @@
     config: ATTR_BALANCE_CONFIG,
     getDerived,
     getTotalAllocated,
+    getTempShieldCap,
+    addTempShield,
+    estimateAttackPower,
     rollCrit,
     rollDodge,
     rollCombo,

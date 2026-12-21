@@ -828,3 +828,48 @@ body.hv-lite-ui .realm-node.is-current {
   color: #cbd5e1;
   line-height: 1.28;
 }
+
+/* === Công Ước Tính & Nút Tỷ Thí Hư Ảnh (v2.5.1) === */
+.hv-est-atk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 6px 9px;
+  margin-top: 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(233, 196, 106, 0.34);
+  background: linear-gradient(90deg, rgba(124, 24, 38, 0.24), rgba(14, 18, 30, 0.90));
+  font-size: 0.72rem;
+  color: #e2e8f0;
+}
+
+.hv-est-atk-bar b {
+  color: #fef08a;
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud-lb-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hv-spar-btn {
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(233, 196, 106, 0.56);
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.35), rgba(124, 24, 38, 0.35));
+  color: #fef08a;
+  font-size: 0.67rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hv-spar-btn:hover {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(180, 114, 15, 0.52), rgba(153, 27, 27, 0.45));
+}

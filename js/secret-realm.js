@@ -48,7 +48,11 @@
         name: "Hộ Thể Linh Quang",
         desc: "Nhận ngay Khiên +70 và giảm 15% sát thương nhận trong Bí Cảnh.",
         apply: (sr, state) => {
-          state.tempShield = Math.max(0, Number(state.tempShield || 0)) + 70;
+          if (typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.addTempShield === "function") {
+            ATTR_SYSTEM.addTempShield(state, 70);
+          } else {
+            state.tempShield = Math.max(0, Number(state.tempShield || 0)) + 70;
+          }
           sr.dmgReduction = Math.min(0.45, Number(sr.dmgReduction || 0) + 0.15);
         }
       },

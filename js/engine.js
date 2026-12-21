@@ -331,6 +331,7 @@ function resetGameToStart() {
   gameState.nguyenAnhChoice = null;
   gameState.secretRealm = null;
   gameState.activeTribulation = null;
+  gameState.sparringSnapshot = null;
   gameState.tempShield = 0;
   gameState.nextAtkBonus = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
@@ -341,6 +342,10 @@ function resetGameToStart() {
 
 function killPlayer(reason) {
   if (gameState.isDead) return;
+  if (typeof SPARRING_SYSTEM !== "undefined" && SPARRING_SYSTEM.isActive(gameState)) {
+    SPARRING_SYSTEM.finish("lose", gameState, addLog);
+    return;
+  }
   if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(gameState);
   gameState.kiemKhi = 0;
   gameState.secretRealm = null;
@@ -385,6 +390,13 @@ function syncTaintThresholds() {
   const lethalRules = (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && ELDRITCH_RULES_SYSTEM.rules) || {};
   const mutLethalAt = lethalRules.mutLethalThreshold || 90;
   const ghostLethalAt = lethalRules.ghostLethalThreshold || 90;
+
+  if (typeof SPARRING_SYSTEM !== "undefined" && SPARRING_SYSTEM.isActive(gameState)) {
+    if (gameState.hp <= 0 || gameState.sanity <= 0 || gameState.mutTaint >= mutLethalAt || gameState.ghostTaint >= ghostLethalAt) {
+      SPARRING_SYSTEM.finish("lose", gameState, addLog);
+    }
+    return;
+  }
 
   if (gameState.mutTaint >= mutLethalAt) {
     killPlayer(`Dị Hóa chạm ${mutLethalAt} — thân thể sụp đổ hoàn toàn, hóa thành thứ không còn là người.`);
@@ -906,6 +918,10 @@ function performFlee() {
     addLog("Không có gì để rút lui — chưa chạm trán quái nào.");
     return;
   }
+  if (foe.isSparring && typeof SPARRING_SYSTEM !== "undefined") {
+    SPARRING_SYSTEM.finish("flee", gameState, addLog);
+    return;
+  }
   clearDaoGuiTemporaryState(gameState);
   resetBranchResources(gameState);
   const f = getCombatRules().flee;
@@ -1059,6 +1075,10 @@ function damageCurrentFoe(dmg, opts = {}) {
   }
   if (gameState.currentFoe.hp <= 0) {
     const defeatedFoe = gameState.currentFoe;
+    if (defeatedFoe.isSparring && typeof SPARRING_SYSTEM !== "undefined") {
+      SPARRING_SYSTEM.finish("win", gameState, addLog);
+      return;
+    }
     const attrDerived = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
     const killXpExtra = attrDerived ? Number(attrDerived.effects.killXpBonus || 0) : 0;
     const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true) + killXpExtra)));
@@ -1727,9 +1747,12 @@ function useSmOrItem(itemId) {
 
   const isConsumable =
     typeof item.consumable === "boolean" ? item.consumable : !String(item.id).startsWith("sm-");
-  if (isConsumable) {
+  const isSparringNow = Boolean(gameState.currentFoe?.isSparring);
+  if (isConsumable && !isSparringNow) {
     const invIdx = gameState.inventory.indexOf(itemId);
     if (invIdx >= 0) gameState.inventory.splice(invIdx, 1);
+  } else if (isConsumable && isSparringNow) {
+    addLog(`[Hư Ảnh] Thử nghiệm [${item.name}] — không tiêu hao vật phẩm thật.`);
   }
 
   gameState.exposedToSpiritOrGhost = true;
@@ -1768,9 +1791,13 @@ function useSmOrItem(itemId) {
     if (typeof UI_FX !== "undefined") UI_FX.pop("player", `-${pctLoss}`, "hurt");
   }
   if (eff.shieldGain) {
-    const sGain = Math.max(1, Math.round(Number(eff.shieldGain)));
-    gameState.tempShield = Math.max(0, Number(gameState.tempShield || 0)) + sGain;
-    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `Khiên +${sGain}`, "shield");
+    const rawGain = Math.max(1, Math.round(Number(eff.shieldGain)));
+    const added = typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.addTempShield === "function"
+      ? ATTR_SYSTEM.addTempShield(gameState, rawGain)
+      : ((gameState.tempShield = Math.max(0, Number(gameState.tempShield || 0)) + rawGain), rawGain);
+    if (typeof UI_FX !== "undefined") {
+      UI_FX.pop("player", added > 0 ? `Khiên +${added}` : "Khiên Đầy", "shield");
+    }
   }
   if (eff.nextAtkBonus) {
     gameState.nextAtkBonus = Number(gameState.nextAtkBonus || 0) + Number(eff.nextAtkBonus);
