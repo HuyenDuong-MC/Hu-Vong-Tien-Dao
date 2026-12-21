@@ -484,6 +484,8 @@
     uniform vec3  uEldritchCol;
     uniform float uEclipseAmt;
     uniform float uGlitchAmt;
+    uniform float uVoidRiftAmt;
+    uniform float uBloodMoonAmt;
     uniform vec3  uSecCol;
     uniform vec3  uPriCol;
     uniform float uTintAmt;
@@ -505,6 +507,16 @@
     void main() {
       vec2 aspect = vec2(9.0 / 16.0, 1.0);
       vec2 uv = (vUv - uDantian) / uZoom + uDantian + uShake;
+
+      // Luyện Hư / Hư Võng space-warp swirl (active when uVoidRiftAmt > 0)
+      if (uVoidRiftAmt > 0.01) {
+        vec2 rv = (uv - uDantian) * aspect;
+        float rd = length(rv);
+        float twist = exp(-rd * rd * 16.0) * 0.65 * uVoidRiftAmt * sin(uRunTime * 1.8 - rd * 12.0);
+        float cs = cos(twist), sn = sin(twist);
+        vec2 rot = vec2(rv.x * cs - rv.y * sn, rv.x * sn + rv.y * cs);
+        uv = uDantian + rot / aspect;
+      }
 
       // Mê Võng horizontal slice tear glitch (active when uGlitchAmt > 0)
       if (uGlitchAmt > 0.01) {
@@ -603,6 +615,27 @@
         float vMask = smoothstep(0.055, 0.12, dist) * smoothstep(0.58, 0.16, dist) * (1.0 - titleGuard);
         float pulse = 0.65 + 0.35 * sin(uRunTime * 3.2 - dist * 14.0);
         col += vec3(0.95, 0.12, 0.24) * (v1 * 0.85 + v2 * 0.65) * vMask * pulse * uEclipseAmt * 0.85;
+      }
+
+      // Luyện Hư / Hư Võng Rift Glow Ring
+      if (uVoidRiftAmt > 0.01) {
+        float riftD = abs(uv.x - 0.50 + sin(uv.y * 14.0 - uRunTime * 2.2) * 0.022);
+        float riftLine = exp(-riftD * riftD * 1400.0) * smoothstep(0.24, 0.55, uv.y) * smoothstep(0.98, 0.72, uv.y);
+        float riftHalo = exp(-pow((dist - 0.14) * 14.0, 2.0));
+        vec3 riftCol = uEldritchFlash > 0.01 || uGlitchAmt > 0.01 ? vec3(0.86, 0.14, 0.34) : mix(uSecCol, vec3(0.68, 0.88, 1.0), 0.5);
+        col += riftCol * (riftLine * 0.95 + riftHalo * 0.42) * uVoidRiftAmt * (1.0 - titleGuard);
+      }
+
+      // Phúc Sinh Huyết Nguyệt (Đạo Quỷ T8–T9)
+      if (uBloodMoonAmt > 0.01) {
+        vec2 bmVec = (uv - vec2(0.50, 0.77)) * aspect;
+        float bmD = length(bmVec);
+        float moonDisk = smoothstep(0.112, 0.095, bmD);
+        float moonRim  = exp(-pow((bmD - 0.108) * 32.0, 2.0));
+        float skyTint  = smoothstep(0.32, 0.96, uv.y) * (1.0 - titleGuard);
+        col = mix(col, col * vec3(1.18, 0.62, 0.66) + vec3(0.24, 0.02, 0.05), skyTint * 0.52 * uBloodMoonAmt);
+        col = mix(col, vec3(0.52, 0.04, 0.09), moonDisk * 0.72 * uBloodMoonAmt);
+        col += vec3(1.0, 0.24, 0.30) * moonRim * 1.15 * uBloodMoonAmt;
       }
 
       // Celestial Light Pillar shimmer (Trúc Cơ & Thiên Đạo Kim Đan)
@@ -781,11 +814,19 @@
   // =========================================================================
   // 4. GPU PARTICLE ENGINE (12 Elements + Acupoints + Climax + Burst)
   // =========================================================================
+  function isHybridLiteMode() {
+    return Boolean(
+      (typeof global.UI_V2 !== "undefined" && typeof global.UI_V2.isLiteMode === "function" && global.UI_V2.isLiteMode()) ||
+      (typeof document !== "undefined" && document.body && document.body.classList.contains("hv-lite-ui"))
+    );
+  }
+
   function createParticleSystem(gl, acupoints, sceneCfg) {
-    const N_ELEMENT = sceneCfg.particleScale > 1 ? 128 : 112;
+    const lite = isHybridLiteMode();
+    const N_ELEMENT = lite ? 64 : (sceneCfg.particleScale > 1 ? 128 : 112);
     const N_ACUSTARS = acupoints.length;
     const N_MERIDIAN = acupoints.length * 2;
-    const N_BURST = 104;
+    const N_BURST = lite ? 56 : 104;
     const N_TOTAL = N_ELEMENT + N_ACUSTARS + N_MERIDIAN + N_BURST;
     const FLOATS_PER_V = 11;
     const verts = new Float32Array(N_TOTAL * 6 * FLOATS_PER_V);
@@ -1278,7 +1319,7 @@
     const progPart   = mkProg(PART_VS, PART_FS);
     const progTitle  = mkProg(QUAD_VS, TITLE_FS);
 
-    const uH = U(progHybrid, ["uTex","uIsVideo","uArtBottom","uCleanWm","uRunTime","uZoom","uShake","uDantian","uBagua","uShockR","uShockAmt","uBaguaWaveR","uBaguaWaveAmt","uPillarAmt","uChargeAmt","uHuyetFlash","uEldritchFlash","uEldritchCol","uEclipseAmt","uGlitchAmt","uSecCol","uPriCol","uTintAmt","uWarmShift","uMode","uTitleSafe"]);
+    const uH = U(progHybrid, ["uTex","uIsVideo","uArtBottom","uCleanWm","uRunTime","uZoom","uShake","uDantian","uBagua","uShockR","uShockAmt","uBaguaWaveR","uBaguaWaveAmt","uPillarAmt","uChargeAmt","uHuyetFlash","uEldritchFlash","uEldritchCol","uEclipseAmt","uGlitchAmt","uVoidRiftAmt","uBloodMoonAmt","uSecCol","uPriCol","uTintAmt","uWarmShift","uMode","uTitleSafe"]);
     const uP = U(progPart, ["uZoom","uShake","uDantian","uSecCol","uPriCol"]);
     const uT = U(progTitle, ["uTitle","uTitleBounds","uAlpha","uScale","uSheen","uGlow"]);
 
@@ -1296,18 +1337,61 @@
     const texArt   = mkTex();
     const texTitle = mkTex();
 
-    [[texArt, cfg.fallbackArtUrl], [texTitle, cfg.fallbackTitleUrl]].forEach(([tx, url]) => {
-      if (!url) return;
+    function uploadProceduralBackdrop() {
+      if (!alive || typeof sceneCfg.buildProceduralArt !== "function") return;
+      const artCv = document.createElement("canvas");
+      artCv.width = 720;
+      artCv.height = 1280;
+      const actx = artCv.getContext("2d");
+      if (!actx) return;
+      const uploadCanvas = (figImgEl) => {
+        if (!alive) return;
+        actx.clearRect(0, 0, 720, 1280);
+        sceneCfg.buildProceduralArt(actx, 720, 1280, {
+          sceneCfg,
+          gradeCfg,
+          gradeId,
+          elem,
+          eldritchState,
+          figImg: figImgEl || null
+        });
+        gl.bindTexture(gl.TEXTURE_2D, texArt);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, artCv);
+      };
+      uploadCanvas(null);
+      const fig = new Image();
+      fig.crossOrigin = "anonymous";
+      fig.onload = () => uploadCanvas(fig);
+      fig.src = "assets/nguoi-thien.webp?v=1.8.15";
+    }
+
+    if (cfg.fallbackArtUrl) {
       const im = new Image();
       im.crossOrigin = "anonymous";
       im.onload = () => {
         if (!alive) return;
-        gl.bindTexture(gl.TEXTURE_2D, tx);
+        gl.bindTexture(gl.TEXTURE_2D, texArt);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
       };
-      im.src = url;
-    });
+      im.onerror = () => uploadProceduralBackdrop();
+      im.src = cfg.fallbackArtUrl;
+    } else if (typeof sceneCfg.buildProceduralArt === "function") {
+      uploadProceduralBackdrop();
+    }
+
+    if (cfg.fallbackTitleUrl) {
+      const imT = new Image();
+      imT.crossOrigin = "anonymous";
+      imT.onload = () => {
+        if (!alive) return;
+        gl.bindTexture(gl.TEXTURE_2D, texTitle);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imT);
+      };
+      imT.src = cfg.fallbackTitleUrl;
+    }
 
     // Video loader with 1.5s timeout -> seamless fallback to HD art
     let useVideo = false;
@@ -1383,7 +1467,7 @@
 
     function resize() {
       const r = wrap.getBoundingClientRect();
-      const dpr = Math.min(global.devicePixelRatio || 1, 2);
+      const dpr = Math.min(global.devicePixelRatio || 1, isHybridLiteMode() ? 1.25 : 2);
       const w = Math.max(2, Math.round(r.width * dpr));
       const h = Math.max(2, Math.round(r.height * dpr));
       if (glCanvas.width !== w || glCanvas.height !== h) {
@@ -1436,15 +1520,21 @@
           const coreGain = isPerfect ? (cfg.rewardPerfectCoreBonus || 8) : (cfg.rewardCoreBonus || 5);
           const secondReward = hasTrib ? `Hồi ${healPct}% Máu Kiếp` : `+${coreGain} Đạo Tâm`;
           const bonusTxt = `+${cfg.rewardMaxBonus} Max Chân Khí • ${secondReward}`;
-          const prefix = isPerfect ? "VIÊN MÃN HỘ ĐAN (3/3)" : `HỘ ĐAN THÀNH CÔNG (${ex.hits || 2}/${parryStates.length})`;
-          const accentColor = gradeCfg && gradeCfg.glitchMode ? "#22d3ee" : (gradeCfg && gradeCfg.eclipseMode ? "#fca5a5" : "#fde047");
-          showToast(`✦ ${prefix} • <b style="color:${accentColor}">${bonusTxt}</b> ✦`, 2900);
+          const perfTxt = mgCfg.perfectLabel || `VIÊN MÃN HỘ ĐAN (${parryStates.length}/${parryStates.length})`;
+          const passTxt = mgCfg.passLabel ? `${mgCfg.passLabel} (${ex.hits || parryMinHits}/${parryStates.length})` : `HỘ ĐAN THÀNH CÔNG (${ex.hits || parryMinHits}/${parryStates.length})`;
+          const prefix = isPerfect ? perfTxt : passTxt;
+          const accentColor = gradeCfg && gradeCfg.glitchMode ? "#22d3ee" : ((gradeCfg && gradeCfg.eclipseMode) || sceneCfg.isDaoQuyScene ? "#fca5a5" : "#fde047");
+          const rewardDisplay = cfg.previewOnly ? "CHẾ ĐỘ XEM TRƯỚC" : bonusTxt;
+          showToast(`✦ ${prefix} • <b style="color:${accentColor}">${rewardDisplay}</b> ✦`, 2900);
         } else {
           const rewardParts = [`+${cfg.rewardMaxBonus} Max Chân Khí`];
           if (cfg.rewardCoreBonus > 0) rewardParts.push(`+${cfg.rewardCoreBonus} Đạo Tâm`);
-          const bonusTxt = rewardParts.join(" • ");
+          const bonusTxt = cfg.previewOnly ? "CHẾ ĐỘ XEM TRƯỚC" : rewardParts.join(" • ");
           if (isHoldGame) {
-            if (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut") {
+            if (mgCfg.passLabel) {
+              const colHex = sceneCfg.isDaoQuyScene ? "#fca5a5" : "#fef08a";
+              showToast(`✦ ${mgCfg.passLabel} • <b style="color:${colHex}">${bonusTxt}</b> ✦`, 2800);
+            } else if (eldritchState.kind === "o-nhiem" || eldritchState.kind === "taint-mut") {
               showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (Ô NHIỄM) • <b style="color:#fca5a5">${bonusTxt}</b> ✦`);
             } else if (eldritchState.kind) {
               showToast(`✦ ĐẠO ĐÀI DỊ BIẾN (QUỶ KHÍ) • <b style="color:#d8b4fe">${bonusTxt}</b> ✦`);
@@ -1769,7 +1859,20 @@
         }
       }
 
-      // 3. Dynamic Metallic Title Plaque (used by Kim Đan across BOTH Video & 2K Fallback!)
+      // 2.5 Custom Scene Signature Overlay FX (Nguyên Anh / Hóa Thần / Luyện Hư / Đại Thừa / Độ Kiếp / Đạo Quỷ)
+      if (typeof sceneCfg.customOverlay2D === "function") {
+        sceneCfg.customOverlay2D(ovCtx, w, h, {
+          t, runTime, climaxT, videoDur,
+          cxCore, cyCore, vortexX, vortexY,
+          dantianUv, baguaUv,
+          mgDone, mgOk, hitFlash, eldritchFlash,
+          holdPressure, holding, parryShieldFlash, parryBoltFlash,
+          gradeId, gradeCfg, elem, eldritchState,
+          drawBolt: drawLightningBolt2D
+        });
+      }
+
+      // 3. Dynamic Metallic Title Plaque (used by Kim Đan & T5–T9 across BOTH Video & 2K Fallback!)
       if (sceneCfg.dynamicTitle && t >= climaxT) {
         drawDynamicTitlePlaque(ovCtx, w, h, t - climaxT, gradeCfg, runTime);
       }
@@ -1879,11 +1982,17 @@
         ? (0.35 + smooth(0.5, climaxT, t) * 0.55 + (t >= climaxT ? Math.exp(-(t - climaxT) * 1.5) * 0.65 : 0) + (holding ? holdPressure * 0.45 : 0))
         : 0.0;
 
-      const eclipseAmt = (gradeCfg && gradeCfg.eclipseMode)
+      const eclipseAmt = (gradeCfg && gradeCfg.eclipseMode) || sceneCfg.eclipseMode
         ? (0.35 + smooth(1.2, climaxT, t) * 0.65)
         : 0.0;
-      const glitchAmt = (gradeCfg && gradeCfg.glitchMode)
+      const glitchAmt = (gradeCfg && gradeCfg.glitchMode) || sceneCfg.glitchMode
         ? (0.45 + smooth(0.8, climaxT, t) * 0.55 + (t >= climaxT && t < climaxT + 0.9 ? 0.35 : 0.0))
+        : 0.0;
+      const voidRiftAmt = (gradeCfg && gradeCfg.voidRiftMode) || sceneCfg.voidRiftMode
+        ? (0.32 + smooth(0.9, climaxT, t) * 0.68 + (t >= climaxT ? Math.exp(-(t - climaxT) * 1.4) * 0.38 : 0.0))
+        : 0.0;
+      const bloodMoonAmt = (gradeCfg && gradeCfg.bloodMoonMode) || sceneCfg.bloodMoonMode
+        ? (0.40 + smooth(0.8, climaxT, t) * 0.60)
         : 0.0;
 
       gl.clearColor(0.024, 0.059, 0.094, 1);
@@ -1914,6 +2023,8 @@
       gl.uniform3fv(uH.uEldritchCol, eldritchState.col);
       gl.uniform1f(uH.uEclipseAmt, eclipseAmt);
       gl.uniform1f(uH.uGlitchAmt, glitchAmt);
+      gl.uniform1f(uH.uVoidRiftAmt, voidRiftAmt);
+      gl.uniform1f(uH.uBloodMoonAmt, bloodMoonAmt);
       gl.uniform3fv(uH.uSecCol, elem.sec);
       gl.uniform3fv(uH.uPriCol, elem.pri);
       gl.uniform1f(uH.uTintAmt, elem.tintAmt);

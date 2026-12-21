@@ -1451,12 +1451,28 @@ function performBreakthrough(bypassTribulation = false) {
         const lkSig = typeof getLuyenKhiSignatureRules === "function" ? getLuyenKhiSignatureRules() : {};
         const isTrucCoFloor = gameState.branchId === "luyen-khi" && nextRealm.floor === 3;
         const isKimDanFloor = gameState.branchId === "luyen-khi" && nextRealm.floor === 4;
-        const rewardMaxBonus = Math.max(1, Number(isKimDanFloor ? lkSig.kimDanMaxBonus : (isTrucCoFloor ? lkSig.trucCoMaxBonus : lkSig.thongHuyetMaxBonus)) || 5);
-        const rewardInstantGain = (!isTrucCoFloor && !isKimDanFloor) ? Math.max(0, Number(lkSig.thongHuyetInstantGain) || 5) : 0;
-        const rewardCoreBonus = isKimDanFloor ? Math.max(0, Number(lkSig.kimDanCoreBonus) || 5) : (isTrucCoFloor ? Math.max(0, Number(lkSig.trucCoCoreBonus) || 5) : 0);
-        const rewardPerfectCoreBonus = isKimDanFloor ? Math.max(rewardCoreBonus, Number(lkSig.kimDanPerfectCoreBonus) || 8) : rewardCoreBonus;
+        const isLkHighFloor = gameState.branchId === "luyen-khi" && nextRealm.floor >= 5;
+        const LK_HIGH_REWARDS = {
+          5: { max: 6,  core: 6,  perfCore: 10, label: "Phá Đan Khai Anh" },
+          6: { max: 8,  core: 8,  perfCore: 12, label: "Hóa Thần Xuất Khiếu" },
+          7: { max: 10, core: 10, perfCore: 15, label: "Luyện Hư Định Ấn" },
+          8: { max: 12, core: 12, perfCore: 18, label: "Đại Thừa Cộng Hưởng" },
+          9: { max: 15, core: 15, perfCore: 24, label: "Độ Kiếp Phi Thăng" }
+        };
+        const highRw = LK_HIGH_REWARDS[nextRealm.floor] || null;
+        const rewardMaxBonus = highRw
+          ? highRw.max
+          : Math.max(1, Number(isKimDanFloor ? lkSig.kimDanMaxBonus : (isTrucCoFloor ? lkSig.trucCoMaxBonus : lkSig.thongHuyetMaxBonus)) || 5);
+        const rewardInstantGain = (!isTrucCoFloor && !isKimDanFloor && !isLkHighFloor) ? Math.max(0, Number(lkSig.thongHuyetInstantGain) || 5) : 0;
+        const rewardCoreBonus = highRw
+          ? highRw.core
+          : (isKimDanFloor ? Math.max(0, Number(lkSig.kimDanCoreBonus) || 5) : (isTrucCoFloor ? Math.max(0, Number(lkSig.trucCoCoreBonus) || 5) : 0));
+        const rewardPerfectCoreBonus = highRw
+          ? highRw.perfCore
+          : (isKimDanFloor ? Math.max(rewardCoreBonus, Number(lkSig.kimDanPerfectCoreBonus) || 8) : rewardCoreBonus);
         const rewardHealPct = isKimDanFloor ? (Number(lkSig.kimDanTribulationHealPct) || 0.40) : 0;
         const rewardPerfectHealPct = isKimDanFloor ? (Number(lkSig.kimDanPerfectHealPct) || 0.55) : 0;
+        const passGrade = nextRealm.floor === 4 ? kimDanGrade : (gameState.kimDanGrade || "default");
         THANG_CAP_FX.play({
           branchId: gameState.branchId,
           daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
@@ -1468,7 +1484,7 @@ function performBreakthrough(bypassTribulation = false) {
           name: nextRealm.name,
           fromName: realm.name,
           floor: nextRealm.floor,
-          danGrade: kimDanGrade,
+          danGrade: passGrade,
           rewardMaxBonus,
           rewardCoreBonus,
           rewardPerfectCoreBonus,
@@ -1499,6 +1515,15 @@ function performBreakthrough(bypassTribulation = false) {
                 gameState.branchCore = clamp((Number(gameState.branchCore) || 0) + cBonus, 0, gameState.branchMaxCore);
                 addLog(`[${isPerf ? "Viên Mãn Hộ Đan" : "Hộ Đan Thành Công"}] Bảo toàn linh đan (${info?.hits || 2}/${info?.total || 3}) — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${cBonus} Đạo Tâm Nhánh.`);
               }
+            } else if (isLkHighFloor && highRw) {
+              const isPerf = Boolean(info?.perfect);
+              const cBonus = isPerf ? rewardPerfectCoreBonus : rewardCoreBonus;
+              if (cBonus > 0) {
+                gameState.branchMaxCore = Math.max(1, Number(gameState.branchMaxCore) || 80) + cBonus;
+                gameState.branchCore = clamp((Number(gameState.branchCore) || 0) + cBonus, 0, gameState.branchMaxCore);
+              }
+              const dqTag = gameState.nguyenAnhChoice === "absorb" && nextRealm.floor >= 6 ? " • Đạo Quỷ" : "";
+              addLog(`[${highRw.label}${dqTag}] Đột phá ${isPerf ? "viên mãn" : "thành công"} — +${rewardMaxBonus} Max Chân Khí (giới hạn ${newCap}) & +${cBonus} Đạo Tâm Nhánh.`);
             } else {
               if (rewardCoreBonus > 0) {
                 gameState.branchMaxCore = Math.max(1, Number(gameState.branchMaxCore) || 80) + rewardCoreBonus;

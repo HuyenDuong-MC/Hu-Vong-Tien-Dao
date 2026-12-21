@@ -394,17 +394,26 @@ var API={
   play:function(opts){
     opts=opts||{};
     var floor=Math.max(2,Math.min(9,parseInt(opts.floor,10)||2)),b=opts.branchId||"luyen-khi",key;
-    if(opts.daoQuy)key="dao-quy";
-    else if(b==="luyen-khi")key=floor<=2?"luyen-khi":(floor===3?"truc-co":"kim-dan");
-    else key=(THEMES[b]&&b!=="quy-di")?b:"luyen-khi";
-    var hybridAllowed=(key==="luyen-khi"&&floor<=2)||(key==="truc-co"&&floor===3)||(key==="kim-dan"&&floor===4);
-    if(hybridAllowed&&typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.hasScene(key)){
-      var gH=ALIASES[opts.danGrade]||opts.danGrade;gH=(key==="kim-dan"&&GRADES[gH])?gH:"default";
+    var hybridKey=null;
+    if(b==="luyen-khi"){
+      if(floor<=2)hybridKey="luyen-khi";
+      else if(floor===3)hybridKey="truc-co";
+      else if(floor===4)hybridKey="kim-dan";
+      else if(floor===5)hybridKey="nguyen-anh";
+      else if(floor===6)hybridKey=opts.daoQuy?"dao-quy-hoa-than":"hoa-than";
+      else if(floor===7)hybridKey=opts.daoQuy?"dao-quy-luyen-hu":"luyen-hu";
+      else if(floor===8)hybridKey=opts.daoQuy?"dao-quy-dai-thua":"dai-thua";
+      else hybridKey=opts.daoQuy?"dao-quy-do-kiep":"do-kiep";
+    }
+    if(hybridKey&&typeof window!=="undefined"&&window.THANG_CAP_HYBRID&&window.THANG_CAP_HYBRID.hasScene(hybridKey)){
+      var gH=ALIASES[opts.danGrade]||opts.danGrade;
+      gH=((hybridKey==="kim-dan"||hybridKey==="nguyen-anh")&&GRADES[gH])?gH:"default";
       FX.stopAll();
-      window.THANG_CAP_HYBRID.play(key,{
+      window.THANG_CAP_HYBRID.play(hybridKey,{
         elementId:opts.elementId||null,
         rootName:opts.rootName||"",
         danGrade:gH,
+        previewOnly:Boolean(opts.previewOnly),
         ghostTaint:opts.ghostTaint||0,
         mutTaint:opts.mutTaint||0,
         tribulationCount:opts.tribulationCount||0,
@@ -420,6 +429,9 @@ var API={
       });
       return;
     }
+    if(opts.daoQuy)key="dao-quy";
+    else if(b==="luyen-khi")key=floor<=2?"luyen-khi":(floor===3?"truc-co":"kim-dan");
+    else key=(THEMES[b]&&b!=="quy-di")?b:"luyen-khi";
     if(!domReady||!FX.ctx){if(opts.onDone)opts.onDone();return}
     var g=ALIASES[opts.danGrade]||opts.danGrade;g=(key==="kim-dan"&&GRADES[g])?g:"default";
     var T=THEMES[key],nm=cleanName(opts.name)||(key==="kim-dan"?GRADES[g].name:T.label);

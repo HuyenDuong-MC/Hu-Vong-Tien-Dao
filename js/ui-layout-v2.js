@@ -267,7 +267,12 @@
     const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 1, subRank: "Hạ", grade: "" };
     const curFloor = Math.max(1, Number(realm.floor || 1));
     const subLabel = [realm.subRank, realm.grade].filter(Boolean).join(" • ") || `Tầng ${curFloor}`;
-    const sig = `${state.branchId}|${curFloor}|${subLabel}|${state.kimDanGrade || ""}|${state.nguyenAnhChoice || ""}`;
+    const isAdminUser = Boolean(
+      typeof CLOUD_SERVICE !== "undefined" &&
+      CLOUD_SERVICE._profile &&
+      CLOUD_SERVICE._profile.role === "admin"
+    );
+    const sig = `${state.branchId}|${curFloor}|${subLabel}|${state.kimDanGrade || ""}|${state.nguyenAnhChoice || ""}|${isAdminUser ? 1 : 0}`;
     if (sig === uiState.lastRoadmapSig && box.childElementCount > 0) return;
     uiState.lastRoadmapSig = sig;
 
@@ -298,20 +303,55 @@
         }
       }
 
+      const canReplay = state.branchId === "luyen-khi" && f.floor >= 2 && f.floor <= curFloor;
       return `
-        <div class="realm-node ${statusCls}" data-floor="${f.floor}">
+        <div class="realm-node ${statusCls} ${canReplay ? "is-replayable" : ""}" data-floor="${f.floor}" ${canReplay ? 'data-replay-floor="' + f.floor + '" title="Chạm để xem lại cảnh thăng cấp"' : ""}>
           <span class="realm-node-seal">${sealTxt}</span>
           <span class="realm-node-name">${escHtml(f.name)}</span>
           <span class="realm-node-sub">${escHtml(subTxt)}</span>
           ${tagHtml}
+          ${canReplay ? '<span class="realm-node-replay">▶ Xem lại</span>' : ""}
         </div>
       `;
     }).join("");
 
+    const adminPreviewBtn = isAdminUser
+      ? `<button type="button" class="collapse-toggle-btn" data-open-lk-preview="1">🎬 Test 12 Cảnh LK</button>`
+      : "";
+
     box.innerHTML = `
-      <div class="section-label">Lộ Trình Cửu Trọng Cảnh Giới (${curFloor}/9)</div>
+      <div class="collapsible-header-row" style="margin-bottom:6px">
+        <div class="section-label" style="margin-bottom:0">Lộ Trình Cửu Trọng Cảnh Giới (${curFloor}/9)</div>
+        ${adminPreviewBtn}
+      </div>
       <div class="realm-roadmap-track" role="list">${nodesHtml}</div>
     `;
+
+    if (!box.dataset.replayBound) {
+      box.dataset.replayBound = "1";
+      box.addEventListener("click", (ev) => {
+        const prevBtn = ev.target.closest("[data-open-lk-preview]");
+        if (prevBtn) {
+          if (typeof LUYEN_KHI_CUTSCENE_PREVIEW !== "undefined") {
+            LUYEN_KHI_CUTSCENE_PREVIEW.openModal();
+          }
+          return;
+        }
+        const node = ev.target.closest("[data-replay-floor]");
+        if (!node || typeof THANG_CAP_FX === "undefined" || typeof gameState === "undefined") return;
+        const fl = Number(node.dataset.replayFloor || 2);
+        THANG_CAP_FX.play({
+          branchId: gameState.branchId,
+          daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
+          rootName: gameState.root?.name || "",
+          ghostTaint: Number(gameState.ghostTaint) || 0,
+          mutTaint: Number(gameState.mutTaint) || 0,
+          floor: fl,
+          danGrade: gameState.kimDanGrade || "default",
+          previewOnly: true
+        });
+      });
+    }
   }
 
   function sync(state) {
