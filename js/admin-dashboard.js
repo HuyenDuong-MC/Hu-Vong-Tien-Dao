@@ -30,6 +30,7 @@
       desc: "Chào mừng đạo hữu bước vào bản thử nghiệm Beta!",
       pts: 10,
       xp: 120,
+      lt: 200,
       titleId: "",
       items: ["thanh-tam-dan", "ho-than-dan"]
     },
@@ -39,8 +40,19 @@
       desc: "Thành thật cáo lỗi vì gián đoạn máy chủ. Chúc đạo hữu tu hành thuận lợi.",
       pts: 5,
       xp: 0,
+      lt: 300,
       titleId: "",
       items: ["thanh-tam-dan", "cau-loi-phu"]
+    },
+    market: {
+      code: "THUONGHOI",
+      title: "Quà Khai Trương Thương Hội & Vạn Bảo Lâu",
+      desc: "Tặng vốn Linh Thạch và đan dược để đạo hữu trải nghiệm Thương Hội!",
+      pts: 0,
+      xp: 0,
+      lt: 1000,
+      titleId: "",
+      items: ["vp-ho-mach-linh-dan", "vp-tay-tuy-dan"]
     },
     kimdan: {
       code: "KIMDANTEST",
@@ -48,6 +60,7 @@
       desc: "Gói nguyên liệu hỗ trợ thử nghiệm 6 phẩm Kim Đan.",
       pts: 0,
       xp: 0,
+      lt: 0,
       titleId: "",
       items: [...KIM_DAN_MATS]
     }
@@ -862,9 +875,11 @@
     const payload = {};
     const pts = Math.max(0, Math.floor(Number($("#gc-pts")?.value) || 0));
     const xp = Math.max(0, Math.floor(Number($("#gc-xp")?.value) || 0));
+    const lt = Math.max(0, Math.floor(Number($("#gc-lt")?.value) || 0));
     const tid = ($("#gc-title-reward")?.value || "").trim();
     if (pts > 0) payload.freeAttrPoints = pts;
     if (xp > 0) payload.xp = xp;
+    if (lt > 0) payload.linhThach = lt;
     if (state.gcItems.length > 0) payload.items = [...state.gcItems];
     if (tid) payload.titleId = tid;
     if ($("#gc-payload")) $("#gc-payload").value = JSON.stringify(payload, null, 2);
@@ -873,6 +888,8 @@
   function formatRewardSummary(payload) {
     if (!payload || typeof payload !== "object") return "Không có quà";
     const parts = [];
+    const ltVal = Math.floor(Number(payload.linhThach ?? payload.linh_thach) || 0);
+    if (ltVal > 0) parts.push(`💠 +${ltVal.toLocaleString("vi-VN")} Linh Thạch`);
     if (Number(payload.freeAttrPoints) > 0) parts.push(`+${payload.freeAttrPoints} Điểm TT`);
     if (Number(payload.xp) > 0) parts.push(`+${payload.xp} Tu Vi`);
     if (payload.titleId) parts.push(`Danh hiệu [${Catalog.titleName(payload.titleId)}]`);
@@ -1469,6 +1486,7 @@
     $("#gc-item-search").addEventListener("input", () => refreshItemPicker("#gc-item-cat", "#gc-item-search", "#gc-item-select"));
     $("#gc-pts").addEventListener("input", syncGiftcodePayloadJson);
     $("#gc-xp").addEventListener("input", syncGiftcodePayloadJson);
+    $("#gc-lt").addEventListener("input", syncGiftcodePayloadJson);
     $("#gc-title-reward").addEventListener("change", syncGiftcodePayloadJson);
 
     $("#btn-gc-item-add").addEventListener("click", () => {
@@ -1503,6 +1521,7 @@
         $("#gc-desc").value = p.desc;
         $("#gc-pts").value = String(p.pts || 0);
         $("#gc-xp").value = String(p.xp || 0);
+        $("#gc-lt").value = String(p.lt || 0);
         $("#gc-title-reward").value = p.titleId || "";
         state.gcItems = [...(p.items || [])];
         renderGiftcodeItemChips();

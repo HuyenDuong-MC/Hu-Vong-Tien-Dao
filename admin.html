@@ -539,6 +539,7 @@
               <div class="adm-row-wrap">
                 <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="beta">Mẫu Quà Beta</button>
                 <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="maint">Mẫu Đền Bù Bảo Trì</button>
+                <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-gc-preset="market">💠 Mẫu Quà Thương Hội</button>
                 <button type="button" class="adm-btn adm-btn-sm" data-gc-preset="kimdan">Mẫu 8 NL Kim Đan</button>
               </div>
 
@@ -554,7 +555,11 @@
                     <span>Tu Vi (+XP)</span>
                     <input type="number" id="gc-xp" class="adm-input" min="0" value="150" />
                   </label>
-                  <label class="adm-field adm-span-2">
+                  <label class="adm-field">
+                    <span>💠 Linh Thạch (+Linh Thạch)</span>
+                    <input type="number" id="gc-lt" class="adm-input" min="0" value="0" />
+                  </label>
+                  <label class="adm-field">
                     <span>Tặng Kèm Danh Hiệu (tùy chọn)</span>
                     <select id="gc-title-reward" class="adm-input"></select>
                   </label>
@@ -630,6 +635,6 @@
   <script src="js/titles-config.js?v=2.2.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=2.6.0"></script>
+  <script src="js/admin-dashboard.js?v=2.6.1"></script>
 </body>
 </html>

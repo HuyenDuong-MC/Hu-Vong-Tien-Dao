@@ -723,14 +723,37 @@ const CLOUD_SERVICE = {
     );
     if (!res.ok) return res;
 
-    const tid = res.data?.reward_payload?.titleId;
+    const payload = res.data?.reward_payload || {};
+    if (!Array.isArray(res.summary)) res.summary = [];
+
+    const ltGain = Math.max(0, Math.floor(Number(payload.linhThach ?? payload.linh_thach) || 0));
+    const alreadyHasLt = Boolean(res._linhThachApplied) || res.summary.some((s) => /linh thạch/i.test(String(s)));
+    if (ltGain > 0 && !alreadyHasLt) {
+      if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.addLinhThach === "function") {
+        ECONOMY_HELPERS.addLinhThach(gameState, ltGain);
+      } else {
+        gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0))) + ltGain;
+      }
+      res._linhThachApplied = true;
+      res.summary.push(`+${ltGain.toLocaleString("vi-VN")} Linh Thạch`);
+      if (typeof addLog === "function") {
+        addLog(`[Giftcode ${res.data.code}] Nhận thêm +${ltGain.toLocaleString("vi-VN")} Linh Thạch!`);
+      }
+      if (typeof saveGameState === "function") saveGameState(gameState);
+    }
+
+    const tid = payload.titleId;
     if (typeof tid === "string" && tid.trim()) {
       this._unlockedTitles = Array.from(new Set([...this._unlockedTitles, tid.trim()]));
       this._persistMetaToLocal();
     }
     this._dirty = true;
+    if (typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
+      COMBAT_SFX.play("victory");
+    }
     this._notifyToast("loot", `Nhận Giftcode ${res.data.code}: ${res.summary.join(", ") || res.data.title}`);
     this._emit();
+    if (typeof render === "function") render();
     this._scheduleSyncSoon(800);
     return res;
   },

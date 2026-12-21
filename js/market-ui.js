@@ -12,6 +12,8 @@
     _sortBy: "newest",
     _selectedSellItemId: "",
     _selectedP2pItemId: "",
+    _gcMsg: "",
+    _gcBusy: false,
     _boundRoot: null,
 
     _esc(v) {
@@ -357,6 +359,15 @@
         </section>
 
         <section class="event-panel cloud-card">
+          <div class="section-label">🎁 Nhập Giftcode / Mã Linh Thạch Nhanh</div>
+          <div class="hv-mkt-row" style="margin-top:6px">
+            <input type="text" id="mkt-gc-input" class="hv-mkt-input" maxlength="32" placeholder="Nhập mã (vd: THUONGHOI)" style="text-transform:uppercase" ${this._gcBusy || state.isDead || !state.started ? "disabled" : ""} />
+            <button type="button" class="cloud-btn is-primary" data-mkt-gc-redeem="1" ${this._gcBusy || state.isDead || !state.started ? "disabled" : ""}>${this._gcBusy ? "..." : "Nhận Quà"}</button>
+          </div>
+          ${this._gcMsg ? `<div class="cloud-muted" style="margin-top:6px">${this._esc(this._gcMsg)}</div>` : ""}
+        </section>
+
+        <section class="event-panel cloud-card">
           <div class="section-label">Phiếu Giao Dịch Đến (${ov.offers_in.length})</div>
           <div class="hv-shop-list">${inHtml}</div>
         </section>
@@ -385,9 +396,43 @@
       `;
     },
 
+    async _handleQuickGiftcode(root) {
+      if (this._gcBusy || typeof CLOUD_SERVICE === "undefined" || typeof CLOUD_SERVICE.redeemGiftcode !== "function") return;
+      const inp = root.querySelector("#mkt-gc-input");
+      const code = (inp?.value || "").trim();
+      if (!code) {
+        this._gcMsg = "Hãy nhập mã Giftcode trước.";
+        this.render();
+        return;
+      }
+      this._gcBusy = true;
+      this._gcMsg = "Đang kiểm tra mã...";
+      this.render();
+      try {
+        const res = await CLOUD_SERVICE.redeemGiftcode(code);
+        if (res && res.ok) {
+          this._gcMsg = `Đã nhận [${res.data.code}]: ${(res.summary || []).join(", ") || res.data.title}.`;
+        } else {
+          this._gcMsg = res?.error || "Mã không hợp lệ hoặc đã hết lượt.";
+        }
+      } catch (err) {
+        this._gcMsg = err?.message || "Lỗi đổi Giftcode.";
+      } finally {
+        this._gcBusy = false;
+        this.render();
+      }
+    },
+
     _bindDelegatedEvents(root) {
       if (this._boundRoot === root) return;
       this._boundRoot = root;
+
+      root.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && ev.target && ev.target.id === "mkt-gc-input") {
+          ev.preventDefault();
+          this._handleQuickGiftcode(root);
+        }
+      });
 
       root.addEventListener("change", (ev) => {
         if (ev.target.id === "mkt-filter-cat") {
@@ -507,6 +552,12 @@
           if (!recipientDaoHao.trim() || !itemId) return;
           await MARKET_SERVICE.createOffer({ recipientDaoHao, itemId, askingPrice, note }, logFn);
           if (typeof render === "function") render();
+          return;
+        }
+
+        const gcBtn = ev.target.closest("[data-mkt-gc-redeem]");
+        if (gcBtn && !gcBtn.disabled) {
+          await this._handleQuickGiftcode(root);
           return;
         }
 
