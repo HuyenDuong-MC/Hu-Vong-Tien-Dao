@@ -23,6 +23,8 @@ const CLOUD_SERVICE = {
   _lastStarted: false,
   _lastFloor: 1,
   _lastDaoGui: false,
+  _lastDead: false,
+  _deathSynced: false,
 
   _lbCache: new Map(),
   _firstsCache: { at: 0, data: [] },
@@ -49,6 +51,8 @@ const CLOUD_SERVICE = {
       this._lastStarted = Boolean(gameState.started);
       this._lastFloor = this.getRealmFloor(gameState);
       this._lastDaoGui = this.detectIsDaoGui(gameState);
+      this._lastDead = Boolean(gameState.isDead);
+      this._deathSynced = false;
       this._unlockedTitles = Array.isArray(gameState.unlockedTitles) ? [...gameState.unlockedTitles] : [];
       this._equippedTitle = gameState.equippedTitle || null;
       this._serverRevision = Math.max(0, Number(gameState.cloudMeta?.revision) || 0);
@@ -90,9 +94,18 @@ const CLOUD_SERVICE = {
       }
     }).catch((err) => this._setError(err));
 
-    const intervalMs = Number(SUPABASE_CONFIG.syncIntervalMs) || 180000;
+    const AUTO_SYNC_MS = 120000;
+    const intervalMs = Math.min(AUTO_SYNC_MS, Number(SUPABASE_CONFIG.syncIntervalMs) || AUTO_SYNC_MS);
     this._syncTimer = window.setInterval(() => {
-      if (this._session && this._dirty && this._canSyncCurrentState()) {
+      if (!this._session || this._syncing) return;
+      if (document.visibilityState !== "visible") return;
+      if (typeof gameState !== "undefined" && gameState?.isDead) {
+        if (!this._deathSynced) {
+          this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
+        }
+        return;
+      }
+      if (this._dirty && this._canSyncCurrentState()) {
         this.syncNow({ reason: "auto" });
       }
     }, intervalMs);
@@ -161,6 +174,7 @@ const CLOUD_SERVICE = {
     this._profile = null;
     this._pendingConflict = null;
     this._dirty = false;
+    this._deathSynced = false;
     this._lastError = "";
   },
 
@@ -262,19 +276,50 @@ const CLOUD_SERVICE = {
     };
   },
 
+  async notifyDeathToCloud(reason = "Tọa hóa") {
+    if (!this._client || !this._session?.user || this._deathSynced) return;
+    try {
+      const { data, error } = await this._client.rpc("mark_player_dead_leaderboard", {
+        p_reason: String(reason || "Tọa hóa")
+      });
+      if (error) throw error;
+      if (data && typeof data.revision === "number" && data.revision > this._serverRevision) {
+        this._serverRevision = data.revision;
+      }
+      this._deathSynced = true;
+      this._dirty = false;
+      this._lbCache.clear();
+      this._persistMetaToLocal();
+      this._lastStatusMsg = "Đã tọa hóa — rời Thiên Bảng";
+      this._emit();
+    } catch (_) {}
+  },
+
   onLocalSave(savedState) {
     if (this._suppressSaveHook || !savedState) return;
     const started = Boolean(savedState.started);
+    const isDead = Boolean(savedState.isDead);
     const floor = this.getRealmFloor(savedState);
     const isDaoGui = this.detectIsDaoGui(savedState);
 
-    const justStartedNewRun = !this._lastStarted && started && !savedState.isDead;
-    const brokeMajorRealm = started && !savedState.isDead && floor > this._lastFloor;
-    const gainedDaoGui = started && !savedState.isDead && !this._lastDaoGui && isDaoGui;
+    const justDied = !this._lastDead && isDead;
+    const justStartedNewRun = !this._lastStarted && started && !isDead;
+    const brokeMajorRealm = started && !isDead && floor > this._lastFloor;
+    const gainedDaoGui = started && !isDead && !this._lastDaoGui && isDaoGui;
+
+    if (!isDead) {
+      this._deathSynced = false;
+    }
 
     this._lastStarted = started;
+    this._lastDead = isDead;
     this._lastFloor = floor;
     this._lastDaoGui = isDaoGui;
+
+    if (justDied) {
+      this.notifyDeathToCloud(savedState.deathReason || "Tọa hóa");
+      return;
+    }
 
     if (this._canSyncCurrentState(savedState)) {
       this._dirty = true;
@@ -378,13 +423,37 @@ const CLOUD_SERVICE = {
     }
 
     const localHasRun = this._canSyncCurrentState(gameState);
+    const localIsDead = Boolean(gameState?.isDead);
+    const cloudIsDead = Boolean(cloudSave?.save_data?.isDead);
     const localRev = Math.max(0, Number(gameState?.cloudMeta?.revision) || 0);
     const sameUser = gameState?.cloudMeta?.userId === uid;
 
     if (!cloudSave) {
       this._persistMetaToLocal();
-      if (localHasRun) {
+      if (localIsDead) {
+        this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
+      } else if (localHasRun) {
         await this.syncNow({ reason: "initial", force: true });
+      } else {
+        this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
+      }
+    } else if (localIsDead) {
+      if (!cloudIsDead && sameUser && this._serverRevision > localRev) {
+        this.applyCloudSave(cloudSave);
+        this._lastStatusMsg = "Đã khôi phục nhân vật từ Cloud";
+      } else {
+        this._persistMetaToLocal();
+        if (!cloudIsDead) {
+          this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
+        } else {
+          this._deathSynced = true;
+          this._lastStatusMsg = "Đã tọa hóa — rời Thiên Bảng";
+        }
+      }
+    } else if (cloudIsDead) {
+      this._persistMetaToLocal();
+      if (localHasRun) {
+        await this.syncNow({ reason: "new_run", force: true });
       } else {
         this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
       }
@@ -445,6 +514,8 @@ const CLOUD_SERVICE = {
     this._pendingConflict = null;
     this._dirty = false;
     this._lastStarted = Boolean(gameState.started);
+    this._lastDead = Boolean(gameState.isDead);
+    this._deathSynced = false;
     this._lastFloor = this.getRealmFloor(gameState);
     this._lastDaoGui = this.detectIsDaoGui(gameState);
 
@@ -492,6 +563,7 @@ const CLOUD_SERVICE = {
     if (!force && now - this._lastSyncAttemptAt < minRetry) {
       const waitSec = Math.ceil((minRetry - (now - this._lastSyncAttemptAt)) / 1000);
       this._lastStatusMsg = `Chờ ${waitSec}s để đồng bộ lại`;
+      if (reason === "milestone") this._scheduleSyncSoon((waitSec + 1) * 1000);
       this._emit();
       return { status: "RATE_LIMITED", retry_after_sec: waitSec };
     }
@@ -606,6 +678,36 @@ const CLOUD_SERVICE = {
       this._setError(err);
       return { status: "ERROR", message: err?.message || String(err) };
     }
+  },
+
+  async redeemGiftcode(rawCode) {
+    if (!this._client || !this._session?.user) {
+      return { ok: false, error: "Cần đăng nhập Cloud để nhận Giftcode." };
+    }
+    if (!this._canSyncCurrentState(gameState)) {
+      return { ok: false, error: "Hãy Nhập Đạo (nhân vật đang sống) trước khi nhận quà." };
+    }
+    if (typeof HVTD_GIFTCODE === "undefined" || typeof HVTD_GIFTCODE.redeem !== "function") {
+      return { ok: false, error: "Thiếu module js/giftcode-client.js." };
+    }
+    const res = await HVTD_GIFTCODE.redeem(
+      this._client,
+      rawCode,
+      gameState,
+      typeof addLog === "function" ? addLog : null
+    );
+    if (!res.ok) return res;
+
+    const tid = res.data?.reward_payload?.titleId;
+    if (typeof tid === "string" && tid.trim()) {
+      this._unlockedTitles = Array.from(new Set([...this._unlockedTitles, tid.trim()]));
+      this._persistMetaToLocal();
+    }
+    this._dirty = true;
+    this._notifyToast("loot", `Nhận Giftcode ${res.data.code}: ${res.summary.join(", ") || res.data.title}`);
+    this._emit();
+    this._scheduleSyncSoon(800);
+    return res;
   },
 
   async getLeaderboard({ sortBy = "realm_score", branch = null, limit = 50, force = false } = {}) {

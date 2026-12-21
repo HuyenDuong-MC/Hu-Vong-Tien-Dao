@@ -57,7 +57,7 @@
   // CẢNH 2: TRÚC CƠ (Tầng 3 — Nhánh Luyện Khí • Ngưng Dịch Đúc Đài)
   // -------------------------------------------------------------------------
   CORE.registerScene("truc-co", {
-    videoUrl: "assets/cutscenes/truc-co-v7.mp4",
+    videoUrl: null,
     fallbackArtUrl: "assets/cutscenes/truc-co-fallback-art.webp",
     fallbackTitleUrl: "assets/cutscenes/truc-co-fallback-title.webp",
     videoDur: 9.6,
@@ -189,7 +189,7 @@
   };
 
   CORE.registerScene("kim-dan", {
-    videoUrl: "assets/cutscenes/kim-dan-v7.mp4",
+    videoUrl: null,
     fallbackArtUrl: "assets/cutscenes/kim-dan-fallback-art.webp",
     fallbackTitleUrl: null,
     dynamicTitle: true, // Vẽ động tiêu đề ánh kim cho đủ 6 phẩm trên khoảng tối 25% đáy

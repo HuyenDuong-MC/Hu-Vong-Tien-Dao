@@ -338,6 +338,15 @@ const CLOUD_UI = {
         </div>
         <div id="cloud-name-msg" class="cloud-muted" style="margin-top:6px;"></div>
       </section>
+
+      <section class="event-panel cloud-card">
+        <div class="section-label">Nhập Giftcode / Thư Đền Bù</div>
+        <div class="cloud-btn-row">
+          <input id="cloud-input-giftcode" type="text" maxlength="32" class="cloud-input" placeholder="Nhập mã (vd: HUVONGBETA)" style="flex:1;text-transform:uppercase;" />
+          <button type="button" class="cloud-btn is-primary" data-cloud-redeem="1" ${!canSyncNow ? "disabled" : ""}>Nhận Quà</button>
+        </div>
+        <div id="cloud-giftcode-msg" class="cloud-muted" style="margin-top:6px;"></div>
+      </section>
     `;
   },
 
@@ -420,6 +429,27 @@ const CLOUD_UI = {
       };
       if (msgEl) msgEl.textContent = mapMsg[res.status] || res.message || "Không đổi được tên.";
       btn.disabled = false;
+    });
+
+    const handleRedeem = async () => {
+      const inp = root.querySelector("#cloud-input-giftcode");
+      const msgEl = root.querySelector("#cloud-giftcode-msg");
+      const btn = root.querySelector("[data-cloud-redeem]");
+      if (!inp || !btn) return;
+      btn.disabled = true;
+      if (msgEl) msgEl.textContent = "Đang kiểm tra mã...";
+      const res = await CLOUD_SERVICE.redeemGiftcode(inp.value);
+      if (res.ok) {
+        inp.value = "";
+        if (msgEl) msgEl.textContent = `Đã nhận [${res.data.code}]: ${res.summary.join(", ") || res.data.title}.`;
+      } else {
+        if (msgEl) msgEl.textContent = res.error || "Không thể nhận mã.";
+      }
+      btn.disabled = false;
+    };
+    root.querySelector("[data-cloud-redeem]")?.addEventListener("click", handleRedeem);
+    root.querySelector("#cloud-input-giftcode")?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") handleRedeem();
     });
   }
 };

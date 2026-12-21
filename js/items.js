@@ -1832,6 +1832,19 @@ const ITEM_DATA = {
       desc: "Hồi +70 Khí Huyết, +60 Minh Tâm; giảm -14 Quỷ Hóa và -14 Dị Hóa.",
       canUse: () => true,
       effect: { hpGain: 70, sanityGain: 60, ghost: -14, mut: -14 }
+    },
+    {
+      id: "cau-loi-phu",
+      name: "Cầu Lôi Phù",
+      tag: "Phù Lục • Thiên Tượng",
+      rarity: "Địa",
+      isGhostSm: false,
+      consumable: true,
+      requiresCondition: false,
+      condText: "Dùng bất kỳ lúc nào",
+      desc: "Kích hoạt thời tiết ⛈️ Lôi Vũ trong 6 lượt (giữ nguyên khi đổi khu, giúp ngưng tụ Thiên Lôi Dịch).",
+      canUse: () => true,
+      effect: { summonWeather: "loi-vu", weatherTurns: 6 }
     }
   ]
 };
