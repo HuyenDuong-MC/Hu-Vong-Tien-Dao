@@ -54,7 +54,7 @@ body {
 
 /* Khung ấn chương cổ mực (thuần CSS gradient, 0 ảnh, 0 blur) */
 .stats-panel,
-.event-panel,
+.event-panel:not(.nv-death-restart-banner),
 .profile-card,
 .sub-section,
 .live-log-panel {
@@ -72,13 +72,11 @@ body {
   color: #d7be82;
   letter-spacing: 0.09em;
   font-size: 0.71rem;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
 }
 
 .section-label::before {
-  content: "❖";
+  content: "❖ ";
   font-size: 0.65rem;
   color: var(--xx-gold);
   opacity: 0.85;
@@ -472,6 +470,16 @@ body {
     linear-gradient(180deg, #101420 0%, #090c14 100%);
   border: 1px solid rgba(233, 196, 106, 0.48);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75);
+}
+
+.nv-death-restart-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  border: 0;
+  border-radius: 0;
+  background: rgba(6, 7, 12, 0.96);
+  box-shadow: none;
 }
 
 .nv-death-restart-card {
