@@ -240,8 +240,34 @@
     mailItems: [],
     editingTitleId: null,
     idManuallyEdited: false,
-    toastTimer: 0
+    toastTimer: 0,
+    // Cutscene Studio state
+    csServerStatus: {},
+    csLocalUrls: {},
+    csPickingKey: null,
+    csScanning: false
   };
+
+  const CUTSCENE_ADMIN_CATALOG = [
+    // Nhóm 1: Luyện Khí Hybrid Chính Đạo (T2–T9)
+    { group: "lk", mode: "hybrid", key: "luyen-khi",        floor: 2, title: "Luyện Khí",  sub: "Thông Huyệt Nhập Đạo • Tap-Timing",             usesGrade: false },
+    { group: "lk", mode: "hybrid", key: "truc-co",          floor: 3, title: "Trúc Cơ",    sub: "Ngưng Dịch Đúc Đài • Hold-Release (Dị Biến)",   usesGrade: false },
+    { group: "lk", mode: "hybrid", key: "kim-dan",          floor: 4, title: "Kim Đan",    sub: "6 Phẩm • Hộ Đan Độ Kiếp (3 nhịp)",              usesGrade: true  },
+    { group: "lk", mode: "hybrid", key: "nguyen-anh",       floor: 5, title: "Nguyên Anh", sub: "Phá Đan Khai Anh • Kế thừa 6 Phẩm Kim Đan",     usesGrade: true  },
+    { group: "lk", mode: "hybrid", key: "hoa-than",         floor: 6, title: "Hóa Thần",   sub: "Nguyên Thần Xuất Khiếu • Hold-Release",         usesGrade: false },
+    { group: "lk", mode: "hybrid", key: "luyen-hu",         floor: 7, title: "Luyện Hư",   sub: "Xé Hư Quy Nguyên • 3 nhịp Định Ấn",             usesGrade: false },
+    { group: "lk", mode: "hybrid", key: "dai-thua",         floor: 8, title: "Đại Thừa",   sub: "Thiên Địa Cộng Hưởng • Hold-Release",           usesGrade: false },
+    { group: "lk", mode: "hybrid", key: "do-kiep",          floor: 9, title: "Độ Kiếp",    sub: "Cửu Trọng Thiên Lôi & Quang Môn (4 nhịp)",      usesGrade: false },
+    // Nhóm 2: Đạo Quỷ Hybrid (T6–T9)
+    { group: "dq", mode: "hybrid", key: "dao-quy-hoa-than", floor: 6, title: "Hóa Thần • Quỷ Tướng Khai Nhãn",  sub: "Nhật Thực + Đồng Tử Chu Sa • Hold-Release",     daoQuy: true },
+    { group: "dq", mode: "hybrid", key: "dao-quy-luyen-hu", floor: 7, title: "Luyện Hư • Hư Võng Thôn Phệ",     sub: "Glitch + Xúc Tu Hắc Mực + Vòng Giả Đỏ",         daoQuy: true },
+    { group: "dq", mode: "hybrid", key: "dao-quy-dai-thua", floor: 8, title: "Đại Thừa • Phúc Sinh Chiếu Ảnh",  sub: "Huyết Nguyệt + Phù Chú Ngược • Hold-Release",   daoQuy: true },
+    { group: "dq", mode: "hybrid", key: "dao-quy-do-kiep",  floor: 9, title: "Độ Kiếp • Nghịch Thiên Phá Kiếp", sub: "Sát Lôi 4 Nhịp + Mặt Nạ Đạo Quỷ",               daoQuy: true },
+    // Nhóm 3: 3 nhánh còn lại (Legacy Gemini Canvas)
+    { group: "other", mode: "legacy", key: "legacy-kiem-tu",   branchId: "kiem-tu",   title: "Kiếm Tu Chủ Tu",   sub: "Bản Canvas Gemini hiện tại — Kiếm quang trảm không" },
+    { group: "other", mode: "legacy", key: "legacy-luyen-the", branchId: "luyen-the", title: "Luyện Thể Chủ Tu", sub: "Bản Canvas Gemini hiện tại — Tôi luyện kim thân" },
+    { group: "other", mode: "legacy", key: "legacy-quy-tu",    branchId: "quy-tu",    title: "Quỷ Tu Chủ Tu",    sub: "Bản Canvas Gemini hiện tại — Quỷ hỏa xích hồn" }
+  ];
 
   const $ = (sel) => document.querySelector(sel);
   const esc = (s) => String(s == null ? "" : s)
@@ -1581,11 +1607,292 @@
 
     $("#btn-reload-codes").addEventListener("click", () => loadRedeemCodes());
     $("#btn-reload-audit").addEventListener("click", () => loadAuditLogs());
+
+    // Tab 5: Cutscene Studio events
+    const csTab = $("#tab-cutscenes");
+    if (csTab) {
+      csTab.addEventListener("click", (e) => {
+        const playBtn = e.target.closest("[data-cs-play]");
+        if (playBtn) {
+          playAdminCutscene(playBtn.dataset.csPlay);
+          return;
+        }
+        const pickBtn = e.target.closest("[data-cs-pick]");
+        if (pickBtn) {
+          state.csPickingKey = pickBtn.dataset.csPick;
+          const fileInp = $("#cs-local-file");
+          if (fileInp) {
+            fileInp.value = "";
+            fileInp.click();
+          }
+          return;
+        }
+        const clrBtn = e.target.closest("[data-cs-clear-one]");
+        if (clrBtn) {
+          clearLocalCutsceneUrls(clrBtn.dataset.csClearOne);
+        }
+      });
+    }
+
+    $("#cs-local-file")?.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      const key = state.csPickingKey;
+      state.csPickingKey = null;
+      if (!file || !key) return;
+      if (state.csLocalUrls[key]?.url) {
+        try { URL.revokeObjectURL(state.csLocalUrls[key].url); } catch (_) {}
+      }
+      const blobUrl = URL.createObjectURL(file);
+      state.csLocalUrls[key] = { url: blobUrl, fileName: file.name };
+      renderCutsceneStudio();
+      toast(`Đã gắn MP4 tạm [${file.name}] cho "${key}" — phát thử ngay!`);
+      playAdminCutscene(key);
+    });
+
+    $("#btn-cs-scan")?.addEventListener("click", () => scanCutsceneServerAssets());
+    $("#btn-cs-clear-local")?.addEventListener("click", () => clearLocalCutsceneUrls());
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && typeof THANG_CAP_FX !== "undefined" && typeof THANG_CAP_FX.isPlaying === "function" && THANG_CAP_FX.isPlaying()) {
+        THANG_CAP_FX.stop();
+      }
+    });
+    window.addEventListener("beforeunload", () => {
+      Object.values(state.csLocalUrls).forEach((entry) => {
+        if (entry && entry.url) { try { URL.revokeObjectURL(entry.url); } catch (_) {} }
+      });
+    });
+  }
+
+  // =========================================================================
+  // 8. CUTSCENE STUDIO (TAB 5 — HYBRID & LEGACY PREVIEW + SERVER SCAN + LOCAL MP4)
+  // =========================================================================
+  function getHybridSceneCfg(key) {
+    if (typeof THANG_CAP_HYBRID === "undefined" || !THANG_CAP_HYBRID.SCENES) return null;
+    return THANG_CAP_HYBRID.SCENES[key] || null;
+  }
+
+  function populateCutscenePickers() {
+    const sel = $("#cs-elem");
+    if (!sel) return;
+    const elems = (typeof THANG_CAP_HYBRID !== "undefined" && Array.isArray(THANG_CAP_HYBRID.ELEMENTS))
+      ? THANG_CAP_HYBRID.ELEMENTS
+      : [{ id: "nguyen-ban", name: "Nguyên Bản" }];
+    sel.innerHTML = elems.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("");
+  }
+
+  function buildCutsceneCardHtml(item) {
+    const isHybrid = item.mode === "hybrid";
+    const sc = isHybrid ? getHybridSceneCfg(item.key) : null;
+    const st = state.csServerStatus[item.key] || null;
+    const localObj = state.csLocalUrls[item.key] || null;
+    const cls = item.daoQuy ? "is-dq" : (!isHybrid ? "is-legacy" : "");
+    const floorTag = isHybrid ? `Tầng ${item.floor}` : "T2–T9";
+
+    let badges = "";
+    if (!isHybrid) {
+      badges = `<span class="adm-cs-badge">Canvas Gemini</span>`;
+    } else if (!sc) {
+      badges = `<span class="adm-cs-badge is-fb">Chưa nạp module</span>`;
+    } else {
+      if (localObj) {
+        badges += `<span class="adm-cs-badge is-local" title="${esc(localObj.fileName)}">📂 MP4 Tạm: ${esc(localObj.fileName.slice(0, 20))}</span>`;
+      } else if (!sc.videoUrl) {
+        badges += `<span class="adm-cs-badge is-fb">◐ Không dùng MP4</span>`;
+      } else if (st && st.mp4 === true) {
+        badges += `<span class="adm-cs-badge is-ok">✓ Có MP4 Server</span>`;
+      } else if (st && st.mp4 === false) {
+        badges += `<span class="adm-cs-badge is-fb">◐ Thiếu MP4 (Fallback)</span>`;
+      } else {
+        badges += `<span class="adm-cs-badge">Chưa quét MP4</span>`;
+      }
+
+      if (st && st.art === true) {
+        badges += `<span class="adm-cs-badge is-ok">✓ Art 2K</span>`;
+      } else if (st && st.art === false) {
+        badges += `<span class="adm-cs-badge">✦ Nền Procedural</span>`;
+      }
+      if (item.usesGrade) {
+        badges += `<span class="adm-cs-badge">★ 6 Phẩm</span>`;
+      }
+    }
+
+    const pathLine = isHybrid && sc
+      ? `<div class="adm-cs-path">${esc(sc.videoUrl || sc.fallbackArtUrl || "(Procedural Backdrop)")}</div>`
+      : "";
+
+    const localActions = isHybrid
+      ? `<button type="button" class="adm-btn adm-btn-sm adm-btn-ghost" data-cs-pick="${esc(item.key)}">📂 Thử MP4</button>` +
+        (localObj ? `<button type="button" class="adm-btn adm-btn-sm adm-btn-danger adm-btn-icon" data-cs-clear-one="${esc(item.key)}" title="Bỏ file MP4 tạm">✕</button>` : "")
+      : "";
+
+    return `
+      <div class="adm-cs-card ${cls}">
+        <div>
+          <div class="adm-cs-head">
+            <span class="adm-cs-floor">${floorTag}</span>
+            <span class="adm-muted" style="font-size:0.72rem">${esc(item.key)}</span>
+          </div>
+          <div class="adm-cs-title">${esc(item.title)}</div>
+          <div class="adm-cs-sub">${esc(item.sub)}</div>
+          ${pathLine}
+          <div class="adm-cs-badges">${badges}</div>
+        </div>
+        <div class="adm-cs-actions">
+          <button type="button" class="adm-btn adm-btn-sm adm-btn-gold" data-cs-play="${esc(item.key)}">▶ Phát Cảnh</button>
+          ${localActions}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCutsceneStudio() {
+    const gLk = $("#cs-grid-lk");
+    const gDq = $("#cs-grid-dq");
+    const gOt = $("#cs-grid-other");
+    if (!gLk || !gDq || !gOt) return;
+    gLk.innerHTML = CUTSCENE_ADMIN_CATALOG.filter((x) => x.group === "lk").map(buildCutsceneCardHtml).join("");
+    gDq.innerHTML = CUTSCENE_ADMIN_CATALOG.filter((x) => x.group === "dq").map(buildCutsceneCardHtml).join("");
+    gOt.innerHTML = CUTSCENE_ADMIN_CATALOG.filter((x) => x.group === "other").map(buildCutsceneCardHtml).join("");
+  }
+
+  async function probeAssetExists(url) {
+    if (!url) return false;
+    try {
+      const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+      if (!res.ok) return false;
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      // Tránh trường hợp rewrite SPA trả về index.html 200 cho file không tồn tại
+      if (ct.includes("text/html")) return false;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function scanCutsceneServerAssets() {
+    if (state.csScanning) return;
+    state.csScanning = true;
+    const btn = $("#btn-cs-scan");
+    const sumEl = $("#cs-scan-summary");
+    if (btn) btn.disabled = true;
+    if (sumEl) sumEl.textContent = "Đang quét các file .mp4 và .webp trong assets/cutscenes/ ...";
+
+    const hybridItems = CUTSCENE_ADMIN_CATALOG.filter((x) => x.mode === "hybrid");
+    let mp4Ready = 0, mp4Total = 0, artReady = 0;
+
+    await Promise.all(hybridItems.map(async (item) => {
+      const sc = getHybridSceneCfg(item.key);
+      if (!sc) return;
+      const hasVideoCfg = Boolean(sc.videoUrl);
+      if (hasVideoCfg) mp4Total += 1;
+      const [mp4Ok, artOk] = await Promise.all([
+        hasVideoCfg ? probeAssetExists(sc.videoUrl) : Promise.resolve(false),
+        sc.fallbackArtUrl ? probeAssetExists(sc.fallbackArtUrl) : Promise.resolve(false)
+      ]);
+      if (mp4Ok) mp4Ready += 1;
+      if (artOk) artReady += 1;
+      state.csServerStatus[item.key] = { mp4: mp4Ok, art: artOk };
+    }));
+
+    state.csScanning = false;
+    if (btn) btn.disabled = false;
+    renderCutsceneStudio();
+    const summaryText = `Kết quả quét server: ${mp4Ready}/${mp4Total} video MP4 sẵn sàng • ${artReady}/${hybridItems.length} ảnh Fallback 2K có sẵn.`;
+    if (sumEl) sumEl.textContent = summaryText;
+    toast(summaryText);
+  }
+
+  function clearLocalCutsceneUrls(singleKey) {
+    if (singleKey) {
+      const entry = state.csLocalUrls[singleKey];
+      if (entry && entry.url) {
+        try { URL.revokeObjectURL(entry.url); } catch (_) {}
+      }
+      delete state.csLocalUrls[singleKey];
+      renderCutsceneStudio();
+      return;
+    }
+    Object.keys(state.csLocalUrls).forEach((k) => {
+      const entry = state.csLocalUrls[k];
+      if (entry && entry.url) {
+        try { URL.revokeObjectURL(entry.url); } catch (_) {}
+      }
+    });
+    state.csLocalUrls = {};
+    renderCutsceneStudio();
+    toast("Đã dọn sạch các file MP4 thử nghiệm tạm.");
+  }
+
+  function playAdminCutscene(key) {
+    const item = CUTSCENE_ADMIN_CATALOG.find((x) => x.key === key);
+    if (!item) return;
+
+    const elemId = $("#cs-elem")?.value || "nguyen-ban";
+    const gradeId = $("#cs-grade")?.value || "default";
+    const ghostTaint = Math.max(0, Math.min(100, Number($("#cs-ghost-taint")?.value) || 0));
+    const mutTaint = Math.max(0, Math.min(100, Number($("#cs-mut-taint")?.value) || 0));
+    const legacyFloor = Math.max(2, Math.min(9, Number($("#cs-legacy-floor")?.value) || 4));
+    const audioOn = Boolean($("#cs-audio")?.checked);
+    const liteOn = Boolean($("#cs-lite")?.checked);
+    const forceFallback = Boolean($("#cs-force-fallback")?.checked);
+    const cleanWatermark = Boolean($("#cs-clean-wm")?.checked);
+
+    document.body.classList.toggle("hv-lite-ui", liteOn);
+    if (typeof THANG_CAP_FX !== "undefined" && typeof THANG_CAP_FX.setAudio === "function") {
+      THANG_CAP_FX.setAudio(audioOn);
+    }
+
+    if (item.mode === "hybrid") {
+      if (typeof THANG_CAP_HYBRID === "undefined" || !THANG_CAP_HYBRID.hasScene(item.key)) {
+        return toast(`Không tìm thấy scene Hybrid "${item.key}".`);
+      }
+      const sc = getHybridSceneCfg(item.key);
+      const localObj = state.csLocalUrls[item.key];
+      const videoUrlToUse = localObj ? localObj.url : (sc ? sc.videoUrl : null);
+
+      THANG_CAP_HYBRID.play(item.key, {
+        elementId: elemId,
+        danGrade: item.usesGrade ? gradeId : "default",
+        ghostTaint,
+        mutTaint,
+        videoUrl: videoUrlToUse,
+        forceFallback: localObj ? false : forceFallback,
+        cleanWatermark,
+        audioEnabled: audioOn,
+        previewOnly: true,
+        tribulationCount: item.key === "kim-dan" && (gradeId === "thien-dao" || gradeId === "quy-di" || gradeId === "me-vong") ? 3 : 0,
+        tribulationDmg: item.key === "kim-dan" && (gradeId === "thien-dao" || gradeId === "quy-di" || gradeId === "me-vong") ? 120 : 0
+      });
+      return;
+    }
+
+    // Legacy Gemini Canvas branch
+    if (typeof THANG_CAP_FX === "undefined" || typeof THANG_CAP_FX.play !== "function") {
+      return toast("Thiếu module js/thang-cap-fx.js.");
+    }
+    const floors = typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.branches && CULTIVATION_DATA.branches[item.branchId]
+      ? CULTIVATION_DATA.branches[item.branchId].realms || []
+      : [];
+    const targetRealm = floors.find((r) => Number(r.floor) === legacyFloor);
+    const prevRealm = floors.find((r) => Number(r.floor) === legacyFloor - 1);
+
+    THANG_CAP_FX.play({
+      branchId: item.branchId,
+      daoQuy: false,
+      floor: legacyFloor,
+      danGrade: gradeId,
+      name: targetRealm ? targetRealm.name : `${item.title} • Tầng ${legacyFloor}`,
+      fromName: prevRealm ? prevRealm.name : `Tầng ${legacyFloor - 1}`,
+      previewOnly: true
+    });
   }
 
   async function boot() {
     Catalog.init();
     populateStaticPickers();
+    populateCutscenePickers();
+    renderCutsceneStudio();
     renderGiftcodeItemChips();
     renderMailItemChips();
     resetTitleDesignerForm();

@@ -1227,6 +1227,9 @@
       fallbackArtUrl: sceneCfg.fallbackArtUrl,
       fallbackTitleUrl: sceneCfg.fallbackTitleUrl,
       cleanWatermark: true,
+      forceFallback: false,
+      audioEnabled: null,
+      previewOnly: false,
       rewardMaxBonus: sceneCfg.defaultRewardMaxBonus || 5,
       rewardCoreBonus: sceneCfg.defaultRewardCoreBonus || 0,
       rewardPerfectCoreBonus: sceneCfg.defaultPerfectCoreBonus || 0,
@@ -1264,7 +1267,7 @@
     const bellHz = (gradeCfg && gradeCfg.bellBaseHz) || sceneCfg.bellBaseHz || 110.0;
     const gradeSpecial = gradeCfg ? (gradeCfg.eclipseMode ? "eclipse" : (gradeCfg.glitchMode ? "glitch" : (gradeCfg.dragonBolts ? "thien-dao" : null))) : null;
 
-    let audioEnabled = isGlobalAudioEnabled();
+    let audioEnabled = cfg.audioEnabled !== null ? Boolean(cfg.audioEnabled) : isGlobalAudioEnabled();
     const sound = new HybridSoundEngine(bellHz);
     sound.sfxEnabled = audioEnabled;
     notifyCutsceneAudio(true);
@@ -1294,8 +1297,24 @@
     contHint.style.cssText = "position:fixed;padding:5px 12px;border-radius:999px;background:rgba(6,12,22,0.82);border:1px solid rgba(246,207,107,0.38);color:rgba(246,207,107,0.92);font:600 11px/1.15 sans-serif;letter-spacing:0.4px;white-space:nowrap;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;";
     contHint.textContent = "Chạm màn hình để tiếp tục";
 
+    let closeBtn = null;
+    if (cfg.previewOnly) {
+      closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.textContent = "✕ Đóng (ESC)";
+      closeBtn.style.cssText = "position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:35;padding:7px 13px;border-radius:999px;background:rgba(12,15,24,0.86);border:1px solid rgba(246,207,107,0.55);color:#fef3c7;font:700 12px/1.1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);";
+      closeBtn.addEventListener("pointerdown", (ev) => {
+        ev.stopPropagation();
+      });
+      closeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        destroy(true);
+      });
+    }
+
     wrap.append(glCanvas, ovCanvas);
     root.append(wrap, toast, hint, contHint);
+    if (closeBtn) root.appendChild(closeBtn);
     document.body.appendChild(root);
 
     const gl = glCanvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
@@ -1400,7 +1419,9 @@
     video.playsInline = true;
     video.setAttribute("playsinline", "");
     video.setAttribute("webkit-playsinline", "");
-    video.crossOrigin = "anonymous";
+    if (cfg.videoUrl && !String(cfg.videoUrl).startsWith("blob:")) {
+      video.crossOrigin = "anonymous";
+    }
     video.preload = "auto";
     video.muted = !audioEnabled;
 
@@ -1424,7 +1445,7 @@
       useVideo = false;
     };
 
-    if (cfg.videoUrl) {
+    if (cfg.videoUrl && !cfg.forceFallback) {
       video.addEventListener("loadeddata", onVideoLoaded);
       video.addEventListener("error", onVideoError);
       video.src = cfg.videoUrl;
@@ -1463,7 +1484,14 @@
       sound.sfxEnabled = audioEnabled;
       video.muted = !audioEnabled;
     };
+    const onKeyDown = (ev) => {
+      if (ev.key === "Escape" && (cfg.previewOnly || t >= skipAllowT)) {
+        ev.preventDefault();
+        destroy(true);
+      }
+    };
     global.addEventListener(SOUND_CHANGE_EVENT, onSoundChange);
+    global.addEventListener("keydown", onKeyDown);
 
     function resize() {
       const r = wrap.getBoundingClientRect();
@@ -1596,6 +1624,7 @@
       cancelAnimationFrame(rafId);
       global.removeEventListener("resize", resize);
       global.removeEventListener(SOUND_CHANGE_EVENT, onSoundChange);
+      global.removeEventListener("keydown", onKeyDown);
       global.removeEventListener("pointerup", onPointerUp);
       global.removeEventListener("pointercancel", onPointerUp);
       video.removeEventListener("loadeddata", onVideoLoaded);

@@ -7,6 +7,163 @@
   <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin v2)</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="stylesheet" href="admin.css?v=2.2.0" />
+  <style>
+    /* === Tab 5: Cutscene Studio (v2.7.2) === */
+    .adm-cs-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .adm-cs-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(15, 20, 32, 0.85);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      color: #e5e7eb;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .adm-cs-toggle input {
+      accent-color: #eab308;
+      margin: 0;
+    }
+    .adm-cs-summary {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: #9ca3af;
+    }
+    .adm-cs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .adm-cs-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: linear-gradient(155deg, rgba(16, 20, 32, 0.94), rgba(10, 13, 22, 0.96));
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      transition: border-color 0.18s ease, transform 0.15s ease;
+    }
+    .adm-cs-card:hover {
+      border-color: rgba(250, 204, 21, 0.62);
+    }
+    .adm-cs-card.is-dq {
+      border-color: rgba(225, 29, 72, 0.44);
+      background: linear-gradient(155deg, rgba(38, 10, 20, 0.92), rgba(14, 9, 16, 0.96));
+    }
+    .adm-cs-card.is-dq:hover {
+      border-color: rgba(251, 113, 133, 0.78);
+    }
+    .adm-cs-card.is-legacy {
+      border-color: rgba(96, 165, 250, 0.34);
+    }
+    .adm-cs-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .adm-cs-floor {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: rgba(234, 179, 8, 0.18);
+      color: #fde047;
+      border: 1px solid rgba(234, 179, 8, 0.45);
+    }
+    .adm-cs-card.is-dq .adm-cs-floor {
+      background: rgba(225, 29, 72, 0.22);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+    .adm-cs-card.is-legacy .adm-cs-floor {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.45);
+    }
+    .adm-cs-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 4px;
+    }
+    .adm-cs-sub {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+    .adm-cs-path {
+      margin-top: 6px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.38);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.71rem;
+      color: #cbd5e1;
+      word-break: break-all;
+    }
+    .adm-cs-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .adm-cs-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(100, 116, 139, 0.22);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+    .adm-cs-badge.is-ok {
+      background: rgba(16, 185, 129, 0.20);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.52);
+    }
+    .adm-cs-badge.is-fb {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border-color: rgba(251, 191, 36, 0.48);
+    }
+    .adm-cs-badge.is-local {
+      background: rgba(168, 85, 247, 0.24);
+      color: #e9d5ff;
+      border-color: rgba(192, 132, 252, 0.62);
+    }
+    .adm-cs-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .adm-cs-actions .adm-btn {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+    .adm-cs-actions .adm-btn-icon {
+      flex: 0 0 auto;
+    }
+  </style>
 </head>
 <body>
   <div class="adm-shell">
@@ -51,6 +208,7 @@
         <button type="button" class="adm-tab" data-tab="titles">Danh Hiệu</button>
         <button type="button" class="adm-tab" data-tab="codes">Giftcode &amp; Đền Bù</button>
         <button type="button" class="adm-tab" data-tab="audit">Nhật Kí Audit</button>
+        <button type="button" class="adm-tab" data-tab="cutscenes">🎬 Cảnh Thăng Cấp</button>
       </nav>
 
       <!-- TAB 1: PLAYERS & VISUAL SAVE EDITOR -->
@@ -623,6 +781,95 @@
           <div id="adm-audit-list" class="adm-list"></div>
         </div>
       </section>
+
+      <!-- TAB 5: CUTSCENE STUDIO (TEST HYBRID & LEGACY) -->
+      <section id="tab-cutscenes" class="adm-pane">
+        <div class="adm-card" style="margin-bottom:14px">
+          <div class="adm-card-head">
+            <h3>🎬 Cutscene Studio — Xem Trước &amp; Kiểm Tra Cảnh Thăng Cấp</h3>
+            <div class="adm-row-wrap">
+              <button type="button" id="btn-cs-scan" class="adm-btn adm-btn-sm adm-btn-gold">🔍 Quét File Server</button>
+              <button type="button" id="btn-cs-clear-local" class="adm-btn adm-btn-sm adm-btn-ghost">🧹 Xóa MP4 Tạm</button>
+            </div>
+          </div>
+          <p class="adm-muted" style="margin-top:0">
+            Chế độ xem thử 100% an toàn (<strong>KHÔNG sửa Save / DB</strong>). Hỗ trợ thử thẳng file <code>.mp4</code> từ máy với Shader 12 Linh Căn &amp; Minigame trước khi push lên Vercel. Bấm <strong>✕ Đóng</strong> hoặc phím <code>ESC</code> để thoát nhanh.
+          </p>
+
+          <div class="adm-form-grid" style="margin-top:10px">
+            <label class="adm-field">
+              <span>Linh Căn (Shader &amp; Hạt WebGL)</span>
+              <select id="cs-elem" class="adm-input"></select>
+            </label>
+            <label class="adm-field">
+              <span>Phẩm Kim Đan (áp dụng T4 &amp; T5)</span>
+              <select id="cs-grade" class="adm-input">
+                <option value="default">Kim Đan Chuẩn</option>
+                <option value="nhan-dao">Nhân Đạo Kim Đan</option>
+                <option value="dia-dao">Địa Đạo Kim Đan</option>
+                <option value="thien-dao">Thiên Đạo Kim Đan (Tam Lôi)</option>
+                <option value="quy-di">Quỷ Dị Kim Đan (Nhật Thực)</option>
+                <option value="me-vong">Mê Võng Kim Đan (Lệch Pha)</option>
+              </select>
+            </label>
+            <label class="adm-field">
+              <span>Quỷ Hóa thử (0–100, test T3 Dị Biến)</span>
+              <input type="number" id="cs-ghost-taint" class="adm-input" min="0" max="100" value="0" />
+            </label>
+            <label class="adm-field">
+              <span>Dị Hóa thử (0–100, test T3 Dị Biến)</span>
+              <input type="number" id="cs-mut-taint" class="adm-input" min="0" max="100" value="0" />
+            </label>
+            <label class="adm-field">
+              <span>Tầng thử cho 3 nhánh còn lại</span>
+              <select id="cs-legacy-floor" class="adm-input">
+                <option value="2">Tầng 2</option>
+                <option value="3">Tầng 3</option>
+                <option value="4" selected>Tầng 4</option>
+                <option value="5">Tầng 5</option>
+                <option value="6">Tầng 6</option>
+                <option value="7">Tầng 7</option>
+                <option value="8">Tầng 8</option>
+                <option value="9">Tầng 9</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="adm-cs-toggles">
+            <label class="adm-cs-toggle"><input type="checkbox" id="cs-audio" checked /> 🔊 Âm thanh</label>
+            <label class="adm-cs-toggle"><input type="checkbox" id="cs-lite" /> 🪶 Chế Độ Nhẹ Máy</label>
+            <label class="adm-cs-toggle"><input type="checkbox" id="cs-force-fallback" /> 🖼 Ép Fallback (Tắt Video)</label>
+            <label class="adm-cs-toggle"><input type="checkbox" id="cs-clean-wm" checked /> ✨ Xóa Watermark góc phải</label>
+          </div>
+
+          <div id="cs-scan-summary" class="adm-cs-summary">Bấm «🔍 Quét File Server» để kiểm tra file MP4 / WebP đã có trong <code>assets/cutscenes/</code>.</div>
+          <input type="file" id="cs-local-file" accept="video/mp4,video/webm,video/*" hidden />
+        </div>
+
+        <div class="adm-card" style="margin-bottom:14px">
+          <div class="adm-card-head">
+            <h3>Nhóm 1 — Luyện Khí Hybrid Chính Đạo (Tầng 2 → 9)</h3>
+            <span class="adm-muted">8 cảnh • Video + WebGL + Minigame</span>
+          </div>
+          <div id="cs-grid-lk" class="adm-cs-grid"></div>
+        </div>
+
+        <div class="adm-card" style="margin-bottom:14px">
+          <div class="adm-card-head">
+            <h3>Nhóm 2 — Đạo Quỷ Hybrid (Tầng 6 → 9)</h3>
+            <span class="adm-muted">4 cảnh biến thể Dị Hóa</span>
+          </div>
+          <div id="cs-grid-dq" class="adm-cs-grid"></div>
+        </div>
+
+        <div class="adm-card">
+          <div class="adm-card-head">
+            <h3>Nhóm 3 — 3 Nhánh Còn Lại (Bản Hiện Tại / Gemini Canvas)</h3>
+            <span class="adm-muted">Đối chiếu trước khi nâng cấp sang Hybrid</span>
+          </div>
+          <div id="cs-grid-other" class="adm-cs-grid"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -633,8 +880,14 @@
   <script src="js/cultivation.js?v=1.9.6"></script>
   <script src="js/items.js?v=2.5.0"></script>
   <script src="js/titles-config.js?v=2.2.0"></script>
+  <!-- Module Cutscene Thăng Cấp (chỉ phát xem trước, không ghi Save) -->
+  <script src="js/thang-cap-fx.js?v=2.7.0"></script>
+  <script src="js/thang-cap-hybrid-core.js?v=2.7.2"></script>
+  <script src="js/thang-cap-luyen-khi-v7.js?v=1.9.7"></script>
+  <script src="js/thang-cap-luyen-khi-high.js?v=2.7.1"></script>
+  <script src="js/thang-cap-scenes-gemini.js?v=1.8.20"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=2.6.1"></script>
+  <script src="js/admin-dashboard.js?v=2.7.2"></script>
 </body>
 </html>
