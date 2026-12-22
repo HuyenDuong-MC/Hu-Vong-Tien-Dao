@@ -196,21 +196,44 @@
             ? TIER_CONFIG.getBadgeHtml(f.tier)
             : `<span class="hv-rar-tag">${this._esc(f.tier)}</span>`;
           const rareNote = f.shopRare ? ` <span class="hv-rar-tag" style="color:#bae6fd;border-color:#38bdf8;">Hiếm 4%!</span>` : "";
+          const u = (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.getFurnaceUnlockInfo === "function")
+            ? ALCHEMY_SYSTEM.getFurnaceUnlockInfo(f, state)
+            : { gradeNumber: f.tierIndex + 1, unlockRealmName: "Tầng 1", overCap: false, lockReason: "" };
           return `
-            <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
+            <div class="hv-shop-row hv-furnace-card ${soldOut ? "is-sold" : ""} ${u.overCap ? "is-over-cap" : ""}">
+              ${u.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(u.lockReason)}">🔒</span>` : ""}
               <div class="hv-shop-info">
-                <div class="hv-shop-name">🏺 ${this._esc(f.name)} ${badge}${rareNote}</div>
+                <div class="hv-shop-name">🏺 ${this._esc(f.name)} ${badge} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(f.tier)} · Bậc ${u.gradeNumber}</span>${rareNote}</div>
+                <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(u.unlockRealmName)}${u.overCap ? " • Vượt trần hiện tại" : ""}</div>
                 <div class="hv-shop-desc">${this._esc(f.desc)}</div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
             </div>
           `;
         }).filter(Boolean).join("");
-        if (fRows) {
+        const basicMats = typeof ALCHEMY_DATA.getShopBasicFurnaceMaterials === "function"
+          ? ALCHEMY_DATA.getShopBasicFurnaceMaterials()
+          : [];
+        const basicMatRows = basicMats.map((m) => {
+          const val = ECONOMY_HELPERS.getItemValuation(m.id);
+          const price = Number(m.shopPrice || val.basePrice || 300);
+          const canBuy = !disabledAll && lt >= price;
+          return `
+            <div class="hv-shop-row">
+              <div class="hv-shop-info">
+                <div class="hv-shop-name">🪨 ${this._esc(val.name)} <span class="hv-rar-tag">Sơ cấp · Đúc Lò</span></div>
+                <div class="hv-shop-desc">Nguồn: ${this._esc(m.sourceHint)}</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace-mat="${this._esc(m.id)}" ${canBuy ? "" : "disabled"}>💠 ${this._esc(this._fmtPrice(price))}</button>
+            </div>
+          `;
+        }).join("");
+        if (fRows || basicMatRows) {
           furnaceShopHtml = `
             <section class="event-panel cloud-card">
               <div class="section-label">🏺 Quầy Lò Luyện Đan (Phàm → Thượng • Tỷ lệ nhỏ xuất hiện Linh Phẩm)</div>
               <div class="hv-shop-list">${fRows}</div>
+              ${basicMatRows ? `<div class="section-label" style="margin-top:10px;">🪨 Nguyên Liệu Đúc Lò Sơ Cấp (Lõi hiếm chỉ rớt Boss)</div><div class="hv-shop-list">${basicMatRows}</div>` : ""}
             </section>
           `;
         }
@@ -663,6 +686,13 @@
         const furBtn = ev.target.closest("[data-npc-buy-furnace]");
         if (furBtn && !furBtn.disabled) {
           NPC_SHOP.buyFurnace(Number(furBtn.dataset.npcBuyFurnace), gameState, logFn);
+          if (typeof render === "function") render();
+          return;
+        }
+
+        const furMatBtn = ev.target.closest("[data-npc-buy-furnace-mat]");
+        if (furMatBtn && !furMatBtn.disabled) {
+          NPC_SHOP.buyFurnaceMaterial(furMatBtn.dataset.npcBuyFurnaceMat, gameState, logFn);
           if (typeof render === "function") render();
           return;
         }

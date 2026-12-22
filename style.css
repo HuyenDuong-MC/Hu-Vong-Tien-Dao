@@ -2922,3 +2922,123 @@ body.feedback-boss #event-panel {
   flex-wrap: wrap;
   gap: 5px;
 }
+
+/* ============================================================================
+ * v3.1.2 — UX Trần Phẩm Cấp Lò, Ổ Khóa Đỏ & Nguồn Nguyên Liệu Đúc Lò
+ * ============================================================================ */
+.hv-furnace-cap-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(66, 32, 6, 0.42);
+  font-size: 0.78rem;
+  color: #fde68a;
+}
+
+.hv-furnace-cap-banner small {
+  color: #cbd5e1;
+  font-size: 0.72rem;
+}
+
+.hv-furnace-card {
+  position: relative;
+}
+
+.hv-furnace-card.is-over-cap {
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  background: rgba(69, 10, 10, 0.28);
+}
+
+.hv-furnace-lock-badge {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.88);
+  border: 1px solid rgba(254, 202, 202, 0.85);
+  color: #fff;
+  font-size: 0.68rem;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hv-furnace-grade-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+}
+
+.hv-furnace-inv-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 22px;
+}
+
+.hv-furnace-req {
+  font-size: 0.72rem;
+  color: #93c5fd;
+  margin-top: 2px;
+}
+
+.hv-furnace-req.is-over-cap {
+  color: #f87171;
+  font-weight: 700;
+}
+
+.choice-chip.is-over-cap-btn {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+.hv-evil-mat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 5px 0;
+}
+
+.hv-evil-mat-item {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.hv-evil-mat-item.is-have {
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.hv-evil-mat-item.is-miss {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.hv-evil-mat-name {
+  font-size: 0.73rem;
+  color: #e2e8f0;
+}
+
+.hv-evil-mat-hint {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  margin-top: 1px;
+}

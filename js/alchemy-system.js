@@ -82,7 +82,105 @@
       .sort((a, b) => b.furnace.tierIndex - a.furnace.tierIndex);
   }
 
+  let lastEquipError = "";
+
+  function getCultivationDataSafe() {
+    if (typeof CULTIVATION_DATA !== "undefined") return CULTIVATION_DATA;
+    return global.CULTIVATION_DATA || null;
+  }
+
+  function getFloorForState(state) {
+    if (state && typeof state.realmIndex === "number") {
+      const cd = getCultivationDataSafe();
+      const list = cd?.realmsByBranch?.[state.branchId || "luyen-khi"] || cd?.realmsByBranch?.["luyen-khi"] || [];
+      if (list.length) {
+        const idx = clampNum(Math.floor(state.realmIndex), 0, list.length - 1);
+        return clampNum(Math.floor(Number(list[idx]?.floor || 1)), 1, 9);
+      }
+      return clampNum(Math.floor(state.realmIndex / 9) + 1, 1, 9);
+    }
+    return getFloor(state);
+  }
+
+  // v3.1.2: Đọc data-driven tên đại cảnh giới theo nhánh + tầng (chống nhầm Bất Hủ Thể Tu T9 với phẩm Lò)
+  function getRealmNameForFloor(branchId, floor) {
+    const fl = Math.max(1, Math.floor(Number(floor) || 1));
+    if (fl > 9) return `Vượt Tầng 9 • Phá Giới (Tầng ${fl}+)`;
+    const cd = getCultivationDataSafe();
+    const list = cd?.realmsByBranch?.[branchId || "luyen-khi"] || cd?.realmsByBranch?.["luyen-khi"] || [];
+    const match = list.find((r) => Number(r.floor) === fl);
+    const major = match ? String(match.name || "").split(" • ")[0].trim() : `Tầng ${fl}`;
+    return `${major} (Tầng ${fl})`;
+  }
+
+  function getFurnaceCapInfo(state) {
+    const floor = getFloorForState(state);
+    const branchId = state?.branchId || "luyen-khi";
+    const cfg = global.ALCHEMY_DATA?.furnaceGradeCapConfig;
+    const tiers = global.ALCHEMY_DATA?.tiers || [];
+    const maxFurnaceGrade = cfg && cfg.floorToMaxTierIndex
+      ? clampNum(Number(cfg.floorToMaxTierIndex[floor] ?? 3), 0, Math.max(0, tiers.length - 1))
+      : Math.min(11, floor + 2);
+    const maxGradeNumber = maxFurnaceGrade + 1;
+    const maxGradeName = tiers[maxFurnaceGrade] || "Thượng";
+    const currentRealmName = getRealmNameForFloor(branchId, floor);
+    return {
+      floor,
+      branchId,
+      currentRealmName,
+      maxFurnaceGrade,
+      maxGradeNumber,
+      maxGradeName
+    };
+  }
+
+  function getFurnaceUnlockInfo(furnaceOrTierIdx, state) {
+    const tiers = global.ALCHEMY_DATA?.tiers || [];
+    const rawIdx = typeof furnaceOrTierIdx === "object" && furnaceOrTierIdx !== null
+      ? Number(furnaceOrTierIdx.tierIndex ?? 0)
+      : Number(furnaceOrTierIdx ?? 0);
+    const tierIndex = clampNum(Math.floor(rawIdx), 0, Math.max(0, tiers.length - 1));
+    const gradeNumber = tierIndex + 1;
+    const tierName = tiers[tierIndex] || "Phàm";
+    const cfg = global.ALCHEMY_DATA?.furnaceGradeCapConfig;
+    const unlockFloor = cfg && Array.isArray(cfg.tierUnlockFloor)
+      ? Number(cfg.tierUnlockFloor[tierIndex] ?? 1)
+      : Math.max(1, tierIndex - 2);
+    const capInfo = getFurnaceCapInfo(state);
+    const unlockRealmName = getRealmNameForFloor(capInfo.branchId, unlockFloor);
+    const overCap = tierIndex > capInfo.maxFurnaceGrade;
+    const lockReason = overCap
+      ? `Vượt trần phẩm Lò! Cảnh giới ${capInfo.currentRealmName} chỉ mở trần tối đa Phẩm ${capInfo.maxGradeName} (Bậc ${capInfo.maxGradeNumber}). Lò Phẩm ${tierName} (Bậc ${gradeNumber}) yêu cầu ${unlockRealmName}.`
+      : "";
+    return {
+      tierIndex,
+      gradeNumber,
+      tierName,
+      unlockFloor,
+      unlockRealmName,
+      overCap,
+      lockReason,
+      capInfo
+    };
+  }
+
+  function showFurnaceToast(message) {
+    if (!message) return;
+    if (typeof global.triggerGameFeedback === "function") {
+      global.triggerGameFeedback("boss", message);
+      return;
+    }
+    if (typeof document !== "undefined") {
+      const toast = document.getElementById("nv-feedback-toast");
+      if (toast) {
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+      }
+    }
+  }
+
   function equipFurnace(furnaceId, state, logFn) {
+    lastEquipError = "";
     if (!state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return false;
     normalizeState(state);
     const furnace = global.ALCHEMY_DATA.getFurnaceById(furnaceId);
@@ -91,13 +189,23 @@
     const idx = state.inventory.indexOf(furnaceId);
     if (idx < 0) return false;
 
+    const unlock = getFurnaceUnlockInfo(furnace, state);
+    if (unlock.overCap) {
+      lastEquipError = unlock.lockReason;
+      showFurnaceToast(unlock.lockReason);
+      if (typeof logFn === "function") {
+        logFn(`🔒 [Trần Phẩm Lò] ${unlock.lockReason}`);
+      }
+      return false;
+    }
+
     state.inventory.splice(idx, 1);
     if (state.equippedFurnace) {
       state.inventory.push(state.equippedFurnace);
     }
     state.equippedFurnace = furnaceId;
     if (typeof logFn === "function") {
-      logFn(`[Lò Luyện Đan] Đã đặt [${furnace.name} • ${furnace.tier}] lên Đan Đài (tối đa bậc ${global.ALCHEMY_DATA.tiers[furnace.maxPillTierIndex]}).`);
+      logFn(`[Lò Luyện Đan] Đã đặt [${furnace.name} • Phẩm ${furnace.tier} · Bậc ${furnace.tierIndex + 1}] lên Đan Đài (tối đa bậc ${global.ALCHEMY_DATA.tiers[furnace.maxPillTierIndex]}).`);
     }
     if (typeof global.saveGameState === "function") global.saveGameState(state);
     return true;
@@ -570,14 +678,79 @@
     return true;
   }
 
+  // v3.1.2: Drop nguyên liệu chế Lò đọc 100% từ ALCHEMY_DATA.furnaceMaterialDropConfig (không hard-code)
+  function rollFurnaceMaterialDropFromFoe(foe, state, logFn) {
+    if (!foe || !state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return [];
+    const cfg = global.ALCHEMY_DATA.furnaceMaterialDropConfig;
+    if (!cfg || !cfg.materials) return [];
+
+    const kind = String(foe.kind || "");
+    const isHiddenBoss = Boolean(foe.isHiddenBoss) || kind.includes("Boss Ẩn") || kind.includes("Vượt Cấp");
+    const isBoss = !isHiddenBoss && kind === "Boss";
+    const isElite = !isHiddenBoss && !isBoss && kind === "Tinh Anh";
+    const foeTier = isHiddenBoss ? "hiddenBoss" : isBoss ? "boss" : isElite ? "elite" : "normal";
+    const floor = Math.max(1, Math.min(9, Math.floor(Number(foe.floor || getFloorForState(state) || 1))));
+
+    const groupPriority = { rare: 0, mid: 1, basic: 2 };
+    const candidates = Object.values(cfg.materials)
+      .filter((m) => floor >= Number(m.minFloor || 1) && Number(m.dropRates?.[foeTier] || 0) > 0)
+      .sort((a, b) => (groupPriority[a.group] ?? 9) - (groupPriority[b.group] ?? 9));
+
+    if (!candidates.length) return [];
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+
+    // Xáo trộn nhẹ trong cùng nhóm để không dồn mãi vào 1 ID đầu danh sách
+    const byGroup = { rare: [], mid: [], basic: [] };
+    candidates.forEach((m) => {
+      if (byGroup[m.group]) byGroup[m.group].push(m);
+    });
+    const ordered = [];
+    ["rare", "mid", "basic"].forEach((g) => {
+      const arr = byGroup[g];
+      if (!arr.length) return;
+      const start = Math.floor(Math.random() * arr.length);
+      for (let i = 0; i < arr.length; i++) ordered.push(arr[(start + i) % arr.length]);
+    });
+
+    const maxDrops = isHiddenBoss ? 2 : 1;
+    const dropped = [];
+    const itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
+    const resolveName = (id) => {
+      const found = itemDataRef?.smAndItems?.find((x) => x && x.id === id);
+      return found ? found.name : id;
+    };
+
+    for (let i = 0; i < ordered.length && dropped.length < maxDrops; i++) {
+      const m = ordered[i];
+      const chance = Number(m.dropRates[foeTier] || 0);
+      if (chance > 0 && Math.random() < chance) {
+        state.inventory.push(m.id);
+        dropped.push(m.id);
+        const grpLabel = cfg.groups?.[m.group]?.label || m.group;
+        if (typeof logFn === "function") {
+          logFn(`★ [Nguyên Liệu Đúc Lò] Hạ [${foe.name}] thu được [${resolveName(m.id)}] (${grpLabel}) vào Kho Đồ!`);
+        }
+      }
+    }
+
+    if (dropped.length > 0 && typeof global.saveGameState === "function") {
+      global.saveGameState(state);
+    }
+    return dropped;
+  }
+
   const ALCHEMY_SYSTEM = Object.freeze({
-    version: "2.10.0",
+    version: "3.1.2",
     SHOP_RARE_LINH_CHANCE,
     LIMITED_DROP_START_IDX,
     MAX_LIMITED_DROPS,
     normalizeState,
     getAlchemyExpReq,
     getOwnedFurnacesInInventory,
+    getRealmNameForFloor,
+    getFurnaceCapInfo,
+    getFurnaceUnlockInfo,
+    getLastEquipError: () => lastEquipError,
     equipFurnace,
     unequipFurnace,
     getReadiness,
@@ -588,6 +761,7 @@
     getFurnaceDropCount,
     canDropFurnace,
     rollFurnaceDropFromFoe,
+    rollFurnaceMaterialDropFromFoe,
     getEvilCraftRecipes,
     craftEvilFurnace
   });

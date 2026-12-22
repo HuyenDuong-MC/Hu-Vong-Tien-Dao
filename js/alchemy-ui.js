@@ -301,14 +301,33 @@
 
       const preview = global.ALCHEMY_SYSTEM.getBrewPreview(state, this._selectedLine, this._selectedTierIdx, this._selectedHerbId || null);
       const tiers = global.ALCHEMY_DATA.tiers;
+      const capInfo = typeof global.ALCHEMY_SYSTEM.getFurnaceCapInfo === "function"
+        ? global.ALCHEMY_SYSTEM.getFurnaceCapInfo(state)
+        : null;
+      const unlockOf = (f) => (typeof global.ALCHEMY_SYSTEM.getFurnaceUnlockInfo === "function"
+        ? global.ALCHEMY_SYSTEM.getFurnaceUnlockInfo(f, state)
+        : { tierIndex: f.tierIndex, gradeNumber: f.tierIndex + 1, tierName: f.tier, unlockRealmName: "Tầng 1", overCap: false, lockReason: "" });
+
+      // Dòng Trần Phẩm Lò hiện tại ở đầu giao diện Lò Luyện Đan
+      const capBannerHtml = capInfo
+        ? `
+          <div class="hv-furnace-cap-banner">
+            <span>🏛️ Trần Lò hiện tại: <strong>Phẩm ${this._esc(capInfo.maxGradeName)} (Bậc ${capInfo.maxGradeNumber})</strong></span>
+            <small>Cảnh giới: ${this._esc(capInfo.currentRealmName)}</small>
+          </div>
+        `
+        : "";
 
       // Lò đang đặt trên Đan Đài
+      const activeUnlock = r.furnace ? unlockOf(r.furnace) : null;
       const furnaceHtml = r.furnace
         ? `
-          <div class="hv-furnace-active">
+          <div class="hv-furnace-active hv-furnace-card ${activeUnlock.overCap ? "is-over-cap" : ""}">
+            ${activeUnlock.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(activeUnlock.lockReason)}">🔒</span>` : ""}
             <div>
-              <div>🏺 <strong>${this._esc(r.furnace.name)}</strong> ${this._badge(r.furnace.tier)}</div>
-              <div class="hv-alch-sub">Tối đa bậc Đan: <strong>${this._esc(tiers[r.maxCraftableTierIndex])}</strong> (Lò: ${this._esc(tiers[r.furnace.maxPillTierIndex])} + Khống Hỏa: +${r.fireControl.alchemyTierBonus}) • +${Math.round(r.furnace.successBonus * 100)}% Thành Đan • -${Math.round(r.furnace.explodeReduce * 100)}% Nổ Lò</div>
+              <div>🏺 <strong>${this._esc(r.furnace.name)}</strong> ${this._badge(r.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(r.furnace.tier)} · Bậc ${activeUnlock.gradeNumber}</span></div>
+              <div class="hv-furnace-req ${activeUnlock.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(activeUnlock.unlockRealmName)}${activeUnlock.overCap ? " (Vượt trần hiện tại)" : ""}</div>
+              <div class="hv-alch-sub">Tối đa bậc Đan: <strong>Phẩm ${this._esc(tiers[r.maxCraftableTierIndex])} · Bậc ${r.maxCraftableTierIndex + 1}</strong> (Lò: ${this._esc(tiers[r.furnace.maxPillTierIndex])} + Khống Hỏa: +${r.fireControl.alchemyTierBonus}) • +${Math.round(r.furnace.successBonus * 100)}% Thành Đan • -${Math.round(r.furnace.explodeReduce * 100)}% Nổ Lò</div>
             </div>
             <button type="button" class="nv-unequip-btn" data-alch-unequip-furnace="1" ${state.isDead ? "disabled" : ""}>Thu về Kho</button>
           </div>
@@ -318,12 +337,19 @@
       const invFurnacesHtml = r.ownedFurnaces.length
         ? `
           <div class="hv-furnace-inv-list">
-            ${r.ownedFurnaces.map(({ furnace, count }) => `
-              <div class="hv-furnace-inv-row">
-                <span>🏺 <strong>${this._esc(furnace.name)}</strong> ${this._badge(furnace.tier)} <b>×${count}</b></span>
-                <button type="button" class="choice-chip" data-alch-equip-furnace="${this._esc(furnace.id)}" ${state.isDead ? "disabled" : ""}>Đặt lên Đài</button>
-              </div>
-            `).join("")}
+            ${r.ownedFurnaces.map(({ furnace, count }) => {
+              const u = unlockOf(furnace);
+              return `
+                <div class="hv-furnace-inv-row hv-furnace-card ${u.overCap ? "is-over-cap" : ""}">
+                  ${u.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(u.lockReason)}">🔒</span>` : ""}
+                  <div class="hv-furnace-inv-meta">
+                    <div>🏺 <strong>${this._esc(furnace.name)}</strong> ${this._badge(furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(furnace.tier)} · Bậc ${u.gradeNumber}</span> <b>×${count}</b></div>
+                    <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(u.unlockRealmName)}${u.overCap ? " • Vượt trần" : ""}</div>
+                  </div>
+                  <button type="button" class="choice-chip ${u.overCap ? "is-over-cap-btn" : ""}" data-alch-equip-furnace="${this._esc(furnace.id)}" ${state.isDead ? "disabled" : ""}>${u.overCap ? "🔒 Đặt lên Đài" : "Đặt lên Đài"}</button>
+                </div>
+              `;
+            }).join("")}
           </div>
         `
         : "";
@@ -338,7 +364,7 @@
 
       const tierOpts = tiers.map((tName, idx) => {
         const locked = r.maxCraftableTierIndex < idx;
-        return `<option value="${idx}" ${this._selectedTierIdx === idx ? "selected" : ""}>Bậc ${idx + 1}: ${this._esc(tName)}${locked ? " (Chưa đủ Lò/Khống Hỏa)" : ""}</option>`;
+        return `<option value="${idx}" ${this._selectedTierIdx === idx ? "selected" : ""}>Phẩm ${this._esc(tName)} · Bậc ${idx + 1}${locked ? " (Chưa đủ Lò/Khống Hỏa)" : ""}</option>`;
       }).join("");
 
       const herbOpts = [`<option value="">Không dùng Linh Thảo (tốn đủ NL thường)</option>`]
@@ -353,8 +379,8 @@
       const previewHtml = preview.pill ? `
         <div class="hv-alch-preview">
           <div class="hv-alch-preview-head">
-            <span>Kết quả: <strong>${this._esc(preview.pill.name)}</strong> ${this._badge(preview.pill.tier)}</span>
-            ${preview.upgradePill ? `<span class="hv-alch-up-hint">Vượt Phẩm → ${this._esc(preview.upgradePill.name)} (${this._esc(preview.upgradePill.tier)})</span>` : ""}
+            <span>Kết quả: <strong>${this._esc(preview.pill.name)}</strong> ${this._badge(preview.pill.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(preview.pill.tier)} · Bậc ${preview.pill.tierIndex + 1}</span></span>
+            ${preview.upgradePill ? `<span class="hv-alch-up-hint">Vượt Phẩm → ${this._esc(preview.upgradePill.name)} (Phẩm ${this._esc(preview.upgradePill.tier)} · Bậc ${preview.upgradePill.tierIndex + 1})</span>` : ""}
           </div>
           <div class="hv-alch-sub">${this._esc(preview.pill.desc)}</div>
           <div class="hv-alch-metrics">
@@ -372,17 +398,34 @@
         </div>
       ` : "";
 
-      // Mục Đúc Lò Cực Ác
+      // Mục Đúc Lò Cực Ác (kèm Phẩm · Bậc, Yêu cầu cảnh giới & sourceHint dưới từng nguyên liệu)
+      const invArr = Array.isArray(state.inventory) ? state.inventory : [];
       const evilRecipes = global.ALCHEMY_SYSTEM.getEvilCraftRecipes(state);
       const evilListHtml = this._evilOpen
         ? `<div class="hv-evil-list">${evilRecipes.map((rec) => {
             const ec = rec.spec;
-            const matsText = (ec.reqSpecialIds || []).map((id) => this._matName(id)).join(" + ");
+            const u = unlockOf(rec.furnace);
+            const matItemsHtml = (ec.reqSpecialIds || []).map((id) => {
+              const hasIt = invArr.includes(id);
+              const matInfo = typeof global.ALCHEMY_DATA.getFurnaceMaterialInfo === "function"
+                ? global.ALCHEMY_DATA.getFurnaceMaterialInfo(id)
+                : null;
+              const hint = matInfo?.sourceHint || "";
+              return `
+                <div class="hv-evil-mat-item ${hasIt ? "is-have" : "is-miss"}">
+                  <div class="hv-evil-mat-name">${hasIt ? "✓" : "•"} <strong>${this._esc(this._matName(id))}</strong> (${hasIt ? "1/1" : "0/1"})</div>
+                  ${hint ? `<div class="hv-evil-mat-hint">Nguồn: ${this._esc(hint)}</div>` : ""}
+                </div>
+              `;
+            }).join("");
             return `
-              <div class="hv-evil-row">
+              <div class="hv-evil-row hv-furnace-card ${u.overCap ? "is-over-cap" : ""}">
+                ${u.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(u.lockReason)}">🔒</span>` : ""}
                 <div class="hv-evil-info">
-                  <div>🩸 <strong>${this._esc(rec.furnace.name)}</strong> ${this._badge(rec.furnace.tier)} <small>(Tầng ${ec.minFloor}+)</small></div>
-                  <div class="hv-alch-sub">Cần: ${rec.availNormal}/${ec.reqNormal} món thường + ${this._esc(matsText)} + 💠 ${this._esc(this._fmtLt(ec.linhThach))}</div>
+                  <div>🩸 <strong>${this._esc(rec.furnace.name)}</strong> ${this._badge(rec.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(rec.furnace.tier)} · Bậc ${u.gradeNumber}</span></div>
+                  <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu trang bị: ${this._esc(u.unlockRealmName)} • Chế từ Tầng ${ec.minFloor}+</div>
+                  <div class="hv-alch-sub">Cần: ${rec.availNormal}/${ec.reqNormal} món thường + 💠 ${this._esc(this._fmtLt(ec.linhThach))}</div>
+                  <div class="hv-evil-mat-list">${matItemsHtml}</div>
                   <div class="hv-evil-cost">Phản phệ cực ác: -${Math.round(ec.hpCostPct * 100)}% HP • +${ec.ghostCost} Quỷ Hóa • +${ec.mutCost} Dị Hóa</div>
                 </div>
                 <button type="button" class="cloud-btn is-sm is-warn" data-alch-evil-craft="${this._esc(rec.furnace.id)}" ${rec.canCraft ? "" : "disabled"}>Đúc Lò</button>
@@ -397,7 +440,7 @@
         ? `<div class="hv-cap-grid">${limitedFurnaces.map((f) => {
             const cnt = global.ALCHEMY_SYSTEM.getFurnaceDropCount(f.id, state);
             const maxed = cnt >= global.ALCHEMY_SYSTEM.MAX_LIMITED_DROPS;
-            return `<div class="hv-cap-cell ${maxed ? "is-maxed" : ""}">${this._badge(f.tier)} <span>${this._esc(f.name)}</span> <b>${cnt}/${global.ALCHEMY_SYSTEM.MAX_LIMITED_DROPS}</b></div>`;
+            return `<div class="hv-cap-cell ${maxed ? "is-maxed" : ""}">${this._badge(f.tier)} <span>${this._esc(f.name)} (Bậc ${f.tierIndex + 1})</span> <b>${cnt}/${global.ALCHEMY_SYSTEM.MAX_LIMITED_DROPS}</b></div>`;
           }).join("")}</div>`
         : "";
 
@@ -407,7 +450,8 @@
           <button type="button" class="collapse-toggle-btn" data-alch-toggle="1" aria-expanded="${!this._collapsed}">${this._collapsed ? "Mở rộng" : "Thu gọn"}</button>
         </div>
         <div class="collapsible-body ${this._collapsed ? "is-collapsed" : ""}">
-          <div class="hv-fire-control-pill ${r.fireControl.unlocked ? "is-unlocked" : "is-locked"}" style="margin-top:8px;">
+          ${capBannerHtml}
+          <div class="hv-fire-control-pill ${r.fireControl.unlocked ? "is-unlocked" : "is-locked"}" style="margin-top:6px;">
             <span>${r.fireControl.unlocked ? "🔥 Khống Hỏa Sẵn Sàng:" : "🔒 Khóa Luyện Đan (Chưa có Khống Hỏa):"}</span>
             <strong>${this._esc(r.fireControl.label)}</strong>
           </div>

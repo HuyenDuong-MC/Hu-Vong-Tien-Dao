@@ -190,6 +190,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.rollFurnaceDropFromFoe === "function") {
     ALCHEMY_SYSTEM.rollFurnaceDropFromFoe(foe, state, logFn);
   }
+  if (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.rollFurnaceMaterialDropFromFoe === "function") {
+    ALCHEMY_SYSTEM.rollFurnaceMaterialDropFromFoe(foe, state, logFn);
+  }
   if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.rollHerbOrSeedDropFromFoe === "function") {
     GARDEN_SYSTEM.rollHerbOrSeedDropFromFoe(foe, state, logFn);
   }

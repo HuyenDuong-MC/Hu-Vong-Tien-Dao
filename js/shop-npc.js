@@ -341,6 +341,33 @@
       return true;
     },
 
+    // v3.1.2: Shop NPC chỉ bán nguyên liệu Đúc Lò nhóm Sơ cấp (basic); cấm bán nhóm Hiếm / Lõi Lò cao cấp
+    buyFurnaceMaterial(matId, state, logFn) {
+      const log = typeof logFn === "function" ? logFn : () => {};
+      if (!state || state.isDead || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
+      const info = typeof ALCHEMY_DATA.getFurnaceMaterialInfo === "function"
+        ? ALCHEMY_DATA.getFurnaceMaterialInfo(matId)
+        : null;
+      if (!info || info.group !== "basic" || !info.shopAvailable || !Number(info.shopPrice)) {
+        log("[Thương Hội] Nguyên liệu Lò bậc trung/hiếm không bán tại Shop NPC — hãy săn Tinh Anh hoặc Boss!");
+        return false;
+      }
+      const price = Math.max(1, Math.floor(Number(info.shopPrice)));
+      const cur = ECONOMY_HELPERS.getLinhThach(state);
+      if (cur < price) {
+        log(`[Thương Hội] Cần ${fmtLt(price)} để mua nguyên liệu chế Lò.`);
+        return false;
+      }
+      ECONOMY_HELPERS.addLinhThach(state, -price);
+      if (!Array.isArray(state.inventory)) state.inventory = [];
+      state.inventory.push(matId);
+      const val = ECONOMY_HELPERS.getItemValuation(matId);
+      log(`[Thương Hội] Mua [${val.name}] (Nguyên liệu Đúc Lò Sơ cấp) giá ${fmtLt(price)} vào Kho Đồ!`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return true;
+    },
+
     buySeed(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       if (!state || state.isDead || !state.started || typeof HERB_DATA === "undefined") return false;

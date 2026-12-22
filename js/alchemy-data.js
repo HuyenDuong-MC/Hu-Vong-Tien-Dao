@@ -48,6 +48,130 @@
     { minFloor: 9, reqNormal: 14, reqSpecialIds: ["mat-hu-vong-hach", "mat-me-vong-tinh", "mat-thien-loi-dich", "mat-an-ky-vuc-chu"], linhThach: 85000, ghostCost: 58, mutCost: 55, hpCostPct: 0.42 }
   ];
 
+  // v3.1.2: Bảng cấu hình Data-Driven nguồn rơi & Shop NPC cho toàn bộ nguyên liệu Đúc Lò
+  // Nhóm basic (Sơ cấp): Quái Thường 12–18% + Shop NPC
+  // Nhóm mid (Trung cấp): Tinh Anh 20–28% + Boss Thường 40%
+  // Nhóm rare (Hiếm / Lõi Lò cao cấp): CHỈ Boss Thường 25–35% + Boss Ẩn 70–90%, KHÔNG bán Shop NPC
+  const FURNACE_MATERIAL_DROP_CONFIG = Object.freeze({
+    groups: Object.freeze({
+      basic: Object.freeze({ id: "basic", label: "Sơ cấp", shopAllowed: true }),
+      mid:   Object.freeze({ id: "mid",   label: "Trung cấp", shopAllowed: false }),
+      rare:  Object.freeze({ id: "rare",  label: "Hiếm / Lõi Lò cao cấp", shopAllowed: false })
+    }),
+    materials: Object.freeze({
+      "mat-nhan-can-thao": Object.freeze({
+        id: "mat-nhan-can-thao",
+        group: "basic",
+        minFloor: 3,
+        shopAvailable: true,
+        shopPrice: 280,
+        dropRates: Object.freeze({ normal: 0.16, elite: 0.18, boss: 0.22, hiddenBoss: 0.25 }),
+        sourceHint: "Quái Thường T3+ (16%) · Thương Hội NPC"
+      }),
+      "mat-dia-long-le": Object.freeze({
+        id: "mat-dia-long-le",
+        group: "basic",
+        minFloor: 4,
+        shopAvailable: true,
+        shopPrice: 340,
+        dropRates: Object.freeze({ normal: 0.14, elite: 0.18, boss: 0.22, hiddenBoss: 0.25 }),
+        sourceHint: "Quái Thường T4+ (14%) · Thương Hội NPC"
+      }),
+      "mat-tran-ma-thuy": Object.freeze({
+        id: "mat-tran-ma-thuy",
+        group: "mid",
+        minFloor: 5,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0.24, boss: 0.40, hiddenBoss: 0.45 }),
+        sourceHint: "Tinh Anh T5+ (24%) · Boss Thường (40%) · Chế Đồ"
+      }),
+      "mat-cuc-am-hon": Object.freeze({
+        id: "mat-cuc-am-hon",
+        group: "mid",
+        minFloor: 5,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0.22, boss: 0.40, hiddenBoss: 0.45 }),
+        sourceHint: "Tinh Anh T5+ (22%) · Boss Thường (40%)"
+      }),
+      "mat-thien-chi-tinh": Object.freeze({
+        id: "mat-thien-chi-tinh",
+        group: "mid",
+        minFloor: 6,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0.26, boss: 0.40, hiddenBoss: 0.45 }),
+        sourceHint: "Tinh Anh T6+ (26%) · Boss Thường (40%)"
+      }),
+      "mat-thien-loi-dich": Object.freeze({
+        id: "mat-thien-loi-dich",
+        group: "mid",
+        minFloor: 6,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0.22, boss: 0.40, hiddenBoss: 0.45 }),
+        sourceHint: "Tinh Anh T6+ (22%) · Boss Thường (40%) · Lôi Vũ"
+      }),
+      "mat-hu-vong-hach": Object.freeze({
+        id: "mat-hu-vong-hach",
+        group: "rare",
+        minFloor: 7,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0, boss: 0.30, hiddenBoss: 0.80 }),
+        sourceHint: "Boss Thường T7+ (30%) · Boss Ẩn (80%) · Không bán NPC"
+      }),
+      "mat-me-vong-tinh": Object.freeze({
+        id: "mat-me-vong-tinh",
+        group: "rare",
+        minFloor: 7,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0, boss: 0.28, hiddenBoss: 0.75 }),
+        sourceHint: "Boss Thường T7+ (28%) · Boss Ẩn (75%) · Không bán NPC"
+      }),
+      "mat-an-ky-vuc-chu": Object.freeze({
+        id: "mat-an-ky-vuc-chu",
+        group: "rare",
+        minFloor: 7,
+        shopAvailable: false,
+        shopPrice: null,
+        dropRates: Object.freeze({ normal: 0, elite: 0, boss: 0.32, hiddenBoss: 0.85 }),
+        sourceHint: "Boss Thường T7+ (32%) · Boss Ẩn / Thủ Vực (85%) · Không bán NPC"
+      })
+    })
+  });
+
+  // v3.1.2: Bảng trần phẩm cấp Lò theo Tầng (chống nhầm tên cảnh giới Bất Hủ T9 Thể Tu với phẩm Lò cao hơn)
+  // T9 (vd: Bất Hủ nhánh Thể Tu) mở trần tối đa Phẩm Tế Đạo (tierIndex 11, Bậc 12)
+  const FURNACE_GRADE_CAP_CONFIG = Object.freeze({
+    floorToMaxTierIndex: Object.freeze({
+      1: 3,  // Tầng 1 -> tối đa Thượng (Bậc 4)
+      2: 4,  // Tầng 2 -> tối đa Linh (Bậc 5)
+      3: 5,  // Tầng 3 -> tối đa Địa (Bậc 6)
+      4: 6,  // Tầng 4 -> tối đa Thiên (Bậc 7)
+      5: 7,  // Tầng 5 -> tối đa Tiên (Bậc 8)
+      6: 8,  // Tầng 6 -> tối đa Thần (Bậc 9)
+      7: 9,  // Tầng 7 -> tối đa Thánh (Bậc 10)
+      8: 10, // Tầng 8 -> tối đa Đế (Bậc 11)
+      9: 11  // Tầng 9 (vd: Bất Hủ Thể Tu) -> tối đa Tế Đạo (Bậc 12)
+    }),
+    tierUnlockFloor: Object.freeze([
+      1, 1, 1, 1, // Phàm(1), Hạ(2), Trung(3), Thượng(4)
+      2,          // Linh(5)
+      3,          // Địa(6)
+      4,          // Thiên(7)
+      5,          // Tiên(8)
+      6,          // Thần(9)
+      7,          // Thánh(10)
+      8,          // Đế(11)
+      9,          // Tế Đạo(12)
+      10,         // Trường Sinh(13) — vượt trần T9 hiện hành
+      10          // Siêu Thoát(14) — vượt trần T9 hiện hành
+    ])
+  });
+
   // 3 Dòng Đan Dược × 14 Bậc = 42 Đan Dược chuẩn
   const PILL_LINES = Object.freeze({
     tuVi: {
@@ -249,6 +373,14 @@
   const itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
   if (itemDataRef && Array.isArray(itemDataRef.smAndItems)) {
     const existing = new Set(itemDataRef.smAndItems.map((x) => x && x.id));
+    // v3.1.2: Gắn trường sourceHint cho mọi nguyên liệu chế Lò đang có trong ITEM_DATA
+    itemDataRef.smAndItems.forEach((entry) => {
+      if (!entry || !entry.id) return;
+      const cfg = FURNACE_MATERIAL_DROP_CONFIG.materials[entry.id];
+      if (cfg && !entry.sourceHint) {
+        entry.sourceHint = cfg.sourceHint;
+      }
+    });
     [...FURNACES, ...PILLS].forEach((entry) => {
       if (!existing.has(entry.id)) {
         itemDataRef.smAndItems.push(entry);
@@ -258,11 +390,18 @@
   }
 
   const ALCHEMY_DATA = Object.freeze({
-    version: "2.10.0",
+    version: "3.1.2",
     tiers: PILL_TIERS,
     pillLines: PILL_LINES,
     furnaces: FURNACES,
     pills: PILLS,
+    furnaceMaterialDropConfig: FURNACE_MATERIAL_DROP_CONFIG,
+    furnaceGradeCapConfig: FURNACE_GRADE_CAP_CONFIG,
+    getFurnaceMaterialInfo: (id) => (id ? FURNACE_MATERIAL_DROP_CONFIG.materials[String(id)] || null : null),
+    getShopBasicFurnaceMaterials: () =>
+      Object.values(FURNACE_MATERIAL_DROP_CONFIG.materials).filter(
+        (m) => m.group === "basic" && m.shopAvailable === true && Number(m.shopPrice) > 0
+      ),
     getFurnaceById: (id) => (id ? FURNACE_MAP.get(String(id)) || null : null),
     getPillById: (id) => (id ? PILL_MAP.get(String(id)) || null : null),
     getPillByLineAndTier: (lineKey, tierIdx) => {

@@ -28,6 +28,7 @@
       isMaterial: true,
       consumable: false,
       origin: "Boss Thủ Vực (T5–T9)",
+      sourceHint: "Boss Thường T7+ (32%) · Boss Ẩn / Thủ Vực (85%) · Không bán NPC",
       condText: "Gom 3 mảnh đổi thưởng ẩn ở Thương Nhân Hư Võng",
       desc: "Tàn ấn ngưng tụ từ huyết khí Boss Thủ Vực. Gom đủ 3 mảnh có thể trao đổi bảo vật ẩn hoặc dùng tự chế Lò Luyện Đan cao cấp.",
       effect: {}
