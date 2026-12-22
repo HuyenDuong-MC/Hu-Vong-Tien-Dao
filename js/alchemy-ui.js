@@ -119,7 +119,7 @@
 
     render(stateArg) {
       const state = this._getState(stateArg);
-      const pane = document.getElementById("pane-inventory");
+      const pane = document.getElementById("pane-dongphu") || document.getElementById("pane-inventory");
       if (!pane || !state || typeof global.ALCHEMY_SYSTEM === "undefined" || typeof global.ALCHEMY_DATA === "undefined") return;
 
       let panel = document.getElementById("nv-alchemy-panel");

@@ -132,7 +132,7 @@
         consumable: false,
         stackable: true,
         canUse: () => false,
-        condText: "Trang bị tại bảng Lò Luyện Đan (Kho Đồ)",
+        condText: "Trang bị tại bảng Lò Luyện Đan (tab Động Phủ)",
         maxPillTierIndex: spec[1],
         successBonus: spec[2],
         explodeReduce: spec[3],

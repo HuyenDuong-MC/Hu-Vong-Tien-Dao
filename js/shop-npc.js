@@ -283,7 +283,7 @@
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(furnaceId);
       shop.boughtFurnaceIdx = [...(shop.boughtFurnaceIdx || []), idx];
-      log(`[Thương Hội] Mua Lò Luyện Đan [${furnace.name} • ${furnace.tier}] giá ${fmtLt(val.basePrice)} — đã cất vào Kho Đồ (đặt lên Đan Đài tại tab Kho Đồ)!`);
+      log(`[Thương Hội] Mua Lò Luyện Đan [${furnace.name} • ${furnace.tier}] giá ${fmtLt(val.basePrice)} — đã cất vào Kho Đồ (đặt lên Đan Đài tại tab Động Phủ)!`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -311,7 +311,7 @@
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(seedId);
       shop.boughtSeedIdx = [...(shop.boughtSeedIdx || []), idx];
-      log(`[Thương Hội] Mua [${seed.name} • ${seed.tier}] giá ${fmtLt(val.basePrice)} — gieo trồng tại Dược Viên (tab Kho Đồ)!`);
+      log(`[Thương Hội] Mua [${seed.name} • ${seed.tier}] giá ${fmtLt(val.basePrice)} — gieo trồng tại Dược Viên (tab Động Phủ)!`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;

@@ -73,7 +73,7 @@
         consumable: false,
         stackable: true,
         canUse: () => false,
-        condText: "Dùng làm Linh Thảo Dẫn Dược tại Lò Luyện Đan (tab Kho Đồ)",
+        condText: "Dùng làm Linh Thảo Dẫn Dược tại Lò Luyện Đan (tab Động Phủ)",
         alchemyBonus: {
           successBonus: spec[2],
           highGradeBonus: spec[3],
@@ -99,7 +99,7 @@
         consumable: false,
         stackable: true,
         canUse: () => false,
-        condText: "Gieo trồng tại Dược Viên Linh Thảo (tab Kho Đồ)",
+        condText: "Gieo trồng tại Dược Viên Linh Thảo (tab Động Phủ)",
         growTurns: spec[1],
         desc: `Gieo tại Dược Viên (${spec[1]} lượt chín) để thu hoạch [${spec[0]} • ${tierName}], có cơ hội đột biến lên bậc cao hơn.`,
         isSpecialOnly: isSpecial,

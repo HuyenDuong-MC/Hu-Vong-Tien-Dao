@@ -252,18 +252,34 @@
           `).join("")
         : `<div class="cloud-muted">Không có vật phẩm thừa nào có thể thanh lý.</div>`;
 
+      const sec = this._npcSection || "all";
+      const navBtns = [
+        { id: "all",      label: "Tất cả" },
+        { id: "goods",    label: "🧪 Đan & Luân Phiên" },
+        { id: "manuals",  label: "📜 Công Pháp" },
+        { id: "furnaces", label: "🏺 Lò Đan" },
+        { id: "seeds",    label: "🌱 Hạt Giống" },
+        { id: "sell",     label: `💰 Thanh Lý (${sellList.length})` }
+      ].map((b) => `<button type="button" class="hv-v3-subtab ${sec === b.id ? "is-active" : ""}" data-npc-sec="${b.id}">${b.label}</button>`).join("");
+
+      const show = (id) => sec === "all" || sec === id;
+
       return `
+        <div class="hv-v3-subtabs" role="tablist">${navBtns}</div>
+
+        ${show("goods") ? `
         <section class="event-panel cloud-card">
           <div class="section-label">Quầy Đan Dược Cố Định</div>
           <div class="hv-shop-list">${fixedHtml}</div>
-        </section>
+        </section>` : ""}
 
-        ${manualShopHtml}
+        ${show("manuals") ? manualShopHtml : ""}
 
-        ${furnaceShopHtml}
+        ${show("furnaces") ? furnaceShopHtml : ""}
 
-        ${seedShopHtml}
+        ${show("seeds") ? seedShopHtml : ""}
 
+        ${show("goods") ? `
         <section class="event-panel cloud-card">
           <div class="collapsible-header-row">
             <div class="section-label" style="margin-bottom:0;">Quầy Luân Phiên (Đổi sau ${shop.turnsUntilRefresh} lượt ải)</div>
@@ -271,16 +287,16 @@
           </div>
           <div class="hv-shop-list" style="margin-top:8px">${rotHtml}</div>
         </section>
+        ${bmHtml}` : ""}
 
-        ${bmHtml}
-
+        ${show("sell") ? `
         <section class="event-panel cloud-card">
           <div class="collapsible-header-row">
             <div class="section-label" style="margin-bottom:0;">Thanh Lý Kho Đồ (${sellList.length} loại)</div>
             <button type="button" class="cloud-btn is-sm is-warn" data-npc-sell-junk="1" ${disabledAll ? "disabled" : ""}>Bán nhanh Phàm/Hạ</button>
           </div>
           <div class="hv-shop-list" style="margin-top:8px;max-height:240px;overflow-y:auto">${sellHtml}</div>
-        </section>
+        </section>` : ""}
       `;
     },
 
@@ -586,6 +602,13 @@
         if (rotBtn && !rotBtn.disabled) {
           NPC_SHOP.buyRotating(Number(rotBtn.dataset.npcBuyRot), gameState, logFn);
           if (typeof render === "function") render();
+          return;
+        }
+
+        const npcSecBtn = ev.target.closest("[data-npc-sec]");
+        if (npcSecBtn) {
+          this._npcSection = npcSecBtn.dataset.npcSec || "all";
+          this.render();
           return;
         }
 

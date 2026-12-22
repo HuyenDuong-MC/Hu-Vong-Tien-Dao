@@ -106,7 +106,7 @@
 
     render(stateArg) {
       const state = this._getState(stateArg);
-      const pane = document.getElementById("pane-inventory");
+      const pane = document.getElementById("pane-dongphu") || document.getElementById("pane-inventory");
       if (!pane || !state || typeof global.GARDEN_SYSTEM === "undefined" || typeof global.HERB_DATA === "undefined") return;
 
       let panel = document.getElementById("nv-garden-panel");

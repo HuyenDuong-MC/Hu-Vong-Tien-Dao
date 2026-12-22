@@ -15,7 +15,7 @@ const INVENTORY_FILTERS = [
 
 function isLandscapeLayout() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(min-width: 780px), (orientation: landscape) and (min-width: 700px)").matches;
+  return window.matchMedia("(min-width: 780px), (orientation: landscape) and (min-width: 660px)").matches;
 }
 
 function classifyLogEntry(line) {
@@ -947,7 +947,7 @@ function renderInventoryPanel(blockedByMinigame) {
 }
 
 function renderCraftingInInventoryTab() {
-  const pane = document.getElementById("pane-inventory");
+  const pane = document.getElementById("pane-dongphu") || document.getElementById("pane-inventory");
   if (!pane) return;
   if (typeof ALCHEMY_UI !== "undefined" && typeof ALCHEMY_UI.render === "function") {
     ALCHEMY_UI.render(gameState);
@@ -1357,6 +1357,9 @@ function render() {
   }
   if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
     COMBAT_STAGE.sync(gameState);
+  }
+  if (typeof UI_REWORK_V3 !== "undefined" && typeof UI_REWORK_V3.sync === "function") {
+    UI_REWORK_V3.sync(gameState);
   }
 }
 

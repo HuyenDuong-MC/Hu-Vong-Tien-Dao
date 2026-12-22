@@ -220,7 +220,7 @@
     }
 
     if (newlyMatured > 0 && typeof logFn === "function") {
-      logFn(`🌿 [Dược Viên] Có ${newlyMatured} ô Linh Thảo vừa chín rộ — ghé tab Kho Đồ để thu hoạch!`);
+      logFn(`🌿 [Vườn Thuốc] Có ${newlyMatured} ô Linh Thảo vừa chín rộ — ghé tab Động Phủ → Vườn Thuốc để thu hoạch!`);
     }
     return newlyMatured;
   }
