@@ -2529,3 +2529,355 @@ body.feedback-boss #event-panel {
   font-size: 0.74rem;
   color: #fed7aa;
 }
+
+/* ============================================================================
+ * v3.1.1 — Hệ Thống 160 Tâm Pháp, Thông Thạo 5 Mốc, Cổng Đột Phá & Đốn Ngộ
+ * ============================================================================ */
+.hv-mind-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(10, 14, 24, 0.72);
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.hv-mind-header,
+.hv-mind-gate-title,
+.hv-mind-active-head,
+.hv-mind-enlight-head,
+.hv-mind-bar-head,
+.hv-mind-card-top,
+.hv-mind-filter-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hv-mind-gate {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  background: rgba(30, 22, 12, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hv-mind-gate.is-pass {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(12, 34, 28, 0.45);
+}
+
+.hv-mind-gate-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.hv-mind-gate.is-pass .hv-mind-gate-title {
+  color: #6ee7b7;
+}
+
+.hv-mind-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+.hv-mind-badge.is-pass {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.hv-mind-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: #e2e8f0;
+}
+
+.hv-mind-cond-layer2 {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+
+.hv-mind-cond-layer2 .is-pass {
+  color: #6ee7b7;
+  font-weight: 600;
+}
+
+.hv-mind-active {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: rgba(15, 23, 42, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hv-mind-active.is-empty {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.hv-mind-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+.hv-mind-stats {
+  font-size: 0.73rem;
+  color: #bae6fd;
+  line-height: 1.35;
+}
+
+.hv-mind-muted {
+  font-size: 0.73rem;
+  color: #94a3b8;
+}
+
+.hv-mind-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hv-mind-bar-head {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.hv-mind-bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.hv-mind-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  transition: width 0.2s ease;
+}
+
+.hv-mind-bar-fill.is-unlocked {
+  background: linear-gradient(90deg, #34d399, #fbbf24);
+}
+
+.hv-mind-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+.hv-mind-tick.is-gate {
+  width: 2px;
+  background: rgba(251, 191, 36, 0.9);
+}
+
+/* Nhịp Đốn Ngộ */
+.hv-mind-enlight {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(66, 32, 6, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.76rem;
+  color: #fef08a;
+}
+
+.hv-mind-enlight-track {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(253, 224, 71, 0.35);
+  overflow: hidden;
+}
+
+.hv-mind-enlight-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(52, 211, 153, 0.38);
+  border-left: 1px solid #34d399;
+  border-right: 1px solid #34d399;
+}
+
+.hv-mind-enlight-cursor {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #fef08a;
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.95);
+  will-change: left;
+}
+
+.hv-mind-btn-enlight {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(253, 224, 71, 0.75);
+  background: linear-gradient(135deg, #ca8a04, #eab308);
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+/* Tàn Quyển & Bộ lọc Kho 160 Tâm Pháp */
+.hv-mind-frags {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.hv-mind-sublabel {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+
+.hv-mind-frag-list,
+.hv-mind-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hv-mind-chip,
+.hv-mind-frag-btn,
+.hv-mind-btn-sm,
+.hv-mind-btn-primary {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.75);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.hv-mind-chip.is-active,
+.hv-mind-frag-btn.is-ready,
+.hv-mind-btn-primary {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 116, 144, 0.45);
+  color: #f0f9ff;
+}
+
+.hv-mind-frag-btn:disabled,
+.hv-mind-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hv-mind-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.hv-mind-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.hv-mind-card {
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hv-mind-card.is-unowned {
+  opacity: 0.72;
+}
+
+.hv-mind-card.is-active {
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
+}
+
+.hv-mind-card-meta,
+.hv-mind-cap-note {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+
+.hv-mind-inherit-tag {
+  font-size: 0.69rem;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(139, 92, 246, 0.2);
+  color: #ddd6fe;
+  align-self: flex-start;
+}
+
+.hv-mind-inherit-tag.is-ready {
+  background: rgba(234, 179, 8, 0.22);
+  color: #fde047;
+}
+
+.hv-mind-empty {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  padding: 8px;
+  text-align: center;
+}
+
+@media (max-width: 659px) {
+  .hv-mind-grid {
+    grid-template-columns: 1fr;
+  }
+  .hv-mind-panel {
+    margin-bottom: 12px;
+  }
+}

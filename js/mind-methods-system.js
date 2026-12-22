@@ -1,0 +1,953 @@
+/**
+ * js/mind-methods-system.js — Logic Thông Thạo Tâm Pháp, Cổng Đột Phá 2 Lớp,
+ * Nhịp Đốn Ngộ (deltaTime) & Kế Thừa 15% cùng nhánh (v3.1.1)
+ * Tách biệt hoàn toàn lớp Logic khỏi Data (mind-methods-catalog-160.js) & UI (mind-methods-ui.js).
+ */
+(function (global) {
+  "use strict";
+
+  const MASTERY_STAGES = [
+    { id: "so-nhap", name: "Sơ Nhập", minPct: 0, maxPct: 24, minRatio: 0, effectMult: 0.40, unlocksBreakthrough: false },
+    { id: "tieu-thanh", name: "Tiểu Thành", minPct: 25, maxPct: 54, minRatio: 0.25, effectMult: 0.65, unlocksBreakthrough: false },
+    { id: "dai-thanh", name: "Đại Thành", minPct: 55, maxPct: 79, minRatio: 0.55, effectMult: 0.85, unlocksBreakthrough: false },
+    { id: "vien-man", name: "Viên Mãn", minPct: 80, maxPct: 99, minRatio: 0.80, effectMult: 1.00, unlocksBreakthrough: true },
+    {
+      id: "dang-phong",
+      name: "Đăng Phong",
+      minPct: 100,
+      maxPct: 100,
+      minRatio: 1.00,
+      effectMult: 1.10,
+      unlocksBreakthrough: true,
+      extraTribulationReducePct: 5,
+      extraBacklashReducePct: 5
+    }
+  ];
+
+  // Quy tắc tích lũy thông thạo hoàn toàn Data-Driven
+  const MASTERY_GAIN_RULES = {
+    combat: {
+      normal: 3,
+      elite: 6,
+      boss: 12,
+      // Suy giảm theo chênh lệch (gradeRank - foeFloor) để chặn farm quái tầng thấp cày max Thánh Phẩm
+      floorDecay: [
+        { maxDiff: 1, mult: 1.0 },
+        { maxDiff: 2, mult: 0.65 },
+        { maxDiff: 3, mult: 0.35 },
+        { maxDiff: 4, mult: 0.15 },
+        { maxDiff: 99, mult: 0.05 }
+      ]
+    },
+    meditation: {
+      intervalMs: 60000,       // Mỗi 60s bế quan tích điểm (tính lười, không setInterval)
+      pointsPerInterval: 2,
+      maxCatchupIntervals: 120,
+      cultivateActionBonus: 3
+    },
+    duplicate: {
+      capRatio: 0.18,
+      minGain: 8
+    },
+    fragments: {
+      required: 3,
+      dropChanceNormal: 0.16,
+      dropChanceElite: 0.32,
+      dropChanceBoss: 0.58,
+      directDropNormal: 0.07,
+      directDropElite: 0.16,
+      directDropBoss: 0.32
+    },
+    inheritance: {
+      ratio: 0.15,
+      minSourceRatio: 0.80
+    },
+    enlightenment: {
+      durationSec: 3.0,
+      cursorSpeed: 0.92,
+      zoneStart: 0.38,
+      zoneEnd: 0.62,
+      hitMult: 2.5,
+      bottleneckMinRatio: 0.75,
+      bottleneckMaxRatio: 0.80,
+      bossTriggerChance: 0.45,
+      bottleneckTriggerChance: 0.55,
+      missCooldownMs: 15000
+    }
+  };
+
+  // Bảng Cổng Đột Phá: ánh xạ từng cảnh giới (81 tiểu cảnh trải từ Tầng 1–9) sang phẩm Tâm Pháp yêu cầu (1..10)
+  const REALM_MIND_GATES = [
+    { minIndex: 0, maxIndex: 8, floor: 1, requiredGrade: 1, label: "Tầng 1 • Hạ Phẩm" },
+    { minIndex: 9, maxIndex: 17, floor: 2, requiredGrade: 2, label: "Tầng 2 • Trung Phẩm" },
+    { minIndex: 18, maxIndex: 26, floor: 3, requiredGrade: 3, label: "Tầng 3 • Thượng Phẩm" },
+    { minIndex: 27, maxIndex: 35, floor: 4, requiredGrade: 4, label: "Tầng 4 • Linh Phẩm" },
+    { minIndex: 36, maxIndex: 44, floor: 5, requiredGrade: 5, label: "Tầng 5 • Địa Phẩm" },
+    { minIndex: 45, maxIndex: 53, floor: 6, requiredGrade: 6, label: "Tầng 6 • Huyền Phẩm" },
+    { minIndex: 54, maxIndex: 62, floor: 7, requiredGrade: 7, label: "Tầng 7 • Hoàng Phẩm" },
+    { minIndex: 63, maxIndex: 71, floor: 8, requiredGrade: 8, label: "Tầng 8 • Thiên Phẩm" },
+    { minIndex: 72, maxIndex: 77, floor: 9, requiredGrade: 9, label: "Tầng 9 (Hạ–Trung) • Tiên Phẩm" },
+    { minIndex: 78, maxIndex: 80, floor: 9, requiredGrade: 10, label: "Tầng 9 (Thượng Đỉnh) • Thánh Phẩm" }
+  ];
+
+  // Runtime state cho minigame Nhịp Đốn Ngộ (không lưu vào save)
+  const enlightenmentRuntime = {
+    active: false,
+    methodId: null,
+    methodName: "",
+    baseGain: 0,
+    isBottleneck: false,
+    duration: MASTERY_GAIN_RULES.enlightenment.durationSec,
+    elapsed: 0,
+    cursor: 0.08,
+    dir: 1,
+    zoneStart: MASTERY_GAIN_RULES.enlightenment.zoneStart,
+    zoneEnd: MASTERY_GAIN_RULES.enlightenment.zoneEnd,
+    cooldownUntil: 0,
+    lastResult: null,
+    rafId: null,
+    lastFrameMs: 0,
+    onUpdate: null,
+    onFinish: null,
+    stateRef: null,
+    logFnRef: null
+  };
+
+  function getCatalog() {
+    if (typeof MIND_METHODS_CATALOG !== "undefined") return MIND_METHODS_CATALOG;
+    return global.MIND_METHODS_CATALOG || null;
+  }
+
+  function getGameStateFallback() {
+    if (typeof gameState !== "undefined" && gameState) return gameState;
+    return global.gameState || null;
+  }
+
+  function getSaveFn() {
+    if (typeof saveGameState === "function") return saveGameState;
+    return typeof global.saveGameState === "function" ? global.saveGameState : null;
+  }
+
+  function getSyncStatsFn() {
+    if (typeof applyEquipmentStatsAndSync === "function") return applyEquipmentStatsAndSync;
+    return typeof global.applyEquipmentStatsAndSync === "function" ? global.applyEquipmentStatsAndSync : null;
+  }
+
+  function getCurrentRealmSafe(state) {
+    const st = state || getGameStateFallback();
+    if (typeof getCurrentRealm === "function" && (!state || state === getGameStateFallback())) {
+      return getCurrentRealm();
+    }
+    if (typeof global.getCurrentRealm === "function" && (!state || state === getGameStateFallback())) {
+      return global.getCurrentRealm();
+    }
+    const cd = typeof CULTIVATION_DATA !== "undefined" ? CULTIVATION_DATA : global.CULTIVATION_DATA;
+    const branchId = st?.branchId || "luyen-khi";
+    const list = cd?.realmsByBranch?.[branchId] || cd?.realmsByBranch?.["luyen-khi"] || [];
+    const idx = Math.max(0, Math.min(list.length - 1, Math.floor(Number(st?.realmIndex || 0))));
+    return list[idx] || { name: "Phàm Cảnh", floor: 1, xpReq: 100 };
+  }
+
+  function getMindBranchForGameBranch(branchId) {
+    if (branchId === "luyen-the" || branchId === "the-tu") return "the-tu";
+    if (branchId === "quy-tu") return "quy-tu";
+    if (branchId === "kiem-tu") return "kiem-tu";
+    return "luyen-khi";
+  }
+
+  function normalizeState(state) {
+    if (!state || typeof state !== "object") return state;
+    const cat = getCatalog();
+    const validId = (id) => typeof id === "string" && id.trim() && (!cat || Boolean(cat.getById(id)));
+
+    const list = Array.isArray(state.mindMethods)
+      ? Array.from(new Set(state.mindMethods.filter(validId)))
+      : [];
+    state.mindMethods = list;
+
+    state.activeMindMethod =
+      typeof state.activeMindMethod === "string" && list.includes(state.activeMindMethod)
+        ? state.activeMindMethod
+        : null;
+
+    const rawMastery = state.mindMethodMastery && typeof state.mindMethodMastery === "object"
+      ? state.mindMethodMastery
+      : {};
+    const cleanMastery = {};
+    Object.keys(rawMastery).forEach((id) => {
+      if (!validId(id)) return;
+      const m = cat ? cat.getById(id) : null;
+      const cap = m ? m.cap : 9999;
+      const val = Math.max(0, Math.min(cap, Math.floor(Number(rawMastery[id]) || 0)));
+      if (val > 0 || list.includes(id)) cleanMastery[id] = val;
+    });
+    state.mindMethodMastery = cleanMastery;
+
+    const rawInh = state.mindMethodInherited && typeof state.mindMethodInherited === "object"
+      ? state.mindMethodInherited
+      : {};
+    const cleanInh = {};
+    Object.keys(rawInh).forEach((id) => {
+      if (validId(id) && rawInh[id]) cleanInh[id] = true;
+    });
+    state.mindMethodInherited = cleanInh;
+
+    const tick = Number(state.mindMethodLastTick);
+    state.mindMethodLastTick = Number.isFinite(tick) && tick >= 0 ? Math.floor(tick) : 0;
+
+    const rawFrags = state.mindMethodFragments && typeof state.mindMethodFragments === "object"
+      ? state.mindMethodFragments
+      : {};
+    const cleanFrags = {};
+    Object.keys(rawFrags).forEach((k) => {
+      const rank = Math.floor(Number(k));
+      const cnt = Math.max(0, Math.floor(Number(rawFrags[k]) || 0));
+      if (rank >= 1 && rank <= 10 && cnt > 0) cleanFrags[String(rank)] = cnt;
+    });
+    state.mindMethodFragments = cleanFrags;
+
+    return state;
+  }
+
+  function getMastery(state, methodId) {
+    if (!state || !methodId) return 0;
+    const cat = getCatalog();
+    const m = cat ? cat.getById(methodId) : null;
+    const raw = Math.max(0, Math.floor(Number(state.mindMethodMastery?.[methodId] || 0)));
+    return m ? Math.min(m.cap, raw) : raw;
+  }
+
+  function getMasteryStage(mastery, cap) {
+    const safeCap = Math.max(1, Number(cap || 1));
+    const safeVal = Math.max(0, Math.min(safeCap, Number(mastery || 0)));
+    const ratio = safeVal / safeCap;
+    if (safeVal >= safeCap) return MASTERY_STAGES[4]; // Đăng Phong 100%
+    if (ratio >= 0.80) return MASTERY_STAGES[3];      // Viên Mãn 80–99%
+    if (ratio >= 0.55) return MASTERY_STAGES[2];      // Đại Thành 55–79%
+    if (ratio >= 0.25) return MASTERY_STAGES[1];      // Tiểu Thành 25–54%
+    return MASTERY_STAGES[0];                         // Sơ Nhập 0–24%
+  }
+
+  function getMethodProgress(state, methodId) {
+    const cat = getCatalog();
+    const method = cat ? cat.getById(methodId) : null;
+    if (!method) return null;
+    const mastery = getMastery(state, methodId);
+    const ratio = mastery / method.cap;
+    const pct = mastery >= method.cap ? 100 : Math.min(99, Math.floor(ratio * 100));
+    const stage = getMasteryStage(mastery, method.cap);
+    return {
+      method,
+      owned: Boolean(state?.mindMethods?.includes(methodId)),
+      active: state?.activeMindMethod === methodId,
+      mastery,
+      cap: method.cap,
+      ratio,
+      pct,
+      stage,
+      vienManTarget: Math.ceil(method.cap * 0.80)
+    };
+  }
+
+  function getActiveBonuses(state) {
+    const empty = {
+      activeMethod: null,
+      mastery: 0,
+      cap: 0,
+      ratio: 0,
+      pct: 0,
+      stage: MASTERY_STAGES[0],
+      stats: {
+        qiRatePct: 0,
+        hpPct: 0,
+        defPct: 0,
+        atkPct: 0,
+        armorPiercePct: 0,
+        taintResistPct: 0,
+        toxicityReducePct: 0,
+        breakthroughBonusPct: 0,
+        tribulationReducePct: 0,
+        backlashReducePct: 0,
+        hpRegenPct: 0,
+        lifestealPct: 0,
+        critPct: 0,
+        critDmgPct: 0,
+        taintToAtkPct: 0,
+        ghostGainMod: 0,
+        bossDmgPct: 0,
+        dodgePct: 0
+      }
+    };
+    if (!state || !state.activeMindMethod) return empty;
+    const prog = getMethodProgress(state, state.activeMindMethod);
+    if (!prog || !prog.owned) return empty;
+
+    const stats = { ...empty.stats };
+    const mult = prog.stage.effectMult;
+    Object.keys(prog.method.stats).forEach((k) => {
+      if (k in stats) {
+        stats[k] = Math.round(Number(prog.method.stats[k]) * mult * 10) / 10;
+      }
+    });
+    if (prog.stage.id === "dang-phong") {
+      stats.tribulationReducePct += Number(prog.stage.extraTribulationReducePct || 0);
+      stats.backlashReducePct += Number(prog.stage.extraBacklashReducePct || 0);
+    }
+
+    return {
+      activeMethod: prog.method,
+      mastery: prog.mastery,
+      cap: prog.cap,
+      ratio: prog.ratio,
+      pct: prog.pct,
+      stage: prog.stage,
+      stats
+    };
+  }
+
+  function getGateForRealm(realmIndex, realmObj) {
+    const idx = Math.max(0, Math.floor(Number(realmIndex || 0)));
+    const found = REALM_MIND_GATES.find((g) => idx >= g.minIndex && idx <= g.maxIndex);
+    if (found) return found;
+    const fl = Math.max(1, Math.min(9, Math.floor(Number(realmObj?.floor || 1))));
+    return REALM_MIND_GATES.find((g) => g.floor === fl) || REALM_MIND_GATES[0];
+  }
+
+  // Kiểm tra Điều kiện #1 (Lớp #1) cho Cổng Đột Phá
+  function checkBreakthroughGate(state, realmIndexOverride, realmObjOverride) {
+    const st = state || getGameStateFallback();
+    if (!st) {
+      return { ok: false, requiredGrade: 1, requiredGradeName: "Hạ", mindBranch: "luyen-khi", best: null, progressPct: 0, reason: "Chưa có dữ liệu tu sĩ." };
+    }
+    normalizeState(st);
+    const cat = getCatalog();
+    const realmIndex = realmIndexOverride != null ? Number(realmIndexOverride) : Number(st.realmIndex || 0);
+    const realm = realmObjOverride || getCurrentRealmSafe(st);
+    const gate = getGateForRealm(realmIndex, realm);
+    const requiredGrade = gate.requiredGrade;
+    const gradeObj = cat ? cat.getGrade(requiredGrade) : { rank: requiredGrade, name: `Bậc ${requiredGrade}`, cap: 60 };
+    const mindBranch = getMindBranchForGameBranch(st.branchId);
+    const branchObj = cat ? cat.getBranch(mindBranch) : { id: mindBranch, name: mindBranch };
+
+    const candidates = st.mindMethods
+      .map((id) => getMethodProgress(st, id))
+      .filter((p) => p && p.method.branch === mindBranch && p.method.gradeRank >= requiredGrade);
+
+    candidates.sort((a, b) => {
+      if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      return b.method.gradeRank - a.method.gradeRank;
+    });
+
+    const best = candidates[0] || null;
+    const ok = Boolean(best && best.stage.unlocksBreakthrough);
+    const progressPct = best ? best.pct : 0;
+    const reason = ok
+      ? `Đạt Điều kiện #1: [${best.method.name} • ${best.method.gradeName}] ${best.stage.name} (${best.mastery}/${best.cap}).`
+      : best
+      ? `Cần Tâm Pháp ${branchObj.name} từ bậc ${gradeObj.name} trở lên đạt Viên Mãn (80%). Hiện tại [${best.method.name}]: ${best.mastery}/${best.cap} (${best.pct}% • ${best.stage.name}).`
+      : `Chưa sở hữu Tâm Pháp nhánh ${branchObj.name} từ bậc ${gradeObj.name} (cần đạt Viên Mãn 80% trước khi Đột Phá).`;
+
+    return {
+      ok,
+      requiredGrade,
+      requiredGradeName: gradeObj.name,
+      gateLabel: gate.label,
+      mindBranch,
+      mindBranchName: branchObj.name,
+      best,
+      progressPct,
+      reason
+    };
+  }
+
+  function addMastery(state, methodId, rawAmount, logFn, contextLabel = "") {
+    if (!state || !methodId) return { added: 0, before: 0, after: 0, stageChanged: false };
+    normalizeState(state);
+    const cat = getCatalog();
+    const method = cat ? cat.getById(methodId) : null;
+    if (!method || !state.mindMethods.includes(methodId)) {
+      return { added: 0, before: 0, after: 0, stageChanged: false };
+    }
+    const amount = Math.max(0, Math.floor(Number(rawAmount) || 0));
+    const before = getMastery(state, methodId);
+    const prevStage = getMasteryStage(before, method.cap);
+    const after = Math.min(method.cap, before + amount);
+    const added = after - before;
+    state.mindMethodMastery[methodId] = after;
+    const nextStage = getMasteryStage(after, method.cap);
+    const stageChanged = nextStage.id !== prevStage.id;
+
+    if (added > 0 && typeof logFn === "function" && stageChanged) {
+      const gateMsg = nextStage.id === "vien-man" ? " — Đã mở Điều kiện #1 Đột Phá!" : "";
+      logFn(`★ [Thông Thạo Tâm Pháp] [${method.name}] thăng lên mốc ${nextStage.name} (${after}/${method.cap})${gateMsg}`);
+    } else if (added > 0 && typeof logFn === "function" && contextLabel) {
+      logFn(`[Tâm Pháp] ${contextLabel}: [${method.name}] +${added} Thông Thạo (${after}/${method.cap}).`);
+    }
+
+    if (stageChanged) {
+      const syncFn = getSyncStatsFn();
+      if (syncFn) syncFn(state, true);
+    }
+    return { added, before, after, stageChanged, prevStage, nextStage, method };
+  }
+
+  // Học Tâm Pháp mới hoặc tự hấp thụ bản trùng thành điểm Thông Thạo
+  function learnMindMethod(methodId, state, logFn, sourceLabel = "Cơ duyên") {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || !methodId) return { ok: false, duplicate: false };
+    normalizeState(st);
+    const method = cat.getById(methodId);
+    if (!method) return { ok: false, duplicate: false };
+
+    if (st.mindMethods.includes(methodId)) {
+      const dupGain = Math.max(
+        MASTERY_GAIN_RULES.duplicate.minGain,
+        Math.round(method.cap * MASTERY_GAIN_RULES.duplicate.capRatio)
+      );
+      const res = addMastery(st, methodId, dupGain, logFn);
+      if (typeof logFn === "function") {
+        logFn(`[${sourceLabel}] Hấp thụ bản trùng [${method.name} • ${method.gradeName}] → +${res.added} Thông Thạo (${res.after}/${method.cap}).`);
+      }
+      const saveFn = getSaveFn();
+      if (saveFn) saveFn(st);
+      return { ok: true, duplicate: true, method, added: res.added, mastery: res.after };
+    }
+
+    st.mindMethods.push(methodId);
+    if (st.mindMethodMastery[methodId] == null) st.mindMethodMastery[methodId] = 0;
+
+    let autoEquipped = false;
+    const myBranch = getMindBranchForGameBranch(st.branchId);
+    if (!st.activeMindMethod && method.branch === myBranch) {
+      equipMindMethod(methodId, st, logFn);
+      autoEquipped = true;
+    }
+
+    if (typeof logFn === "function") {
+      logFn(`★ [${sourceLabel}] Lĩnh ngộ Tâm Pháp [${method.name} • ${method.gradeName} • ${method.branchName}]${autoEquipped ? " (tự động vận chuyển)" : ""}.`);
+    }
+    const saveFn = getSaveFn();
+    if (saveFn) saveFn(st);
+    return { ok: true, duplicate: false, autoEquipped, method };
+  }
+
+  // Nâng cấp 2: Trang bị Tâm Pháp + Kế thừa 15% cùng nhánh (đúng 1 lần/bộ)
+  function equipMindMethod(methodId, state, logFn) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || !methodId) return { ok: false, inherited: false, bonus: 0 };
+    normalizeState(st);
+    const method = cat.getById(methodId);
+    if (!method || !st.mindMethods.includes(methodId)) {
+      return { ok: false, inherited: false, bonus: 0, reason: "Chưa sở hữu Tâm Pháp này." };
+    }
+
+    const myBranch = getMindBranchForGameBranch(st.branchId);
+    if (method.branch !== myBranch) {
+      const msg = `Tâm Pháp [${method.name}] thuộc nhánh ${method.branchName}, không tương thích nhánh hiện tại.`;
+      if (typeof logFn === "function") logFn(`[Tâm Pháp] ${msg}`);
+      return { ok: false, inherited: false, bonus: 0, reason: msg };
+    }
+
+    st.activeMindMethod = methodId;
+    if (!st.mindMethodLastTick) st.mindMethodLastTick = Date.now();
+
+    let inherited = false;
+    let bonus = 0;
+    if (!st.mindMethodInherited[methodId]) {
+      const hasLowerMastered = st.mindMethods.some((otherId) => {
+        if (otherId === methodId) return false;
+        const other = cat.getById(otherId);
+        if (!other || other.branch !== method.branch || other.gradeRank >= method.gradeRank) return false;
+        const otherMastery = getMastery(st, otherId);
+        return otherMastery / other.cap >= MASTERY_GAIN_RULES.inheritance.minSourceRatio;
+      });
+
+      if (hasLowerMastered) {
+        bonus = Math.floor(method.cap * MASTERY_GAIN_RULES.inheritance.ratio);
+        st.mindMethodInherited[methodId] = true;
+        if (bonus > 0) {
+          addMastery(st, methodId, bonus, logFn);
+          inherited = true;
+          if (typeof logFn === "function") {
+            logFn(`★ [Kế Thừa Tâm Pháp] Cùng nhánh ${method.branchName} đã có bộ bậc thấp Viên Mãn → [${method.name}] nhận khởi điểm +${bonus} Thông Thạo (15% cap, chỉ kế thừa 1 lần).`);
+          }
+        }
+      }
+    }
+
+    const syncFn = getSyncStatsFn();
+    if (syncFn) syncFn(st, true);
+    const saveFn = getSaveFn();
+    if (saveFn) saveFn(st);
+    return { ok: true, inherited, bonus, method };
+  }
+
+  function unequipMindMethod(state, logFn) {
+    const st = state || getGameStateFallback();
+    if (!st) return false;
+    normalizeState(st);
+    if (!st.activeMindMethod) return false;
+    st.activeMindMethod = null;
+    const syncFn = getSyncStatsFn();
+    if (syncFn) syncFn(st, true);
+    if (typeof logFn === "function") logFn("[Tâm Pháp] Đã tạm ngưng vận chuyển Tâm Pháp chủ tu.");
+    const saveFn = getSaveFn();
+    if (saveFn) saveFn(st);
+    return true;
+  }
+
+  // Nhận bộ nhập môn Hạ Phẩm nếu chưa có Tâm Pháp nào cùng nhánh
+  function claimStarterMindMethod(state, logFn) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat) return { ok: false };
+    normalizeState(st);
+    const myBranch = getMindBranchForGameBranch(st.branchId);
+    const alreadyHas = st.mindMethods.some((id) => cat.getById(id)?.branch === myBranch);
+    if (alreadyHas) return { ok: false, reason: "Đã sở hữu Tâm Pháp cùng nhánh." };
+    const starter = cat.getByBranchAndGrade(myBranch, 1)[0];
+    if (!starter) return { ok: false };
+    return learnMindMethod(starter.id, st, logFn, "Nhập Môn Tâm Pháp");
+  }
+
+  // Suy giảm thông thạo khi đánh quái tầng thấp hơn phẩm Tâm Pháp
+  function getFloorDecayMultiplier(gradeRank, foeFloor) {
+    const diff = Number(gradeRank || 1) - Number(foeFloor || 1);
+    const table = MASTERY_GAIN_RULES.combat.floorDecay;
+    for (let i = 0; i < table.length; i++) {
+      if (diff <= table[i].maxDiff) return table[i].mult;
+    }
+    return 0.05;
+  }
+
+  // Thực chiến: hạ quái / Tinh Anh / Boss → cộng Thông Thạo + rớt Tàn Quyển / Tâm Pháp + kích hoạt Đốn Ngộ
+  function onFoeKilled(foe, state, logFn) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !foe || !cat || st.isDead) return null;
+    normalizeState(st);
+
+    const kind = String(foe.kind || "");
+    const isBoss = kind === "Boss" || kind.includes("Vượt Cấp");
+    const isElite = kind === "Tinh Anh";
+    const realm = getCurrentRealmSafe(st);
+    const foeFloor = Math.max(1, Math.min(10, Math.floor(Number(foe.floor || realm.floor || 1))));
+    const luckBonus = typeof global.getLuckDropBonus === "function" ? global.getLuckDropBonus(st) : 0;
+
+    let masteryGain = 0;
+    let enlightenmentTriggered = false;
+
+    // 1. Tích lũy thông thạo cho Tâm Pháp đang vận chuyển
+    if (st.activeMindMethod) {
+      const active = cat.getById(st.activeMindMethod);
+      if (active) {
+        const base = isBoss
+          ? MASTERY_GAIN_RULES.combat.boss
+          : isElite
+          ? MASTERY_GAIN_RULES.combat.elite
+          : MASTERY_GAIN_RULES.combat.normal;
+        const mult = getFloorDecayMultiplier(active.gradeRank, foeFloor);
+        const diff = active.gradeRank - foeFloor;
+        const raw = base * mult;
+        const pts = diff <= 3 ? Math.max(1, Math.round(raw)) : Math.floor(raw);
+        if (pts > 0) {
+          const res = addMastery(st, active.id, pts, logFn);
+          masteryGain = res.added;
+        }
+        // Kiểm tra kích hoạt Nhịp Đốn Ngộ
+        const prog = getMethodProgress(st, active.id);
+        if (prog && prog.mastery < prog.cap) {
+          const inBottleneck =
+            prog.ratio >= MASTERY_GAIN_RULES.enlightenment.bottleneckMinRatio &&
+            prog.ratio < MASTERY_GAIN_RULES.enlightenment.bottleneckMaxRatio;
+          if (isBoss && Math.random() < MASTERY_GAIN_RULES.enlightenment.bossTriggerChance) {
+            enlightenmentTriggered = Boolean(startEnlightenment(st, { source: "boss", logFn }).ok);
+          } else if (inBottleneck && Math.random() < MASTERY_GAIN_RULES.enlightenment.bottleneckTriggerChance) {
+            enlightenmentTriggered = Boolean(startEnlightenment(st, { source: "bottleneck", logFn }).ok);
+          }
+        }
+      }
+    }
+
+    // 2. Drop Tàn Quyển Tâm Pháp theo bậc tương ứng tầng
+    const targetGrade = Math.max(1, Math.min(10, foeFloor + (isBoss && foeFloor >= 9 ? 1 : 0)));
+    const fragChance = Math.min(
+      0.85,
+      (isBoss
+        ? MASTERY_GAIN_RULES.fragments.dropChanceBoss
+        : isElite
+        ? MASTERY_GAIN_RULES.fragments.dropChanceElite
+        : MASTERY_GAIN_RULES.fragments.dropChanceNormal) * (1 + luckBonus)
+    );
+    let droppedFragmentGrade = 0;
+    if (Math.random() < fragChance) {
+      const k = String(targetGrade);
+      st.mindMethodFragments[k] = Number(st.mindMethodFragments[k] || 0) + 1;
+      droppedFragmentGrade = targetGrade;
+      const gObj = cat.getGrade(targetGrade);
+      if (typeof logFn === "function") {
+        const req = MASTERY_GAIN_RULES.fragments.required;
+        const cur = st.mindMethodFragments[k];
+        logFn(`★ [Tàn Quyển Tâm Pháp] Thu thập +1 Tàn Quyển bậc ${gObj.name} (${cur}/${req}).`);
+      }
+    }
+
+    // 3. Drop trực tiếp Tâm Pháp theo tầng (ưu tiên nhánh đang tu)
+    const directChance = Math.min(
+      0.65,
+      (isBoss
+        ? MASTERY_GAIN_RULES.fragments.directDropBoss
+        : isElite
+        ? MASTERY_GAIN_RULES.fragments.directDropElite
+        : MASTERY_GAIN_RULES.fragments.directDropNormal) * (1 + luckBonus)
+    );
+    let droppedMethod = null;
+    if (Math.random() < directChance) {
+      const myBranch = getMindBranchForGameBranch(st.branchId);
+      const poolAll = cat.getByBranchAndGrade(myBranch, targetGrade);
+      const unowned = poolAll.filter((m) => !st.mindMethods.includes(m.id));
+      const pool = unowned.length ? unowned : poolAll;
+      if (pool.length) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        learnMindMethod(picked.id, st, logFn, `Chiến lợi phẩm ${foe.name}`);
+        droppedMethod = picked;
+      }
+    }
+
+    const saveFn = getSaveFn();
+    if (saveFn && (masteryGain > 0 || droppedFragmentGrade > 0)) saveFn(st);
+    return { masteryGain, enlightenmentTriggered, droppedFragmentGrade, droppedMethod };
+  }
+
+  // Vận công / bế quan tính lười theo chênh lệch thời gian (KHÔNG dùng setInterval)
+  function syncMeditationProgress(state, nowMs = Date.now(), logFn = null, actionBonus = false) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || st.isDead) return { gained: 0, intervals: 0 };
+    normalizeState(st);
+
+    const now = Number.isFinite(Number(nowMs)) ? Math.floor(Number(nowMs)) : Date.now();
+    if (!st.activeMindMethod) {
+      st.mindMethodLastTick = now;
+      return { gained: 0, intervals: 0 };
+    }
+
+    let totalGain = 0;
+    let intervals = 0;
+    if (st.mindMethodLastTick > 0 && now > st.mindMethodLastTick) {
+      const elapsed = now - st.mindMethodLastTick;
+      const stepMs = MASTERY_GAIN_RULES.meditation.intervalMs;
+      intervals = Math.min(
+        MASTERY_GAIN_RULES.meditation.maxCatchupIntervals,
+        Math.floor(elapsed / stepMs)
+      );
+      if (intervals > 0) {
+        totalGain += intervals * MASTERY_GAIN_RULES.meditation.pointsPerInterval;
+        st.mindMethodLastTick += intervals * stepMs;
+      }
+    } else {
+      st.mindMethodLastTick = now;
+    }
+
+    if (actionBonus) {
+      totalGain += MASTERY_GAIN_RULES.meditation.cultivateActionBonus;
+    }
+
+    let added = 0;
+    if (totalGain > 0) {
+      const res = addMastery(st, st.activeMindMethod, totalGain, logFn);
+      added = res.added;
+    }
+
+    // Nếu chạm cận Viên Mãn (75–79%) khi vận công -> có xác suất mở Nhịp Đốn Ngộ
+    if (actionBonus) {
+      const prog = getMethodProgress(st, st.activeMindMethod);
+      if (
+        prog &&
+        prog.ratio >= MASTERY_GAIN_RULES.enlightenment.bottleneckMinRatio &&
+        prog.ratio < MASTERY_GAIN_RULES.enlightenment.bottleneckMaxRatio &&
+        Math.random() < MASTERY_GAIN_RULES.enlightenment.bottleneckTriggerChance
+      ) {
+        startEnlightenment(st, { source: "bottleneck", logFn });
+      }
+    }
+
+    return { gained: added, intervals };
+  }
+
+  // Chống kẹt RNG: ghép 3 Tàn Quyển cùng bậc -> cam kết Tâm Pháp đúng nhánh ở bậc đó
+  function combineFragments(gradeRank, state, logFn) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || st.isDead) return { ok: false, reason: "Không thể ghép lúc này." };
+    normalizeState(st);
+
+    const rank = Math.floor(Number(gradeRank));
+    const grade = cat.getGrade(rank);
+    if (!grade) return { ok: false, reason: "Bậc Tâm Pháp không hợp lệ." };
+
+    const req = MASTERY_GAIN_RULES.fragments.required;
+    const key = String(rank);
+    const have = Number(st.mindMethodFragments[key] || 0);
+    if (have < req) {
+      const msg = `Cần đủ ${req} Tàn Quyển bậc ${grade.name} (hiện có ${have}).`;
+      if (typeof logFn === "function") logFn(`[Ghép Tàn Quyển] ${msg}`);
+      return { ok: false, reason: msg };
+    }
+
+    const myBranch = getMindBranchForGameBranch(st.branchId);
+    const candidates = cat.getByBranchAndGrade(myBranch, rank);
+    if (!candidates.length) return { ok: false, reason: "Không tìm thấy Tâm Pháp phù hợp." };
+
+    st.mindMethodFragments[key] = have - req;
+    if (st.mindMethodFragments[key] <= 0) delete st.mindMethodFragments[key];
+
+    const unowned = candidates.filter((m) => !st.mindMethods.includes(m.id));
+    if (unowned.length > 0) {
+      const picked = unowned[Math.floor(Math.random() * unowned.length)];
+      const res = learnMindMethod(picked.id, st, logFn, `Ghép ${req} Tàn Quyển ${grade.name}`);
+      return { ok: true, convertedToMastery: false, method: picked, learnResult: res };
+    }
+
+    // Đã sở hữu đủ 4 bộ bậc đó -> quy đổi điểm thông thạo cho bộ cùng bậc chưa max (ưu tiên active)
+    const activeMatch = candidates.find((m) => m.id === st.activeMindMethod && getMastery(st, m.id) < m.cap);
+    const target =
+      activeMatch ||
+      candidates.slice().sort((a, b) => getMastery(st, a.id) - getMastery(st, b.id))[0];
+    const pts = Math.max(MASTERY_GAIN_RULES.duplicate.minGain, Math.round(target.cap * 0.22));
+    const res = addMastery(st, target.id, pts, logFn);
+    if (typeof logFn === "function") {
+      logFn(`[Ghép Tàn Quyển ${grade.name}] Đã đủ cả 4 bộ cùng nhánh → quy đổi +${res.added} Thông Thạo cho [${target.name}] (${res.after}/${target.cap}).`);
+    }
+    const saveFn = getSaveFn();
+    if (saveFn) saveFn(st);
+    return { ok: true, convertedToMastery: true, method: target, added: res.added, mastery: res.after };
+  }
+
+  // =========================================================================
+  // NÂNG CẤP 1 — NHỊP ĐỐN NGỘ (Phá bình cảnh, 3 giây tính hoàn toàn bằng dt)
+  // =========================================================================
+  function stopEnlightenmentLoop() {
+    if (enlightenmentRuntime.rafId != null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(enlightenmentRuntime.rafId);
+    }
+    enlightenmentRuntime.rafId = null;
+    enlightenmentRuntime.lastFrameMs = 0;
+  }
+
+  function startEnlightenment(state, opts = {}) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || st.isDead) return { ok: false, reason: "Không thể kích hoạt Đốn Ngộ." };
+    normalizeState(st);
+
+    const now = Number(opts.nowMs || Date.now());
+    if (enlightenmentRuntime.active) return { ok: false, reason: "Đang trong Nhịp Đốn Ngộ." };
+    if (!opts.force && now < enlightenmentRuntime.cooldownUntil) {
+      return { ok: false, reason: "Đang hồi chiêu Nhịp Đốn Ngộ.", cooldownMs: enlightenmentRuntime.cooldownUntil - now };
+    }
+
+    const methodId = opts.methodId || st.activeMindMethod;
+    const prog = getMethodProgress(st, methodId);
+    if (!prog || !prog.owned) return { ok: false, reason: "Chưa vận chuyển Tâm Pháp." };
+    if (prog.mastery >= prog.cap) return { ok: false, reason: "Tâm Pháp đã đạt Đăng Phong." };
+
+    const cfg = MASTERY_GAIN_RULES.enlightenment;
+    const isBottleneck =
+      prog.ratio >= cfg.bottleneckMinRatio && prog.ratio < cfg.bottleneckMaxRatio;
+
+    stopEnlightenmentLoop();
+    enlightenmentRuntime.active = true;
+    enlightenmentRuntime.methodId = prog.method.id;
+    enlightenmentRuntime.methodName = prog.method.name;
+    enlightenmentRuntime.baseGain = Math.max(6, Math.round(prog.cap * 0.08));
+    enlightenmentRuntime.isBottleneck = isBottleneck;
+    enlightenmentRuntime.duration = cfg.durationSec;
+    enlightenmentRuntime.elapsed = 0;
+    enlightenmentRuntime.cursor = 0.08;
+    enlightenmentRuntime.dir = 1;
+    enlightenmentRuntime.zoneStart = cfg.zoneStart;
+    enlightenmentRuntime.zoneEnd = cfg.zoneEnd;
+    enlightenmentRuntime.lastResult = null;
+    enlightenmentRuntime.stateRef = st;
+    enlightenmentRuntime.logFnRef = typeof opts.logFn === "function" ? opts.logFn : null;
+
+    if (typeof enlightenmentRuntime.logFnRef === "function") {
+      enlightenmentRuntime.logFnRef(
+        `⚡ [Nhịp Đốn Ngộ] Linh quang chợt lóe với [${prog.method.name}]! Canh đúng vùng sáng trong 3 giây để phá bình cảnh!`
+      );
+    }
+
+    if (!opts.manualStep && typeof requestAnimationFrame === "function") {
+      enlightenmentRuntime.lastFrameMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const loop = (ts) => {
+        if (!enlightenmentRuntime.active) return;
+        const dt = Math.min(0.05, Math.max(0, (ts - enlightenmentRuntime.lastFrameMs) / 1000));
+        enlightenmentRuntime.lastFrameMs = ts;
+        stepSimulation(dt);
+        if (typeof enlightenmentRuntime.onUpdate === "function") {
+          enlightenmentRuntime.onUpdate(getEnlightenmentState());
+        }
+        if (enlightenmentRuntime.active) {
+          enlightenmentRuntime.rafId = requestAnimationFrame(loop);
+        }
+      };
+      enlightenmentRuntime.rafId = requestAnimationFrame(loop);
+    }
+
+    return { ok: true, state: getEnlightenmentState() };
+  }
+
+  // Hàm bước mô phỏng thuần theo deltaTime (giây) — dễ kiểm thử trong Node không cần DOM/RAF
+  function stepSimulation(dtSec, nowMs = Date.now()) {
+    if (!enlightenmentRuntime.active) return getEnlightenmentState();
+    const dt = Math.max(0, Number(dtSec) || 0);
+    const speed = MASTERY_GAIN_RULES.enlightenment.cursorSpeed;
+
+    enlightenmentRuntime.elapsed += dt;
+    let nextPos = enlightenmentRuntime.cursor + enlightenmentRuntime.dir * speed * dt;
+    while (nextPos > 1 || nextPos < 0) {
+      if (nextPos > 1) {
+        nextPos = 2 - nextPos;
+        enlightenmentRuntime.dir = -1;
+      } else if (nextPos < 0) {
+        nextPos = -nextPos;
+        enlightenmentRuntime.dir = 1;
+      }
+    }
+    enlightenmentRuntime.cursor = nextPos;
+
+    if (enlightenmentRuntime.elapsed >= enlightenmentRuntime.duration) {
+      finishEnlightenmentMiss(nowMs, "Hết nhịp 3 giây");
+    }
+    return getEnlightenmentState();
+  }
+
+  function finishEnlightenmentMiss(nowMs = Date.now(), reason = "Hụt nhịp") {
+    const logFn = enlightenmentRuntime.logFnRef;
+    const methodName = enlightenmentRuntime.methodName;
+    stopEnlightenmentLoop();
+    enlightenmentRuntime.active = false;
+    enlightenmentRuntime.cooldownUntil = Number(nowMs) + MASTERY_GAIN_RULES.enlightenment.missCooldownMs;
+    enlightenmentRuntime.lastResult = {
+      hit: false,
+      gained: 0,
+      reason,
+      cooldownMs: MASTERY_GAIN_RULES.enlightenment.missCooldownMs
+    };
+    if (typeof logFn === "function") {
+      logFn(`[Nhịp Đốn Ngộ] ${reason} với [${methodName}] — hồi chiêu ngắn ${Math.round(MASTERY_GAIN_RULES.enlightenment.missCooldownMs / 1000)}s, tiến độ thông thạo giữ nguyên.`);
+    }
+    if (typeof enlightenmentRuntime.onFinish === "function") {
+      enlightenmentRuntime.onFinish(enlightenmentRuntime.lastResult);
+    }
+    return enlightenmentRuntime.lastResult;
+  }
+
+  function attemptEnlightenmentBeat(state, logFn, nowMs = Date.now()) {
+    if (!enlightenmentRuntime.active) return { ok: false, hit: false, reason: "Không có Nhịp Đốn Ngộ đang mở." };
+    const st = state || enlightenmentRuntime.stateRef || getGameStateFallback();
+    const log = typeof logFn === "function" ? logFn : enlightenmentRuntime.logFnRef;
+    const pos = enlightenmentRuntime.cursor;
+    const inZone = pos >= enlightenmentRuntime.zoneStart && pos <= enlightenmentRuntime.zoneEnd;
+
+    if (!inZone) {
+      const miss = finishEnlightenmentMiss(nowMs, "Chạm trượt vùng sáng");
+      return { ok: true, ...miss };
+    }
+
+    const methodId = enlightenmentRuntime.methodId;
+    const prog = getMethodProgress(st, methodId);
+    const boosted = Math.round(enlightenmentRuntime.baseGain * MASTERY_GAIN_RULES.enlightenment.hitMult);
+    let targetGain = boosted;
+    let brokeBottleneck = false;
+    if (prog && enlightenmentRuntime.isBottleneck && prog.mastery < prog.vienManTarget) {
+      const needed = prog.vienManTarget - prog.mastery;
+      if (needed > targetGain) targetGain = needed;
+      brokeBottleneck = true;
+    }
+
+    const res = addMastery(st, methodId, targetGain, log);
+    stopEnlightenmentLoop();
+    enlightenmentRuntime.active = false;
+    enlightenmentRuntime.lastResult = {
+      hit: true,
+      gained: res.added,
+      brokeBottleneck,
+      after: res.after,
+      stage: res.nextStage
+    };
+    if (typeof log === "function") {
+      const extra = brokeBottleneck ? " — Phá thẳng nút thắt lên mốc Viên Mãn!" : " (x2.5 Thông Thạo)!";
+      log(`★ [Nhịp Đốn Ngộ THÀNH CÔNG] [${enlightenmentRuntime.methodName}] +${res.added} Thông Thạo${extra}`);
+    }
+    const saveFn = getSaveFn();
+    if (saveFn && st) saveFn(st);
+    if (typeof enlightenmentRuntime.onFinish === "function") {
+      enlightenmentRuntime.onFinish(enlightenmentRuntime.lastResult);
+    }
+    return { ok: true, ...enlightenmentRuntime.lastResult };
+  }
+
+  function cancelEnlightenment() {
+    stopEnlightenmentLoop();
+    enlightenmentRuntime.active = false;
+    enlightenmentRuntime.onUpdate = null;
+    enlightenmentRuntime.onFinish = null;
+  }
+
+  function setEnlightenmentCallbacks(onUpdate, onFinish) {
+    enlightenmentRuntime.onUpdate = typeof onUpdate === "function" ? onUpdate : null;
+    enlightenmentRuntime.onFinish = typeof onFinish === "function" ? onFinish : null;
+  }
+
+  function getEnlightenmentState(nowMs = Date.now()) {
+    return {
+      active: enlightenmentRuntime.active,
+      methodId: enlightenmentRuntime.methodId,
+      methodName: enlightenmentRuntime.methodName,
+      isBottleneck: enlightenmentRuntime.isBottleneck,
+      duration: enlightenmentRuntime.duration,
+      elapsed: enlightenmentRuntime.elapsed,
+      remaining: Math.max(0, enlightenmentRuntime.duration - enlightenmentRuntime.elapsed),
+      cursor: enlightenmentRuntime.cursor,
+      zoneStart: enlightenmentRuntime.zoneStart,
+      zoneEnd: enlightenmentRuntime.zoneEnd,
+      cooldownRemainingMs: Math.max(0, enlightenmentRuntime.cooldownUntil - Number(nowMs)),
+      lastResult: enlightenmentRuntime.lastResult
+    };
+  }
+
+  global.MIND_METHODS_SYSTEM = {
+    version: "3.1.1",
+    MASTERY_STAGES,
+    MASTERY_GAIN_RULES,
+    REALM_MIND_GATES,
+    getMindBranchForGameBranch,
+    normalizeState,
+    getMastery,
+    getMasteryStage,
+    getMethodProgress,
+    getActiveBonuses,
+    getGateForRealm,
+    checkBreakthroughGate,
+    addMastery,
+    learnMindMethod,
+    equipMindMethod,
+    unequipMindMethod,
+    claimStarterMindMethod,
+    getFloorDecayMultiplier,
+    onFoeKilled,
+    syncMeditationProgress,
+    combineFragments,
+    startEnlightenment,
+    stepSimulation,
+    attemptEnlightenmentBeat,
+    cancelEnlightenment,
+    setEnlightenmentCallbacks,
+    getEnlightenmentState
+  };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -155,7 +155,11 @@
           tb.stability = clampNum(tb.stability + gain, 0, 100);
           line = `Lượt ${tb.turn}: Cưỡng Ép Xung Quan thành công! Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
         } else {
-          const dmg = Math.max(10, Math.round(maxHp * 0.14));
+          const mindTribReduce =
+            typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
+              ? Math.min(0.6, Number(MIND_METHODS_SYSTEM.getActiveBonuses(state).stats.tribulationReducePct || 0) / 100)
+              : 0;
+          const dmg = Math.max(6, Math.round(maxHp * 0.14 * (1 - mindTribReduce)));
           state.hp = Math.max(1, Number(state.hp || 1) - dmg);
           state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 8);
           state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 6);

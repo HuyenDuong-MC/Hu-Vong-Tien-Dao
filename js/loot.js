@@ -196,6 +196,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.rollFlameEncounterFromFoe === "function") {
     FLAMES_SYSTEM.rollFlameEncounterFromFoe(foe, state, logFn);
   }
+  if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.onFoeKilled === "function") {
+    MIND_METHODS_SYSTEM.onFoeKilled(foe, state, logFn);
+  }
 
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&

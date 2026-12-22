@@ -134,6 +134,12 @@ function createInitialState() {
     activeFlame: null,
     pillFlameMarks: {},
     pendingFlameEncounter: null,
+    mindMethods: [],
+    activeMindMethod: null,
+    mindMethodMastery: {},
+    mindMethodInherited: {},
+    mindMethodLastTick: 0,
+    mindMethodFragments: {},
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -435,6 +441,48 @@ function loadGameState() {
             source: typeof rawEnc.source === "string" ? rawEnc.source : "Kỳ Ngộ Dị Hỏa"
           }
         : null;
+
+    // v3.1.1: Chuẩn hóa dữ liệu 160 Tâm Pháp & Thông Thạo (fallback mặc định cho save cũ, giữ nguyên manuals/equippedManuals)
+    const mindCat = typeof MIND_METHODS_CATALOG !== "undefined" ? MIND_METHODS_CATALOG : null;
+    const isValidMindId = (id) => typeof id === "string" && id.trim() && (!mindCat || Boolean(mindCat.getById(id)));
+    merged.mindMethods = Array.isArray(parsed.mindMethods)
+      ? Array.from(new Set(parsed.mindMethods.filter(isValidMindId)))
+      : [];
+    merged.activeMindMethod =
+      typeof parsed.activeMindMethod === "string" && merged.mindMethods.includes(parsed.activeMindMethod)
+        ? parsed.activeMindMethod
+        : null;
+    const rawMindMastery = parsed.mindMethodMastery && typeof parsed.mindMethodMastery === "object"
+      ? parsed.mindMethodMastery
+      : {};
+    const cleanMindMastery = {};
+    Object.keys(rawMindMastery).forEach((id) => {
+      if (!isValidMindId(id)) return;
+      const cap = mindCat ? mindCat.getById(id).cap : 9999;
+      const val = Math.max(0, Math.min(cap, Math.floor(Number(rawMindMastery[id]) || 0)));
+      if (val > 0 || merged.mindMethods.includes(id)) cleanMindMastery[id] = val;
+    });
+    merged.mindMethodMastery = cleanMindMastery;
+    const rawMindInherited = parsed.mindMethodInherited && typeof parsed.mindMethodInherited === "object"
+      ? parsed.mindMethodInherited
+      : {};
+    const cleanMindInherited = {};
+    Object.keys(rawMindInherited).forEach((id) => {
+      if (isValidMindId(id) && rawMindInherited[id]) cleanMindInherited[id] = true;
+    });
+    merged.mindMethodInherited = cleanMindInherited;
+    const rawMindTick = Number(parsed.mindMethodLastTick);
+    merged.mindMethodLastTick = Number.isFinite(rawMindTick) && rawMindTick >= 0 ? Math.floor(rawMindTick) : 0;
+    const rawMindFrags = parsed.mindMethodFragments && typeof parsed.mindMethodFragments === "object"
+      ? parsed.mindMethodFragments
+      : {};
+    const cleanMindFrags = {};
+    Object.keys(rawMindFrags).forEach((k) => {
+      const rank = Math.floor(Number(k));
+      const cnt = Math.max(0, Math.floor(Number(rawMindFrags[k]) || 0));
+      if (rank >= 1 && rank <= 10 && cnt > 0) cleanMindFrags[String(rank)] = cnt;
+    });
+    merged.mindMethodFragments = cleanMindFrags;
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

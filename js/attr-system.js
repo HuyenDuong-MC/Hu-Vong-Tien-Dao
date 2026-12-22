@@ -175,21 +175,25 @@
       };
     });
 
-    const healBonus = asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap);
-    const armorPct = asym(cc, cfg.canCot.armorK, cfg.canCot.armorCap);
-    const critDmgMult = cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus;
+    const mindStats = (typeof global.MIND_METHODS_SYSTEM !== "undefined" && typeof global.MIND_METHODS_SYSTEM.getActiveBonuses === "function")
+      ? global.MIND_METHODS_SYSTEM.getActiveBonuses(state).stats
+      : null;
+
+    const healBonus = asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap) + Number(mindStats?.hpRegenPct || 0) / 100;
+    const armorPct = Math.min(0.75, asym(cc, cfg.canCot.armorK, cfg.canCot.armorCap) + Number(mindStats?.defPct || 0) / 200);
+    const critDmgMult = cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus + Number(mindStats?.critDmgPct || 0) / 100;
     const smDmgBonus = asym(ll, cfg.linhLuc.smK, cfg.linhLuc.smCap);
     const branchResBonus = Math.min(cfg.linhLuc.resCap, Math.floor(ll / cfg.linhLuc.resStep));
-    const xpBonus = asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap);
-    const breakthroughRiskReduction = asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap);
+    const xpBonus = asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap) + Number(mindStats?.qiRatePct || 0) / 100;
+    const breakthroughRiskReduction = Math.min(0.75, asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap) + Number(mindStats?.breakthroughBonusPct || 0) / 100);
     const manualBonuses = (typeof global.MANUALS_SYSTEM !== "undefined" && typeof global.MANUALS_SYSTEM.getActiveBonuses === "function")
       ? global.MANUALS_SYSTEM.getActiveBonuses(state)
       : null;
-    const taintResist = Math.min(0.75, asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap) + Number(manualBonuses?.taintResistPct || 0));
+    const taintResist = Math.min(0.75, asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap) + Number(manualBonuses?.taintResistPct || 0) + Number(mindStats?.taintResistPct || 0) / 100);
     const cleanseBonus = asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.cleanseK, cfg.minhTam.cleanseCap);
-    const dodgeChance = Math.min(0.65, asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap) + Number(manualBonuses?.dodgeBonus || 0));
+    const dodgeChance = Math.min(0.65, asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap) + Number(manualBonuses?.dodgeBonus || 0) + Number(mindStats?.dodgePct || 0) / 100);
     const comboChance = asym(td, cfg.tocDo.comboK, cfg.tocDo.comboCap);
-    const critChance = Math.min(0.85, cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap) + Number(manualBonuses?.critBonus || 0));
+    const critChance = Math.min(0.85, cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap) + Number(manualBonuses?.critBonus || 0) + Number(mindStats?.critPct || 0) / 100);
     const bonusLootChance = asym(mm, cfg.mayMan.lootK, cfg.mayMan.lootCap);
 
     return {

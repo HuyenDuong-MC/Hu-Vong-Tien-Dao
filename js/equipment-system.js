@@ -225,10 +225,14 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
   const kiemTuCoreHpBonus = state.branchId === "kiem-tu"
     ? Math.round(baseComputedMaxHp * KIEM_TU_CORE_HP_PCT * coreRatio)
     : 0;
+  const mindHpPctBonus =
+    typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
+      ? Number(MIND_METHODS_SYSTEM.getActiveBonuses(state).stats.hpPct || 0) / 100
+      : 0;
   const maxHpPctBonus = [eq.weapon, eq.artifact].reduce(
     (sum, item) => sum + Number(item?.maxHpPctBonus || 0) * getEquipmentRequirementMultiplier(item, state),
     0
-  );
+  ) + mindHpPctBonus;
   const hpPenalty = clamp(Number(state.xuongSongPenalty?.hpPct || 0), 0, 1);
   const computedMaxHp = Math.max(1, Math.round((baseComputedMaxHp + kiemTuCoreHpBonus) * (1 + maxHpPctBonus) * (1 - hpPenalty)));
   const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;

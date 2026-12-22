@@ -20,11 +20,11 @@ function isLandscapeLayout() {
 
 function classifyLogEntry(line) {
   const s = String(line || "");
-  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[|Tàn Quyển|Ghép Bí Kíp|Lĩnh ngộ Công Pháp|Luyện Đan Thành Công|ĐAN VƯỢT PHẨM|Đúc Lò Cực Ác Thành Công|Lò Luyện Đan|Dược Viên|ĐỘT BIẾN LINH DƯỢC|Linh Dược|Thu Phục Dị Hỏa|Kỳ Ngộ Dị Hỏa|Hỏa Chủng/.test(s)) return "log-loot";
+  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[|Tàn Quyển|Ghép Bí Kíp|Lĩnh ngộ Công Pháp|Lĩnh ngộ Tâm Pháp|Luyện Đan Thành Công|ĐAN VƯỢT PHẨM|Đúc Lò Cực Ác Thành Công|Lò Luyện Đan|Dược Viên|ĐỘT BIẾN LINH DƯỢC|Linh Dược|Thu Phục Dị Hỏa|Kỳ Ngộ Dị Hỏa|Hỏa Chủng|Kế Thừa Tâm Pháp/.test(s)) return "log-loot";
   if (/Thiên Tượng|Lôi Vũ|Hứng Lôi Dịch|Huyết Vụ|Sương Xám|Cầu Lôi Phù|ĐAN LÔI/.test(s)) return "log-weather";
   if (/TỬ VONG|Phản phệ|Phản Phệ|NỔ LÒ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại|Dư Hỏa Đan Dược|Dị Hỏa Thoát Khỏi/.test(s)) return "log-danger";
   if (/Đánh trúng|Hạ gục|phản công|Chiêu thức|Đụng Độ|Gặp |Rút lui|CHẠM TRÁN/.test(s)) return "log-combat";
-  if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan|vận chuyển Công Pháp|Đan Đạo Tinh Tiến/.test(s)) return "log-cultivate";
+  if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan|vận chuyển Công Pháp|Đan Đạo Tinh Tiến|Tâm Pháp|Thông Thạo|Nhịp Đốn Ngộ|Cổng Đột Phá/.test(s)) return "log-cultivate";
   return "";
 }
 
@@ -220,6 +220,9 @@ function setActiveTab(tabName) {
   }
   if (typeof MARKET_UI !== "undefined" && typeof MARKET_UI.onTabChange === "function") {
     MARKET_UI.onTabChange(tabName);
+  }
+  if (typeof MIND_METHODS_UI !== "undefined" && typeof MIND_METHODS_UI.onTabChange === "function") {
+    MIND_METHODS_UI.onTabChange(tabName);
   }
 }
 
@@ -1272,7 +1275,12 @@ function render() {
 
   const btBtn = document.getElementById("btn-breakthrough");
   if (btBtn) {
-    const canBreak = gameState.xp >= realm.xpReq && gameState.realmIndex < branchRealms.length - 1;
+    const atMax = gameState.realmIndex >= branchRealms.length - 1;
+    const mindGate = (!atMax && typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.checkBreakthroughGate === "function")
+      ? MIND_METHODS_SYSTEM.checkBreakthroughGate(gameState, gameState.realmIndex, realm)
+      : { ok: true, progressPct: 100, requiredGradeName: "Hạ" };
+    const hasXp = gameState.xp >= realm.xpReq;
+    const canBreak = !atMax && mindGate.ok && hasXp;
     const blockedByMinigame = Boolean(gameState.activeMinigame);
     const blocked = Boolean(gameState.isDead) || blockedByMinigame || gameState.lockedButtonIds.includes("btn-breakthrough");
     btBtn.disabled = !canBreak || blocked;
@@ -1280,14 +1288,20 @@ function render() {
     btBtn.classList.toggle("is-ready", canBreak && !blocked);
     const hint = btBtn.querySelector("span");
     if (hint) {
-      hint.textContent = canBreak
-        ? blocked
-          ? "Đột phá đang tạm khóa"
-          : "Tu Vi đã đủ • Bấm để đột phá"
-        : gameState.realmIndex >= branchRealms.length - 1
-          ? "Đã đạt cảnh giới tối đa"
-          : `Cần ${Math.max(0, realm.xpReq - currentXp)} Tu Vi • Có rủi ro`;
+      hint.textContent = atMax
+        ? "Đã đạt cảnh giới tối đa"
+        : !mindGate.ok
+          ? `Khóa #1: Cần Tâm Pháp ${mindGate.requiredGradeName}+ Viên Mãn (${mindGate.progressPct}%/80%)`
+          : !hasXp
+            ? `Cần ${Math.max(0, realm.xpReq - currentXp)} Tu Vi • Có rủi ro`
+            : blocked
+              ? "Đột phá đang tạm khóa"
+              : "Đủ Tâm Pháp & Tu Vi • Bấm để đột phá";
     }
+  }
+
+  if (typeof MIND_METHODS_UI !== "undefined" && typeof MIND_METHODS_UI.render === "function") {
+    MIND_METHODS_UI.render(gameState);
   }
 
   const blockedByMinigame = Boolean(gameState.activeMinigame);

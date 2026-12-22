@@ -778,7 +778,21 @@ function scalePlayerDamage(dmg) {
     gameState.nextAtkBonus = 0;
   }
   const srBonus = typeof SECRET_REALM !== "undefined" ? SECRET_REALM.getOutgoingDmgBonus(gameState) : 0;
-  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus;
+  let mindDmgBonus = 0;
+  if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function") {
+    const ms = MIND_METHODS_SYSTEM.getActiveBonuses(gameState).stats;
+    mindDmgBonus += Number(ms.atkPct || 0) / 100;
+    mindDmgBonus += Number(ms.armorPiercePct || 0) / 200;
+    const foeKind = String(gameState.currentFoe?.kind || "");
+    if (foeKind === "Boss" || foeKind.includes("Vượt Cấp")) {
+      mindDmgBonus += Number(ms.bossDmgPct || 0) / 100;
+    }
+    if (Number(ms.taintToAtkPct || 0) > 0) {
+      const taintRatio = Math.min(1, Number(gameState.ghostTaint || 0) / 100);
+      mindDmgBonus += (Number(ms.taintToAtkPct) / 100) * taintRatio;
+    }
+  }
+  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus + mindDmgBonus;
   const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
   const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
   return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult));
@@ -1342,6 +1356,9 @@ function performCultivate() {
   if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
     MANUALS_SYSTEM.applyBacklashTurnTick(gameState, addLog, "tu luyện");
   }
+  if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.syncMeditationProgress === "function") {
+    MIND_METHODS_SYSTEM.syncMeditationProgress(gameState, Date.now(), addLog, true);
+  }
   if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
     GARDEN_SYSTEM.onWorldTurnTick(gameState, addLog);
   }
@@ -1427,12 +1444,23 @@ function performBreakthrough(bypassTribulation = false) {
   const realm = getCurrentRealm();
   const rules = getCultivationRules();
 
-  if (gameState.xp < realm.xpReq) {
-    addLog("Chưa đủ Tu Vi để bấm xác nhận đột phá.");
-    return;
-  }
   if (gameState.realmIndex >= realms.length - 1) {
     addLog("Đã đạt cảnh giới tối đa hiện tại.");
+    return;
+  }
+
+  // Lớp #1 (Điều kiện đầu tiên): Tâm Pháp cùng nhánh đạt bậc yêu cầu & Viên Mãn (>= 80%)
+  if (!bypassTribulation && typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.checkBreakthroughGate === "function") {
+    const gate = MIND_METHODS_SYSTEM.checkBreakthroughGate(gameState, gameState.realmIndex, realm);
+    if (!gate.ok) {
+      addLog(`[Cổng Đột Phá • Điều kiện #1] ${gate.reason}`);
+      return;
+    }
+  }
+
+  // Lớp #2: Điều kiện Tu Vi & Độ Kiếp hiện hành
+  if (gameState.xp < realm.xpReq) {
+    addLog("Chưa đủ Tu Vi để bấm xác nhận đột phá.");
     return;
   }
 
@@ -1465,8 +1493,14 @@ function performBreakthrough(bypassTribulation = false) {
       typeof ELDRITCH_RULES_SYSTEM !== "undefined"
         ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rules.failMutGain)
         : rules.failMutGain;
-    gameState.hp -= rules.failHpLoss;
-    gameState.sanity -= rules.failSanityLoss;
+    const mindBacklashReduce =
+      typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
+        ? Math.min(0.6, Number(MIND_METHODS_SYSTEM.getActiveBonuses(gameState).stats.backlashReducePct || 0) / 100)
+        : 0;
+    const failHp = Math.max(1, Math.round(rules.failHpLoss * (1 - mindBacklashReduce)));
+    const failSan = Math.max(1, Math.round(rules.failSanityLoss * (1 - mindBacklashReduce)));
+    gameState.hp -= failHp;
+    gameState.sanity -= failSan;
     gameState.ghostTaint += gFail;
     gameState.mutTaint += mFail;
     addLog(`[Phản phệ] ĐỘT PHÁ THẤT BẠI! Nguồn linh/quỷ dị xung kích gây ô nhiễm (+${gFail} Quỷ, +${mFail} Dị) & phản phệ nặng.`);
