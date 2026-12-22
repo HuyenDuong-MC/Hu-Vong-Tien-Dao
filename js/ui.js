@@ -20,9 +20,9 @@ function isLandscapeLayout() {
 
 function classifyLogEntry(line) {
   const s = String(line || "");
-  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[|Tàn Quyển|Ghép Bí Kíp|Lĩnh ngộ Công Pháp|Luyện Đan Thành Công|ĐAN VƯỢT PHẨM|Đúc Lò Cực Ác Thành Công|Lò Luyện Đan|Dược Viên|ĐỘT BIẾN LINH DƯỢC|Linh Dược/.test(s)) return "log-loot";
-  if (/Thiên Tượng|Lôi Vũ|Hứng Lôi Dịch|Huyết Vụ|Sương Xám|Cầu Lôi Phù/.test(s)) return "log-weather";
-  if (/TỬ VONG|Phản phệ|Phản Phệ|NỔ LÒ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại/.test(s)) return "log-danger";
+  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[|Tàn Quyển|Ghép Bí Kíp|Lĩnh ngộ Công Pháp|Luyện Đan Thành Công|ĐAN VƯỢT PHẨM|Đúc Lò Cực Ác Thành Công|Lò Luyện Đan|Dược Viên|ĐỘT BIẾN LINH DƯỢC|Linh Dược|Thu Phục Dị Hỏa|Kỳ Ngộ Dị Hỏa|Hỏa Chủng/.test(s)) return "log-loot";
+  if (/Thiên Tượng|Lôi Vũ|Hứng Lôi Dịch|Huyết Vụ|Sương Xám|Cầu Lôi Phù|ĐAN LÔI/.test(s)) return "log-weather";
+  if (/TỬ VONG|Phản phệ|Phản Phệ|NỔ LÒ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại|Dư Hỏa Đan Dược|Dị Hỏa Thoát Khỏi/.test(s)) return "log-danger";
   if (/Đánh trúng|Hạ gục|phản công|Chiêu thức|Đụng Độ|Gặp |Rút lui|CHẠM TRÁN/.test(s)) return "log-combat";
   if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan|vận chuyển Công Pháp|Đan Đạo Tinh Tiến/.test(s)) return "log-cultivate";
   return "";

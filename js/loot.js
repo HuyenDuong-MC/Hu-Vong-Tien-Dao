@@ -193,6 +193,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.rollHerbOrSeedDropFromFoe === "function") {
     GARDEN_SYSTEM.rollHerbOrSeedDropFromFoe(foe, state, logFn);
   }
+  if (typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.rollFlameEncounterFromFoe === "function") {
+    FLAMES_SYSTEM.rollFlameEncounterFromFoe(foe, state, logFn);
+  }
 
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&

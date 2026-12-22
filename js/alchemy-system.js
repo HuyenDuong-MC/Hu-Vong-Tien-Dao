@@ -127,6 +127,12 @@
       ? global.ALCHEMY_DATA.getFurnaceById(state.equippedFurnace)
       : null;
     const ownedFurnaces = getOwnedFurnacesInInventory(state);
+    const activeFlame = (typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.getActiveFlame === "function")
+      ? global.FLAMES_SYSTEM.getActiveFlame(state)
+      : null;
+    const ownedFlames = (typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.getOwnedFlames === "function")
+      ? global.FLAMES_SYSTEM.getOwnedFlames(state)
+      : [];
     const maxCraftableTierIndex = furnace
       ? Math.min(13, furnace.maxPillTierIndex + Number(fireControl.alchemyTierBonus || 0))
       : -1;
@@ -136,6 +142,8 @@
       fireControl,
       furnace,
       ownedFurnaces,
+      activeFlame,
+      ownedFlames,
       maxCraftableTierIndex
     };
   }
@@ -206,15 +214,40 @@
       herbExpRed = Number(herb.alchemyBonus.explodeReduce || 0) * underScale;
     }
 
+    // v3.1.0: Dị Hỏa & Hỏa Chủng gắn vào Lò Luyện Đan
+    const activeFlame = r.activeFlame || null;
+    const flameQualityBonus = Number(activeFlame?.qualityBonus || 0);
+    const flameBurnReduce = Number(activeFlame?.burnRiskReduction || 0);
+    const tribulationMult = Math.max(1, Number(activeFlame?.tribulationMult || 1));
+    const taintCost = activeFlame && activeFlame.taintCost
+      ? { ghost: Number(activeFlame.taintCost.ghost || 0), mut: Number(activeFlame.taintCost.mut || 0) }
+      : null;
+
     const baseSuccess = Math.max(0.24, 0.78 - idx * 0.042);
-    const successChance = clampNum(baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc, 0.18, 0.98);
+    const successChance = clampNum(
+      baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc + flameQualityBonus * 0.45,
+      0.18,
+      0.98
+    );
 
     const baseExplode = Math.min(0.42, 0.07 + idx * 0.024);
-    const explodeChance = clampNum(baseExplode - furnaceExpRed - fireStab - herbExpRed, 0.01, 0.45);
+    const explodeChance = clampNum(
+      baseExplode - furnaceExpRed - fireStab - herbExpRed - flameBurnReduce,
+      0.01,
+      0.45
+    );
 
     const highGradeChance = idx < 13
-      ? clampNum(furnaceHigh + (lvl - 1) * 0.008 + luckBonus + herbHigh, 0.02, 0.68)
+      ? clampNum(furnaceHigh + (lvl - 1) * 0.008 + luckBonus + herbHigh + flameQualityBonus, 0.02, 0.85)
       : 0;
+
+    // Lực & xác suất Đan Lôi (xuất hiện ở Đan Thiên Phẩm+ hoặc khi Hỏa Chủng có tribulationMult > 1)
+    let danLoiChance = 0;
+    if (idx >= 6) {
+      danLoiChance = clampNum((0.30 + (idx - 6) * 0.08) * tribulationMult, 0.15, 0.92);
+    } else if (tribulationMult > 1) {
+      danLoiChance = clampNum((tribulationMult - 1) * 1.2, 0.08, 0.45);
+    }
 
     const withinCap = r.furnace ? idx <= r.maxCraftableTierIndex : false;
     const hasMats = availMats >= cost.matCount;
@@ -235,6 +268,10 @@
       pill,
       upgradePill,
       herb,
+      activeFlame,
+      tribulationMult,
+      danLoiChance,
+      taintCost,
       targetTierIdx: idx,
       cost,
       availMats,
@@ -277,6 +314,7 @@
     state.alchemyStats.craftedCount += 1;
 
     const herbNote = prev.herb ? ` (phối [${prev.herb.name} • ${prev.herb.tier}])` : "";
+    const flameNote = prev.activeFlame ? ` [🔥 ${prev.activeFlame.name}]` : "";
 
     // Roll kết quả
     const roll = Math.random();
@@ -291,16 +329,45 @@
       }
       state.inventory.push(outPill.id);
       state.alchemyStats.successCount += 1;
+
+      // Ghi dấu taintCost từ Hỏa Chủng lên đan thành phẩm
+      let flameMark = null;
+      if (prev.activeFlame && typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.markBrewedPill === "function") {
+        flameMark = global.FLAMES_SYSTEM.markBrewedPill(outPill.id, prev.activeFlame, state);
+      }
+
+      // Kiểm tra Đan Lôi (lực giật nhân theo tribulationMult của Hỏa Chủng)
+      let danLoi = null;
+      if (prev.danLoiChance > 0 && Math.random() < prev.danLoiChance) {
+        const maxHp = Math.max(50, Number(state.maxHp || 100));
+        const canCot = typeof global.getEffectiveAttr === "function"
+          ? global.getEffectiveAttr("canCot", state)
+          : Number(state?.attrs?.canCot || 10);
+        const resist = Math.min(0.45, canCot * 0.0025);
+        const rawDmg = maxHp * (0.04 + Math.max(0, outPill.tierIndex - 4) * 0.009) * prev.tribulationMult;
+        const dmg = Math.max(4, Math.round(rawDmg * (1 - resist)));
+        state.hp = Math.max(1, Number(state.hp || 1) - dmg);
+        const bonusExp = Math.round(6 * prev.tribulationMult);
+        gainAlchemyExp(state, bonusExp, log);
+        danLoi = { dmg, tribulationMult: prev.tribulationMult, bonusExp };
+        log(`⚡ [ĐAN LÔI ×${prev.tribulationMult.toFixed(2)}] Trời giáng lôi kiếp xuống Đan Đài khi thành đan [${outPill.name}] — chịu -${dmg} Khí Huyết (+${bonusExp} EXP Đan Đạo)!`);
+      }
+
       gainAlchemyExp(state, 10 + prev.targetTierIdx * 8 + (isHighGrade ? 10 : 0) + (prev.herb ? 4 : 0), log);
 
+      const markParts = [];
+      if (flameMark?.ghost > 0) markParts.push(`+${flameMark.ghost} Quỷ Hóa`);
+      if (flameMark?.mut > 0) markParts.push(`+${flameMark.mut} Dị Hóa`);
+      const markNote = markParts.length ? ` • Đan vương hỏa độc (${markParts.join(", ")} khi dùng)` : "";
+
       const tag = isHighGrade ? "★ [ĐAN VƯỢT PHẨM!]" : "[Luyện Đan Thành Công]";
-      log(`${tag} Lò tỏa đan hương${herbNote} — luyện thành [${outPill.name}] (${outPill.tier}) vào Kho Đồ!`);
+      log(`${tag} Lò tỏa đan hương${herbNote}${flameNote} — luyện thành [${outPill.name}] (${outPill.tier}) vào Kho Đồ!${markNote}`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.triggerGameFeedback === "function") {
         global.triggerGameFeedback("loot", `${isHighGrade ? "Vượt Phẩm! " : ""}+[${outPill.name}]`);
       }
       if (typeof global.saveGameState === "function") global.saveGameState(state);
-      return { ok: true, outcome: isHighGrade ? "high-grade" : "success", pill: outPill };
+      return { ok: true, outcome: isHighGrade ? "high-grade" : "success", pill: outPill, flameMark, danLoi };
     }
 
     // Thất bại -> kiểm tra nổ lò (Phản Hỏa)

@@ -87,6 +87,43 @@
           else this.render(state);
           return;
         }
+        const eqFlameBtn = ev.target.closest("[data-alch-equip-flame]");
+        if (eqFlameBtn && !eqFlameBtn.disabled && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.equipFlame(eqFlameBtn.dataset.alchEquipFlame, state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-alch-unequip-flame]") && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.unequipFlame(state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        const startMgBtn = ev.target.closest("[data-flame-start-mg]");
+        if (startMgBtn && !startMgBtn.disabled && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.startMinigame(startMgBtn.dataset.flameStartMg || null, state, logFn);
+          this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-flame-beat]") && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.attemptBeat(state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-flame-cancel]") && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.cancelMinigame(state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-flame-dismiss]") && typeof global.FLAMES_SYSTEM !== "undefined") {
+          global.FLAMES_SYSTEM.dismissEncounter(state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
         const brewBtn = ev.target.closest("[data-alch-brew]");
         if (brewBtn && !brewBtn.disabled) {
           global.ALCHEMY_SYSTEM.brewPill(state, this._selectedLine, this._selectedTierIdx, logFn, this._selectedHerbId || null);
@@ -115,6 +152,121 @@
           this.render(this._getState());
         }
       });
+    },
+
+    _flameIcon(flameId, size = 28) {
+      if (typeof global.ASSET_MANIFEST !== "undefined" && typeof global.ASSET_MANIFEST.renderIconHtml === "function") {
+        return global.ASSET_MANIFEST.renderIconHtml("flames", flameId, { size });
+      }
+      return `<span class="hv-asset-thumb" style="width:${size}px;height:${size}px;">🔥</span>`;
+    },
+
+    _fmtFlameStats(flame) {
+      if (!flame) return "";
+      const parts = [];
+      if (flame.qualityBonus > 0) parts.push(`+${Math.round(flame.qualityBonus * 100)}% Đan Văn/Chất Lượng`);
+      if (flame.burnRiskReduction > 0) parts.push(`-${Math.round(flame.burnRiskReduction * 100)}% Nổ Lò`);
+      if (flame.tribulationMult > 1) parts.push(`+${Math.round((flame.tribulationMult - 1) * 100)}% lực Đan Lôi`);
+      const tc = [];
+      if (flame.taintCost?.ghost > 0) tc.push(`+${flame.taintCost.ghost} Quỷ Hóa`);
+      if (flame.taintCost?.mut > 0) tc.push(`+${flame.taintCost.mut} Dị Hóa`);
+      if (tc.length) parts.push(`Đan uống ${tc.join(" & ")}`);
+      return parts.join(" • ");
+    },
+
+    _renderFlamesBlock(state, r) {
+      if (typeof global.FLAMES_SYSTEM === "undefined" || typeof global.FLAMES_DATA === "undefined") return "";
+      const mg = global.FLAMES_SYSTEM.getMinigameState();
+      const pending = state.pendingFlameEncounter || null;
+      const pendingFlame = pending ? global.FLAMES_DATA.getById(pending.flameId) : null;
+
+      let encounterHtml = "";
+      if (mg && mg.active) {
+        const sweetLeft = (mg.sweetStart * 100).toFixed(2);
+        const sweetW = (mg.sweetWidth * 100).toFixed(2);
+        const curLeft = (mg.pos * 100).toFixed(2);
+        encounterHtml = `
+          <div class="hv-flame-mg-box">
+            <div class="hv-flame-mg-head">
+              <div class="hv-flame-title-row">
+                ${this._flameIcon(mg.flameId, 30)}
+                <div>
+                  <div><strong>🔥 Đang Chịu Nhiệt Thu Phục: ${this._esc(mg.flameName)}</strong> ${this._badge(mg.flameTier)}</div>
+                  <div class="hv-alch-sub">Nhịp chuẩn: <b>${mg.hits}/${mg.beatsRequired}</b> • Hụt nhịp: <b style="color:#fca5a5;">${mg.misses}/${mg.maxMisses}</b> (hụt sẽ trừ HP &amp; tổn thương Ngũ Tạng)</div>
+                </div>
+              </div>
+            </div>
+            <div class="hv-flame-mg-track" aria-label="Thanh chịu nhiệt Dị Hỏa">
+              <div id="hv-flame-mg-sweet" class="hv-flame-mg-sweet" style="left:${sweetLeft}%;width:${sweetW}%;"></div>
+              <div id="hv-flame-mg-cursor" class="hv-flame-mg-cursor" style="left:${curLeft}%;"></div>
+            </div>
+            <div class="hv-alch-sub" style="margin-top:6px;">${this._esc(mg.lastMsg)}</div>
+            <div class="hv-flame-mg-actions">
+              <button type="button" class="cloud-btn is-sm is-primary" data-flame-beat="1" ${state.isDead ? "disabled" : ""}>🔥 Áp Chế Nhịp Hỏa</button>
+              <button type="button" class="collapse-toggle-btn" data-flame-cancel="1">Tạm Dừng</button>
+            </div>
+          </div>
+        `;
+      } else if (pendingFlame) {
+        encounterHtml = `
+          <div class="hv-flame-encounter">
+            <div class="hv-flame-title-row">
+              ${this._flameIcon(pendingFlame.id, 32)}
+              <div>
+                <div><strong>🔥 Kỳ Ngộ Dị Hỏa: ${this._esc(pendingFlame.name)}</strong> ${this._badge(pendingFlame.tier)}</div>
+                <div class="hv-alch-sub">Nguồn: ${this._esc(pending.source || pendingFlame.source)} • ${this._esc(this._fmtFlameStats(pendingFlame))}</div>
+              </div>
+            </div>
+            <div class="hv-flame-mg-actions">
+              <button type="button" class="cloud-btn is-sm is-primary" data-flame-start-mg="${this._esc(pendingFlame.id)}" ${state.isDead ? "disabled" : ""}>🔥 Chịu Nhiệt Thu Phục</button>
+              <button type="button" class="collapse-toggle-btn" data-flame-dismiss="1">Bỏ Qua</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const activeFlameHtml = r.activeFlame
+        ? `
+          <div class="hv-flame-active">
+            <div class="hv-flame-title-row">
+              ${this._flameIcon(r.activeFlame.id, 30)}
+              <div>
+                <div>🔥 Hỏa Chủng đang gắn: <strong>${this._esc(r.activeFlame.name)}</strong> ${this._badge(r.activeFlame.tier)}</div>
+                <div class="hv-alch-sub">${this._esc(this._fmtFlameStats(r.activeFlame))}</div>
+              </div>
+            </div>
+            <button type="button" class="nv-unequip-btn" data-alch-unequip-flame="1" ${state.isDead ? "disabled" : ""}>Tháo Hỏa Chủng</button>
+          </div>
+        `
+        : `<div class="hv-flame-empty">🔥 Chưa gắn Hỏa Chủng (Lò dùng phàm hỏa) — thu phục Dị Hỏa qua Boss / Kỳ Ngộ Tầng 5+.</div>`;
+
+      const unequippedFlames = (r.ownedFlames || []).filter((f) => !r.activeFlame || f.id !== r.activeFlame.id);
+      const ownedListHtml = unequippedFlames.length
+        ? `
+          <div class="hv-flame-list">
+            ${unequippedFlames.map((f) => `
+              <div class="hv-flame-row">
+                <div class="hv-flame-title-row">
+                  ${this._flameIcon(f.id, 24)}
+                  <div>
+                    <div><strong>${this._esc(f.name)}</strong> ${this._badge(f.tier)}</div>
+                    <div class="hv-alch-sub">${this._esc(this._fmtFlameStats(f))}</div>
+                  </div>
+                </div>
+                <button type="button" class="choice-chip" data-alch-equip-flame="${this._esc(f.id)}" ${state.isDead ? "disabled" : ""}>Gắn vào Lò</button>
+              </div>
+            `).join("")}
+          </div>
+        `
+        : "";
+
+      return `
+        <div class="hv-flame-section">
+          ${encounterHtml}
+          ${activeFlameHtml}
+          ${ownedListHtml}
+        </div>
+      `;
     },
 
     render(stateArg) {
@@ -176,6 +328,8 @@
         `
         : "";
 
+      const flamesHtml = this._renderFlamesBlock(state, r);
+
       const lineBtns = [
         { key: "tuVi", label: "✨ Tu Vi Đan" },
         { key: "hoMenh", label: "❤️ Hộ Mệnh Đan" },
@@ -192,6 +346,10 @@
           `<option value="${this._esc(herb.id)}" ${this._selectedHerbId === herb.id ? "selected" : ""}>🌿 ${this._esc(herb.name)} [${this._esc(herb.tier)}] (×${count})</option>`
         )).join("");
 
+      const flameTaintParts = [];
+      if (preview.taintCost?.ghost > 0) flameTaintParts.push(`+${preview.taintCost.ghost} Quỷ Hóa`);
+      if (preview.taintCost?.mut > 0) flameTaintParts.push(`+${preview.taintCost.mut} Dị Hóa`);
+
       const previewHtml = preview.pill ? `
         <div class="hv-alch-preview">
           <div class="hv-alch-preview-head">
@@ -201,9 +359,11 @@
           <div class="hv-alch-sub">${this._esc(preview.pill.desc)}</div>
           <div class="hv-alch-metrics">
             <span class="is-good">Thành Đan: <b>${Math.round(preview.successChance * 100)}%</b></span>
-            <span class="is-gold">Vượt Phẩm: <b>${Math.round(preview.highGradeChance * 100)}%</b></span>
+            <span class="is-gold">Đan Văn / Vượt Phẩm: <b>${Math.round(preview.highGradeChance * 100)}%</b></span>
             <span class="is-bad">Nổ Lò: <b>${Math.round(preview.explodeChance * 100)}%</b></span>
+            ${preview.danLoiChance > 0 ? `<span class="is-lightning">⚡ Đan Lôi: <b>${Math.round(preview.danLoiChance * 100)}% (×${preview.tribulationMult.toFixed(2)})</b></span>` : ""}
           </div>
+          ${preview.activeFlame ? `<div class="hv-alch-flame-note">🔥 Dẫn hỏa: <strong>${this._esc(preview.activeFlame.name)}</strong>${flameTaintParts.length ? ` • Đan uống sẽ vương <b>${this._esc(flameTaintParts.join(" & "))}</b>` : ""}</div>` : ""}
           <div class="hv-alch-cost">
             Chi phí: <b>${preview.availMats}/${preview.cost.matCount}</b> vật phẩm thường${preview.herb ? ` + 🌿 <b>1 ${this._esc(preview.herb.name)}</b>` : ""} • 💠 <b>${this._esc(this._fmtLt(preview.cost.linhThach))}</b>
           </div>
@@ -254,6 +414,7 @@
 
           ${furnaceHtml}
           ${invFurnacesHtml}
+          ${flamesHtml}
 
           <div class="hv-alch-controls">
             <div class="hv-manual-filter-row">${lineBtns}</div>
@@ -277,6 +438,13 @@
           ${capTrackerHtml}
         </div>
       `;
+
+      // Gắn lại DOM con trỏ minigame chịu nhiệt nếu đang hoạt động
+      if (typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.attachDom === "function") {
+        const curEl = panel.querySelector("#hv-flame-mg-cursor");
+        const swEl = panel.querySelector("#hv-flame-mg-sweet");
+        global.FLAMES_SYSTEM.attachDom(curEl, swEl);
+      }
     }
   };
 

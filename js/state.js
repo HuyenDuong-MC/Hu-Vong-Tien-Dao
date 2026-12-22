@@ -130,6 +130,10 @@ function createInitialState() {
       harvestedTotal: 0,
       mutatedTotal: 0
     },
+    flames: [],
+    activeFlame: null,
+    pillFlameMarks: {},
+    pendingFlameEncounter: null,
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -396,6 +400,41 @@ function loadGameState() {
       harvestedTotal: Math.max(0, Math.floor(Number(gRaw.harvestedTotal) || 0)),
       mutatedTotal: Math.max(0, Math.floor(Number(gRaw.mutatedTotal) || 0))
     };
+
+    // v3.1.0: Chuẩn hóa dữ liệu Dị Hỏa & Hỏa Chủng (fallback mặc định cho save cũ)
+    merged.flames = Array.isArray(parsed.flames)
+      ? Array.from(new Set(parsed.flames.filter((id) => typeof id === "string" && id.trim())))
+      : [];
+    merged.activeFlame =
+      typeof parsed.activeFlame === "string" && merged.flames.includes(parsed.activeFlame)
+        ? parsed.activeFlame
+        : null;
+    const rawMarks = parsed.pillFlameMarks && typeof parsed.pillFlameMarks === "object" ? parsed.pillFlameMarks : {};
+    const cleanMarks = {};
+    Object.keys(rawMarks).forEach((pillId) => {
+      if (!pillId || !Array.isArray(rawMarks[pillId])) return;
+      const entries = rawMarks[pillId]
+        .filter((m) => m && typeof m === "object")
+        .map((m) => ({
+          flameId: typeof m.flameId === "string" ? m.flameId : "",
+          flameName: typeof m.flameName === "string" ? m.flameName : "Dị Hỏa",
+          ghost: Math.max(0, Math.floor(Number(m.ghost) || 0)),
+          mut: Math.max(0, Math.floor(Number(m.mut) || 0))
+        }))
+        .filter((m) => m.ghost > 0 || m.mut > 0);
+      if (entries.length) cleanMarks[pillId] = entries;
+    });
+    merged.pillFlameMarks = cleanMarks;
+    const rawEnc = parsed.pendingFlameEncounter && typeof parsed.pendingFlameEncounter === "object"
+      ? parsed.pendingFlameEncounter
+      : null;
+    merged.pendingFlameEncounter =
+      rawEnc && typeof rawEnc.flameId === "string" && rawEnc.flameId.trim() && !merged.flames.includes(rawEnc.flameId)
+        ? {
+            flameId: rawEnc.flameId.trim(),
+            source: typeof rawEnc.source === "string" ? rawEnc.source : "Kỳ Ngộ Dị Hỏa"
+          }
+        : null;
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

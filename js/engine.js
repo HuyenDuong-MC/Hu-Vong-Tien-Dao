@@ -1968,6 +1968,10 @@ function useSmOrItem(itemId) {
     gameState.ghostSmStreakTurns = 0;
   }
 
+  if (isConsumable && !isSparringNow && typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.consumePillFlameMark === "function") {
+    FLAMES_SYSTEM.consumePillFlameMark(itemId, gameState, addLog);
+  }
+
   const rarityNote = item.rarity ? ` • ${item.rarity}` : "";
   const originNote = item.origin ? ` • Nguồn: ${item.origin}` : "";
   const capNotice = item.rarity === "Siêu Thoát" ? " — Phẩm chất cao nhất." : "";

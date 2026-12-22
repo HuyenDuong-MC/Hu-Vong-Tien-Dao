@@ -158,6 +158,9 @@
       if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
         GARDEN_SYSTEM.onWorldTurnTick(state, logFn);
       }
+      if (typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.rollFlameDiscoveryOnExplore === "function") {
+        FLAMES_SYSTEM.rollFlameDiscoveryOnExplore(state, logFn);
+      }
       const shop = ensureShopState(state);
       shop.turnsUntilRefresh = Math.max(0, Number(shop.turnsUntilRefresh || 1) - 1);
       if (shop.turnsUntilRefresh <= 0) {
