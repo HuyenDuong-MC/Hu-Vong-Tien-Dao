@@ -13,12 +13,15 @@
   const CORE = global.THANG_CAP_HYBRID;
   if (!CORE) return;
 
+  // 17 huyệt đạo căn chuẩn theo tỉ lệ 9:16 của model gốc 14776.webp (Đan Điền yTop ≈ 0.585 -> uv.y ≈ 0.415)
   const STD_ACUPOINTS = [
-    [0.500, 0.175, 0], [0.500, 0.228, 0], [0.278, 0.410, 0], [0.722, 0.410, 0], [0.335, 0.460, 0], [0.665, 0.460, 0],
-    [0.500, 0.285, 1], [0.405, 0.308, 1], [0.595, 0.308, 1], [0.400, 0.478, 1], [0.600, 0.478, 1],
-    [0.500, 0.352, 2], [0.356, 0.365, 2], [0.644, 0.365, 2], [0.500, 0.455, 2],
-    [0.338, 0.398, 3], [0.662, 0.398, 3]
+    [0.500, 0.320, 0], [0.500, 0.372, 0], [0.265, 0.555, 0], [0.735, 0.555, 0], [0.325, 0.605, 0], [0.675, 0.605, 0],
+    [0.500, 0.435, 1], [0.402, 0.458, 1], [0.598, 0.458, 1], [0.395, 0.620, 1], [0.605, 0.620, 1],
+    [0.500, 0.505, 2], [0.352, 0.520, 2], [0.648, 0.520, 2], [0.500, 0.585, 2],
+    [0.335, 0.548, 3], [0.665, 0.548, 3]
   ];
+  // Biến thể thấp hơn 5% cho Hóa Thần (nhường khoảng trên cho Pháp Tướng khổng lồ, Đan Điền uv.y ≈ 0.365)
+  const HOA_THAN_ACUPOINTS = STD_ACUPOINTS.map(([x, y, w]) => [x, Number((y + 0.050).toFixed(3)), w]);
 
   function rgbStr(arr, alpha) {
     const r = Math.round((arr[0] || 0) * 255);
@@ -62,9 +65,9 @@
     }
     ctx.restore();
 
-    // Đài Bát Quái dưới chân tu sĩ (khớp tọa độ baguaArt {0.5, 0.373} -> y = 1 - 0.373 = 0.627)
+    // Đài Bát Quái dưới chân tu sĩ (khớp tọa độ baguaArt {0.5, 0.275} -> y = 1 - 0.275 = 0.725)
     const bx = w * 0.50;
-    const by = h * 0.627;
+    const by = h * 0.725;
     ctx.save();
     const altarGrad = ctx.createRadialGradient(bx, by, 10, bx, by, w * 0.46);
     altarGrad.addColorStop(0, pal.altar0 || "rgba(246,207,107,0.30)");
@@ -101,7 +104,7 @@
       const fw = w * 0.60;
       const fh = fw * (cfg.figImg.naturalHeight / Math.max(1, cfg.figImg.naturalWidth));
       const fx = (w - fw) * 0.5;
-      const fy = h * 0.42 - fh * 0.44;
+      const fy = h * 0.545 - fh * 0.44;
       ctx.save();
       ctx.shadowColor = pal.figGlow || "rgba(246,207,107,0.85)";
       ctx.shadowBlur = 32;
@@ -214,10 +217,12 @@
     skipAllowT: 7.05,
     bellBaseHz: 87.31,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.502, y: 0.590 },
-    dantianArt: { x: 0.502, y: 0.590 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.445 },
+    dantianArt: { x: 0.500, y: 0.445 },
+    baguaVid:   { x: 0.500, y: 0.295 },
+    baguaArt:   { x: 0.500, y: 0.295 },
     vortex:     { x: 0.500, y: 0.900 },
     pillar: true,
     particleScale: 1.25,
@@ -313,10 +318,12 @@
     skipAllowT: 7.10,
     bellBaseHz: 77.78,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.585 },
-    dantianArt: { x: 0.500, y: 0.585 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.365 },
+    dantianArt: { x: 0.500, y: 0.365 },
+    baguaVid:   { x: 0.500, y: 0.215 },
+    baguaArt:   { x: 0.500, y: 0.215 },
     pillar: true,
     particleScale: 1.28,
     taintVariant: true,
@@ -345,7 +352,7 @@
       passLabel: "XUẤT KHIẾU NGƯNG THẦN",
       hintText: "✦ Nhấn giữ dẫn Nguyên Thần xuất khiếu • Thả tay vùng vàng (76–92%)! ✦"
     },
-    acupoints: STD_ACUPOINTS,
+    acupoints: HOA_THAN_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
       drawProceduralBackdrop(ctx, w, h, {
         figImg: env.figImg,
@@ -387,10 +394,12 @@
     skipAllowT: 7.10,
     bellBaseHz: 61.74,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.585 },
-    dantianArt: { x: 0.500, y: 0.585 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     pillar: false,
     eclipseMode: true,
     particleScale: 1.30,
@@ -494,10 +503,12 @@
     skipAllowT: 7.15,
     bellBaseHz: 73.42,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.588 },
-    dantianArt: { x: 0.500, y: 0.588 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     vortex:     { x: 0.500, y: 0.905 },
     pillar: true,
     voidRiftMode: true,
@@ -585,10 +596,12 @@
     skipAllowT: 7.15,
     bellBaseHz: 58.27,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.588 },
-    dantianArt: { x: 0.500, y: 0.588 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     vortex:     { x: 0.500, y: 0.905 },
     pillar: false,
     voidRiftMode: true,
@@ -685,10 +698,12 @@
     skipAllowT: 7.20,
     bellBaseHz: 69.30,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.585 },
-    dantianArt: { x: 0.500, y: 0.585 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     pillar: true,
     particleScale: 1.35,
     taintVariant: true,
@@ -772,10 +787,12 @@
     skipAllowT: 7.20,
     bellBaseHz: 55.00,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.585 },
-    dantianArt: { x: 0.500, y: 0.585 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     pillar: false,
     bloodMoonMode: true,
     eclipseMode: true,
@@ -864,10 +881,12 @@
     skipAllowT: 7.45,
     bellBaseHz: 82.41,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.590 },
-    dantianArt: { x: 0.500, y: 0.590 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     vortex:     { x: 0.500, y: 0.915 },
     pillar: true,
     particleScale: 1.40,
@@ -964,10 +983,12 @@
     skipAllowT: 7.45,
     bellBaseHz: 51.91,
     artBottomFallback: 0.0,
-    dantianVid: { x: 0.500, y: 0.590 },
-    dantianArt: { x: 0.500, y: 0.590 },
-    baguaVid:   { x: 0.500, y: 0.373 },
-    baguaArt:   { x: 0.500, y: 0.373 },
+    camPullDy: 0.0,
+    baguaPullDy: 0.0,
+    dantianVid: { x: 0.500, y: 0.415 },
+    dantianArt: { x: 0.500, y: 0.415 },
+    baguaVid:   { x: 0.500, y: 0.275 },
+    baguaArt:   { x: 0.500, y: 0.275 },
     vortex:     { x: 0.500, y: 0.915 },
     pillar: false,
     bloodMoonMode: true,

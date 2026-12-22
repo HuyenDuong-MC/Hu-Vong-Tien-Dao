@@ -1130,28 +1130,35 @@
     const glowCol    = (gradeCfg && gradeCfg.titleGlow) || "rgba(250, 204, 21, 0.72)";
     const isGlitch   = Boolean(gradeCfg && gradeCfg.glitchMode);
 
+    // Full-width bottom dark scrim so title stays razor-sharp over bright Bagua/video clips
     ctx.save();
     ctx.globalAlpha = alpha;
+    const scrimTop = h * 0.68;
+    const scrimGrad = ctx.createLinearGradient(0, scrimTop, 0, h);
+    scrimGrad.addColorStop(0.0, "rgba(4, 7, 14, 0)");
+    scrimGrad.addColorStop(0.38, "rgba(4, 7, 14, 0.74)");
+    scrimGrad.addColorStop(0.76, "rgba(4, 7, 14, 0.91)");
+    scrimGrad.addColorStop(1.0, "rgba(4, 7, 14, 0.97)");
+    ctx.fillStyle = scrimGrad;
+    ctx.fillRect(0, scrimTop, w, h - scrimTop);
+
     const cx = w * 0.5;
-    const baseY = h * 0.845;
+    const baseY = h * 0.848;
     ctx.translate(cx, baseY);
     ctx.scale(scale, scale);
-
-    // Subtle dark backing aura so title stays legible on any device
-    const bgGrad = ctx.createRadialGradient(0, 0, w * 0.05, 0, 0, w * 0.46);
-    bgGrad.addColorStop(0, "rgba(4, 9, 18, 0.65)");
-    bgGrad.addColorStop(1, "rgba(4, 9, 18, 0)");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(-w * 0.48, -h * 0.11, w * 0.96, h * 0.22);
 
     // Line 1: Super title flanked by subtle ornaments
     const fs1 = Math.max(11, Math.round(w * 0.036));
     ctx.font = `700 ${fs1}px Georgia, "Times New Roman", serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = pal[1];
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(2, w * 0.005);
+    ctx.strokeStyle = "rgba(4, 7, 14, 0.88)";
     ctx.shadowColor = glowCol;
     ctx.shadowBlur = 10;
+    ctx.strokeText(`✦  ${superTitle}  ✦`, 0, -h * 0.056);
+    ctx.fillStyle = pal[1];
     ctx.fillText(`✦  ${superTitle}  ✦`, 0, -h * 0.056);
 
     // Line 2: Main metallic title (auto-fit width for long names like "Thiên Đạo Kim Đan")
@@ -1192,12 +1199,20 @@
     ctx.fillStyle = grad;
     ctx.fillText(mainTitle, 0, 0);
 
-    // Line 3: Subtitle italic
-    const fs3 = Math.max(11, Math.round(w * 0.034));
+    // Line 3: Subtitle italic (auto-fit width + dark stroke for high contrast)
+    let fs3 = Math.max(11, Math.round(w * 0.033));
     ctx.font = `italic 600 ${fs3}px Georgia, "Times New Roman", serif`;
+    const subLine = `✦  ${subTitle}  ✦`;
+    while (ctx.measureText(subLine).width > w * 0.90 && fs3 > 10) {
+      fs3 -= 1;
+      ctx.font = `italic 600 ${fs3}px Georgia, "Times New Roman", serif`;
+    }
+    ctx.lineWidth = Math.max(2, w * 0.0045);
+    ctx.strokeStyle = "rgba(4, 7, 14, 0.90)";
     ctx.shadowBlur = 8;
+    ctx.strokeText(subLine, 0, h * 0.056);
     ctx.fillStyle = pal[0];
-    ctx.fillText(`✦  ${subTitle}  ✦`, 0, h * 0.056);
+    ctx.fillText(subLine, 0, h * 0.056);
 
     ctx.restore();
   }
@@ -1286,8 +1301,11 @@
       ? "rgba(239,68,68,0.84)"
       : (eldritchState.kind === "me-vong" ? "rgba(34,211,238,0.86)" : (eldritchState.kind ? "rgba(192,132,252,0.84)" : "rgba(246,207,107,0.74)"));
 
+    const toastTopCss = cfg.previewOnly
+      ? "calc(max(10px,env(safe-area-inset-top)) + 44px)"
+      : "max(12px,env(safe-area-inset-top))";
     const toast = document.createElement("div");
-    toast.style.cssText = `position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%) scale(0.95);width:max-content;max-width:min(92vw,440px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
+    toast.style.cssText = `position:fixed;top:${toastTopCss};left:50%;transform:translateX(-50%) scale(0.95);width:max-content;max-width:min(90vw,420px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
 
     const hint = document.createElement("div");
     hint.style.cssText = "position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);padding:6px 14px;border-radius:999px;background:rgba(6,13,24,0.86);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.25 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;";
@@ -1301,8 +1319,9 @@
     if (cfg.previewOnly) {
       closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.textContent = "✕ Đóng (ESC)";
-      closeBtn.style.cssText = "position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:35;padding:7px 13px;border-radius:999px;background:rgba(12,15,24,0.86);border:1px solid rgba(246,207,107,0.55);color:#fef3c7;font:700 12px/1.1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);";
+      closeBtn.textContent = "✕ Đóng";
+      closeBtn.title = "Đóng chế độ xem trước (ESC)";
+      closeBtn.style.cssText = "position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:35;padding:6px 12px;border-radius:999px;background:rgba(12,15,24,0.88);border:1px solid rgba(246,207,107,0.55);color:#fef3c7;font:700 11.5px/1.1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);";
       closeBtn.addEventListener("pointerdown", (ev) => {
         ev.stopPropagation();
       });
@@ -1412,9 +1431,10 @@
       imT.src = cfg.fallbackTitleUrl;
     }
 
-    // Video loader with 1.5s timeout -> seamless fallback to HD art
+    // Video loader with 1.5s timeout -> seamless fallback to HD art (no fallback flash while buffering)
+    const pendingVideo = Boolean(cfg.videoUrl && !cfg.forceFallback);
     let useVideo = false;
-    let fallbackLocked = false;
+    let fallbackLocked = !pendingVideo;
     const video = document.createElement("video");
     video.playsInline = true;
     video.setAttribute("playsinline", "");
@@ -1914,6 +1934,16 @@
       lastTs = now;
       runTime += dt;
 
+      // Giữ nền đen sạch trong lúc video đang nạp khung đầu -> tuyệt đối không chớp ảnh fallback ở giây 00:00
+      if (pendingVideo && !fallbackLocked && (!useVideo || video.readyState < 2)) {
+        gl.clearColor(0.016, 0.031, 0.063, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        ovCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+        hint.style.opacity = "0";
+        contHint.style.opacity = "0";
+        return;
+      }
+
       if (useVideo && video.readyState >= 2) {
         if (!video.ended) {
           t = Math.max(t, video.currentTime);
@@ -1968,12 +1998,14 @@
       parryBoltFlash   = Math.max(0, parryBoltFlash - dt * 3.8);
       contHint.style.opacity = t >= skipAllowT ? "1" : "0";
 
+      const pullDy = sceneCfg.camPullDy != null ? Number(sceneCfg.camPullDy) : 0.020;
+      const baguaDy = sceneCfg.baguaPullDy != null ? Number(sceneCfg.baguaPullDy) : 0.090;
       const camPull = useVideo ? smooth(sceneCfg.camPullStart || 6.35, sceneCfg.camPullEnd || 7.05, t) : 1.0;
-      const dyShift = useVideo ? (camPull * (sceneCfg.camPullDy || 0.020)) : 0.0;
+      const dyShift = useVideo ? (camPull * pullDy) : 0.0;
       const dtBase = useVideo ? sceneCfg.dantianVid : sceneCfg.dantianArt;
       const bgBase = useVideo ? sceneCfg.baguaVid : sceneCfg.baguaArt;
-      const dantianUv = { x: dtBase.x, y: dtBase.y + (useVideo ? camPull * (sceneCfg.camPullDy || 0.020) : 0.0) };
-      const baguaUv   = { x: bgBase.x, y: bgBase.y + (useVideo ? camPull * (sceneCfg.baguaPullDy || 0.090) : 0.0) };
+      const dantianUv = { x: dtBase.x, y: dtBase.y + (useVideo ? camPull * pullDy : 0.0) };
+      const baguaUv   = { x: bgBase.x, y: bgBase.y + (useVideo ? camPull * baguaDy : 0.0) };
       const hitAge    = mgOk ? (runTime - mgHitTime) : -1.0;
 
       let zoom = 1.0;
