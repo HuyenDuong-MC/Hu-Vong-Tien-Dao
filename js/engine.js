@@ -865,7 +865,19 @@ function foeRetaliate() {
     ? ` [${zoneTrait.leylineLabel}: công địch +${zoneTrait.leylinePressurePct}%]`
     : "";
   const offeringDamageTaken = Number(getEquippedCombatEffects(gameState).damageTakenBonus || 0);
-  const baseIncoming = Math.round(foe.atk * c.retaliateMult * zoneMutAtk);
+  const lowHpAtkMult =
+    foe.specialTrait && !foe.traitDispelled && foe.specialTrait.lowHpAtkBonus &&
+    (Number(foe.hp || 0) / Math.max(1, Number(foe.maxHp || foe.hp || 1))) < Number(foe.specialTrait.lowHpThreshold || 0.4)
+      ? (1 + Number(foe.specialTrait.lowHpAtkBonus))
+      : 1;
+  const playerBuffMult = Number(gameState.dmgReduceHits || 0) > 0
+    ? Math.max(0.2, 1 - Number(gameState.dmgReducePct || 0.3))
+    : 1;
+  const baseIncoming = Math.round(foe.atk * c.retaliateMult * zoneMutAtk * lowHpAtkMult * playerBuffMult);
+  if (Number(gameState.dmgReduceHits || 0) > 0) {
+    gameState.dmgReduceHits = Math.max(0, Number(gameState.dmgReduceHits) - 1);
+    if (gameState.dmgReduceHits === 0) gameState.dmgReducePct = 0;
+  }
   let mitigatedIncoming;
   if (typeof ATTR_SYSTEM !== "undefined") {
     const armorPct = ATTR_SYSTEM.getDerived(gameState).armorPct;
@@ -904,6 +916,21 @@ function foeRetaliate() {
     if (Number(gameState.kimThanTurns || 0) > 0) {
       gameState.kimThanTurns = Math.max(0, Number(gameState.kimThanTurns) - 1);
       if (gameState.kimThanTurns === 0) gameState.kimThanReduction = 0;
+    }
+  }
+  // Đặc dị Boss v2.8 khi đánh trúng: Thực Hồn (-MT) / Huyết Vực (+Dị Hóa)
+  if (dmg > 0 && foe.specialTrait && !foe.traitDispelled) {
+    if (foe.specialTrait.sanityDrain) {
+      const sLoss = Number(foe.specialTrait.sanityDrain);
+      gameState.sanity = Math.max(0, Number(gameState.sanity || 0) - sLoss);
+      addLog(`[Thực Hồn] ${foe.name} hút mất -${sLoss} Minh Tâm!`);
+    }
+    if (foe.specialTrait.mutOnHit) {
+      const mGain = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, Number(foe.specialTrait.mutOnHit))
+        : Number(foe.specialTrait.mutOnHit);
+      gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + mGain, 0, 100);
+      addLog(`[Huyết Vực] Huyết khí ăn mòn kinh mạch (+${mGain} Dị Hóa).`);
     }
   }
   if (curHp <= 0 && syncAndCheckDeath()) return 0;
@@ -1041,7 +1068,27 @@ function damageCurrentFoe(dmg, opts = {}) {
       finalDmg = Math.max(1, Math.round(finalDmg * critRoll.mult));
     }
   }
+  // Đặc dị Boss v2.8: Hư Thuẫn (chặn 35% sát thương mỗi 3 lượt)
+  if (foe.specialTrait && !foe.traitDispelled && foe.specialTrait.shieldEvery) {
+    foe.traitHitCount = Number(foe.traitHitCount || 0) + 1;
+    if (foe.traitHitCount % foe.specialTrait.shieldEvery === 0) {
+      const red = Number(foe.specialTrait.shieldReducePct || 0.35);
+      finalDmg = Math.max(1, Math.round(finalDmg * (1 - red)));
+      addLog(`[Hư Thuẫn] ${foe.name} kích hoạt khiên hư không, giảm ${Math.round(red * 100)}% sát thương đòn này!`);
+      if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "HƯ THUẪN!", "shield");
+    }
+  }
   foe.hp = Math.max(0, foe.hp - finalDmg);
+  // Đặc dị Boss v2.8: Nghịch Kính (Minh Tâm < 50% phản 15% sát thương)
+  if (foe.hp > 0 && foe.specialTrait && !foe.traitDispelled && foe.specialTrait.reflectPct) {
+    const sanRatio = Number(gameState.sanity || 0) / Math.max(1, Number(gameState.maxSanity || 100));
+    if (sanRatio < Number(foe.specialTrait.reflectSanityBelow || 0.5)) {
+      const refDmg = Math.max(2, Math.round(finalDmg * Number(foe.specialTrait.reflectPct)));
+      gameState.hp = Math.max(1, Number(gameState.hp || 1) - refDmg);
+      addLog(`[Nghịch Kính] Minh Tâm bất ổn (<50%), ${foe.name} phản lại ${refDmg} sát thương!`);
+      if (typeof UI_FX !== "undefined") UI_FX.pop("player", `Phản -${refDmg}`, "hurt");
+    }
+  }
   if (opts.isCombo) {
     addLog(`[Liên Kích]${isCrit ? " CHÍ MẠNG!" : ""} Bồi thêm 1 đòn vào ${foe.name}, gây ${finalDmg} sát thương!`);
   } else if (isCrit) {
@@ -1111,6 +1158,10 @@ function damageCurrentFoe(dmg, opts = {}) {
     applyZoneVictoryTrait(defeatedFoe);
     gainBranchResource("quy-tu", getBranchReworkRules("minhHon").killGain);
 
+    if (defeatedFoe.markDropChance && Math.random() < Number(defeatedFoe.markDropChance)) {
+      gameState.inventory.push("mat-an-ky-vuc-chu");
+      addLog(`★ Chiến lợi phẩm Thủ Vực: thu được [Mảnh Ấn Ký Vực Chủ] vào Kho Đồ!`);
+    }
     if (typeof rollLootFromFoe === "function") {
       rollLootFromFoe(defeatedFoe, gameState, addLog);
       if (attrDerived && Math.random() < attrDerived.bonusLootChance) {
@@ -1313,8 +1364,9 @@ function performNourish() {
     addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemaining(getActionResourceWaitMs("stamina"))}.`);
     return;
   }
+  const foeHealMult = typeof CONTENT_PACK_V28 !== "undefined" ? CONTENT_PACK_V28.getFoeHealMultiplier(gameState) : 1;
   const healMult =
-    typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
+    (typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1) * foeHealMult;
   const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
   const rawHeal = 18 + Math.round(canCotVal * 0.6);
   const attrHealMult = typeof ATTR_SYSTEM !== "undefined" ? (1 + ATTR_SYSTEM.getDerived(gameState).healBonus) : 1;
@@ -1807,8 +1859,9 @@ function useSmOrItem(itemId) {
     }
   }
   if (eff.hpGain || eff.hpGainPct) {
+    const foeHealMult = typeof CONTENT_PACK_V28 !== "undefined" ? CONTENT_PACK_V28.getFoeHealMultiplier(gameState) : 1;
     const healMult =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
+      (typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1) * foeHealMult;
     const attrHealMult = attrDerivedUse ? (1 + attrDerivedUse.healBonus) : 1;
     const pctHeal = eff.hpGainPct ? Math.round(Math.max(1, Number(gameState.maxHp || 100)) * Number(eff.hpGainPct)) : 0;
     const actualHeal = Math.max(1, Math.round((Number(eff.hpGain || 0) + pctHeal) * healMult * attrHealMult));
@@ -1841,6 +1894,22 @@ function useSmOrItem(itemId) {
   if (eff.sanityLoss) gameState.sanity -= eff.sanityLoss;
   if (eff.organHeal && typeof ORGAN_SYSTEM !== "undefined") {
     ORGAN_SYSTEM.heal(gameState, eff.organHeal, addLog);
+  }
+  if (eff.dispelFoeTrait && gameState.currentFoe && gameState.currentFoe.specialTrait) {
+    gameState.currentFoe.traitDispelled = true;
+    addLog(`[Phá Dị] Lôi phù đánh tan đặc dị [${gameState.currentFoe.specialTrait.label}] của ${gameState.currentFoe.name}!`);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "PHÁ DỊ!", "crit");
+  }
+  if (eff.dmgReduceHits && eff.dmgReducePct) {
+    gameState.dmgReducePct = Math.max(Number(gameState.dmgReducePct || 0), Number(eff.dmgReducePct));
+    gameState.dmgReduceHits = Number(gameState.dmgReduceHits || 0) + Number(eff.dmgReduceHits);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `Hộ Đạo -${Math.round(Number(eff.dmgReducePct) * 100)}%`, "shield");
+  }
+  if (eff.worldDecayReduce && typeof WORLD_DECAY !== "undefined") {
+    const beforeD = WORLD_DECAY.getDecay();
+    const afterD = Math.max(0, Math.round((beforeD - Number(eff.worldDecayReduce)) * 10) / 10);
+    WORLD_DECAY.setDecay(afterD);
+    addLog(`[Tịnh Thế] Thanh tẩy Suy Tàn Thế Giới: ${beforeD}% → ${afterD}%.`);
   }
   if (eff.summonWeather && typeof WEATHER_SYSTEM !== "undefined") {
     WEATHER_SYSTEM.setWeather(gameState, eff.summonWeather, eff.weatherTurns || 6, addLog, item.name);
@@ -2260,6 +2329,18 @@ function chooseScenarioOption(optionIndex) {
   const opt = scenario.options[optionIndex];
   if (!opt) return;
 
+  if (scenario.kind === "dark-encounter-v28" && typeof CONTENT_PACK_V28 !== "undefined") {
+    CONTENT_PACK_V28.resolveDarkEncounter(scenario, opt, gameState, addLog);
+    gameState.activeScenario = null;
+    tickDevourTurn();
+    if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
+      ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
+    }
+    syncTaintThresholds();
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return;
+  }
+
   if (scenario.kind === "dark-encounter" && typeof CONTENT_PACK_V23 !== "undefined") {
     CONTENT_PACK_V23.resolveDarkEncounter(scenario, opt, gameState, addLog);
     gameState.activeScenario = null;
@@ -2349,8 +2430,9 @@ function chooseScenarioOption(optionIndex) {
           clearStageTurnBuffs(gameState, addLog, "hoàn tất dò xét lượt ải");
         }
       } else if (scoutRoll >= 0.42) {
-        const darkPick = typeof CONTENT_PACK_V23 !== "undefined" && Math.random() < 0.5
-          ? CONTENT_PACK_V23.pickDarkEncounter(gameState)
+        const darkPick = Math.random() < 0.55
+          ? ((typeof CONTENT_PACK_V28 !== "undefined" && Math.random() < 0.55 && CONTENT_PACK_V28.pickDarkEncounter(gameState)) ||
+             (typeof CONTENT_PACK_V23 !== "undefined" ? CONTENT_PACK_V23.pickDarkEncounter(gameState) : null))
           : null;
         if (darkPick) {
           gameState.activeScenario = darkPick;
@@ -2372,8 +2454,9 @@ function chooseScenarioOption(optionIndex) {
         addLog("Quyết đoán đi tiếp tiến sâu vào vùng sương...");
         spawnFoeForCurrentRealm(false);
       } else {
-        const darkPick = typeof CONTENT_PACK_V23 !== "undefined" && Math.random() < 0.45
-          ? CONTENT_PACK_V23.pickDarkEncounter(gameState)
+        const darkPick = Math.random() < 0.5
+          ? ((typeof CONTENT_PACK_V28 !== "undefined" && Math.random() < 0.55 && CONTENT_PACK_V28.pickDarkEncounter(gameState)) ||
+             (typeof CONTENT_PACK_V23 !== "undefined" ? CONTENT_PACK_V23.pickDarkEncounter(gameState) : null))
           : null;
         if (darkPick) {
           gameState.activeScenario = darkPick;

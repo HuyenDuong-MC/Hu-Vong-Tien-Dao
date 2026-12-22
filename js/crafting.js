@@ -124,8 +124,12 @@ const CRAFTING_RECIPES = [
 
 function isProtectedFromCrafting(itemId, state) {
   if (!itemId) return true;
-  if (itemId === DAOGUI_CONFIG.itemIds.shard) return true;
+  if (itemId === DAOGUI_CONFIG.itemIds.shard || itemId === "mat-an-ky-vuc-chu") return true;
   if (typeof KIM_DAN_MATERIAL_IDS !== "undefined" && KIM_DAN_MATERIAL_IDS.includes(itemId)) return true; // không bị lấy làm nguyên liệu chế
+  if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.smAndItems)) {
+    const itDef = ITEM_DATA.smAndItems.find((x) => x && x.id === itemId);
+    if (itDef && itDef.isMaterial) return true;
+  }
   if (state && state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId)) {
     return true;
   }

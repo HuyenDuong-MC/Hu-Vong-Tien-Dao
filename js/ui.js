@@ -1203,7 +1203,8 @@ function render() {
 
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "";
-    if (foeHudLabel) foeHudLabel.textContent = `${foe.kind || "Yêu Tà"} • ${foe.name}`;
+    const traitTag = foe.specialTrait && !foe.traitDispelled ? ` [${foe.specialTrait.label}]` : "";
+    if (foeHudLabel) foeHudLabel.textContent = `${foe.kind || "Yêu Tà"} • ${foe.name}${traitTag}`;
     if (foeHpText) foeHpText.textContent = `${foeCurHp} / ${foeMaxHp}`;
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 

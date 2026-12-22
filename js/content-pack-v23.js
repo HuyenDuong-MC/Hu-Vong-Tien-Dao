@@ -27,7 +27,7 @@
       maxFloor: 6,
       hp: 155,
       atk: 26,
-      xp: 62,
+      xp: 1.30,
       origin: "Huyết Trì Phế Tích • Tầng 4+",
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-huyet-hoan", "vp-ho-mach-linh-dan"]
     },
@@ -40,7 +40,7 @@
       maxFloor: 7,
       hp: 245,
       atk: 34,
-      xp: 98,
+      xp: 1.75,
       origin: "Cổ Điện Không Mặt • Tầng 5+",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-thanh-minh-dan-lo", "vp-huyen-giap-phu", "sm-linh-tran-bao-pha"]
     },
@@ -53,7 +53,7 @@
       maxFloor: 8,
       hp: 215,
       atk: 38,
-      xp: 84,
+      xp: 1.45,
       origin: "U Minh Trùng Cốc • Tầng 6+",
       lootPool: ["vp-hon-dang-dan-dan", "tran-ma-phu", "vp-tinh-tam-huong", "sm-bach-quy-da-hanh"]
     },
@@ -66,7 +66,7 @@
       maxFloor: 9,
       hp: 270,
       atk: 44,
-      xp: 108,
+      xp: 1.60,
       origin: "Kiếm Trũng Huyết Sát • Tầng 7+",
       lootPool: ["vp-hoi-xuan-linh-tieu", "vp-cuong-huyet-dan", "sm-kiem-khi-hoa-hong", "sm-bat-hoai-chien-hong"]
     },
@@ -79,7 +79,7 @@
       maxFloor: 9,
       hp: 360,
       atk: 54,
-      xp: 145,
+      xp: 2.00,
       origin: "Vực Sâu Hư Võng • Tầng 8+",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-tinh-tam-huong", "mat-hu-vong-hach", "mat-me-vong-tinh"]
     },
@@ -92,7 +92,7 @@
       maxFloor: 9,
       hp: 460,
       atk: 66,
-      xp: 195,
+      xp: 2.25,
       origin: "Cửu Trọng Thiên Kiếp • Tầng 9",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "vp-cuong-huyet-dan", "cau-loi-phu"]
     }

@@ -598,6 +598,11 @@
     if (foeHpText) foeHpText.textContent = `${fCur} / ${fMax} (${Math.round(fPct)}%)`;
     if (foeChips) {
       const chips = [];
+      if (foeObj.specialTrait) {
+        chips.push(foeObj.traitDispelled
+          ? `<span class="cs-chip">✦ Đặc Dị Đã Phá</span>`
+          : `<span class="cs-chip is-danger">${foeObj.specialTrait.label}</span>`);
+      }
       if (foeObj.skipNextRetaliation) chips.push(`<span class="cs-chip is-warn">⚡ Choáng (mất lượt phản kích)</span>`);
       if (foeObj.daoguiMutation) chips.push(`<span class="cs-chip is-danger">🩸 Dị Biến Kiếm Cốt (-3%/lượt)</span>`);
       if (Number(foeObj.fleeFails || 0) > 0) chips.push(`<span class="cs-chip">Chặn đường ×${foeObj.fleeFails}</span>`);
