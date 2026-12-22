@@ -187,6 +187,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.rollManualDropFromFoe === "function") {
     MANUALS_SYSTEM.rollManualDropFromFoe(foe, state, logFn);
   }
+  if (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.rollFurnaceDropFromFoe === "function") {
+    ALCHEMY_SYSTEM.rollFurnaceDropFromFoe(foe, state, logFn);
+  }
 
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&

@@ -125,6 +125,28 @@
     }
     const sm = (ITEM_DATA.smAndItems || []).find((x) => x.id === itemId);
     if (sm) {
+      if (sm.isFurnace) {
+        return {
+          id: sm.id,
+          name: sm.name || sm.id,
+          rarity: sm.rarity || "Phàm",
+          category: "furnace",
+          desc: sm.desc || "",
+          isMaterial: false,
+          branchOnly: null
+        };
+      }
+      if (sm.isPill) {
+        return {
+          id: sm.id,
+          name: sm.name || sm.id,
+          rarity: sm.rarity || "Phàm",
+          category: "pill",
+          desc: sm.desc || "",
+          isMaterial: false,
+          branchOnly: null
+        };
+      }
       const isSm = String(sm.id).startsWith("sm-") || sm.consumable === false;
       const isMat = Boolean(sm.isMaterial || sm.id === "hoang-kim-quy-hap");
       return {

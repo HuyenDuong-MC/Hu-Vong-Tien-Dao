@@ -329,7 +329,8 @@
   function formatManualEffectSummary(manual) {
     if (!manual) return "";
     if (manual.group === "chu-tu") {
-      const labels = (typeof global.GAME_DATA !== "undefined" && global.GAME_DATA.attrLabels) || {};
+      const gd = typeof GAME_DATA !== "undefined" ? GAME_DATA : global.GAME_DATA;
+      const labels = (gd && gd.attrLabels) || {};
       const stats = Object.entries(manual.statBonus || {})
         .map(([k, v]) => `+${v} ${labels[k] || k}`)
         .join(", ");

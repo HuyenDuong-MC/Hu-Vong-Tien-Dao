@@ -1,0 +1,277 @@
+/*
+ * js/alchemy-data.js — Danh Mục Lò Luyện Đan (14 Bậc) & Đan Dược (14 Bậc × 3 Dòng) (v2.10.0)
+ * Tự động đăng ký vào ITEM_DATA.smAndItems để tương thích Kho Đồ, Dùng Nhanh, Vạn Bảo Lâu & P2P.
+ */
+(function (global) {
+  "use strict";
+
+  const PILL_TIERS = (typeof global.TIER_CONFIG !== "undefined" && Array.isArray(global.TIER_CONFIG.pill))
+    ? global.TIER_CONFIG.pill
+    : [
+        "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
+        "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"
+      ];
+
+  // 14 Lò Luyện Đan (Phàm → Siêu Thoát)
+  // Phàm → Thượng: mua ở Thương Hội NPC (tỷ lệ nhỏ 4% ra Linh)
+  // Linh → Địa: Cơ duyên / Boss tầng trung-cao / Tự chế cực ác
+  // Thiên → Siêu Thoát: Cơ duyên / Boss cao tầng (TỐI ĐA DROP 2 LẦN MỖI LÒ) / Tự chế nguyên liệu cực ác
+  const FURNACE_SPECS = [
+    ["Thổ Đỉnh Luyện Đan", 1, 0.04, 0.03, 0.02, "Lò đất nung thô sơ của dược đồng, luyện được đan bậc thấp."],
+    ["Thanh Đồng Đan Lô", 2, 0.08, 0.06, 0.04, "Đỉnh đồng xanh dẫn nhiệt đều, phổ biến ở phường thị tu tiên."],
+    ["Xích Thiết Huyền Đỉnh", 3, 0.12, 0.09, 0.06, "Đúc từ xích thiết tinh luyện, chịu được hỏa hầu trung cấp."],
+    ["Bạch Ngọc Tụ Linh Lô", 4, 0.16, 0.12, 0.08, "Thân lò khắc trận tụ linh, cực phẩm trong hàng lò thương hội."],
+    ["Thanh Mộc Linh Viêm Đỉnh", 5, 0.20, 0.15, 0.10, "Linh đỉnh hiếm thấy, ẩn chứa mộc linh sinh cơ giúp dưỡng đan."],
+    ["Địa Tâm Huyền Thiết Lô", 6, 0.24, 0.18, 0.13, "Rèn từ địa tâm thiết, áp chế cuồng bạo của đan dược cao phẩm."],
+    ["Thiên Cương Cửu Long Đỉnh", 7, 0.28, 0.22, 0.16, "Cửu long cuốn đỉnh, thiên phẩm hi hữu — mỗi đời chỉ hiện tối đa 2 lần."],
+    ["Thái Ất Tiên Khí Đan Lô", 8, 0.32, 0.25, 0.19, "Tiên đỉnh nhiễm đạo vận, mở nắp tỏa tường quang thành đan."],
+    ["Chu Tước Thần Hỏa Đỉnh", 9, 0.36, 0.28, 0.22, "Ẩn chứa tàn hồn thần hỏa Chu Tước, tịnh hóa đan độc tự nhiên."],
+    ["Càn Khôn Thánh Đan Lô", 10, 0.40, 0.31, 0.25, "Thánh khí cổ xưa có thể dung luyện cả linh khí thiên địa."],
+    ["Hư Võng Thiên Đế Đỉnh", 11, 0.44, 0.34, 0.28, "Đế đỉnh trấn áp tà dị, luyện được cả đan dược chạm ngưỡng Đế."],
+    ["Tế Đạo Huyết Hồn Lô", 12, 0.48, 0.37, 0.31, "Tế đạo thần đỉnh, mượn quy tắc hư vô nghịch chuyển đan kiếp."],
+    ["Trường Sinh Tạo Hóa Đỉnh", 13, 0.52, 0.40, 0.35, "Ẩn chứa tạo hóa trường sinh, giữ trọn dược tính tiên dược cổ đại."],
+    ["Siêu Thoát Hỗn Nguyên Đỉnh", 13, 0.58, 0.45, 0.40, "Đỉnh tối thượng vượt khỏi Hư Võng, một lò thành đan siêu thoát."]
+  ];
+
+  // Nguyên liệu cực ác để Tự Chế Lò (từ Linh phẩm trở lên)
+  const EVIL_FURNACE_MATS = [
+    null, null, null, null,
+    { minFloor: 4, reqNormal: 4, reqSpecialIds: ["mat-nhan-can-thao"], linhThach: 450, ghostCost: 14, mutCost: 12, hpCostPct: 0.12 },
+    { minFloor: 5, reqNormal: 5, reqSpecialIds: ["mat-dia-long-le"], linhThach: 900, ghostCost: 18, mutCost: 16, hpCostPct: 0.15 },
+    { minFloor: 6, reqNormal: 6, reqSpecialIds: ["mat-tran-ma-thuy", "mat-cuc-am-hon"], linhThach: 1800, ghostCost: 22, mutCost: 20, hpCostPct: 0.18 },
+    { minFloor: 7, reqNormal: 7, reqSpecialIds: ["mat-thien-chi-tinh", "mat-thien-loi-dich"], linhThach: 3400, ghostCost: 26, mutCost: 24, hpCostPct: 0.22 },
+    { minFloor: 7, reqNormal: 8, reqSpecialIds: ["mat-hu-vong-hach", "mat-me-vong-tinh"], linhThach: 6000, ghostCost: 30, mutCost: 28, hpCostPct: 0.25 },
+    { minFloor: 8, reqNormal: 9, reqSpecialIds: ["mat-hu-vong-hach", "mat-cuc-am-hon", "mat-an-ky-vuc-chu"], linhThach: 10500, ghostCost: 35, mutCost: 32, hpCostPct: 0.28 },
+    { minFloor: 8, reqNormal: 10, reqSpecialIds: ["mat-hu-vong-hach", "mat-thien-loi-dich", "mat-an-ky-vuc-chu"], linhThach: 18000, ghostCost: 40, mutCost: 38, hpCostPct: 0.32 },
+    { minFloor: 9, reqNormal: 11, reqSpecialIds: ["mat-hu-vong-hach", "mat-me-vong-tinh", "mat-an-ky-vuc-chu"], linhThach: 30000, ghostCost: 45, mutCost: 42, hpCostPct: 0.35 },
+    { minFloor: 9, reqNormal: 12, reqSpecialIds: ["mat-hu-vong-hach", "mat-thien-chi-tinh", "mat-an-ky-vuc-chu"], linhThach: 50000, ghostCost: 50, mutCost: 46, hpCostPct: 0.38 },
+    { minFloor: 9, reqNormal: 14, reqSpecialIds: ["mat-hu-vong-hach", "mat-me-vong-tinh", "mat-thien-loi-dich", "mat-an-ky-vuc-chu"], linhThach: 85000, ghostCost: 58, mutCost: 55, hpCostPct: 0.42 }
+  ];
+
+  // 3 Dòng Đan Dược × 14 Bậc = 42 Đan Dược chuẩn
+  const PILL_LINES = Object.freeze({
+    tuVi: {
+      id: "tu-vi",
+      name: "Tu Vi Đan",
+      icon: "✨",
+      tag: "Đan Dược • Tăng Tu Vi",
+      names: [
+        "Tụ Khí Phàm Đan", "Ngưng Linh Hạ Đan", "Thanh Nguyên Trung Đan", "Bồi Nguyên Thượng Đan",
+        "Hóa Linh Linh Đan", "Địa Mạch Tụ Nguyên Đan", "Thiên Nguyên Phá Cảnh Đan", "Thái Ất Tiên Nguyên Đan",
+        "Thần Cương Ngộ Đạo Đan", "Thánh Nguyên Vô Cực Đan", "Thiên Đế Đạo Quả Đan", "Tế Đạo Quy Nguyên Đan",
+        "Trường Sinh Bất Lão Đan", "Siêu Thoát Hỗn Độn Đan"
+      ],
+      xpValues: [38, 72, 130, 230, 410, 720, 1250, 2200, 3800, 6500, 11000, 18500, 30000, 52000],
+      attrPointsAt: { 9: 1, 10: 1, 11: 2, 12: 2, 13: 3 }
+    },
+    hoMenh: {
+      id: "ho-menh",
+      name: "Hộ Mệnh Đan",
+      icon: "❤️",
+      tag: "Đan Dược • Hồi Huyết Hộ Thể",
+      names: [
+        "Chỉ Huyết Phàm Hoàn", "Hoạt Huyết Hạ Đan", "Sinh Cơ Trung Đan", "Cửu Hoa Thượng Đan",
+        "Hồi Xuân Linh Đan", "Địa Long Tục Cốt Đan", "Thiên Tâm Hộ Mệnh Đan", "Tiên Lộ Hoàn Hồn Đan",
+        "Thần Huyết Bất Hoại Đan", "Thánh Thể Tái Tạo Đan", "Đế Huyết Hồi Sinh Đan", "Tế Đạo Niết Bàn Đan",
+        "Trường Sinh Tạo Hóa Đan", "Siêu Thoát Bất Tử Đan"
+      ],
+      hpGain: [26, 42, 68, 105, 160, 230, 320, 430, 560, 720, 920, 1150, 1450, 1900],
+      hpPct: [0.06, 0.08, 0.10, 0.13, 0.16, 0.20, 0.24, 0.28, 0.33, 0.38, 0.45, 0.52, 0.62, 0.80],
+      shield: [0, 0, 12, 22, 36, 55, 80, 115, 155, 210, 280, 360, 480, 680]
+    },
+    tinhHon: {
+      id: "tinh-hon",
+      name: "Tịnh Hồn Đan",
+      icon: "🪷",
+      tag: "Đan Dược • Tẩy Ô Nhiễm",
+      names: [
+        "An Thần Phàm Hoàn", "Thanh Tâm Hạ Đan", "Tịnh Ý Trung Đan", "Định Hồn Thượng Đan",
+        "Băng Tâm Linh Đan", "Địa Tịnh Trấn Sát Đan", "Thiên Thanh Phá Vọng Đan", "Tiên Tâm Tẩy Trần Đan",
+        "Thần Thức Trấn Ma Đan", "Thánh Quang Tịnh Thế Đan", "Đế Ấn Khu Tà Đan", "Tế Đạo Tịnh Nguyên Đan",
+        "Trường Sinh Minh Kính Đan", "Siêu Thoát Vô Cấu Đan"
+      ],
+      sanity: [14, 20, 28, 38, 50, 64, 80, 98, 120, 145, 175, 210, 260, 340],
+      cleanseGhost: [10, 14, 18, 23, 28, 34, 40, 47, 55, 64, 74, 84, 92, 100],
+      cleanseMut: [8, 11, 15, 19, 24, 29, 35, 42, 50, 58, 68, 78, 88, 100],
+      decayReduce: [0, 0, 0, 0, 0, 0, 1, 1.5, 2, 3, 4, 5, 7, 10]
+    }
+  });
+
+  function tierKeyOf(tierName, idx) {
+    if (typeof global.TIER_CONFIG !== "undefined") {
+      return global.TIER_CONFIG.getTierDef(tierName).key || `t${idx}`;
+    }
+    return `t${idx}`;
+  }
+
+  function buildFurnaces() {
+    return PILL_TIERS.map((tierName, idx) => {
+      const spec = FURNACE_SPECS[idx];
+      const key = tierKeyOf(tierName, idx);
+      const id = `lo-luyen-dan-${key}`;
+      const isLimitedDrop = idx >= 6; // Thiên phẩm trở lên chỉ drop tối đa 2 lần
+      const shopAvailable = idx <= 3; // Phàm → Thượng mua ở chợ (Linh có tỷ lệ rất nhỏ 4%)
+      const shopRare = idx === 4;
+      const origin = shopAvailable
+        ? "Thương Hội NPC"
+        : (shopRare
+          ? "Thương Hội (cực hiếm) / Boss T4+ / Đúc Lò"
+          : (idx === 5
+            ? "Boss T5+ / Cơ Duyên / Đúc Lò Cực Ác"
+            : "Boss Cao Tầng (Tối đa 2 lần) / Cơ Duyên / Đúc Lò Cực Ác"));
+
+      return {
+        id,
+        name: spec[0],
+        tier: tierName,
+        rarity: tierName,
+        tierIndex: idx,
+        tag: "Pháp Bảo • Lò Luyện Đan",
+        isFurnace: true,
+        isMaterial: false,
+        consumable: false,
+        stackable: true,
+        canUse: () => false,
+        condText: "Trang bị tại bảng Lò Luyện Đan (Kho Đồ)",
+        maxPillTierIndex: spec[1],
+        successBonus: spec[2],
+        explodeReduce: spec[3],
+        highGradeChance: spec[4],
+        desc: `${spec[5]} Luyện tối đa bậc [${PILL_TIERS[spec[1]]}] • +${Math.round(spec[2] * 100)}% thành đan • -${Math.round(spec[3] * 100)}% nổ lò.`,
+        shortLore: spec[5],
+        isLimitedDrop,
+        maxPersonalDrops: isLimitedDrop ? 2 : null,
+        shopAvailable,
+        shopRare,
+        evilCraft: EVIL_FURNACE_MATS[idx] || null,
+        origin
+      };
+    });
+  }
+
+  function buildPills() {
+    const list = [];
+    PILL_TIERS.forEach((tierName, idx) => {
+      const key = tierKeyOf(tierName, idx);
+
+      // 1. Tu Vi Đan
+      const tv = PILL_LINES.tuVi;
+      const xpVal = tv.xpValues[idx];
+      const attrPts = tv.attrPointsAt[idx] || 0;
+      list.push({
+        id: `dan-tuvi-${key}`,
+        name: tv.names[idx],
+        line: "tuVi",
+        tier: tierName,
+        rarity: tierName,
+        tierIndex: idx,
+        tag: tv.tag,
+        isPill: true,
+        consumable: true,
+        stackable: true,
+        condText: "Dùng bất kỳ lúc nào",
+        canUse: (state) => Boolean(state && !state.isDead),
+        effect: {
+          xpGain: xpVal,
+          freeAttrPoints: attrPts
+        },
+        desc: `Hấp thu tinh hoa linh dược: +${xpVal.toLocaleString("vi-VN")} Tu Vi${attrPts > 0 ? `, +${attrPts} Điểm Thuộc Tính` : ""}.`,
+        origin: "Lò Luyện Đan"
+      });
+
+      // 2. Hộ Mệnh Đan
+      const hm = PILL_LINES.hoMenh;
+      const hpG = hm.hpGain[idx];
+      const hpP = hm.hpPct[idx];
+      const shG = hm.shield[idx];
+      const orgHeal = idx >= 4 ? Math.min(40, 6 + (idx - 4) * 4) : 0;
+      list.push({
+        id: `dan-homenh-${key}`,
+        name: hm.names[idx],
+        line: "hoMenh",
+        tier: tierName,
+        rarity: tierName,
+        tierIndex: idx,
+        tag: hm.tag,
+        isPill: true,
+        consumable: true,
+        stackable: true,
+        condText: "Dùng bất kỳ lúc nào",
+        canUse: (state) => Boolean(state && !state.isDead),
+        effect: {
+          hpGain: hpG,
+          hpGainPct: hpP,
+          shieldGain: shG,
+          organHeal: orgHeal
+        },
+        desc: `Hồi +${hpG} & +${Math.round(hpP * 100)}% Khí Huyết${shG > 0 ? `, tạo Khiên +${shG}` : ""}${orgHeal > 0 ? `, chữa Ngũ Tạng (${orgHeal})` : ""}.`,
+        origin: "Lò Luyện Đan"
+      });
+
+      // 3. Tịnh Hồn Đan
+      const th = PILL_LINES.tinhHon;
+      const sanG = th.sanity[idx];
+      const gClean = th.cleanseGhost[idx];
+      const mClean = th.cleanseMut[idx];
+      const decRed = th.decayReduce[idx];
+      list.push({
+        id: `dan-tinhhon-${key}`,
+        name: th.names[idx],
+        line: "tinhHon",
+        tier: tierName,
+        rarity: tierName,
+        tierIndex: idx,
+        tag: th.tag,
+        isPill: true,
+        consumable: true,
+        stackable: true,
+        condText: "Dùng bất kỳ lúc nào",
+        canUse: (state) => Boolean(state && !state.isDead),
+        effect: {
+          sanityGain: sanG,
+          ghost: -gClean,
+          mut: -mClean,
+          worldDecayReduce: decRed
+        },
+        desc: `Hồi +${sanG} Minh Tâm, tẩy -${gClean} Quỷ Hóa & -${mClean} Dị Hóa${decRed > 0 ? `, giảm -${decRed}% Suy Tàn Thế Giới` : ""}.`,
+        origin: "Lò Luyện Đan"
+      });
+    });
+    return list;
+  }
+
+  const FURNACES = buildFurnaces();
+  const PILLS = buildPills();
+  const FURNACE_MAP = new Map(FURNACES.map((f) => [f.id, f]));
+  const PILL_MAP = new Map(PILLS.map((p) => [p.id, p]));
+
+  // Tự động đăng ký vào ITEM_DATA.smAndItems để Kho Đồ, Dùng Nhanh, Thương Hội & Vạn Bảo Lâu nhận diện ngay
+  const itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
+  if (itemDataRef && Array.isArray(itemDataRef.smAndItems)) {
+    const existing = new Set(itemDataRef.smAndItems.map((x) => x && x.id));
+    [...FURNACES, ...PILLS].forEach((entry) => {
+      if (!existing.has(entry.id)) {
+        itemDataRef.smAndItems.push(entry);
+        existing.add(entry.id);
+      }
+    });
+  }
+
+  const ALCHEMY_DATA = Object.freeze({
+    version: "2.10.0",
+    tiers: PILL_TIERS,
+    pillLines: PILL_LINES,
+    furnaces: FURNACES,
+    pills: PILLS,
+    getFurnaceById: (id) => (id ? FURNACE_MAP.get(String(id)) || null : null),
+    getPillById: (id) => (id ? PILL_MAP.get(String(id)) || null : null),
+    getPillByLineAndTier: (lineKey, tierIdx) => {
+      const safeIdx = Math.max(0, Math.min(PILL_TIERS.length - 1, Math.floor(Number(tierIdx) || 0)));
+      const key = tierKeyOf(PILL_TIERS[safeIdx], safeIdx);
+      const prefix = lineKey === "hoMenh" ? "dan-homenh" : (lineKey === "tinhHon" ? "dan-tinhhon" : "dan-tuvi");
+      return PILL_MAP.get(`${prefix}-${key}`) || null;
+    }
+  });
+
+  global.ALCHEMY_DATA = ALCHEMY_DATA;
+})(typeof window !== "undefined" ? window : globalThis);

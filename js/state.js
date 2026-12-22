@@ -113,7 +113,16 @@ function createInitialState() {
       phuTro: null
     },
     manualFragments: 0,
+    equippedFurnace: null,
     furnaceDropCounts: {},
+    alchemyStats: {
+      craftedCount: 0,
+      successCount: 0,
+      explodeCount: 0,
+      highGradeCount: 0,
+      level: 1,
+      exp: 0
+    },
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -346,7 +355,19 @@ function loadGameState() {
       phuTro: typeof eqMan.phuTro === "string" && merged.manuals.includes(eqMan.phuTro) ? eqMan.phuTro : null
     };
     merged.manualFragments = Math.max(0, Math.floor(Number(parsed.manualFragments) || 0));
+    merged.equippedFurnace = typeof parsed.equippedFurnace === "string" && parsed.equippedFurnace.trim()
+      ? parsed.equippedFurnace.trim()
+      : null;
     merged.furnaceDropCounts = parsed.furnaceDropCounts && typeof parsed.furnaceDropCounts === "object" ? parsed.furnaceDropCounts : {};
+    const alch = parsed.alchemyStats && typeof parsed.alchemyStats === "object" ? parsed.alchemyStats : {};
+    merged.alchemyStats = {
+      craftedCount: Math.max(0, Math.floor(Number(alch.craftedCount) || 0)),
+      successCount: Math.max(0, Math.floor(Number(alch.successCount) || 0)),
+      explodeCount: Math.max(0, Math.floor(Number(alch.explodeCount) || 0)),
+      highGradeCount: Math.max(0, Math.floor(Number(alch.highGradeCount) || 0)),
+      level: clamp(Math.floor(Number(alch.level) || 1), 1, 10),
+      exp: Math.max(0, Math.floor(Number(alch.exp) || 0))
+    };
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

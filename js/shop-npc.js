@@ -77,6 +77,13 @@
     return [];
   }
 
+  function pickFurnacePool(state) {
+    if (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.pickShopFurnaces === "function") {
+      return ALCHEMY_SYSTEM.pickShopFurnaces(state, 2);
+    }
+    return [];
+  }
+
   function ensureShopState(state) {
     if (!state) return null;
     if (!state.npcShopState || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
@@ -87,13 +94,21 @@
         boughtRotatingIdx: [],
         rotatingManualIds: pickManualPool(state),
         boughtManualIdx: [],
+        rotatingFurnaceIds: pickFurnacePool(state),
+        boughtFurnaceIdx: [],
         blackMarketId: bm.id,
         blackMarketPrice: bm.price,
         blackMarketBought: false
       };
-    } else if (!Array.isArray(state.npcShopState.rotatingManualIds) || state.npcShopState.rotatingManualIds.length === 0) {
-      state.npcShopState.rotatingManualIds = pickManualPool(state);
-      state.npcShopState.boughtManualIdx = [];
+    } else {
+      if (!Array.isArray(state.npcShopState.rotatingManualIds) || state.npcShopState.rotatingManualIds.length === 0) {
+        state.npcShopState.rotatingManualIds = pickManualPool(state);
+        state.npcShopState.boughtManualIdx = [];
+      }
+      if (!Array.isArray(state.npcShopState.rotatingFurnaceIds) || state.npcShopState.rotatingFurnaceIds.length === 0) {
+        state.npcShopState.rotatingFurnaceIds = pickFurnacePool(state);
+        state.npcShopState.boughtFurnaceIdx = [];
+      }
     }
     return state.npcShopState;
   }
@@ -106,6 +121,8 @@
       boughtRotatingIdx: [],
       rotatingManualIds: pickManualPool(state),
       boughtManualIdx: [],
+      rotatingFurnaceIds: pickFurnacePool(state),
+      boughtFurnaceIdx: [],
       blackMarketId: bm.id,
       blackMarketPrice: bm.price,
       blackMarketBought: false
@@ -221,6 +238,34 @@
       ECONOMY_HELPERS.addLinhThach(state, -price);
       shop.boughtManualIdx = [...(shop.boughtManualIdx || []), idx];
       MANUALS_SYSTEM.learnManual(manualId, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return true;
+    },
+
+    buyFurnace(slotIdx, state, logFn) {
+      const log = typeof logFn === "function" ? logFn : () => {};
+      if (!state || state.isDead || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
+      const shop = ensureShopState(state);
+      const idx = Number(slotIdx);
+      const furnaceId = (shop.rotatingFurnaceIds || [])[idx];
+      if (!furnaceId) return false;
+      if ((shop.boughtFurnaceIdx || []).includes(idx)) {
+        log("[Thương Hội] Lò Luyện Đan này đã bán hết — chờ đợt mới hoặc Làm mới.");
+        return false;
+      }
+      const furnace = ALCHEMY_DATA.getFurnaceById(furnaceId);
+      if (!furnace) return false;
+      const val = ECONOMY_HELPERS.getItemValuation(furnaceId);
+      const cur = ECONOMY_HELPERS.getLinhThach(state);
+      if (cur < val.basePrice) {
+        log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${furnace.name}].`);
+        return false;
+      }
+      ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
+      state.inventory.push(furnaceId);
+      shop.boughtFurnaceIdx = [...(shop.boughtFurnaceIdx || []), idx];
+      log(`[Thương Hội] Mua Lò Luyện Đan [${furnace.name} • ${furnace.tier}] giá ${fmtLt(val.basePrice)} — đã cất vào Kho Đồ (đặt lên Đan Đài tại tab Kho Đồ)!`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;

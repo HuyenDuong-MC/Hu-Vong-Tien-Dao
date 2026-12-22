@@ -1869,6 +1869,16 @@ function useSmOrItem(itemId) {
   if (eff.resetAllocatedAttrs && typeof ATTR_SYSTEM !== "undefined") {
     ATTR_SYSTEM.resetAllocatedAttrs(gameState, addLog);
   }
+  if (eff.xpGain) {
+    const xpAdd = Math.max(1, Math.round(Number(eff.xpGain)));
+    gameState.xp = Number(gameState.xp || 0) + xpAdd;
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `+${xpAdd} Tu Vi`, "heal");
+  }
+  if (eff.freeAttrPoints) {
+    const ptsAdd = Math.max(1, Math.floor(Number(eff.freeAttrPoints)));
+    gameState.freeAttrPoints = Number(gameState.freeAttrPoints || 0) + ptsAdd;
+    addLog(`[Đạo Quả Đan Dược] Nhận thêm +${ptsAdd} Điểm Thuộc Tính tự do!`);
+  }
   if (eff.dmg) {
     const smMult = attrDerivedUse ? attrDerivedUse.smDmgMult : 1;
     damageCurrentFoe(scalePlayerDamage(Math.round(eff.dmg * smMult)));

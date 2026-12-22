@@ -150,6 +150,38 @@
         }
       }
 
+      let furnaceShopHtml = "";
+      if (typeof ALCHEMY_DATA !== "undefined") {
+        const fRows = (shop.rotatingFurnaceIds || []).map((fId, idx) => {
+          const f = ALCHEMY_DATA.getFurnaceById(fId);
+          if (!f) return "";
+          const val = ECONOMY_HELPERS.getItemValuation(fId);
+          const soldOut = (shop.boughtFurnaceIdx || []).includes(idx);
+          const canBuy = !disabledAll && !soldOut && lt >= val.basePrice;
+          const badge = typeof TIER_CONFIG !== "undefined"
+            ? TIER_CONFIG.getBadgeHtml(f.tier)
+            : `<span class="hv-rar-tag">${this._esc(f.tier)}</span>`;
+          const rareNote = f.shopRare ? ` <span class="hv-rar-tag" style="color:#bae6fd;border-color:#38bdf8;">Hiếm 4%!</span>` : "";
+          return `
+            <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
+              <div class="hv-shop-info">
+                <div class="hv-shop-name">🏺 ${this._esc(f.name)} ${badge}${rareNote}</div>
+                <div class="hv-shop-desc">${this._esc(f.desc)}</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
+            </div>
+          `;
+        }).filter(Boolean).join("");
+        if (fRows) {
+          furnaceShopHtml = `
+            <section class="event-panel cloud-card">
+              <div class="section-label">🏺 Quầy Lò Luyện Đan (Phàm → Thượng • Tỷ lệ nhỏ xuất hiện Linh Phẩm)</div>
+              <div class="hv-shop-list">${fRows}</div>
+            </section>
+          `;
+        }
+      }
+
       let bmHtml = "";
       if (bmOpen && shop.blackMarketId) {
         const val = ECONOMY_HELPERS.getItemValuation(shop.blackMarketId);
@@ -196,6 +228,8 @@
         </section>
 
         ${manualShopHtml}
+
+        ${furnaceShopHtml}
 
         <section class="event-panel cloud-card">
           <div class="collapsible-header-row">
@@ -525,6 +559,13 @@
         const manBtn = ev.target.closest("[data-npc-buy-manual]");
         if (manBtn && !manBtn.disabled) {
           NPC_SHOP.buyManual(Number(manBtn.dataset.npcBuyManual), gameState, logFn);
+          if (typeof render === "function") render();
+          return;
+        }
+
+        const furBtn = ev.target.closest("[data-npc-buy-furnace]");
+        if (furBtn && !furBtn.disabled) {
+          NPC_SHOP.buyFurnace(Number(furBtn.dataset.npcBuyFurnace), gameState, logFn);
           if (typeof render === "function") render();
           return;
         }

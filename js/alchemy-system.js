@@ -1,0 +1,497 @@
+/*
+ * js/alchemy-system.js — Lõi Hệ Thống Luyện Đan (v2.10.0)
+ * - Bắt buộc Khống Hỏa (Hỏa Linh Căn hoặc Công Pháp Khống Hỏa) + Lò Luyện Đan đang trang bị
+ * - Luyện Đan 14 bậc (Phàm → Siêu Thoát) theo 3 dòng (Tu Vi, Hộ Mệnh, Tịnh Hồn)
+ * - Cơ chế Đan Vượt Phẩm (+1 bậc), Nổ Lò (Phản Hỏa), Kinh nghiệm Đan Sư
+ * - Drop Lò từ Boss cao tầng với giới hạn TỐI ĐA 2 LẦN mỗi mẫu Lò từ Thiên Phẩm trở lên
+ * - Tự chế Lò cao cấp (Linh → Siêu Thoát) bằng Nguyên Liệu Cực Ác
+ */
+(function (global) {
+  "use strict";
+
+  const SHOP_RARE_LINH_CHANCE = (typeof global.TIER_CONFIG !== "undefined" && global.TIER_CONFIG.furnaceRules?.shopRareChance) || 0.04;
+  const LIMITED_DROP_START_IDX = 6; // Thiên Phẩm trở lên
+  const MAX_LIMITED_DROPS = (typeof global.TIER_CONFIG !== "undefined" && global.TIER_CONFIG.furnaceRules?.maxPersonalDropsPerFurnace) || 2;
+
+  function clampNum(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function getFloor(state) {
+    if (typeof global.getCurrentRealm === "function") {
+      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm().floor || 1))));
+    }
+    return Math.max(1, Math.min(9, Math.floor(Number(state?.realmIndex || 0) / 9) + 1));
+  }
+
+  function fmtLt(amount) {
+    if (typeof global.ECONOMY_HELPERS !== "undefined" && typeof global.ECONOMY_HELPERS.formatLinhThach === "function") {
+      return global.ECONOMY_HELPERS.formatLinhThach(amount, { compact: true });
+    }
+    return `${amount} Hạ`;
+  }
+
+  function normalizeState(state) {
+    if (!state || typeof state !== "object") return state;
+    if (typeof state.equippedFurnace !== "string" || !state.equippedFurnace.trim()) {
+      state.equippedFurnace = null;
+    } else if (typeof global.ALCHEMY_DATA !== "undefined" && !global.ALCHEMY_DATA.getFurnaceById(state.equippedFurnace)) {
+      state.equippedFurnace = null;
+    }
+    if (!state.furnaceDropCounts || typeof state.furnaceDropCounts !== "object") {
+      state.furnaceDropCounts = {};
+    }
+    const st = (state.alchemyStats && typeof state.alchemyStats === "object") ? state.alchemyStats : {};
+    state.alchemyStats = {
+      craftedCount: Math.max(0, Math.floor(Number(st.craftedCount) || 0)),
+      successCount: Math.max(0, Math.floor(Number(st.successCount) || 0)),
+      explodeCount: Math.max(0, Math.floor(Number(st.explodeCount) || 0)),
+      highGradeCount: Math.max(0, Math.floor(Number(st.highGradeCount) || 0)),
+      level: clampNum(Math.floor(Number(st.level) || 1), 1, 10),
+      exp: Math.max(0, Math.floor(Number(st.exp) || 0))
+    };
+    return state;
+  }
+
+  function getAlchemyExpReq(level) {
+    return 40 + (Math.max(1, Number(level || 1)) - 1) * 35;
+  }
+
+  function gainAlchemyExp(state, amount, logFn) {
+    normalizeState(state);
+    const st = state.alchemyStats;
+    st.exp += Math.max(0, Math.floor(Number(amount) || 0));
+    while (st.level < 10 && st.exp >= getAlchemyExpReq(st.level)) {
+      st.exp -= getAlchemyExpReq(st.level);
+      st.level += 1;
+      if (typeof logFn === "function") {
+        logFn(`★ [Đan Đạo Tinh Tiến] Đẳng cấp Luyện Đan Sư tăng lên Cấp ${st.level} (+1.5% Thành Đan, +0.8% Vượt Phẩm)!`);
+      }
+    }
+  }
+
+  function getOwnedFurnacesInInventory(state) {
+    if (!state || !Array.isArray(state.inventory) || typeof global.ALCHEMY_DATA === "undefined") return [];
+    const counts = new Map();
+    state.inventory.forEach((id) => {
+      const f = global.ALCHEMY_DATA.getFurnaceById(id);
+      if (f) counts.set(id, (counts.get(id) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([id, count]) => ({ furnace: global.ALCHEMY_DATA.getFurnaceById(id), count }))
+      .sort((a, b) => b.furnace.tierIndex - a.furnace.tierIndex);
+  }
+
+  function equipFurnace(furnaceId, state, logFn) {
+    if (!state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return false;
+    normalizeState(state);
+    const furnace = global.ALCHEMY_DATA.getFurnaceById(furnaceId);
+    if (!furnace) return false;
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    const idx = state.inventory.indexOf(furnaceId);
+    if (idx < 0) return false;
+
+    state.inventory.splice(idx, 1);
+    if (state.equippedFurnace) {
+      state.inventory.push(state.equippedFurnace);
+    }
+    state.equippedFurnace = furnaceId;
+    if (typeof logFn === "function") {
+      logFn(`[Lò Luyện Đan] Đã đặt [${furnace.name} • ${furnace.tier}] lên Đan Đài (tối đa bậc ${global.ALCHEMY_DATA.tiers[furnace.maxPillTierIndex]}).`);
+    }
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return true;
+  }
+
+  function unequipFurnace(state, logFn) {
+    if (!state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return false;
+    normalizeState(state);
+    if (!state.equippedFurnace) return false;
+    const prev = global.ALCHEMY_DATA.getFurnaceById(state.equippedFurnace);
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    state.inventory.push(state.equippedFurnace);
+    state.equippedFurnace = null;
+    if (typeof logFn === "function" && prev) {
+      logFn(`[Lò Luyện Đan] Đã thu hồi [${prev.name} • ${prev.tier}] về Kho Đồ (có thể trao đổi trên Chợ/P2P).`);
+    }
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return true;
+  }
+
+  function getReadiness(state) {
+    normalizeState(state);
+    const fireControl = (typeof global.MANUALS_SYSTEM !== "undefined" && typeof global.MANUALS_SYSTEM.getFireControlStatus === "function")
+      ? global.MANUALS_SYSTEM.getFireControlStatus(state)
+      : { unlocked: false, alchemyTierBonus: 0, furnaceStabilityBonus: 0, label: "Chưa mở Khống Hỏa" };
+    const furnace = (typeof global.ALCHEMY_DATA !== "undefined" && state?.equippedFurnace)
+      ? global.ALCHEMY_DATA.getFurnaceById(state.equippedFurnace)
+      : null;
+    const ownedFurnaces = getOwnedFurnacesInInventory(state);
+    const maxCraftableTierIndex = furnace
+      ? Math.min(13, furnace.maxPillTierIndex + Number(fireControl.alchemyTierBonus || 0))
+      : -1;
+    const ready = Boolean(state && !state.isDead && fireControl.unlocked && furnace);
+    return {
+      ready,
+      fireControl,
+      furnace,
+      ownedFurnaces,
+      maxCraftableTierIndex
+    };
+  }
+
+  function getBrewCost(tierIdx) {
+    const idx = clampNum(Math.floor(Number(tierIdx) || 0), 0, 13);
+    const matCount = idx <= 1 ? 1 : (idx <= 4 ? 2 : (idx <= 7 ? 3 : (idx <= 10 ? 4 : 5)));
+    const ltTable = [20, 40, 75, 130, 220, 380, 680, 1200, 2100, 3600, 6200, 10500, 17500, 28000];
+    return {
+      matCount,
+      linhThach: ltTable[idx] || 20
+    };
+  }
+
+  function getBrewPreview(state, lineKey, targetTierIdx, herbBonus = null) {
+    const r = getReadiness(state);
+    const idx = clampNum(Math.floor(Number(targetTierIdx) || 0), 0, 13);
+    const cost = getBrewCost(idx);
+    const pill = typeof global.ALCHEMY_DATA !== "undefined"
+      ? global.ALCHEMY_DATA.getPillByLineAndTier(lineKey, idx)
+      : null;
+    const upgradePill = (idx < 13 && typeof global.ALCHEMY_DATA !== "undefined")
+      ? global.ALCHEMY_DATA.getPillByLineAndTier(lineKey, idx + 1)
+      : null;
+
+    const availMats = typeof global.getCraftableInventoryIndices === "function"
+      ? global.getCraftableInventoryIndices(state).length
+      : 0;
+    const curLt = typeof global.ECONOMY_HELPERS !== "undefined"
+      ? global.ECONOMY_HELPERS.getLinhThach(state)
+      : Number(state?.linhThach || 0);
+
+    const lvl = Number(state?.alchemyStats?.level || 1);
+    const triTue = typeof global.getEffectiveAttr === "function"
+      ? global.getEffectiveAttr("triTue", state)
+      : Number(state?.attrs?.triTue || 10);
+    const luck = typeof global.getEffectiveAttr === "function"
+      ? global.getEffectiveAttr("mayMan", state)
+      : Number(state?.attrs?.mayMan || 10);
+
+    const triBonus = Math.min(0.12, triTue * 0.0008);
+    const luckBonus = Math.min(0.10, luck * 0.0006);
+    const furnaceSucc = Number(r.furnace?.successBonus || 0);
+    const furnaceExpRed = Number(r.furnace?.explodeReduce || 0);
+    const furnaceHigh = Number(r.furnace?.highGradeChance || 0);
+    const fireStab = Number(r.fireControl?.furnaceStabilityBonus || 0);
+    const herbSucc = Number(herbBonus?.successBonus || 0);
+    const herbHigh = Number(herbBonus?.highGradeBonus || 0);
+
+    const baseSuccess = Math.max(0.24, 0.78 - idx * 0.042);
+    const successChance = clampNum(baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc, 0.18, 0.96);
+
+    const baseExplode = Math.min(0.42, 0.07 + idx * 0.024);
+    const explodeChance = clampNum(baseExplode - furnaceExpRed - fireStab, 0.02, 0.45);
+
+    const highGradeChance = idx < 13
+      ? clampNum(furnaceHigh + (lvl - 1) * 0.008 + luckBonus + herbHigh, 0.02, 0.55)
+      : 0;
+
+    const withinCap = r.furnace ? idx <= r.maxCraftableTierIndex : false;
+    const hasMats = availMats >= cost.matCount;
+    const hasLt = curLt >= cost.linhThach;
+    const canBrew = Boolean(r.ready && withinCap && hasMats && hasLt && pill);
+
+    let blockReason = "";
+    if (!state || state.isDead) blockReason = "Nhân vật đã tử vong";
+    else if (!r.fireControl.unlocked) blockReason = "Cần Hỏa Linh Căn hoặc Công Pháp Khống Hỏa";
+    else if (!r.furnace) blockReason = "Chưa đặt Lò Luyện Đan lên Đan Đài";
+    else if (!withinCap) blockReason = `Vượt khả năng lò & Khống Hỏa (tối đa ${global.ALCHEMY_DATA.tiers[r.maxCraftableTierIndex]})`;
+    else if (!hasMats) blockReason = `Thiếu nguyên liệu thường (${availMats}/${cost.matCount})`;
+    else if (!hasLt) blockReason = `Cần ${fmtLt(cost.linhThach)} dẫn hỏa`;
+
+    return {
+      canBrew,
+      blockReason,
+      pill,
+      upgradePill,
+      targetTierIdx: idx,
+      cost,
+      availMats,
+      curLt,
+      successChance,
+      explodeChance,
+      highGradeChance
+    };
+  }
+
+  function brewPill(state, lineKey, targetTierIdx, logFn, herbBonus = null) {
+    const log = typeof logFn === "function" ? logFn : () => {};
+    if (!state || state.isDead) return { ok: false, outcome: "blocked" };
+    normalizeState(state);
+
+    const prev = getBrewPreview(state, lineKey, targetTierIdx, herbBonus);
+    if (!prev.canBrew) {
+      log(`[Luyện Đan] Không thể khai lò: ${prev.blockReason}.`);
+      return { ok: false, outcome: "blocked", reason: prev.blockReason };
+    }
+
+    // Tiêu hao nguyên liệu thường & Linh Thạch dẫn hỏa
+    const craftIdxs = typeof global.getCraftableInventoryIndices === "function"
+      ? global.getCraftableInventoryIndices(state)
+      : [];
+    const toRemove = craftIdxs.slice(0, prev.cost.matCount).sort((a, b) => b - a);
+    for (const i of toRemove) state.inventory.splice(i, 1);
+
+    if (typeof global.ECONOMY_HELPERS !== "undefined") {
+      global.ECONOMY_HELPERS.addLinhThach(state, -prev.cost.linhThach);
+    }
+    state.alchemyStats.craftedCount += 1;
+
+    // Roll kết quả
+    const roll = Math.random();
+    if (roll < prev.successChance) {
+      // Thành Đan!
+      let outPill = prev.pill;
+      let isHighGrade = false;
+      if (prev.upgradePill && Math.random() < prev.highGradeChance) {
+        outPill = prev.upgradePill;
+        isHighGrade = true;
+        state.alchemyStats.highGradeCount += 1;
+      }
+      state.inventory.push(outPill.id);
+      state.alchemyStats.successCount += 1;
+      gainAlchemyExp(state, 10 + prev.targetTierIdx * 8 + (isHighGrade ? 10 : 0), log);
+
+      const tag = isHighGrade ? "★ [ĐAN VƯỢT PHẨM!]" : "[Luyện Đan Thành Công]";
+      log(`${tag} Lò tỏa đan hương — luyện thành [${outPill.name}] (${outPill.tier}) vào Kho Đồ!`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.triggerGameFeedback === "function") {
+        global.triggerGameFeedback("loot", `${isHighGrade ? "Vượt Phẩm! " : ""}+[${outPill.name}]`);
+      }
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return { ok: true, outcome: isHighGrade ? "high-grade" : "success", pill: outPill };
+    }
+
+    // Thất bại -> kiểm tra nổ lò (Phản Hỏa)
+    const expRoll = Math.random();
+    if (expRoll < prev.explodeChance) {
+      state.alchemyStats.explodeCount += 1;
+      const maxHp = Math.max(50, Number(state.maxHp || 100));
+      const dmg = Math.max(5, Math.round(maxHp * (0.06 + prev.targetTierIdx * 0.008)));
+      state.hp = Math.max(1, Number(state.hp || 1) - dmg);
+      const mutAdd = Math.min(10, 2 + Math.floor(prev.targetTierIdx / 2));
+      state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mutAdd);
+      gainAlchemyExp(state, 4, log);
+      log(`[NỔ LÒ • PHẢN HỎA] Hỏa hầu mất kiểm soát khi luyện [${prev.pill.name}] — -${dmg} Khí Huyết, +${mutAdd} Dị Hóa!`);
+      if (typeof global.syncTaintThresholds === "function") global.syncTaintThresholds();
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return { ok: false, outcome: "explode", dmg, mutAdd };
+    }
+
+    // Thất bại nhẹ (cháy đan, không nổ lò)
+    gainAlchemyExp(state, 5, log);
+    log(`[Luyện Đan Thất Bại] Dược tính tiêu tán khi luyện [${prev.pill.name}] — lò vẫn an toàn.`);
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return { ok: false, outcome: "fail" };
+  }
+
+  function pickShopFurnaces(state, count = 2) {
+    if (typeof global.ALCHEMY_DATA === "undefined") return [];
+    const floor = getFloor(state);
+    const maxShopIdx = Math.min(3, Math.max(1, floor - 1)); // Phàm (0) → Thượng (3)
+    const basePool = global.ALCHEMY_DATA.furnaces.filter((f) => f.tierIndex <= maxShopIdx);
+    const picked = [];
+
+    // Tỷ lệ rất nhỏ (4%) xuất hiện Lò Linh Phẩm ở Thương Hội NPC
+    if (Math.random() < SHOP_RARE_LINH_CHANCE) {
+      const linhFurnace = global.ALCHEMY_DATA.furnaces[4];
+      if (linhFurnace) picked.push(linhFurnace.id);
+    }
+
+    const shuffled = [...basePool];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    for (const f of shuffled) {
+      if (picked.length >= count) break;
+      if (!picked.includes(f.id)) picked.push(f.id);
+    }
+    return picked;
+  }
+
+  function getFurnaceDropCount(furnaceId, state) {
+    if (!state || !state.furnaceDropCounts) return 0;
+    return Math.max(0, Math.floor(Number(state.furnaceDropCounts[furnaceId]) || 0));
+  }
+
+  function canDropFurnace(furnace, state) {
+    if (!furnace) return false;
+    if (!furnace.isLimitedDrop) return true;
+    return getFurnaceDropCount(furnace.id, state) < MAX_LIMITED_DROPS;
+  }
+
+  function rollFurnaceDropFromFoe(foe, state, logFn) {
+    if (!foe || !state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return null;
+    normalizeState(state);
+
+    const floor = getFloor(state);
+    if (floor < 4) return null; // Lò cấp cao chỉ drop ở khu trung-cao tầng (T4+)
+
+    const kind = String(foe.kind || "");
+    const isOver = kind.includes("Vượt Cấp");
+    const isBoss = kind === "Boss" || isOver;
+    const isElite = kind === "Tinh Anh";
+    if (!isBoss && !(isElite && floor >= 6)) return null;
+
+    const luckBonus = typeof global.getLuckDropBonus === "function" ? global.getLuckDropBonus(state) : 0;
+    const baseChance = isOver ? 0.24 : (isBoss ? 0.16 : 0.045);
+    const chance = Math.min(0.45, baseChance * (1 + luckBonus));
+    if (Math.random() >= chance) return null;
+
+    // Xác định dải bậc Lò theo tầng
+    let minIdx = 4; // Linh
+    let maxIdx = 4;
+    if (floor === 4) { minIdx = 4; maxIdx = 4; }
+    else if (floor === 5) { minIdx = 4; maxIdx = 5; } // Linh..Địa
+    else if (floor === 6) { minIdx = 5; maxIdx = 6; } // Địa..Thiên
+    else if (floor === 7) { minIdx = 6; maxIdx = 7; } // Thiên..Tiên
+    else if (floor === 8) { minIdx = 7; maxIdx = 9; } // Tiên..Thánh
+    else {
+      minIdx = 8; // Thần..Thánh
+      maxIdx = 9;
+      // Boss ẩn / Vượt Cấp T9 có cơ hội nhỏ chạm Đế → Siêu Thoát
+      if ((isOver || foe.isHiddenBoss) && Math.random() < 0.22) {
+        const r = Math.random();
+        if (r < 0.06) { minIdx = 13; maxIdx = 13; }
+        else if (r < 0.18) { minIdx = 12; maxIdx = 12; }
+        else if (r < 0.42) { minIdx = 11; maxIdx = 11; }
+        else { minIdx = 10; maxIdx = 10; }
+      }
+    }
+
+    const candidates = global.ALCHEMY_DATA.furnaces.filter(
+      (f) => f.tierIndex >= minIdx && f.tierIndex <= maxIdx && canDropFurnace(f, state)
+    );
+    if (!candidates.length) return null;
+
+    const picked = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    state.inventory.push(picked.id);
+
+    let limitNote = "";
+    if (picked.isLimitedDrop) {
+      const nextCnt = getFurnaceDropCount(picked.id, state) + 1;
+      state.furnaceDropCounts[picked.id] = nextCnt;
+      limitNote = ` (Giới hạn drop Thiên+: ${nextCnt}/${MAX_LIMITED_DROPS} — có thể giao dịch P2P / Vạn Bảo Lâu!)`;
+    }
+
+    if (typeof logFn === "function") {
+      logFn(`★ [Chiến Lợi Phẩm Boss] Thu được Lò Luyện Đan [${picked.name}] (${picked.tier}) vào Kho Đồ!${limitNote}`);
+    }
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return picked;
+  }
+
+  function getEvilCraftRecipes(state) {
+    if (typeof global.ALCHEMY_DATA === "undefined") return [];
+    normalizeState(state);
+    const floor = getFloor(state);
+    const inv = Array.isArray(state?.inventory) ? state.inventory : [];
+    const availNormal = typeof global.getCraftableInventoryIndices === "function"
+      ? global.getCraftableInventoryIndices(state).length
+      : 0;
+    const curLt = typeof global.ECONOMY_HELPERS !== "undefined"
+      ? global.ECONOMY_HELPERS.getLinhThach(state)
+      : Number(state?.linhThach || 0);
+
+    return global.ALCHEMY_DATA.furnaces
+      .filter((f) => Boolean(f.evilCraft))
+      .map((f) => {
+        const ec = f.evilCraft;
+        const missingSpecial = (ec.reqSpecialIds || []).filter((id) => !inv.includes(id));
+        const okFloor = floor >= ec.minFloor;
+        const okNormal = availNormal >= ec.reqNormal;
+        const okLt = curLt >= ec.linhThach;
+        const canCraft = Boolean(state && !state.isDead && okFloor && okNormal && okLt && missingSpecial.length === 0);
+        return {
+          furnace: f,
+          spec: ec,
+          okFloor,
+          okNormal,
+          okLt,
+          availNormal,
+          missingSpecial,
+          canCraft
+        };
+      });
+  }
+
+  function craftEvilFurnace(furnaceId, state, logFn) {
+    const log = typeof logFn === "function" ? logFn : () => {};
+    if (!state || state.isDead) return false;
+    const entry = getEvilCraftRecipes(state).find((x) => x.furnace.id === furnaceId);
+    if (!entry) return false;
+    if (!entry.canCraft) {
+      log(`[Đúc Lò Cực Ác] Chưa đủ điều kiện đúc [${entry.furnace.name} • ${entry.furnace.tier}].`);
+      return false;
+    }
+
+    const ec = entry.spec;
+    // Tiêu hao nguyên liệu hiếm
+    (ec.reqSpecialIds || []).forEach((id) => {
+      const idx = state.inventory.indexOf(id);
+      if (idx >= 0) state.inventory.splice(idx, 1);
+    });
+    // Tiêu hao nguyên liệu thường
+    const normalIdxs = typeof global.getCraftableInventoryIndices === "function"
+      ? global.getCraftableInventoryIndices(state)
+      : [];
+    const rmNormal = normalIdxs.slice(0, ec.reqNormal).sort((a, b) => b - a);
+    for (const i of rmNormal) state.inventory.splice(i, 1);
+
+    // Tiêu hao Linh Thạch
+    if (typeof global.ECONOMY_HELPERS !== "undefined") {
+      global.ECONOMY_HELPERS.addLinhThach(state, -ec.linhThach);
+    }
+
+    // Phản phệ cực ác (Quỷ Hóa + Dị Hóa + Khí Huyết)
+    const maxHp = Math.max(50, Number(state.maxHp || 100));
+    const hpLoss = Math.max(10, Math.round(maxHp * Number(ec.hpCostPct || 0.15)));
+    state.hp = Math.max(1, Number(state.hp || 1) - hpLoss);
+    state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + Number(ec.ghostCost || 15));
+    state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + Number(ec.mutCost || 15));
+
+    state.inventory.push(entry.furnace.id);
+    log(`🩸 [Đúc Lò Cực Ác Thành Công] Hiến tế ác vật đúc thành [${entry.furnace.name}] (${entry.furnace.tier})! (-${hpLoss} HP, +${ec.ghostCost} Quỷ Hóa, +${ec.mutCost} Dị Hóa)`);
+    if (typeof global.syncTaintThresholds === "function") global.syncTaintThresholds();
+    if (typeof global.triggerGameFeedback === "function") {
+      global.triggerGameFeedback("loot", `Đúc thành [${entry.furnace.name}]!`);
+    }
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return true;
+  }
+
+  const ALCHEMY_SYSTEM = Object.freeze({
+    version: "2.10.0",
+    SHOP_RARE_LINH_CHANCE,
+    LIMITED_DROP_START_IDX,
+    MAX_LIMITED_DROPS,
+    normalizeState,
+    getAlchemyExpReq,
+    getOwnedFurnacesInInventory,
+    equipFurnace,
+    unequipFurnace,
+    getReadiness,
+    getBrewCost,
+    getBrewPreview,
+    brewPill,
+    pickShopFurnaces,
+    getFurnaceDropCount,
+    canDropFurnace,
+    rollFurnaceDropFromFoe,
+    getEvilCraftRecipes,
+    craftEvilFurnace
+  });
+
+  global.ALCHEMY_SYSTEM = ALCHEMY_SYSTEM;
+})(typeof window !== "undefined" ? window : globalThis);
