@@ -150,10 +150,22 @@
     };
   }
 
-  function getBrewPreview(state, lineKey, targetTierIdx, herbBonus = null) {
+  function resolveSelectedHerb(state, herbId) {
+    if (!herbId || !state || !Array.isArray(state.inventory) || typeof global.HERB_DATA === "undefined") return null;
+    if (!state.inventory.includes(herbId)) return null;
+    return global.HERB_DATA.getHerbById(herbId);
+  }
+
+  function getBrewPreview(state, lineKey, targetTierIdx, selectedHerbId = null) {
     const r = getReadiness(state);
     const idx = clampNum(Math.floor(Number(targetTierIdx) || 0), 0, 13);
-    const cost = getBrewCost(idx);
+    const baseCost = getBrewCost(idx);
+    const herb = typeof selectedHerbId === "string" ? resolveSelectedHerb(state, selectedHerbId) : null;
+    const cost = {
+      matCount: herb ? Math.max(0, baseCost.matCount - 1) : baseCost.matCount,
+      linhThach: baseCost.linhThach,
+      herbId: herb ? herb.id : null
+    };
     const pill = typeof global.ALCHEMY_DATA !== "undefined"
       ? global.ALCHEMY_DATA.getPillByLineAndTier(lineKey, idx)
       : null;
@@ -182,17 +194,26 @@
     const furnaceExpRed = Number(r.furnace?.explodeReduce || 0);
     const furnaceHigh = Number(r.furnace?.highGradeChance || 0);
     const fireStab = Number(r.fireControl?.furnaceStabilityBonus || 0);
-    const herbSucc = Number(herbBonus?.successBonus || 0);
-    const herbHigh = Number(herbBonus?.highGradeBonus || 0);
+
+    let herbSucc = 0;
+    let herbHigh = 0;
+    let herbExpRed = 0;
+    if (herb && herb.alchemyBonus) {
+      const overTier = Math.max(0, herb.tierIndex - idx);
+      const underScale = herb.tierIndex >= idx ? 1 : Math.max(0.45, 1 - (idx - herb.tierIndex) * 0.12);
+      herbSucc = Number(herb.alchemyBonus.successBonus || 0) * underScale + Math.min(0.12, overTier * 0.02);
+      herbHigh = Number(herb.alchemyBonus.highGradeBonus || 0) * underScale + Math.min(0.10, overTier * 0.015);
+      herbExpRed = Number(herb.alchemyBonus.explodeReduce || 0) * underScale;
+    }
 
     const baseSuccess = Math.max(0.24, 0.78 - idx * 0.042);
-    const successChance = clampNum(baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc, 0.18, 0.96);
+    const successChance = clampNum(baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc, 0.18, 0.98);
 
     const baseExplode = Math.min(0.42, 0.07 + idx * 0.024);
-    const explodeChance = clampNum(baseExplode - furnaceExpRed - fireStab, 0.02, 0.45);
+    const explodeChance = clampNum(baseExplode - furnaceExpRed - fireStab - herbExpRed, 0.01, 0.45);
 
     const highGradeChance = idx < 13
-      ? clampNum(furnaceHigh + (lvl - 1) * 0.008 + luckBonus + herbHigh, 0.02, 0.55)
+      ? clampNum(furnaceHigh + (lvl - 1) * 0.008 + luckBonus + herbHigh, 0.02, 0.68)
       : 0;
 
     const withinCap = r.furnace ? idx <= r.maxCraftableTierIndex : false;
@@ -213,6 +234,7 @@
       blockReason,
       pill,
       upgradePill,
+      herb,
       targetTierIdx: idx,
       cost,
       availMats,
@@ -223,28 +245,38 @@
     };
   }
 
-  function brewPill(state, lineKey, targetTierIdx, logFn, herbBonus = null) {
+  function brewPill(state, lineKey, targetTierIdx, logFn, selectedHerbId = null) {
     const log = typeof logFn === "function" ? logFn : () => {};
     if (!state || state.isDead) return { ok: false, outcome: "blocked" };
     normalizeState(state);
 
-    const prev = getBrewPreview(state, lineKey, targetTierIdx, herbBonus);
+    const prev = getBrewPreview(state, lineKey, targetTierIdx, selectedHerbId);
     if (!prev.canBrew) {
       log(`[Luyện Đan] Không thể khai lò: ${prev.blockReason}.`);
       return { ok: false, outcome: "blocked", reason: prev.blockReason };
     }
 
+    // Tiêu hao Linh Thảo dẫn dược (nếu chọn)
+    if (prev.herb) {
+      const hIdx = state.inventory.indexOf(prev.herb.id);
+      if (hIdx >= 0) state.inventory.splice(hIdx, 1);
+    }
+
     // Tiêu hao nguyên liệu thường & Linh Thạch dẫn hỏa
-    const craftIdxs = typeof global.getCraftableInventoryIndices === "function"
-      ? global.getCraftableInventoryIndices(state)
-      : [];
-    const toRemove = craftIdxs.slice(0, prev.cost.matCount).sort((a, b) => b - a);
-    for (const i of toRemove) state.inventory.splice(i, 1);
+    if (prev.cost.matCount > 0) {
+      const craftIdxs = typeof global.getCraftableInventoryIndices === "function"
+        ? global.getCraftableInventoryIndices(state)
+        : [];
+      const toRemove = craftIdxs.slice(0, prev.cost.matCount).sort((a, b) => b - a);
+      for (const i of toRemove) state.inventory.splice(i, 1);
+    }
 
     if (typeof global.ECONOMY_HELPERS !== "undefined") {
       global.ECONOMY_HELPERS.addLinhThach(state, -prev.cost.linhThach);
     }
     state.alchemyStats.craftedCount += 1;
+
+    const herbNote = prev.herb ? ` (phối [${prev.herb.name} • ${prev.herb.tier}])` : "";
 
     // Roll kết quả
     const roll = Math.random();
@@ -259,10 +291,10 @@
       }
       state.inventory.push(outPill.id);
       state.alchemyStats.successCount += 1;
-      gainAlchemyExp(state, 10 + prev.targetTierIdx * 8 + (isHighGrade ? 10 : 0), log);
+      gainAlchemyExp(state, 10 + prev.targetTierIdx * 8 + (isHighGrade ? 10 : 0) + (prev.herb ? 4 : 0), log);
 
       const tag = isHighGrade ? "★ [ĐAN VƯỢT PHẨM!]" : "[Luyện Đan Thành Công]";
-      log(`${tag} Lò tỏa đan hương — luyện thành [${outPill.name}] (${outPill.tier}) vào Kho Đồ!`);
+      log(`${tag} Lò tỏa đan hương${herbNote} — luyện thành [${outPill.name}] (${outPill.tier}) vào Kho Đồ!`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.triggerGameFeedback === "function") {
         global.triggerGameFeedback("loot", `${isHighGrade ? "Vượt Phẩm! " : ""}+[${outPill.name}]`);

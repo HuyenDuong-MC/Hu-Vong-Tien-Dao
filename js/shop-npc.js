@@ -84,6 +84,13 @@
     return [];
   }
 
+  function pickSeedPool(state) {
+    if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.pickShopSeeds === "function") {
+      return GARDEN_SYSTEM.pickShopSeeds(state, 2);
+    }
+    return [];
+  }
+
   function ensureShopState(state) {
     if (!state) return null;
     if (!state.npcShopState || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
@@ -96,6 +103,8 @@
         boughtManualIdx: [],
         rotatingFurnaceIds: pickFurnacePool(state),
         boughtFurnaceIdx: [],
+        rotatingSeedIds: pickSeedPool(state),
+        boughtSeedIdx: [],
         blackMarketId: bm.id,
         blackMarketPrice: bm.price,
         blackMarketBought: false
@@ -108,6 +117,10 @@
       if (!Array.isArray(state.npcShopState.rotatingFurnaceIds) || state.npcShopState.rotatingFurnaceIds.length === 0) {
         state.npcShopState.rotatingFurnaceIds = pickFurnacePool(state);
         state.npcShopState.boughtFurnaceIdx = [];
+      }
+      if (!Array.isArray(state.npcShopState.rotatingSeedIds) || state.npcShopState.rotatingSeedIds.length === 0) {
+        state.npcShopState.rotatingSeedIds = pickSeedPool(state);
+        state.npcShopState.boughtSeedIdx = [];
       }
     }
     return state.npcShopState;
@@ -123,6 +136,8 @@
       boughtManualIdx: [],
       rotatingFurnaceIds: pickFurnacePool(state),
       boughtFurnaceIdx: [],
+      rotatingSeedIds: pickSeedPool(state),
+      boughtSeedIdx: [],
       blackMarketId: bm.id,
       blackMarketPrice: bm.price,
       blackMarketBought: false
@@ -140,12 +155,15 @@
 
     onExploreTick(state, logFn) {
       if (!state || state.isDead || !state.started) return;
+      if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
+        GARDEN_SYSTEM.onWorldTurnTick(state, logFn);
+      }
       const shop = ensureShopState(state);
       shop.turnsUntilRefresh = Math.max(0, Number(shop.turnsUntilRefresh || 1) - 1);
       if (shop.turnsUntilRefresh <= 0) {
         refreshStock(state);
         if (typeof logFn === "function") {
-          logFn("[Thương Hội NPC] Hàng luân phiên & Bí Tịch Công Pháp đã cập nhật đợt mới!");
+          logFn("[Thương Hội NPC] Hàng luân phiên, Bí Tịch, Lò Luyện Đan & Hạt Giống đã cập nhật đợt mới!");
         }
       }
     },
@@ -266,6 +284,34 @@
       state.inventory.push(furnaceId);
       shop.boughtFurnaceIdx = [...(shop.boughtFurnaceIdx || []), idx];
       log(`[Thương Hội] Mua Lò Luyện Đan [${furnace.name} • ${furnace.tier}] giá ${fmtLt(val.basePrice)} — đã cất vào Kho Đồ (đặt lên Đan Đài tại tab Kho Đồ)!`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return true;
+    },
+
+    buySeed(slotIdx, state, logFn) {
+      const log = typeof logFn === "function" ? logFn : () => {};
+      if (!state || state.isDead || !state.started || typeof HERB_DATA === "undefined") return false;
+      const shop = ensureShopState(state);
+      const idx = Number(slotIdx);
+      const seedId = (shop.rotatingSeedIds || [])[idx];
+      if (!seedId) return false;
+      if ((shop.boughtSeedIdx || []).includes(idx)) {
+        log("[Thương Hội] Hạt giống này đã bán hết — chờ đợt mới hoặc Làm mới.");
+        return false;
+      }
+      const seed = HERB_DATA.getSeedById(seedId);
+      if (!seed) return false;
+      const val = ECONOMY_HELPERS.getItemValuation(seedId);
+      const cur = ECONOMY_HELPERS.getLinhThach(state);
+      if (cur < val.basePrice) {
+        log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${seed.name}].`);
+        return false;
+      }
+      ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
+      state.inventory.push(seedId);
+      shop.boughtSeedIdx = [...(shop.boughtSeedIdx || []), idx];
+      log(`[Thương Hội] Mua [${seed.name} • ${seed.tier}] giá ${fmtLt(val.basePrice)} — gieo trồng tại Dược Viên (tab Kho Đồ)!`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;

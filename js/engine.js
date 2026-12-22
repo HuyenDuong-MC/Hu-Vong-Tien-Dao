@@ -1342,6 +1342,9 @@ function performCultivate() {
   if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
     MANUALS_SYSTEM.applyBacklashTurnTick(gameState, addLog, "tu luyện");
   }
+  if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
+    GARDEN_SYSTEM.onWorldTurnTick(gameState, addLog);
+  }
   if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.tickTurn(gameState, addLog);
 
   if (

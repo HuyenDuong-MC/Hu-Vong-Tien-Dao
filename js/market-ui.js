@@ -182,6 +182,37 @@
         }
       }
 
+      let seedShopHtml = "";
+      if (typeof HERB_DATA !== "undefined") {
+        const sRows = (shop.rotatingSeedIds || []).map((sId, idx) => {
+          const s = HERB_DATA.getSeedById(sId);
+          if (!s) return "";
+          const val = ECONOMY_HELPERS.getItemValuation(sId);
+          const soldOut = (shop.boughtSeedIdx || []).includes(idx);
+          const canBuy = !disabledAll && !soldOut && lt >= val.basePrice;
+          const badge = typeof TIER_CONFIG !== "undefined"
+            ? TIER_CONFIG.getBadgeHtml(s.tier)
+            : `<span class="hv-rar-tag">${this._esc(s.tier)}</span>`;
+          return `
+            <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
+              <div class="hv-shop-info">
+                <div class="hv-shop-name">🌱 ${this._esc(s.name)} ${badge}</div>
+                <div class="hv-shop-desc">${this._esc(s.desc)}</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-seed="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
+            </div>
+          `;
+        }).filter(Boolean).join("");
+        if (sRows) {
+          seedShopHtml = `
+            <section class="event-panel cloud-card">
+              <div class="section-label">🌱 Quầy Hạt Giống Linh Thảo (Trồng tại Dược Viên)</div>
+              <div class="hv-shop-list">${sRows}</div>
+            </section>
+          `;
+        }
+      }
+
       let bmHtml = "";
       if (bmOpen && shop.blackMarketId) {
         const val = ECONOMY_HELPERS.getItemValuation(shop.blackMarketId);
@@ -230,6 +261,8 @@
         ${manualShopHtml}
 
         ${furnaceShopHtml}
+
+        ${seedShopHtml}
 
         <section class="event-panel cloud-card">
           <div class="collapsible-header-row">
@@ -566,6 +599,13 @@
         const furBtn = ev.target.closest("[data-npc-buy-furnace]");
         if (furBtn && !furBtn.disabled) {
           NPC_SHOP.buyFurnace(Number(furBtn.dataset.npcBuyFurnace), gameState, logFn);
+          if (typeof render === "function") render();
+          return;
+        }
+
+        const seedBtn = ev.target.closest("[data-npc-buy-seed]");
+        if (seedBtn && !seedBtn.disabled) {
+          NPC_SHOP.buySeed(Number(seedBtn.dataset.npcBuySeed), gameState, logFn);
           if (typeof render === "function") render();
           return;
         }

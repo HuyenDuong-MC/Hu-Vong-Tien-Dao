@@ -57,6 +57,7 @@
       consumable: 1.0,
       pill: 1.15,
       herb: 1.25,
+      seed: 0.72,
       material: 1.35,
       weapon: 1.45,
       artifact: 1.55,
@@ -133,6 +134,28 @@
           category: "furnace",
           desc: sm.desc || "",
           isMaterial: false,
+          branchOnly: null
+        };
+      }
+      if (sm.isHerb) {
+        return {
+          id: sm.id,
+          name: sm.name || sm.id,
+          rarity: sm.rarity || "Phàm",
+          category: "herb",
+          desc: sm.desc || "",
+          isMaterial: true,
+          branchOnly: null
+        };
+      }
+      if (sm.isSeed) {
+        return {
+          id: sm.id,
+          name: sm.name || sm.id,
+          rarity: sm.rarity || "Phàm",
+          category: "seed",
+          desc: sm.desc || "",
+          isMaterial: true,
           branchOnly: null
         };
       }

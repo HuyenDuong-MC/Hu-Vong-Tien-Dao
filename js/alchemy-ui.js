@@ -11,6 +11,7 @@
     _capTrackerOpen: false,
     _selectedLine: "tuVi",
     _selectedTierIdx: 0,
+    _selectedHerbId: "",
 
     _esc(v) {
       return String(v ?? "")
@@ -88,7 +89,7 @@
         }
         const brewBtn = ev.target.closest("[data-alch-brew]");
         if (brewBtn && !brewBtn.disabled) {
-          global.ALCHEMY_SYSTEM.brewPill(state, this._selectedLine, this._selectedTierIdx, logFn);
+          global.ALCHEMY_SYSTEM.brewPill(state, this._selectedLine, this._selectedTierIdx, logFn, this._selectedHerbId || null);
           if (renderAll) renderAll();
           else this.render(state);
           return;
@@ -105,6 +106,12 @@
         const tierSel = ev.target.closest("#alch-tier-select");
         if (tierSel) {
           this._selectedTierIdx = Math.max(0, Math.min(13, Math.floor(Number(tierSel.value) || 0)));
+          this.render(this._getState());
+          return;
+        }
+        const herbSel = ev.target.closest("#alch-herb-select");
+        if (herbSel) {
+          this._selectedHerbId = String(herbSel.value || "");
           this.render(this._getState());
         }
       });
@@ -133,7 +140,14 @@
         this._selectedTierIdx = r.maxCraftableTierIndex;
       }
 
-      const preview = global.ALCHEMY_SYSTEM.getBrewPreview(state, this._selectedLine, this._selectedTierIdx);
+      const ownedHerbs = (typeof global.GARDEN_SYSTEM !== "undefined" && typeof global.GARDEN_SYSTEM.getOwnedHerbs === "function")
+        ? global.GARDEN_SYSTEM.getOwnedHerbs(state)
+        : [];
+      if (this._selectedHerbId && !ownedHerbs.some((x) => x.herb.id === this._selectedHerbId)) {
+        this._selectedHerbId = "";
+      }
+
+      const preview = global.ALCHEMY_SYSTEM.getBrewPreview(state, this._selectedLine, this._selectedTierIdx, this._selectedHerbId || null);
       const tiers = global.ALCHEMY_DATA.tiers;
 
       // Lò đang đặt trên Đan Đài
@@ -173,6 +187,11 @@
         return `<option value="${idx}" ${this._selectedTierIdx === idx ? "selected" : ""}>Bậc ${idx + 1}: ${this._esc(tName)}${locked ? " (Chưa đủ Lò/Khống Hỏa)" : ""}</option>`;
       }).join("");
 
+      const herbOpts = [`<option value="">Không dùng Linh Thảo (tốn đủ NL thường)</option>`]
+        .concat(ownedHerbs.map(({ herb, count }) =>
+          `<option value="${this._esc(herb.id)}" ${this._selectedHerbId === herb.id ? "selected" : ""}>🌿 ${this._esc(herb.name)} [${this._esc(herb.tier)}] (×${count})</option>`
+        )).join("");
+
       const previewHtml = preview.pill ? `
         <div class="hv-alch-preview">
           <div class="hv-alch-preview-head">
@@ -186,7 +205,7 @@
             <span class="is-bad">Nổ Lò: <b>${Math.round(preview.explodeChance * 100)}%</b></span>
           </div>
           <div class="hv-alch-cost">
-            Chi phí: <b>${preview.availMats}/${preview.cost.matCount}</b> vật phẩm thường • 💠 <b>${this._esc(this._fmtLt(preview.cost.linhThach))}</b>
+            Chi phí: <b>${preview.availMats}/${preview.cost.matCount}</b> vật phẩm thường${preview.herb ? ` + 🌿 <b>1 ${this._esc(preview.herb.name)}</b>` : ""} • 💠 <b>${this._esc(this._fmtLt(preview.cost.linhThach))}</b>
           </div>
           ${!preview.canBrew && preview.blockReason ? `<div class="hv-alch-block">🔒 ${this._esc(preview.blockReason)}</div>` : ""}
           <button type="button" class="cloud-btn is-sm is-primary hv-alch-brew-btn" data-alch-brew="1" ${preview.canBrew ? "" : "disabled"}>🔥 Khởi Hỏa Luyện Đan</button>
@@ -241,6 +260,10 @@
             <label class="hv-alch-tier-row">
               <span>Bậc Đan mục tiêu:</span>
               <select id="alch-tier-select" class="hv-alch-select">${tierOpts}</select>
+            </label>
+            <label class="hv-alch-tier-row">
+              <span>🌿 Linh Thảo Dẫn Dược:</span>
+              <select id="alch-herb-select" class="hv-alch-select">${herbOpts}</select>
             </label>
           </div>
 

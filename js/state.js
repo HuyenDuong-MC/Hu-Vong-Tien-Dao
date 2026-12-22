@@ -123,6 +123,13 @@ function createInitialState() {
       level: 1,
       exp: 0
     },
+    garden: {
+      unlockedPlots: 3,
+      soilLevel: 1,
+      plots: [null, null, null, null, null, null],
+      harvestedTotal: 0,
+      mutatedTotal: 0
+    },
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -367,6 +374,27 @@ function loadGameState() {
       highGradeCount: Math.max(0, Math.floor(Number(alch.highGradeCount) || 0)),
       level: clamp(Math.floor(Number(alch.level) || 1), 1, 10),
       exp: Math.max(0, Math.floor(Number(alch.exp) || 0))
+    };
+    const gRaw = parsed.garden && typeof parsed.garden === "object" ? parsed.garden : {};
+    const gPlots = [0, 1, 2, 3, 4, 5].map((i) => {
+      const p = Array.isArray(gRaw.plots) ? gRaw.plots[i] : null;
+      if (p && typeof p === "object" && typeof p.seedId === "string" && p.seedId) {
+        const mt = Math.max(1, Math.floor(Number(p.maxTurns) || 4));
+        return {
+          seedId: p.seedId,
+          progress: clamp(Math.floor(Number(p.progress) || 0), 0, mt),
+          maxTurns: mt,
+          nurtured: Boolean(p.nurtured)
+        };
+      }
+      return null;
+    });
+    merged.garden = {
+      unlockedPlots: clamp(Math.floor(Number(gRaw.unlockedPlots) || 3), 3, 6),
+      soilLevel: clamp(Math.floor(Number(gRaw.soilLevel) || 1), 1, 5),
+      plots: gPlots,
+      harvestedTotal: Math.max(0, Math.floor(Number(gRaw.harvestedTotal) || 0)),
+      mutatedTotal: Math.max(0, Math.floor(Number(gRaw.mutatedTotal) || 0))
     };
 
     if (merged.isDead) merged.hp = 0;
