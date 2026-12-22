@@ -303,12 +303,63 @@
     return null;
   }
 
+  // Bảng tỷ lệ gặp quái & Boss Tầng 1–2 (1-based floor key: 1 = T1, 2 = T2; giữ nguyên T3+ và đường cong chỉ số Boss)
+  const FLOOR_SPAWN_RATES = Object.freeze({
+    1: Object.freeze({
+      normal: 0.67,
+      elite: 0.20,
+      boss: 0.10,
+      hiddenBoss: 0.03,
+      bossGraceFights: 2,
+      pityBoss: 12,
+      pityHiddenBoss: 30,
+      tierVariants: Object.freeze({
+        elite: Object.freeze({ suffix: "Tinh Anh", kind: "Tinh Anh", xpMult: 1.35 }),
+        boss: Object.freeze({
+          kind: "Boss",
+          xpMult: 1.8,
+          names: Object.freeze(["Sương Cốt Yêu Tướng", "Cổ Mộc Trấn Lâm Chủ"])
+        }),
+        hiddenBoss: Object.freeze({
+          kind: "Boss Ẩn",
+          isHiddenBoss: true,
+          xpMult: 2.3,
+          names: Object.freeze(["U Hồn Tàn Đế (Boss Ẩn)", "Hư Sương Cổ Ma (Boss Ẩn)"])
+        })
+      })
+    }),
+    2: Object.freeze({
+      normal: 0.60,
+      elite: 0.23,
+      boss: 0.13,
+      hiddenBoss: 0.04,
+      bossGraceFights: 0,
+      pityBoss: 10,
+      pityHiddenBoss: 25,
+      tierVariants: Object.freeze({
+        elite: Object.freeze({ suffix: "Tinh Anh", kind: "Tinh Anh", xpMult: 1.35 }),
+        boss: Object.freeze({
+          kind: "Boss",
+          xpMult: 1.85,
+          names: Object.freeze(["U Trạch Độc Thi Vương", "Quỷ Khốc Cổ Trận Chủ"])
+        }),
+        hiddenBoss: Object.freeze({
+          kind: "Boss Ẩn",
+          isHiddenBoss: true,
+          xpMult: 2.4,
+          names: Object.freeze(["Huyết Ảnh Minh Quân (Boss Ẩn)", "Cổ Trạch Dị Hồn Chủ (Boss Ẩn)"])
+        })
+      })
+    })
+  });
+
   global.DIFFICULTY_CONFIG = Object.freeze({
     version: "3.1.3",
     ACTIVE_DIFFICULTY,
     PRESETS,
     STAT_CURVE,
     ADAPTIVE_SCALING,
+    FLOOR_SPAWN_RATES,
     MONSTER_AFFIXES,
     SUPPRESSION_RULES,
     COMBAT_PENALTIES,
@@ -320,6 +371,7 @@
     BOSS_PARRY_SKILL,
     PILL_PATCH_MAP,
     getPreset: (mode) => PRESETS[mode] || PRESETS[ACTIVE_DIFFICULTY],
-    getPillPatch
+    getPillPatch,
+    getFloorSpawnRates: (floor) => FLOOR_SPAWN_RATES[Math.floor(Number(floor) || 0)] || null
   });
 })(typeof window !== "undefined" ? window : globalThis);

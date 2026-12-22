@@ -320,7 +320,11 @@
       });
     }
 
-    state.hp = Math.min(Math.max(1, Number(state.maxHp || 100)), Math.max(1, Number(state.hp || 1)));
+    if (state.isDead || !Number.isFinite(Number(state.hp)) || Number(state.hp) <= 0) {
+      state.hp = 0;
+    } else {
+      state.hp = Math.min(Math.max(1, Number(state.maxHp || 100)), Number(state.hp));
+    }
     state.sanity = Math.min(Math.max(1, Number(state.maxSanity || 100)), Math.max(0, Number(state.sanity || 0)));
 
     log(`[Tẩy Tủy Đan] Rửa sạch kinh mạch! Đã hoàn lại +${total} Điểm Thuộc Tính tự do (hiện có ${state.freeAttrPoints} điểm).`);

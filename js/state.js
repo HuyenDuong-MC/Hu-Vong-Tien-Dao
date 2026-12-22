@@ -10,10 +10,9 @@ const LOCAL_GAME_SAVE_KEYS = [
   "tu_tien_hu_vong_world_v1"
 ];
 
-function enforceSaveEpochWipe() {
+function wipeLocalGameSavesPreserveAuth() {
   if (typeof localStorage === "undefined") return false;
   try {
-    if (localStorage.getItem(SAVE_EPOCH_KEY) === SAVE_EPOCH) return false;
     // Chỉ xóa các key lưu dữ liệu game cục bộ — TUYỆT ĐỐI giữ nguyên key bắt đầu bằng "sb-" của Supabase Auth
     LOCAL_GAME_SAVE_KEYS.forEach((key) => {
       if (typeof key === "string" && !key.startsWith("sb-")) {
@@ -32,6 +31,16 @@ function enforceSaveEpochWipe() {
     }
     localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
     return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function enforceSaveEpochWipe() {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    if (localStorage.getItem(SAVE_EPOCH_KEY) === SAVE_EPOCH) return false;
+    return wipeLocalGameSavesPreserveAuth();
   } catch (_) {
     return false;
   }
@@ -187,6 +196,8 @@ function createInitialState() {
     instabilityLastTick: 0,
     furnaceWear: {},
     activePillBuffs: [],
+    save_epoch: SAVE_EPOCH,
+    floorSpawnPity: {},
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -264,6 +275,7 @@ function saveGameState(state = gameState) {
   try {
     const compact = {
       ...state,
+      save_epoch: state.save_epoch || SAVE_EPOCH,
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
     // Chống mất save ngoài ý muốn: nếu save đang lưu là ván đã bắt đầu mà sắp bị ghi đè bằng
@@ -582,6 +594,20 @@ function loadGameState() {
       }))
       .filter((b) => b.remainingTurns == null || b.remainingTurns > 0);
 
+    merged.save_epoch = typeof parsed.save_epoch === "string" && parsed.save_epoch.trim() ? parsed.save_epoch.trim() : "";
+    const rawPity = parsed.floorSpawnPity && typeof parsed.floorSpawnPity === "object" ? parsed.floorSpawnPity : {};
+    const cleanPity = {};
+    Object.keys(rawPity).forEach((fk) => {
+      const entry = rawPity[fk];
+      if (!entry || typeof entry !== "object") return;
+      cleanPity[String(fk)] = {
+        fights: Math.max(0, Math.floor(Number(entry.fights) || 0)),
+        sinceBoss: Math.max(0, Math.floor(Number(entry.sinceBoss) || 0)),
+        sinceHiddenBoss: Math.max(0, Math.floor(Number(entry.sinceHiddenBoss) || 0))
+      };
+    });
+    merged.floorSpawnPity = cleanPity;
+
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);
 
@@ -595,6 +621,51 @@ function loadGameState() {
     if (typeof console !== "undefined") console.error("[loadGameState] save lỗi, đã giữ bản gốc ở", SAVE_CORRUPT_KEY, err);
     return base;
   }
+}
+
+function importGameSaveJson(rawInput, currentUserId = null) {
+  let parsed = rawInput;
+  if (typeof rawInput === "string") {
+    try {
+      parsed = JSON.parse(rawInput);
+    } catch (_) {
+      return { ok: false, code: "INVALID_JSON", message: "JSON save không hợp lệ." };
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, code: "INVALID_JSON", message: "Dữ liệu save không đúng định dạng." };
+  }
+  const epoch = typeof parsed.save_epoch === "string" ? parsed.save_epoch.trim() : "";
+  if (!epoch || epoch !== SAVE_EPOCH) {
+    return {
+      ok: false,
+      code: "EPOCH_MISMATCH",
+      message: `Không thể nhập save: thiếu hoặc sai phiên bản SAVE_EPOCH (yêu cầu ${SAVE_EPOCH}).`
+    };
+  }
+  const activeUid = currentUserId || (typeof CLOUD_SERVICE !== "undefined" ? CLOUD_SERVICE._session?.user?.id : null) || null;
+  const saveUid = parsed.cloudMeta?.userId || parsed.user_id || null;
+  if (activeUid && saveUid && String(saveUid) !== String(activeUid)) {
+    return {
+      ok: false,
+      code: "USER_MISMATCH",
+      message: "Không thể nhập save của tài khoản khác."
+    };
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify({ ...parsed, save_epoch: SAVE_EPOCH }));
+    } catch (_) {
+      return { ok: false, code: "STORAGE_ERROR", message: "Không thể ghi save vào bộ nhớ cục bộ." };
+    }
+  }
+  const loaded = loadGameState();
+  if (typeof gameState !== "undefined" && gameState) {
+    Object.keys(gameState).forEach((k) => delete gameState[k]);
+    Object.assign(gameState, loaded);
+  }
+  return { ok: true, state: loaded };
 }
 
 function clearSavedGameState() {

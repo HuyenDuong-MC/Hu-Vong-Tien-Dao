@@ -159,6 +159,14 @@
           if (!res) return false;
           tb.stability = clampNum(tb.stability + res.stabilityGain, 0, 100);
           line = `Đạo lôi ${tb.turn}/${tb.maxTurns}: ${res.summary} → Trấn Áp +${res.stabilityGain}% (${tb.stability}%).`;
+          if (state.isDead || !Number.isFinite(Number(state.hp)) || Number(state.hp) <= 0) {
+            state.hp = 0;
+            state.activeTribulation = null;
+            if (!state.isDead && typeof killPlayer === "function") {
+              killPlayer("Lôi kiếp oanh kích — thân thể tan vỡ giữa Đa Trọng Lôi Kiếp.");
+            }
+            return true;
+          }
         } else {
           return false;
         }
@@ -168,6 +176,7 @@
         tb.stability = clampNum(tb.stability + gain, 0, 100);
         line = `Đạo lôi ${tb.turn}: Thủ Tâm Định Thần (-6 Minh Tâm) → Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
       } else if (actionId === "item") {
+        if (state.isDead || Number(state.hp) <= 0) return false;
         const helperId = findHelperItemInInventory(state);
         if (!helperId) return false;
         const idx = state.inventory.indexOf(helperId);
@@ -190,11 +199,20 @@
               ? Math.min(0.6, Number(MIND_METHODS_SYSTEM.getActiveBonuses(state).stats.tribulationReducePct || 0) / 100)
               : 0;
           const dmg = Math.max(6, Math.round(maxHp * 0.14 * (1 - mindTribReduce)));
-          state.hp = Math.max(1, Number(state.hp || 1) - dmg);
+          const curHp = Number.isFinite(Number(state.hp)) ? Number(state.hp) : 0;
+          state.hp = Math.max(0, curHp - dmg);
           state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 8);
           state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 6);
           tb.stability = clampNum(tb.stability + 15, 0, 100);
           line = `Đạo lôi ${tb.turn}: Cưỡng ép bị Tâm Ma phản phệ (-${dmg} HP, +8 Quỷ, +6 Dị), Trấn Áp chỉ +15% (${tb.stability}%).`;
+          if (state.hp <= 0) {
+            state.hp = 0;
+            state.activeTribulation = null;
+            log(`[Đa Trọng Lôi Kiếp] ${line}`);
+            if (typeof killPlayer === "function") killPlayer("Cưỡng ép xung quan bị Tâm Ma phản phệ cạn kiệt khí huyết.");
+            else state.isDead = true;
+            return true;
+          }
         }
       } else {
         return false;
@@ -222,7 +240,8 @@
         const hpDmg = Math.max(12, Math.round(maxHp * TRIBULATION_CONFIG.failHpLossPct));
         state.activeTribulation = null;
         state.xp = Math.max(0, Number(state.xp || 0) - xpLoss);
-        state.hp = Math.max(1, Number(state.hp || 1) - hpDmg);
+        const curHp = Number.isFinite(Number(state.hp)) ? Number(state.hp) : 0;
+        state.hp = Math.max(0, curHp - hpDmg);
         if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.applyTribulationFailurePenalty === "function") {
           DIFFICULTY_SYSTEM.applyTribulationFailurePenalty(state, log);
         } else {
@@ -231,6 +250,12 @@
         }
         log(`[Đa Trọng Lôi Kiếp] Độ kiếp thất bại (${tb.stability}% < ${TRIBULATION_CONFIG.survivePassThreshold}%): trọng thương -${hpDmg} HP, tiêu tán ${xpLoss} Tu Vi.`);
         if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("hurt");
+        if (state.hp <= 0) {
+          state.hp = 0;
+          if (typeof killPlayer === "function") killPlayer("Độ kiếp thất bại — lôi kiếp đánh nát khí huyết.");
+          else state.isDead = true;
+          return true;
+        }
         if (typeof syncTaintThresholds === "function") syncTaintThresholds();
         if (typeof saveGameState === "function") saveGameState(state);
         return true;

@@ -44,6 +44,41 @@
     return cfg ? cfg.getPreset(mode) : { id: "hell", name: "Địa Ngục", statMult: 1, defeatXpLossRatio: 0.12, tribulationFailDemoteChance: 0, tribulationFailWearAdd: 6, wearChanceMult: 1, instabilityMult: 1, toxicityMult: 1 };
   }
 
+  function canHealHp(state) {
+    if (!state || state.isDead) return false;
+    const hp = Number(state.hp);
+    return Number.isFinite(hp) && hp > 0;
+  }
+
+  // Trừ HP chuẩn hóa — KHÔNG dùng Math.max(1,...), kiểm tra tử vong ngay lập tức
+  function applyFatalHpDamage(state, rawDmg, reason, logFn) {
+    if (!state || state.isDead) return true;
+    let curHp = Number(state.hp);
+    if (!Number.isFinite(curHp)) {
+      if (typeof console !== "undefined") console.warn("[DIFFICULTY_SYSTEM] Invalid HP detected:", state.hp, reason);
+      curHp = 0;
+    }
+    const dmg = Math.max(0, Math.round(Number(rawDmg) || 0));
+    state.hp = Math.max(0, curHp - dmg);
+    if (state.hp <= 0) {
+      state.hp = 0;
+      const killFn = typeof killPlayer === "function" ? killPlayer : global.killPlayer;
+      if (typeof killFn === "function" && (!global.gameState || state === global.gameState)) {
+        killFn(reason || "Khí huyết cạn kiệt — thân thể ngã xuống giữa Hư Võng chi Địa.");
+      } else {
+        state.isDead = true;
+        state.deathReason = reason || "Khí huyết cạn kiệt — thân thể ngã xuống giữa Hư Võng chi Địa.";
+        state.currentFoe = null;
+        state.activeTribulation = null;
+        if (typeof logFn === "function") logFn(`TỬ VONG: ${state.deathReason}`);
+        const saveFn = getSaveFn();
+        if (saveFn) saveFn(state);
+      }
+      return true;
+    }
+    return false;
+  }
+
   function normalizeState(state) {
     if (!state || typeof state !== "object") return state;
     const cfg = getCfg();
@@ -414,15 +449,15 @@
 
   function applyAffixOnPlayerHit(foe, dealtDmg, state, logFn) {
     const cfg = getCfg();
-    if (!foe || !state || !cfg || foe.affixesDispelled || !Array.isArray(foe.affixes) || dealtDmg <= 0) return 0;
+    if (!foe || !state || !cfg || state.isDead || foe.affixesDispelled || !Array.isArray(foe.affixes) || dealtDmg <= 0) return 0;
     if (foe.affixes.includes("phan-chan")) {
       const af = cfg.MONSTER_AFFIXES["phan-chan"];
       const ratio = af.reflectMin + Math.random() * (af.reflectMax - af.reflectMin);
       const reflectDmg = Math.max(1, Math.round(dealtDmg * ratio));
-      state.hp = Math.max(1, Number(state.hp || 1) - reflectDmg);
       if (typeof logFn === "function") {
         logFn(`[🛡 Phản Chấn] ${foe.name} phản lại ${reflectDmg} sát thương (${Math.round(ratio * 100)}%)!`);
       }
+      applyFatalHpDamage(state, reflectDmg, `Bị [Phản Chấn] của ${foe.name} đánh nát khí huyết.`, logFn);
       return reflectDmg;
     }
     return 0;
@@ -450,7 +485,7 @@
 
   function applyAffixOnFoeHit(foe, dmgDealt, state, logFn) {
     const cfg = getCfg();
-    if (!foe || !state || !cfg || foe.affixesDispelled || !Array.isArray(foe.affixes) || dmgDealt <= 0) return;
+    if (!foe || !state || !cfg || state.isDead || foe.affixesDispelled || !Array.isArray(foe.affixes) || dmgDealt <= 0) return;
     if (foe.affixes.includes("hut-hon")) {
       const af = cfg.MONSTER_AFFIXES["hut-hon"];
       const heal = Math.max(2, Math.round(dmgDealt * af.lifesteal));
@@ -473,17 +508,17 @@
   function tickCombatStatusEffects(state, logFn, dtSec = 1) {
     const st = state || getStateSafe();
     const cfg = getCfg();
-    if (!st || !cfg || st.isDead) return;
+    if (!st || !cfg || st.isDead) return true;
     const maxHp = Math.max(50, Number(st.maxHp || 100));
 
     // Thiêu Mạch DoT
     if (Number(st.burnTicks || 0) > 0) {
       const dot = Math.max(2, Math.round(maxHp * cfg.MONSTER_AFFIXES["thieu-mach"].dotMaxHpPct));
-      st.hp = Math.max(1, Number(st.hp || 1) - dot);
       st.burnTicks = Math.max(0, Number(st.burnTicks) - 1);
       if (typeof logFn === "function") {
         logFn(`[🔥 Thiêu Mạch] Cháy kinh mạch -${dot} HP (còn ${st.burnTicks} nhịp).`);
       }
+      if (applyFatalHpDamage(st, dot, "Thiêu Mạch đốt cạn khí huyết mà chết.", logFn)) return true;
     }
 
     // Độc Phát khi Đan Độc >= 100% (rút máu theo deltaTime khi vào trận + giảm Đạo Tâm)
@@ -491,11 +526,11 @@
       const sec = Math.max(0.5, Number(dtSec) || 1);
       const loss = Math.max(3, Math.round(maxHp * cfg.ALCHEMY_HARDCORE.outbreakHpPctPerSec * sec));
       const sanLoss = cfg.ALCHEMY_HARDCORE.outbreakSanityLoss;
-      st.hp = Math.max(1, Number(st.hp || 1) - loss);
       st.sanity = Math.max(0, Number(st.sanity || 0) - sanLoss);
       if (typeof logFn === "function") {
         logFn(`☠ [Độc Phát] Đan Độc ${Math.round(st.pillToxicity)}% bùng phát: -${loss} HP, -${sanLoss} Minh Tâm!`);
       }
+      if (applyFatalHpDamage(st, loss, "Đan Độc bùng phát ăn mòn cạn khí huyết.", logFn)) return true;
     }
 
     // Chướng Khí Tầng T3+
@@ -504,8 +539,8 @@
       const h = haz.hazard;
       if (h.hpDotPct) {
         const dot = Math.max(2, Math.round(maxHp * h.hpDotPct));
-        st.hp = Math.max(1, Number(st.hp || 1) - dot);
         if (typeof logFn === "function") logFn(`[${h.icon} ${h.name}] Chướng khí ăn mòn -${dot} HP.`);
+        if (applyFatalHpDamage(st, dot, `Chướng khí [${h.name}] ăn mòn cạn khí huyết.`, logFn)) return true;
       }
       if (h.taintPerTurn) {
         st.ghostTaint = clamp(Number(st.ghostTaint || 0) + h.taintPerTurn, 0, 100);
@@ -520,9 +555,10 @@
         st.meridianInstability = clamp(Number(st.meridianInstability || 0) + h.instabAdd, 0, 100);
       }
     }
+    return Boolean(st.isDead);
   }
 
-  // Phạt thua trận (Trọng Thương 180s -30% chỉ số + mất 12%/25% Tu Vi dư)
+  // Phạt thua trận — KHÔNG tự hồi 25% HP khi đã về 0 HP (chống bug bất tử giả)
   function applyDefeatPenalty(state, reason, logFn, nowMs = Date.now()) {
     const st = state || getStateSafe();
     const cfg = getCfg();
@@ -535,16 +571,20 @@
     const curXp = Math.max(0, Math.floor(Number(st.xp || 0)));
     const xpLost = Math.floor(curXp * preset.defeatXpLossRatio);
     st.xp = Math.max(0, curXp - xpLost);
-    st.hp = Math.max(1, Math.round(Math.max(50, Number(st.maxHp || 100)) * 0.25));
-    st.currentFoe = null;
     st.burnTicks = 0;
 
+    if (st.isDead || !Number.isFinite(Number(st.hp)) || Number(st.hp) <= 0) {
+      applyFatalHpDamage(st, 0, reason || "Thất bại trong giao chiến — khí huyết cạn kiệt.", logFn);
+      return { injuryUntil: st.injuryUntil, xpLost, killed: true };
+    }
+
+    st.currentFoe = null;
     if (typeof logFn === "function") {
-      logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương Ngũ Tạng 3 phút (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)! Giải bằng Đan Trị Thương hoặc Linh Thạch.`);
+      logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương Ngũ Tạng 3 phút (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
     }
     const saveFn = getSaveFn();
     if (saveFn) saveFn(st);
-    return { injuryUntil: st.injuryUntil, xpLost };
+    return { injuryUntil: st.injuryUntil, xpLost, killed: false };
   }
 
   function getHealInjuryCost(state) {
@@ -608,12 +648,12 @@
       const maxHp = Math.max(50, Number(st.maxHp || 100));
       const hpLoss = Math.max(10, Math.round(maxHp * cfg.explodeHpLossPct));
       const xpLoss = Math.floor(Math.max(0, Number(st.xp || 0)) * cfg.explodeXpLossPct);
-      st.hp = Math.max(1, Number(st.hp || 1) - hpLoss);
       st.xp = Math.max(0, Number(st.xp || 0) - xpLoss);
       st.meridianInstability = cfg.resetAfterExplode;
       if (typeof logFn === "function") {
         logFn(`💥 [TẨU HỎA NHẬP MA] Kinh mạch vỡ loạn! Mất -${hpLoss} HP, -${xpLoss} Tu Vi dư (Bất Ổn hạ về ${cfg.resetAfterExplode}%).`);
       }
+      applyFatalHpDamage(st, hpLoss, "Tẩu Hỏa Nhập Ma — kinh mạch nổ tung cạn kiệt khí huyết.", logFn);
       return { gained: gain, exploded: true, hpLoss, xpLoss, current: st.meridianInstability };
     }
 
@@ -661,7 +701,7 @@
   function applyPillConsumption(item, state, logFn, nowMs = Date.now()) {
     const st = state || getStateSafe();
     const cfg = getCfg();
-    if (!st || !cfg || !item) return { effMult: 1, toleranceActive: false, notes: [], toxicityAdded: 0 };
+    if (!st || !cfg || !item || st.isDead || Number(st.hp) <= 0) return { effMult: 1, toleranceActive: false, notes: [], toxicityAdded: 0 };
     syncLazyTimers(st, nowMs);
 
     const patch = cfg.getPillPatch(item.id);
@@ -678,8 +718,8 @@
       notes.push("Hóa giải Trọng Thương Ngũ Tạng");
     }
 
-    // 2. Hồi % HP phụ trợ cho các đan cũ chỉ hồi phẳng nhỏ
-    if (patch?.hpGainPctExtra) {
+    // 2. Hồi % HP phụ trợ cho các đan cũ chỉ hồi phẳng nhỏ (chặn cứng khi đã chết hoặc HP <= 0)
+    if (patch?.hpGainPctExtra && canHealHp(st)) {
       const maxHp = Math.max(50, Number(st.maxHp || 100));
       const extraHp = Math.max(1, Math.round(maxHp * patch.hpGainPctExtra * effMult));
       st.hp = Math.min(maxHp, Number(st.hp || 0) + extraHp);
@@ -896,17 +936,19 @@
     bossParryRt.onFinish = null;
 
     if (st && !st.isDead) {
-      st.hp = Math.max(1, Number(st.hp || 1) - dmg);
       if (cfg?.missAppliesInjury) {
         st.injuryUntil = Math.floor(Number(nowMs) || Date.now()) + (getCfg()?.COMBAT_PENALTIES?.injuryDurationMs || 180000);
       }
       if (typeof log === "function") {
         log(`💥 [HỤT PHÁ CHIÊU] Trúng trọn sát chiêu của ${foeName}: -${dmg} HP (65% HP tối đa) + Trọng Thương Ngũ Tạng!`);
       }
-      const saveFn = getSaveFn();
-      if (saveFn) saveFn(st);
+      const killed = applyFatalHpDamage(st, dmg, `Hụt Phá Chiêu — bị sát chiêu của ${foeName} đánh tử vong.`, log);
+      if (!killed) {
+        const saveFn = getSaveFn();
+        if (saveFn) saveFn(st);
+      }
     }
-    const res = { ok: true, parried: false, dmgTaken: dmg, injured: true };
+    const res = { ok: true, parried: false, dmgTaken: dmg, injured: true, killed: Boolean(st?.isDead) };
     if (typeof onFinish === "function") onFinish(res);
     return res;
   }
@@ -929,7 +971,6 @@
     const reflectDmg = Math.max(5, Math.round(incoming * (cfg?.parryReflectPct || 0.20)));
 
     if (st && !st.isDead) {
-      st.hp = Math.max(1, Number(st.hp || 1) - takenDmg);
       if (st.currentFoe && Number(st.currentFoe.hp || 0) > 0) {
         st.currentFoe.hp = Math.max(1, Number(st.currentFoe.hp) - reflectDmg);
         st.currentFoe.skipNextRetaliation = true;
@@ -937,10 +978,13 @@
       if (typeof log === "function") {
         log(`⚡ [PHÁ CHIÊU CHUẨN!] Chặn 80% sát chiêu ${foeName} (chỉ nhận ${takenDmg} HP), phản ${reflectDmg} sát thương + CHOÁNG Boss 1 nhịp!`);
       }
-      const saveFn = getSaveFn();
-      if (saveFn) saveFn(st);
+      const killed = applyFatalHpDamage(st, takenDmg, `Chấn thương khi đỡ sát chiêu của ${foeName} khiến khí huyết cạn kiệt.`, log);
+      if (!killed) {
+        const saveFn = getSaveFn();
+        if (saveFn) saveFn(st);
+      }
     }
-    const res = { ok: true, parried: true, blockedDmg, takenDmg, reflectDmg, stunned: true };
+    const res = { ok: true, parried: true, blockedDmg, takenDmg, reflectDmg, stunned: true, killed: Boolean(st?.isDead) };
     if (typeof onFinish === "function") onFinish(res);
     return res;
   }
@@ -1243,12 +1287,113 @@
     if (!passedWave) {
       hpDmg = Math.round(hpDmg * 1.65);
     }
-    st.hp = Math.max(1, Number(st.hp || 1) - hpDmg);
-
-    const stabilityGain = passedWave ? Math.round(100 / Math.max(3, getTribulationWaveCount(st.activeTribulation?.targetFloor || 4)) + 8) : 6;
     const summary = `${spec.icon} [${spec.name}${favored ? " ★" : ""}] ${passedWave ? "chống đỡ thành công" : "chịu lôi xung kích"} (-${hpDmg} HP${extraNote})`;
     if (typeof logFn === "function") logFn(`[Đa Trọng Lôi Kiếp] ${summary}`);
-    return { passedWave, hpDmg, stabilityGain, favored, summary };
+    const killed = applyFatalHpDamage(st, hpDmg, "Lôi kiếp oanh kích — khí huyết cạn kiệt giữa Đa Trọng Lôi Kiếp.", logFn);
+
+    const stabilityGain = passedWave ? Math.round(100 / Math.max(3, getTribulationWaveCount(st.activeTribulation?.targetFloor || 4)) + 8) : 6;
+    return { passedWave, hpDmg, stabilityGain, favored, summary, killed };
+  }
+
+  // =========================================================================
+  // TỶ LỆ GẶP QUÁI / BOSS T1–T2 (DATA-DRIVEN: FLOOR_SPAWN_RATES + ĐỆM + PITY)
+  // =========================================================================
+  function getFloorPityBucket(state, floor) {
+    if (!state || typeof state !== "object") return { fights: 0, sinceBoss: 0, sinceHiddenBoss: 0 };
+    if (!state.floorSpawnPity || typeof state.floorSpawnPity !== "object") state.floorSpawnPity = {};
+    const key = String(Math.floor(Number(floor) || 1));
+    if (!state.floorSpawnPity[key] || typeof state.floorSpawnPity[key] !== "object") {
+      state.floorSpawnPity[key] = { fights: 0, sinceBoss: 0, sinceHiddenBoss: 0 };
+    }
+    const b = state.floorSpawnPity[key];
+    b.fights = Math.max(0, Math.floor(Number(b.fights) || 0));
+    b.sinceBoss = Math.max(0, Math.floor(Number(b.sinceBoss) || 0));
+    b.sinceHiddenBoss = Math.max(0, Math.floor(Number(b.sinceHiddenBoss) || 0));
+    return b;
+  }
+
+  function rollFloorFoeTier(floor, state, rngFn) {
+    const cfg = getCfg();
+    const fl = Math.floor(Number(floor) || 1);
+    const rates = cfg && typeof cfg.getFloorSpawnRates === "function" ? cfg.getFloorSpawnRates(fl) : null;
+    if (!rates) return null; // Giữ nguyên cấu hình T3+
+
+    const st = state || getStateSafe();
+    const pity = getFloorPityBucket(st, fl);
+    const rand = typeof rngFn === "function" ? rngFn : Math.random;
+
+    pity.fights += 1;
+    pity.sinceBoss += 1;
+    pity.sinceHiddenBoss += 1;
+
+    // Giai đoạn đệm tân thủ (vd: T1 2 trận đầu chưa ra Boss Thường & Boss Ẩn)
+    if (pity.fights <= Number(rates.bossGraceFights || 0)) {
+      const nonBossTotal = Math.max(0.0001, Number(rates.normal || 0) + Number(rates.elite || 0));
+      const eliteCut = Number(rates.elite || 0) / nonBossTotal;
+      const tier = rand() < eliteCut ? "elite" : "normal";
+      return { tier, source: "grace", floor: fl, pity: { ...pity } };
+    }
+
+    // Bảo hiểm pity Boss Ẩn trước, sau đó pity Boss Thường
+    if (rates.pityHiddenBoss > 0 && pity.sinceHiddenBoss >= rates.pityHiddenBoss) {
+      pity.sinceHiddenBoss = 0;
+      return { tier: "hiddenBoss", source: "pity_hidden_boss", floor: fl, pity: { ...pity } };
+    }
+    if (rates.pityBoss > 0 && pity.sinceBoss >= rates.pityBoss) {
+      pity.sinceBoss = 0;
+      return { tier: "boss", source: "pity_boss", floor: fl, pity: { ...pity } };
+    }
+
+    const r = rand();
+    const hbCut = Number(rates.hiddenBoss || 0);
+    const bossCut = hbCut + Number(rates.boss || 0);
+    const eliteCut = bossCut + Number(rates.elite || 0);
+
+    let tier = "normal";
+    if (r < hbCut) {
+      tier = "hiddenBoss";
+      pity.sinceHiddenBoss = 0;
+    } else if (r < bossCut) {
+      tier = "boss";
+      pity.sinceBoss = 0;
+    } else if (r < eliteCut) {
+      tier = "elite";
+    }
+    return { tier, source: "roll", floor: fl, pity: { ...pity } };
+  }
+
+  function applyFloorTierVariant(baseFoe, tierKey, floor, rngFn) {
+    if (!baseFoe) return null;
+    const fl = Math.floor(Number(floor) || 1);
+    if (!tierKey || tierKey === "normal") return { ...baseFoe, floor: fl };
+    const cfg = getCfg();
+    const rates = cfg && typeof cfg.getFloorSpawnRates === "function" ? cfg.getFloorSpawnRates(fl) : null;
+    const v = rates?.tierVariants?.[tierKey];
+    if (!v) return { ...baseFoe, floor: fl };
+
+    const rand = typeof rngFn === "function" ? rngFn : Math.random;
+    const baseXp = Number(baseFoe.xp || 0.7);
+    if (tierKey === "elite") {
+      return {
+        ...baseFoe,
+        id: `${baseFoe.id}-elite-t${fl}`,
+        name: `${baseFoe.name} (${v.suffix || "Tinh Anh"})`,
+        kind: v.kind || "Tinh Anh",
+        floor: fl,
+        xp: Number((baseXp * Number(v.xpMult || 1.35)).toFixed(2))
+      };
+    }
+    const nameList = Array.isArray(v.names) && v.names.length > 0 ? v.names : [baseFoe.name];
+    const pickedName = nameList[Math.floor(rand() * nameList.length)] || baseFoe.name;
+    return {
+      ...baseFoe,
+      id: `${baseFoe.id}-${tierKey === "hiddenBoss" ? "hboss" : "boss"}-t${fl}`,
+      name: pickedName,
+      kind: v.kind || (tierKey === "hiddenBoss" ? "Boss Ẩn" : "Boss"),
+      isHiddenBoss: Boolean(v.isHiddenBoss || tierKey === "hiddenBoss"),
+      floor: fl,
+      xp: Number((baseXp * Number(v.xpMult || (tierKey === "hiddenBoss" ? 2.3 : 1.8))).toFixed(2))
+    };
   }
 
   function applyTribulationFailurePenalty(state, logFn) {
@@ -1307,6 +1452,8 @@
   global.DIFFICULTY_SYSTEM = {
     version: "3.1.3",
     normalizeState,
+    canHealHp,
+    applyFatalHpDamage,
     getPreset,
     setDifficultyMode,
     getBloodMoonStatus,
@@ -1316,6 +1463,8 @@
     tickActivePillBuffs,
     computePlayerCombatPower,
     classifyFoeTier,
+    rollFloorFoeTier,
+    applyFloorTierVariant,
     scaleFoeForDifficulty,
     getSuppressionStatus,
     applyAffixOnPlayerHit,

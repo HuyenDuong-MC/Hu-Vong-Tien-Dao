@@ -284,6 +284,7 @@ const CLOUD_SERVICE = {
       : (state.worldDecay || null);
     return {
       ...compact,
+      save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (state.save_epoch || ""),
       worldDecay,
       branch: String(state.branchId || "luyen-khi"),
       realmScore: this.computeRealmScore(state),
@@ -451,12 +452,19 @@ const CLOUD_SERVICE = {
     const sameUser = gameState?.cloudMeta?.userId === uid;
 
     if (!cloudSave) {
-      this._persistMetaToLocal();
       if (localIsDead) {
+        this._persistMetaToLocal();
         this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
       } else if (localHasRun) {
-        await this.syncNow({ reason: "initial", force: true });
+        const check = this.validateLocalOverwriteAllowed(gameState, null);
+        if (!check.ok) {
+          this._handleBlockedLocalOverwrite(check.reason, null, false);
+        } else {
+          this._persistMetaToLocal();
+          await this.syncNow({ reason: "initial", force: true });
+        }
       } else {
+        this._persistMetaToLocal();
         this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
       }
     } else if (localIsDead) {
@@ -473,30 +481,144 @@ const CLOUD_SERVICE = {
         }
       }
     } else if (cloudIsDead) {
-      this._persistMetaToLocal();
       if (localHasRun) {
-        await this.syncNow({ reason: "new_run", force: true });
+        const check = this.validateLocalOverwriteAllowed(gameState, null);
+        if (!check.ok) {
+          this._handleBlockedLocalOverwrite(check.reason, null, false);
+        } else {
+          this._persistMetaToLocal();
+          await this.syncNow({ reason: "new_run", force: true });
+        }
       } else {
+        this._persistMetaToLocal();
         this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
       }
     } else if (!localHasRun) {
       this.applyCloudSave(cloudSave);
       this._lastStatusMsg = "Đã tải nhân vật từ Cloud";
     } else if (sameUser && localRev === this._serverRevision) {
-      this._persistMetaToLocal();
-      this._lastStatusMsg = "Đã đồng bộ với Cloud";
-      if (this._dirty) this.syncNow({ reason: "login_dirty" });
+      const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
+      if (!check.ok) {
+        this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+      } else {
+        this._persistMetaToLocal();
+        this._lastStatusMsg = "Đã đồng bộ với Cloud";
+        if (this._dirty) this.syncNow({ reason: "login_dirty" });
+      }
     } else {
-      this._pendingConflict = {
-        serverRevision: this._serverRevision,
-        serverSaveData: cloudSave.save_data,
-        lastSyncAt: cloudSave.last_sync_at
-      };
-      this._persistMetaToLocal();
-      this._lastStatusMsg = "Phát hiện xung đột save giữa máy này và Cloud";
+      const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
+      if (!check.ok) {
+        this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+      } else {
+        this._pendingConflict = {
+          serverRevision: this._serverRevision,
+          serverSaveData: cloudSave.save_data,
+          lastSyncAt: cloudSave.last_sync_at,
+          canOverwriteLocal: true,
+          overwriteBlockedReason: ""
+        };
+        this._persistMetaToLocal();
+        this._lastStatusMsg = "Phát hiện xung đột save giữa máy này và Cloud";
+      }
     }
 
     this._emit();
+  },
+
+  validateLocalOverwriteAllowed(state = gameState, cloudSaveData = null) {
+    const expectedEpoch = typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : "";
+    const stateEpoch = typeof state?.save_epoch === "string" ? state.save_epoch.trim() : "";
+    const storedEpoch =
+      typeof localStorage !== "undefined" && typeof SAVE_EPOCH_KEY !== "undefined"
+        ? localStorage.getItem(SAVE_EPOCH_KEY)
+        : expectedEpoch;
+    // (a) Local save phải khớp SAVE_EPOCH
+    if (expectedEpoch && (stateEpoch !== expectedEpoch || storedEpoch !== expectedEpoch)) {
+      return {
+        ok: false,
+        code: "EPOCH_MISMATCH",
+        reason: "Bản lưu trên máy thuộc phiên bản cũ trước đợt Reset Save — không được ghi đè Cloud."
+      };
+    }
+    // (b) Đúng user_id đang đăng nhập
+    const activeUid = this._session?.user?.id || null;
+    const localUid = state?.cloudMeta?.userId || null;
+    if (activeUid && localUid && String(localUid) !== String(activeUid)) {
+      return {
+        ok: false,
+        code: "USER_MISMATCH",
+        reason: "Bản lưu cục bộ thuộc tài khoản khác — không được ghi đè Cloud."
+      };
+    }
+    // (c) Chống nhảy cảnh giới bất thường so với Cloud đang trống / vừa reset
+    const localRealmIdx = Math.max(0, Math.floor(Number(state?.realmIndex) || 0));
+    const localFloor = this.getRealmFloor(state);
+    const cloudEmptyOrReset =
+      !cloudSaveData ||
+      this._serverRevision === 0 ||
+      (!cloudSaveData.started && Math.floor(Number(cloudSaveData.realmIndex) || 0) === 0);
+    if (cloudEmptyOrReset && (localRealmIdx > 2 || localFloor > 1)) {
+      return {
+        ok: false,
+        code: "REALM_JUMP_BLOCKED",
+        reason: `Cảnh giới máy cục bộ (Tầng ${localFloor}, mốc #${localRealmIdx + 1}) cao bất thường so với Cloud trống/vừa reset.`
+      };
+    }
+    if (cloudSaveData && typeof cloudSaveData === "object") {
+      const cloudRealmIdx = Math.max(0, Math.floor(Number(cloudSaveData.realmIndex) || 0));
+      const cloudXp = Math.max(0, Number(cloudSaveData.xp) || 0);
+      if (cloudRealmIdx === 0 && cloudXp === 0 && (localRealmIdx > 2 || localFloor > 1)) {
+        return {
+          ok: false,
+          code: "REALM_JUMP_BLOCKED",
+          reason: "Cảnh giới máy cục bộ vượt quá giới hạn an toàn so với Cloud vừa khởi tạo."
+        };
+      }
+    }
+    return { ok: true, code: "OK", reason: "" };
+  },
+
+  _handleBlockedLocalOverwrite(reason, cloudRow = null, shouldReload = false) {
+    this._pendingConflict = null;
+    this._dirty = false;
+    // CHỈ xóa key save game cục bộ — tuyệt đối giữ nguyên key "sb-*" của Supabase Auth
+    if (typeof wipeLocalGameSavesPreserveAuth === "function") {
+      wipeLocalGameSavesPreserveAuth();
+    } else if (typeof localStorage !== "undefined" && typeof SAVE_STORAGE_KEY !== "undefined") {
+      try {
+        [SAVE_STORAGE_KEY, SAVE_BACKUP_KEY, SAVE_CORRUPT_KEY, "tu_tien_hu_vong_world_v1"].forEach((k) => {
+          if (k && !String(k).startsWith("sb-")) localStorage.removeItem(k);
+        });
+        if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
+          localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+        }
+      } catch (_) {}
+    }
+
+    if (cloudRow && cloudRow.save_data) {
+      this.applyCloudSave(cloudRow);
+    } else if (typeof createInitialState === "function" && typeof gameState !== "undefined" && gameState) {
+      const fresh = createInitialState();
+      Object.keys(gameState).forEach((k) => delete gameState[k]);
+      Object.assign(gameState, fresh);
+      this._suppressSaveHook = true;
+      try {
+        if (typeof saveGameState === "function") saveGameState(gameState);
+      } finally {
+        this._suppressSaveHook = false;
+      }
+      if (typeof render === "function") render();
+    }
+
+    const msg = reason || "Đã chặn ghi đè Cloud vì save cục bộ không hợp lệ — đã dọn dữ liệu cục bộ.";
+    this._lastStatusMsg = msg;
+    this._lastError = msg;
+    this._notifyToast("cloud", msg);
+    this._emit();
+
+    if (shouldReload && typeof window !== "undefined" && window.location && typeof window.location.reload === "function") {
+      window.setTimeout(() => window.location.reload(), 600);
+    }
   },
 
   applyCloudSave(cloudRow) {
@@ -513,6 +635,7 @@ const CLOUD_SERVICE = {
 
     const mergedRaw = {
       ...raw,
+      save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (raw.save_epoch || ""),
       equippedTitle: eqTitle,
       unlockedTitles: [...this._unlockedTitles],
       cloudMeta: {
@@ -525,6 +648,9 @@ const CLOUD_SERVICE = {
 
     this._suppressSaveHook = true;
     try {
+      if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
+        localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+      }
       localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(mergedRaw));
       if (typeof loadGameState === "function") {
         gameState = loadGameState();
@@ -563,9 +689,21 @@ const CLOUD_SERVICE = {
       return;
     }
     if (choice === "local") {
+      const check = this.validateLocalOverwriteAllowed(gameState, this._pendingConflict.serverSaveData);
+      if (!check.ok) {
+        const cloudRow = this._pendingConflict.serverSaveData
+          ? {
+              save_data: this._pendingConflict.serverSaveData,
+              revision: this._pendingConflict.serverRevision,
+              last_sync_at: this._pendingConflict.lastSyncAt
+            }
+          : null;
+        this._handleBlockedLocalOverwrite(check.reason, cloudRow, false);
+        return { status: check.code, blocked: true, message: check.reason };
+      }
       this._serverRevision = this._pendingConflict.serverRevision;
       this._pendingConflict = null;
-      await this.syncNow({ reason: "conflict_local", force: true });
+      return await this.syncNow({ reason: "conflict_local", force: true });
     }
   },
 
@@ -580,6 +718,21 @@ const CLOUD_SERVICE = {
       this._lastStatusMsg = "Chỉ đồng bộ khi nhân vật đang sống";
       this._emit();
       return { status: "SKIPPED" };
+    }
+    const overwriteCheck = this.validateLocalOverwriteAllowed(
+      gameState,
+      this._pendingConflict ? this._pendingConflict.serverSaveData : (this._serverRevision > 0 ? { started: true, realmIndex: 0, xp: 1 } : null)
+    );
+    if (!overwriteCheck.ok) {
+      const cloudRow = this._pendingConflict?.serverSaveData
+        ? {
+            save_data: this._pendingConflict.serverSaveData,
+            revision: this._pendingConflict.serverRevision,
+            last_sync_at: this._pendingConflict.lastSyncAt
+          }
+        : null;
+      this._handleBlockedLocalOverwrite(overwriteCheck.reason, cloudRow, false);
+      return { status: overwriteCheck.code, blocked: true, message: overwriteCheck.reason };
     }
     if (this._syncing) return { status: "BUSY" };
 
@@ -609,6 +762,14 @@ const CLOUD_SERVICE = {
       if (error) throw error;
 
       const res = data || {};
+      if (res.status === "EPOCH_MISMATCH" || res.status === "REALM_JUMP_BLOCKED") {
+        const msg =
+          res.status === "EPOCH_MISMATCH"
+            ? "Save cục bộ đã hết hạn đợt Reset máy chủ (EPOCH_MISMATCH) — đang dọn dữ liệu cục bộ và tải lại..."
+            : "Phát hiện nhảy cảnh giới bất thường so với Cloud (REALM_JUMP_BLOCKED) — đang dọn dữ liệu cục bộ và tải lại...";
+        this._handleBlockedLocalOverwrite(msg, null, true);
+        return res;
+      }
       if (res.status === "OK") {
         this._serverRevision = Math.max(0, Number(res.revision) || this._serverRevision + 1);
         this._lastSyncedAt = res.synced_at ? Date.parse(res.synced_at) || Date.now() : Date.now();
@@ -632,12 +793,17 @@ const CLOUD_SERVICE = {
         this._persistMetaToLocal();
         this._lastStatusMsg = "Đồng bộ thành công";
       } else if (res.status === "CONFLICT") {
+        const conflictCheck = this.validateLocalOverwriteAllowed(gameState, res.server_save_data);
         this._pendingConflict = {
           serverRevision: res.server_revision,
           serverSaveData: res.server_save_data,
-          lastSyncAt: res.last_sync_at
+          lastSyncAt: res.last_sync_at,
+          canOverwriteLocal: conflictCheck.ok,
+          overwriteBlockedReason: conflictCheck.ok ? "" : conflictCheck.reason
         };
-        this._lastStatusMsg = "Xung đột save giữa 2 thiết bị — hãy chọn bản giữ lại";
+        this._lastStatusMsg = conflictCheck.ok
+          ? "Xung đột save giữa 2 thiết bị — hãy chọn bản giữ lại"
+          : `Đã khóa ghi đè Cloud: ${conflictCheck.reason}`;
       } else if (res.status === "RATE_LIMITED") {
         const sec = Number(res.retry_after_sec) || 15;
         this._lastStatusMsg = `Thao tác nhanh quá, thử lại sau ${sec}s`;
@@ -647,6 +813,18 @@ const CLOUD_SERVICE = {
       }
       return res;
     } catch (err) {
+      const errMsg = String(err?.message || err || "");
+      if (errMsg.includes("EPOCH_MISMATCH") || errMsg.includes("REALM_JUMP_BLOCKED")) {
+        const code = errMsg.includes("EPOCH_MISMATCH") ? "EPOCH_MISMATCH" : "REALM_JUMP_BLOCKED";
+        this._handleBlockedLocalOverwrite(
+          code === "EPOCH_MISMATCH"
+            ? "Save cục bộ lệch phiên bản Reset (EPOCH_MISMATCH) — đang dọn và tải lại..."
+            : "Phát hiện nhảy cảnh giới bất thường (REALM_JUMP_BLOCKED) — đang dọn và tải lại...",
+          null,
+          true
+        );
+        return { status: code, message: errMsg };
+      }
       this._setError(err);
       return { status: "ERROR", message: err?.message || String(err) };
     } finally {

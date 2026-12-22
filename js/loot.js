@@ -152,7 +152,7 @@ function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
   const kind = String((foe && foe.kind) || "");
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 1 };
   const floor = Number(realm.floor || 1);
-  const isSpecialFoe = kind.includes("Vượt Cấp") || kind === "Boss";
+  const isSpecialFoe = Boolean(foe?.isHiddenBoss) || kind.includes("Vượt Cấp") || kind.includes("Boss Ẩn") || kind === "Boss";
   const baseRarityIndex = Math.max(0, Math.min(LOOT_RARITY_KEYS.length - 1, Math.floor(floor) - 1 + (isSpecialFoe ? 1 : 0)));
 
   const candidatesByTier = {};
@@ -240,7 +240,7 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
 
   const cfg = getLootConfig();
   const kind = String(foe.kind || "");
-  const isSpecialFoe = kind.includes("Vượt Cấp") || kind === "Boss";
+  const isSpecialFoe = Boolean(foe?.isHiddenBoss) || kind.includes("Vượt Cấp") || kind.includes("Boss Ẩn") || kind === "Boss";
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const zoneLootMultiplier = Math.max(1, Number(zoneTrait?.lootChanceMult) || 1);
   const scoutLootBonus = Math.max(0, Number(state.leylineScoutBuff?.lootMultBonus) || 0);

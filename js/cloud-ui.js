@@ -161,9 +161,14 @@ const CLOUD_UI = {
             Bản Cloud (Revision #${this._esc(snap.pendingConflict.serverRevision)} • ${this._esc(this._formatTime(snap.pendingConflict.lastSyncAt))})
             khác với tiến độ trên máy này. Hãy chọn bản muốn giữ lại:
           </p>
+          ${snap.pendingConflict.canOverwriteLocal === false && snap.pendingConflict.overwriteBlockedReason
+            ? `<p class="cloud-muted" style="color:#fca5a5;">🔒 Đã khóa ghi đè Cloud: ${this._esc(snap.pendingConflict.overwriteBlockedReason)}</p>`
+            : ""}
           <div class="cloud-btn-row">
             <button type="button" class="cloud-btn is-primary" data-cloud-conflict="cloud">Tải bản Cloud về máy</button>
-            <button type="button" class="cloud-btn is-warn" data-cloud-conflict="local">Ghi đè bằng bản Máy này</button>
+            ${snap.pendingConflict.canOverwriteLocal !== false
+              ? `<button type="button" class="cloud-btn is-warn" data-cloud-conflict="local">Ghi đè bằng bản Máy này</button>`
+              : ""}
           </div>
         </div>
       `
