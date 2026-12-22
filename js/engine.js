@@ -493,6 +493,7 @@ function getAttrStepValue(key) {
 
 function applyInnateTraitBonus(state, trait, opts = {}) {
   if (!state || !trait) return;
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
   if (trait.id === "thien-sinh-quy-di") {
     if (opts.applyTaint !== false) state.ghostTaint += 8;
     state.exposedToSpiritOrGhost = true;
@@ -503,18 +504,20 @@ function applyInnateTraitBonus(state, trait, opts = {}) {
     }
     state.exposedToSpiritOrGhost = true;
   } else if (trait.id === "may-man") {
-    state.attrs.mayMan = clamp(Number(state.attrs.mayMan || 0) + 2, 0, 550);
+    state.attrs.mayMan = clamp(Number(state.attrs.mayMan || 0) + 2, 0, attrCap);
   } else if (trait.id === "thong-minh") {
-    state.attrs.triTue = clamp(Number(state.attrs.triTue || 0) + 2, 0, 550);
+    state.attrs.triTue = clamp(Number(state.attrs.triTue || 0) + 2, 0, attrCap);
   } else if (trait.id === "cuong-trang") {
-    state.attrs.canCot = clamp(Number(state.attrs.canCot || 0) + 2, 0, 550);
+    state.attrs.canCot = clamp(Number(state.attrs.canCot || 0) + 2, 0, attrCap);
     const previousHpAttr = Number(state.attrs.khiHuyet || 0);
-    state.attrs.khiHuyet = clamp(previousHpAttr + 10, 0, 550);
-    const hpGain = state.attrs.khiHuyet - previousHpAttr;
+    state.attrs.khiHuyet = clamp(previousHpAttr + 10, 0, attrCap);
+    const prevScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(previousHpAttr)) : previousHpAttr;
+    const nextScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(state.attrs.khiHuyet)) : state.attrs.khiHuyet;
+    const hpGain = Math.max(0, nextScaled - prevScaled);
     state.maxHp += hpGain;
-    state.hp = Math.min(state.maxHp, state.hp + hpGain);
+    if (!state.isDead && Number(state.hp) > 0) state.hp = Math.min(state.maxHp, state.hp + hpGain);
   } else if (trait.id === "dan-linh") {
-    state.attrs.linhLuc = clamp(Number(state.attrs.linhLuc || 0) + 2, 0, 550);
+    state.attrs.linhLuc = clamp(Number(state.attrs.linhLuc || 0) + 2, 0, attrCap);
   }
 }
 
@@ -529,12 +532,15 @@ function rebuildAttributesForCurrentBranch(branch) {
     nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * getAttrStepValue(key);
   });
 
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
   Object.keys(nextAttrs).forEach((key) => {
-    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 550);
+    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, attrCap);
   });
 
   gameState.attrs = nextAttrs;
-  gameState.maxHp = Number(nextAttrs.khiHuyet || 100);
+  gameState.maxHp = typeof getSoftScaledAttr === "function"
+    ? Math.round(getSoftScaledAttr(nextAttrs.khiHuyet || 100))
+    : Number(nextAttrs.khiHuyet || 100);
   gameState.hp = gameState.maxHp;
   gameState.maxSanity = Number(nextAttrs.minhTam || 100);
   gameState.sanity = gameState.maxSanity;
@@ -634,11 +640,12 @@ function adjustFreeAttr(key, delta) {
   if (!gameState.allocatedAttrs || typeof gameState.allocatedAttrs !== "object") {
     gameState.allocatedAttrs = {};
   }
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
   const currentAlloc = Number(gameState.allocatedAttrs[key] || 0);
   const currentValue = Number(gameState.attrs[key] || 0);
   let changed = false;
 
-  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < 550) {
+  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < attrCap) {
     gameState.allocatedAttrs[key] = currentAlloc + 1;
     gameState.freeAttrPoints -= 1;
     changed = true;
@@ -653,9 +660,14 @@ function adjustFreeAttr(key, delta) {
     applyEquipmentStatsAndSync(gameState, true);
   } else {
     const step = getAttrStepValue(key);
-    const change = clamp(currentValue + (delta > 0 ? step : -step), 0, 550) - currentValue;
+    const nextVal = clamp(currentValue + (delta > 0 ? step : -step), 0, attrCap);
+    const change = nextVal - currentValue;
     gameState.attrs[key] += change;
-    if (key === "khiHuyet") gameState.maxHp = Math.max(50, gameState.maxHp + change);
+    if (key === "khiHuyet") {
+      const prevScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(currentValue)) : currentValue;
+      const nextScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(nextVal)) : nextVal;
+      gameState.maxHp = Math.max(50, gameState.maxHp + (nextScaled - prevScaled));
+    }
     if (key === "minhTam") gameState.maxSanity = Math.max(50, gameState.maxSanity + change);
   }
 
@@ -1553,7 +1565,8 @@ function performNourish() {
   const healMult =
     (typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1) * foeHealMult;
   const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
-  const rawHeal = 18 + Math.round(canCotVal * 0.6);
+  const scaledCanCot = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(canCotVal) : canCotVal;
+  const rawHeal = 18 + Math.round(scaledCanCot * 0.6);
   const attrHealMult = typeof ATTR_SYSTEM !== "undefined" ? (1 + ATTR_SYSTEM.getDerived(gameState).healBonus) : 1;
   const healHp = Math.max(2, Math.round(rawHeal * healMult * attrHealMult));
 
@@ -1832,7 +1845,9 @@ function performGhostAttack() {
 
   const strVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs.sucManh || 0);
   const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
-  const baseDmg = 20 + Math.round(strVal * 0.8 + linhVal * 0.5);
+  const sStr = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(strVal) : strVal;
+  const sLinh = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(linhVal) : linhVal;
+  const baseDmg = 20 + Math.round(sStr * 0.8 + sLinh * 0.5);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, true)
@@ -1908,7 +1923,8 @@ function performSmite() {
   }
 
   const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
-  const baseDmg = 24 + Math.round(linhVal * 0.9);
+  const sLinh = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(linhVal) : linhVal;
+  const baseDmg = 24 + Math.round(sLinh * 0.9);
   const ghostMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
@@ -2220,7 +2236,9 @@ function performNormalAttack() {
 
   const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
   const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
-  const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
+  const sStr = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(str) : str;
+  const sBody = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(body) : body;
+  const baseDmg = 14 + Math.round(sStr * 0.75 + sBody * 0.35);
   const outMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
@@ -2278,10 +2296,15 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     Boolean(DIFFICULTY_CONFIG.getFloorSpawnRates(floor));
   const minOverFloor = Number(combat.overleveledMinFloor || 2);
   const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs?.mayMan || 10);
+  const overChanceCap =
+    (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.overChanceCap)) || 0.35;
   const overChance =
     !hasFloorSpawnTable && floor >= minOverFloor
-      ? Number(combat.overleveledBaseChance || 0.04) +
-        luckVal * Number(combat.overleveledPerLuck || 0.0015)
+      ? Math.min(
+          overChanceCap,
+          Number(combat.overleveledBaseChance || 0.04) +
+            luckVal * Number(combat.overleveledPerLuck || 0.0015)
+        )
       : 0;
   const isOverleveled = (forceOverleveled && floor >= minOverFloor) || (!hasFloorSpawnTable && Math.random() < overChance);
   const buildScaledFoe = (pick) => {

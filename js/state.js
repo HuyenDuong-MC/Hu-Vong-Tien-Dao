@@ -385,10 +385,11 @@ function loadGameState() {
       merged.nguyenAnhChoice = "continue";
     }
     merged.freeAttrPoints = Math.max(0, Math.floor(Number(merged.freeAttrPoints) || 0));
+    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
     Object.keys(base.attrs).forEach((key) => {
       const attrValue = Number(merged.attrs[key]);
       const allocatedValue = Number(merged.allocatedAttrs[key]);
-      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, 550);
+      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, attrCap);
       merged.allocatedAttrs[key] = Math.max(0, Math.floor(Number.isFinite(allocatedValue) ? allocatedValue : 0));
     });
 

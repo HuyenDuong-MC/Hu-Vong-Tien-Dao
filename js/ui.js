@@ -584,7 +584,8 @@ function renderInitModal() {
   Object.keys(GAME_DATA.attrLabels).forEach((key) => {
     const row = document.createElement("div");
     row.className = "stat-row nv-attr-cell";
-    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < 550;
+    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < attrCap;
     row.innerHTML = `
       <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
       <span>

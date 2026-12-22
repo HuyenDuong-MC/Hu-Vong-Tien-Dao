@@ -9,6 +9,15 @@
   "use strict";
 
   const ATTR_BALANCE_CONFIG = Object.freeze({
+    maxAttrCap: typeof ATTR_MAX_CAP !== "undefined" ? ATTR_MAX_CAP : 1500,
+    luckNormCap: 550,
+    overChanceCap: 0.35,
+    softCapStart: 550,
+    softCapSlope: 0.4,
+    defPowerSoftSlope: 0.002,
+    critDmgMultCap: 3.2,
+    healBonusCap: 0.85,
+    xpBonusCap: 1.50,
     khiHuyet: { healBase: 100, healK: 220, healCap: 0.25 },
     canCot:   { armorK: 140, armorCap: 0.55 },
     sucManh:  { critDmgBase: 1.50, critDmgK: 180, critDmgAddCap: 0.85 },
@@ -182,12 +191,12 @@
       ? global.DIFFICULTY_SYSTEM.getEffectiveStats(state)
       : null;
 
-    const healBonus = asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap) + Number(mindStats?.hpRegenPct || 0) / 100;
+    const healBonus = Math.min(cfg.healBonusCap, asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap) + Number(mindStats?.hpRegenPct || 0) / 100);
     const armorPct = Math.max(0, Math.min(0.78, asym(cc, cfg.canCot.armorK, cfg.canCot.armorCap) + Number(mindStats?.defPct || 0) / 200 + Number(diffEff?.defBonusPct || 0)));
-    const critDmgMult = cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus + Number(mindStats?.critDmgPct || 0) / 100;
+    const critDmgMult = Math.min(cfg.critDmgMultCap, cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus + Number(mindStats?.critDmgPct || 0) / 100);
     const smDmgBonus = asym(ll, cfg.linhLuc.smK, cfg.linhLuc.smCap);
     const branchResBonus = Math.min(cfg.linhLuc.resCap, Math.floor(ll / cfg.linhLuc.resStep));
-    const xpBonus = asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap) + Number(mindStats?.qiRatePct || 0) / 100 + Number(diffEff?.pillBuffs?.qiRatePct || 0);
+    const xpBonus = Math.min(cfg.xpBonusCap, asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap) + Number(mindStats?.qiRatePct || 0) / 100 + Number(diffEff?.pillBuffs?.qiRatePct || 0));
     const breakthroughRiskReduction = Math.min(0.75, asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap) + Number(mindStats?.breakthroughBonusPct || 0) / 100 + Number(diffEff?.breakthroughBonusPct || 0));
     const manualBonuses = (typeof global.MANUALS_SYSTEM !== "undefined" && typeof global.MANUALS_SYSTEM.getActiveBonuses === "function")
       ? global.MANUALS_SYSTEM.getActiveBonuses(state)
@@ -254,9 +263,12 @@
 
   function estimateAttackPower(state) {
     const d = getDerived(state);
-    const str = d.raw.sucManh;
-    const body = d.raw.canCot;
-    const linh = d.raw.linhLuc;
+    const soft = typeof global.getSoftScaledAttr === "function"
+      ? global.getSoftScaledAttr
+      : (v) => (v <= 550 ? v : 550 + (v - 550) * 0.4);
+    const str = soft(d.raw.sucManh);
+    const body = soft(d.raw.canCot);
+    const linh = soft(d.raw.linhLuc);
     const floor = typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm().floor || 1)) : 1;
     const floorScale = 1 + (floor - 1) * 0.3;
     const eqBonus = typeof global.getEquippedCombatEffects === "function"

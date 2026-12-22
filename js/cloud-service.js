@@ -458,7 +458,11 @@ const CLOUD_SERVICE = {
       } else if (localHasRun) {
         const check = this.validateLocalOverwriteAllowed(gameState, null);
         if (!check.ok) {
-          this._handleBlockedLocalOverwrite(check.reason, null, false);
+          if (check.code === "REALM_JUMP_BLOCKED") {
+            this._blockPushWithoutWipe(check.reason);
+          } else {
+            this._handleBlockedLocalOverwrite(check.reason, null, false);
+          }
         } else {
           this._persistMetaToLocal();
           await this.syncNow({ reason: "initial", force: true });
@@ -484,7 +488,11 @@ const CLOUD_SERVICE = {
       if (localHasRun) {
         const check = this.validateLocalOverwriteAllowed(gameState, null);
         if (!check.ok) {
-          this._handleBlockedLocalOverwrite(check.reason, null, false);
+          if (check.code === "REALM_JUMP_BLOCKED") {
+            this._blockPushWithoutWipe(check.reason);
+          } else {
+            this._handleBlockedLocalOverwrite(check.reason, null, false);
+          }
         } else {
           this._persistMetaToLocal();
           await this.syncNow({ reason: "new_run", force: true });
@@ -499,7 +507,11 @@ const CLOUD_SERVICE = {
     } else if (sameUser && localRev === this._serverRevision) {
       const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
       if (!check.ok) {
-        this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+        if (check.code === "REALM_JUMP_BLOCKED") {
+          this._blockPushWithoutWipe(check.reason);
+        } else {
+          this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+        }
       } else {
         this._persistMetaToLocal();
         this._lastStatusMsg = "Đã đồng bộ với Cloud";
@@ -508,7 +520,18 @@ const CLOUD_SERVICE = {
     } else {
       const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
       if (!check.ok) {
-        this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+        if (check.code === "REALM_JUMP_BLOCKED") {
+          this._pendingConflict = {
+            serverRevision: this._serverRevision,
+            serverSaveData: cloudSave.save_data,
+            lastSyncAt: cloudSave.last_sync_at,
+            canOverwriteLocal: false,
+            overwriteBlockedReason: check.reason
+          };
+          this._blockPushWithoutWipe(check.reason);
+        } else {
+          this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+        }
       } else {
         this._pendingConflict = {
           serverRevision: this._serverRevision,
@@ -691,6 +714,10 @@ const CLOUD_SERVICE = {
     if (choice === "local") {
       const check = this.validateLocalOverwriteAllowed(gameState, this._pendingConflict.serverSaveData);
       if (!check.ok) {
+        if (check.code === "REALM_JUMP_BLOCKED") {
+          this._blockPushWithoutWipe(check.reason);
+          return { status: check.code, blocked: true, message: check.reason };
+        }
         const cloudRow = this._pendingConflict.serverSaveData
           ? {
               save_data: this._pendingConflict.serverSaveData,
@@ -705,6 +732,15 @@ const CLOUD_SERVICE = {
       this._pendingConflict = null;
       return await this.syncNow({ reason: "conflict_local", force: true });
     }
+  },
+
+  _blockPushWithoutWipe(reason) {
+    const msg = reason || "Đã chặn đồng bộ lên Cloud vì cảnh giới bất thường (bản lưu trên máy vẫn được giữ nguyên).";
+    this._dirty = false;
+    this._lastStatusMsg = msg;
+    this._lastError = msg;
+    this._notifyToast("cloud", msg);
+    this._emit();
   },
 
   async syncNow({ reason = "manual", force = false } = {}) {
@@ -724,6 +760,10 @@ const CLOUD_SERVICE = {
       this._pendingConflict ? this._pendingConflict.serverSaveData : (this._serverRevision > 0 ? { started: true, realmIndex: 0, xp: 1 } : null)
     );
     if (!overwriteCheck.ok) {
+      if (overwriteCheck.code === "REALM_JUMP_BLOCKED") {
+        this._blockPushWithoutWipe(overwriteCheck.reason);
+        return { status: overwriteCheck.code, blocked: true, message: overwriteCheck.reason };
+      }
       const cloudRow = this._pendingConflict?.serverSaveData
         ? {
             save_data: this._pendingConflict.serverSaveData,
@@ -762,12 +802,14 @@ const CLOUD_SERVICE = {
       if (error) throw error;
 
       const res = data || {};
-      if (res.status === "EPOCH_MISMATCH" || res.status === "REALM_JUMP_BLOCKED") {
-        const msg =
-          res.status === "EPOCH_MISMATCH"
-            ? "Save cục bộ đã hết hạn đợt Reset máy chủ (EPOCH_MISMATCH) — đang dọn dữ liệu cục bộ và tải lại..."
-            : "Phát hiện nhảy cảnh giới bất thường so với Cloud (REALM_JUMP_BLOCKED) — đang dọn dữ liệu cục bộ và tải lại...";
+      if (res.status === "EPOCH_MISMATCH") {
+        const msg = "Save cục bộ đã hết hạn đợt Reset máy chủ (EPOCH_MISMATCH) — đang dọn dữ liệu cục bộ và tải lại...";
         this._handleBlockedLocalOverwrite(msg, null, true);
+        return res;
+      }
+      if (res.status === "REALM_JUMP_BLOCKED") {
+        const msg = "Đã chặn đồng bộ lên Cloud (REALM_JUMP_BLOCKED): cảnh giới cục bộ chênh lệch bất thường so với Cloud — bản lưu trên máy vẫn được giữ nguyên.";
+        this._blockPushWithoutWipe(msg);
         return res;
       }
       if (res.status === "OK") {
@@ -814,16 +856,19 @@ const CLOUD_SERVICE = {
       return res;
     } catch (err) {
       const errMsg = String(err?.message || err || "");
-      if (errMsg.includes("EPOCH_MISMATCH") || errMsg.includes("REALM_JUMP_BLOCKED")) {
-        const code = errMsg.includes("EPOCH_MISMATCH") ? "EPOCH_MISMATCH" : "REALM_JUMP_BLOCKED";
+      if (errMsg.includes("EPOCH_MISMATCH")) {
         this._handleBlockedLocalOverwrite(
-          code === "EPOCH_MISMATCH"
-            ? "Save cục bộ lệch phiên bản Reset (EPOCH_MISMATCH) — đang dọn và tải lại..."
-            : "Phát hiện nhảy cảnh giới bất thường (REALM_JUMP_BLOCKED) — đang dọn và tải lại...",
+          "Save cục bộ lệch phiên bản Reset (EPOCH_MISMATCH) — đang dọn và tải lại...",
           null,
           true
         );
-        return { status: code, message: errMsg };
+        return { status: "EPOCH_MISMATCH", message: errMsg };
+      }
+      if (errMsg.includes("REALM_JUMP_BLOCKED")) {
+        this._blockPushWithoutWipe(
+          "Đã chặn đồng bộ lên Cloud (REALM_JUMP_BLOCKED): cảnh giới cục bộ chênh lệch bất thường — bản lưu trên máy vẫn được giữ nguyên."
+        );
+        return { status: "REALM_JUMP_BLOCKED", message: errMsg };
       }
       this._setError(err);
       return { status: "ERROR", message: err?.message || String(err) };

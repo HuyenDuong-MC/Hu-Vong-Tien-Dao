@@ -136,8 +136,9 @@ function getLuckDropBonus(state) {
   const rawLuck = typeof getEffectiveAttr === "function"
     ? getEffectiveAttr("mayMan", state)
     : Number(state.attrs && state.attrs.mayMan) || 0;
-  const luck = Math.max(0, Math.min(550, Number(rawLuck) || 0));
-  return Math.min(0.25, (luck / 550) * 0.25);
+  const normCap = (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.luckNormCap)) || 550;
+  const luck = Math.max(0, Math.min(normCap, Number(rawLuck) || 0));
+  return Math.min(0.25, (luck / normCap) * 0.25);
 }
 
 function getLuckAdjustedDropChance(baseChance, state, zoneMultiplier = 1) {

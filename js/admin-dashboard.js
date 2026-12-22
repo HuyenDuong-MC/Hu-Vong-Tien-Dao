@@ -349,10 +349,11 @@
 
     const attrsGrid = $("#ed-attrs-grid");
     if (attrsGrid) {
+      const attrMax = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
       attrsGrid.innerHTML = Object.entries(Catalog.attrLabels).map(([k, label]) => `
         <label class="adm-field">
           <span>${esc(label)}</span>
-          <input type="number" class="adm-input" data-ed-attr="${esc(k)}" min="0" max="550" value="10" />
+          <input type="number" class="adm-input" data-ed-attr="${esc(k)}" min="0" max="${attrMax}" value="10" />
         </label>
       `).join("");
     }
@@ -736,9 +737,10 @@
     }
 
     const attrs = { ...(curSd.attrs || {}) };
+    const attrMax = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
     document.querySelectorAll("[data-ed-attr]").forEach((inp) => {
       const k = inp.dataset.edAttr;
-      attrs[k] = Math.max(0, Math.min(550, Math.floor(Number(inp.value) || 0)));
+      attrs[k] = Math.max(0, Math.min(attrMax, Math.floor(Number(inp.value) || 0)));
     });
 
     const hp = Math.max(0, Math.floor(Number($("#ed-hp").value) || 0));

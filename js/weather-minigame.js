@@ -89,7 +89,9 @@ const LOI_MINIGAME = (() => {
   function start(state) {
     if (!canOffer(state) || getCooldown(state) > 0 || active) return false;
     const luck = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", state) : Number(state.attrs?.mayMan || 10);
-    const luckBonus = Math.min(0.06, (luck / 550) * 0.06);
+    const luckNormCap = (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.luckNormCap)) || 550;
+    const clampedLuck = Math.max(0, Math.min(luckNormCap, Number(luck) || 0));
+    const luckBonus = Math.min(0.06, (clampedLuck / luckNormCap) * 0.06);
     sweetWidth = Number((0.18 + luckBonus).toFixed(3));
     sweetStart = Number((0.18 + Math.random() * (0.64 - sweetWidth)).toFixed(3));
     speedCyclesPerSec = 0.68 + Math.random() * 0.14;

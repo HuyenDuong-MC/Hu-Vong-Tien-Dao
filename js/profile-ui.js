@@ -169,7 +169,8 @@ function renderProfileStatsBox(state) {
     const totalVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr(key, state) : baseVal;
     const bonus = Math.max(0, totalVal - baseVal);
     const bonusText = bonus > 0 ? ` <small class="stat-bonus">(+${bonus})</small>` : "";
-    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < 550;
+    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < attrCap;
     return `
       <div class="profile-stat-row profile-attr-row">
         <span>${attrLabels[key]}</span>

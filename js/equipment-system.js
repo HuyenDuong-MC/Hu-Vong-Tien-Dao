@@ -105,7 +105,8 @@ function getUngearedCharacterAttr(key, state = gameState) {
     if (key === "khiHuyet" && state.innateTrait.id === "cuong-trang") value += 10;
     if (key === "linhLuc" && state.innateTrait.id === "dan-linh") value += 2;
   }
-  return clamp(value, 0, 550);
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+  return clamp(value, 0, attrCap);
 }
 
 function getEquipmentRequirementMultiplier(item, state = gameState) {
@@ -138,7 +139,8 @@ function canEquipItem(item, state = gameState) {
 
 function getEffectiveAttr(key, state = gameState) {
   if (!state) return 0;
-  const attrVal = clamp(Number((state.attrs && state.attrs[key]) || 0), 0, 550);
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+  const attrVal = clamp(Number((state.attrs && state.attrs[key]) || 0), 0, attrCap);
   if (key === "khiHuyet") {
     return Math.max(50, attrVal || Number(state.maxHp || 100));
   }
@@ -209,15 +211,19 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     });
   }
 
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
   Object.keys(nextAttrs).forEach((key) => {
-    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 550);
+    nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, attrCap);
   });
 
   const btHp = Math.max(0, Math.min(240, Number(state.breakthroughBonusHp || 0)));
   const btCore = Math.max(0, Math.min(180, Number(state.breakthroughBonusCore || 0)));
   const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));
 
-  const baseComputedMaxHp = Math.max(50, Number(nextAttrs.khiHuyet || 100) + btHp);
+  const scaledHpAttr = typeof getSoftScaledAttr === "function"
+    ? Math.round(getSoftScaledAttr(nextAttrs.khiHuyet || 100))
+    : Number(nextAttrs.khiHuyet || 100);
+  const baseComputedMaxHp = Math.max(50, scaledHpAttr + btHp);
   const coreRatio = Math.max(
     0,
     Math.min(1, Number(state.branchCore || 0) / Math.max(1, Number(state.branchMaxCore || 0)))

@@ -1,3 +1,26 @@
+const ATTR_MAX_CAP = 1500;
+const ATTR_SOFT_CAP_START = 550;
+const ATTR_SOFT_CAP_SLOPE = 0.4;
+
+function getAttrMaxCap() {
+  if (typeof ATTR_SYSTEM !== "undefined" && ATTR_SYSTEM?.config?.maxAttrCap) {
+    return Number(ATTR_SYSTEM.config.maxAttrCap) || ATTR_MAX_CAP;
+  }
+  return ATTR_MAX_CAP;
+}
+
+function getSoftScaledAttr(v) {
+  const n = Math.max(0, Number(v) || 0);
+  const start =
+    (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.softCapStart)) ||
+    ATTR_SOFT_CAP_START;
+  const slope =
+    (typeof ATTR_SYSTEM !== "undefined" && Number.isFinite(Number(ATTR_SYSTEM?.config?.softCapSlope)))
+      ? Number(ATTR_SYSTEM.config.softCapSlope)
+      : ATTR_SOFT_CAP_SLOPE;
+  return n <= start ? n : start + (n - start) * slope;
+}
+
 const DAOGUI_CONFIG = {
   itemIds: {
     scripture: "pb-dai-thien-luc-dao-quy",

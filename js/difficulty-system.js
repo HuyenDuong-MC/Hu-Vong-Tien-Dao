@@ -341,8 +341,12 @@
       : null;
     const mindAtkMult = 1 + Number(mindStats?.atkPct || 0) / 100;
     const mindDefMult = 1 + Number(mindStats?.defPct || 0) / 100;
+    const softStart = (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.softCapStart)) || 550;
+    const defSoftSlope = (typeof ATTR_SYSTEM !== "undefined" && Number.isFinite(Number(ATTR_SYSTEM?.config?.defPowerSoftSlope)))
+      ? Number(ATTR_SYSTEM.config.defPowerSoftSlope)
+      : 0.002;
     const atkPower = (14 + str * 0.75 + body * 0.35 + linh * 0.45) * (1 + (floor - 1) * 0.30) * mindAtkMult;
-    const defPower = (1 + body * 0.008) * mindDefMult;
+    const defPower = (1 + Math.min(softStart, body) * 0.008 + Math.max(0, body - softStart) * defSoftSlope) * mindDefMult;
     return Math.round((maxHp * 0.55 + atkPower * 2.4) * defPower);
   }
 
