@@ -1,6 +1,44 @@
+const SAVE_EPOCH = "v3.1.3-hell-wipe";
+const SAVE_EPOCH_KEY = "hvtd_save_epoch";
 const SAVE_STORAGE_KEY = "tu_tien_hu_vong_save_v1";
 const SAVE_BACKUP_KEY = "tu_tien_hu_vong_save_v1_backup";
 const SAVE_CORRUPT_KEY = "tu_tien_hu_vong_save_v1_corrupt";
+const LOCAL_GAME_SAVE_KEYS = [
+  SAVE_STORAGE_KEY,
+  SAVE_BACKUP_KEY,
+  SAVE_CORRUPT_KEY,
+  "tu_tien_hu_vong_world_v1"
+];
+
+function enforceSaveEpochWipe() {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    if (localStorage.getItem(SAVE_EPOCH_KEY) === SAVE_EPOCH) return false;
+    // Chỉ xóa các key lưu dữ liệu game cục bộ — TUYỆT ĐỐI giữ nguyên key bắt đầu bằng "sb-" của Supabase Auth
+    LOCAL_GAME_SAVE_KEYS.forEach((key) => {
+      if (typeof key === "string" && !key.startsWith("sb-")) {
+        localStorage.removeItem(key);
+      }
+    });
+    if (typeof localStorage.length === "number" && typeof localStorage.key === "function") {
+      const extraKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && !k.startsWith("sb-") && k.startsWith("tu_tien_hu_vong_")) {
+          extraKeys.push(k);
+        }
+      }
+      extraKeys.forEach((k) => localStorage.removeItem(k));
+    }
+    localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Chạy ngay lúc khởi động (trước world-decay, loadGameState & Supabase sync) để tránh Save Ma sau wipe server
+enforceSaveEpochWipe();
 
 function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -141,6 +179,14 @@ function createInitialState() {
     mindMethodLastTick: 0,
     mindMethodFragments: {},
     mindMethodItems: {},
+    difficultyMode: "hell",
+    injuryUntil: 0,
+    pillToxicity: 0,
+    toxicityLastTick: 0,
+    meridianInstability: 0,
+    instabilityLastTick: 0,
+    furnaceWear: {},
+    activePillBuffs: [],
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -241,6 +287,7 @@ function saveGameState(state = gameState) {
 function loadGameState() {
   const base = createInitialState();
   if (typeof localStorage === "undefined") return base;
+  if (enforceSaveEpochWipe()) return base;
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
     if (!raw) return base;
@@ -494,6 +541,46 @@ function loadGameState() {
       if (cnt > 0) cleanMindItems[id] = cnt;
     });
     merged.mindMethodItems = cleanMindItems;
+
+    // v3.1.3: Chuẩn hóa dữ liệu Độ Khó 5 trụ cột & Buff Đan (fallback mặc định cho save cũ, giữ revision sync)
+    const diffCfg = typeof DIFFICULTY_CONFIG !== "undefined" ? DIFFICULTY_CONFIG : null;
+    const validDiffModes = diffCfg ? Object.keys(diffCfg.PRESETS) : ["normal", "hell", "abyss"];
+    merged.difficultyMode = validDiffModes.includes(parsed.difficultyMode)
+      ? parsed.difficultyMode
+      : (diffCfg?.ACTIVE_DIFFICULTY || "hell");
+    const rawInj = Number(parsed.injuryUntil);
+    merged.injuryUntil = Number.isFinite(rawInj) && rawInj > 0 ? Math.floor(rawInj) : 0;
+    merged.pillToxicity = clamp(Math.round((Number(parsed.pillToxicity) || 0) * 10) / 10, 0, 120);
+    const rawToxTick = Number(parsed.toxicityLastTick);
+    merged.toxicityLastTick = Number.isFinite(rawToxTick) && rawToxTick >= 0 ? Math.floor(rawToxTick) : 0;
+    merged.meridianInstability = clamp(Math.round((Number(parsed.meridianInstability) || 0) * 10) / 10, 0, 100);
+    const rawInsTick = Number(parsed.instabilityLastTick);
+    merged.instabilityLastTick = Number.isFinite(rawInsTick) && rawInsTick >= 0 ? Math.floor(rawInsTick) : 0;
+    const rawWear = parsed.furnaceWear && typeof parsed.furnaceWear === "object" ? parsed.furnaceWear : {};
+    const cleanWear = {};
+    Object.keys(rawWear).forEach((fid) => {
+      if (!fid || typeof fid !== "string") return;
+      const w = clamp(Math.floor(Number(rawWear[fid]) || 0), 0, 100);
+      if (w > 0) cleanWear[fid] = w;
+    });
+    merged.furnaceWear = cleanWear;
+    const rawBuffs = Array.isArray(parsed.activePillBuffs) ? parsed.activePillBuffs : [];
+    merged.activePillBuffs = rawBuffs
+      .filter((b) => b && typeof b === "object" && typeof b.id === "string" && b.id.trim())
+      .map((b) => ({
+        id: b.id.trim(),
+        name: String(b.name || b.id),
+        atkPct: Number(b.atkPct || 0),
+        defPct: Number(b.defPct || 0),
+        hpPct: Number(b.hpPct || 0),
+        qiRatePct: Number(b.qiRatePct || 0),
+        breakthroughBonusPct: Number(b.breakthroughBonusPct || 0),
+        dmgReducePct: Number(b.dmgReducePct || 0),
+        hazardResist: Boolean(b.hazardResist),
+        remainingTurns: b.remainingTurns != null ? Math.max(0, Math.floor(Number(b.remainingTurns) || 0)) : null,
+        expiresAt: b.expiresAt != null ? Math.max(0, Math.floor(Number(b.expiresAt) || 0)) : 0
+      }))
+      .filter((b) => b.remainingTurns == null || b.remainingTurns > 0);
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

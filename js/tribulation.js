@@ -105,17 +105,35 @@
     start(state, curRealm, nextRealm, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       const initStab = computeBaseStability(state);
+      const targetFloor = Number(nextRealm.floor || 4);
+      const maxWaves = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getTribulationWaveCount === "function")
+        ? DIFFICULTY_SYSTEM.getTribulationWaveCount(targetFloor)
+        : TRIBULATION_CONFIG.maxTurns;
       state.activeTribulation = {
         fromName: curRealm.name || `Tầng ${curRealm.floor}`,
-        toName: nextRealm.name || `Tầng ${nextRealm.floor}`,
-        targetFloor: Number(nextRealm.floor || 4),
+        toName: nextRealm.name || `Tầng ${targetFloor}`,
+        targetFloor,
         xpReq: Math.max(1, Number(curRealm.xpReq || 100)),
         turn: 1,
-        maxTurns: TRIBULATION_CONFIG.maxTurns,
+        maxTurns: maxWaves,
         stability: initStab,
-        logs: [`Tâm Ma trỗi dậy khi phá quan tiến vào ${nextRealm.name} (Tầng ${nextRealm.floor}) — Đạo Tâm khởi đầu ${initStab}%.`]
+        logs: [`Đa Trọng Lôi Kiếp (${maxWaves} đạo lôi) trỗi dậy khi phá quan tiến vào ${nextRealm.name} (Tầng ${targetFloor}) — Đạo Tâm khởi đầu ${initStab}%.`]
       };
-      log(`[Tâm Ma Độ Kiếp] Phá quan lên Tầng ${nextRealm.floor}: bước vào 3 lượt Trấn Áp Tâm Ma!`);
+      if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.startTribulationWaveTimer === "function") {
+        DIFFICULTY_SYSTEM.startTribulationWaveTimer({
+          onUpdate: (wt) => {
+            const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
+            if (bar && wt) bar.textContent = `⏱ ${wt.remaining.toFixed(1)}s`;
+          },
+          onTimeout: () => {
+            if (state.activeTribulation && !state.isDead) {
+              TRIBULATION_SYSTEM.choose("nganh-khang", state, log);
+              if (typeof render === "function") render();
+            }
+          }
+        });
+      }
+      log(`[Đa Trọng Lôi Kiếp] Phá quan lên Tầng ${targetFloor}: bước vào ${maxWaves} đạo lôi kiếp!`);
       if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("tribulation");
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
@@ -125,6 +143,9 @@
       const log = typeof logFn === "function" ? logFn : () => {};
       const tb = state?.activeTribulation;
       if (!tb || state.isDead) return false;
+      if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cancelTribulationWaveTimer === "function") {
+        DIFFICULTY_SYSTEM.cancelTribulationWaveTimer();
+      }
 
       const maxHp = Math.max(1, Number(state.maxHp || 100));
       const canCot = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state.attrs?.canCot || 10);
@@ -132,11 +153,20 @@
       const taint = Number(state.ghostTaint || 0) + Number(state.mutTaint || 0);
       let line = "";
 
-      if (actionId === "guard") {
+      if (actionId === "nganh-khang" || actionId === "hoa-khi" || actionId === "nghich-kiep") {
+        if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.resolveTribulationStance === "function") {
+          const res = DIFFICULTY_SYSTEM.resolveTribulationStance(actionId, state, null);
+          if (!res) return false;
+          tb.stability = clampNum(tb.stability + res.stabilityGain, 0, 100);
+          line = `Đạo lôi ${tb.turn}/${tb.maxTurns}: ${res.summary} → Trấn Áp +${res.stabilityGain}% (${tb.stability}%).`;
+        } else {
+          return false;
+        }
+      } else if (actionId === "guard") {
         const gain = clampNum(Math.round(22 + san * 0.1 + canCot * 0.05 - taint * 0.04), 16, 36);
         state.sanity = Math.max(0, san - 6);
         tb.stability = clampNum(tb.stability + gain, 0, 100);
-        line = `Lượt ${tb.turn}: Thủ Tâm Định Thần (-6 Minh Tâm) → Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
+        line = `Đạo lôi ${tb.turn}: Thủ Tâm Định Thần (-6 Minh Tâm) → Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
       } else if (actionId === "item") {
         const helperId = findHelperItemInInventory(state);
         if (!helperId) return false;
@@ -147,13 +177,13 @@
         state.ghostTaint = Math.max(0, Number(state.ghostTaint || 0) - 10);
         state.mutTaint = Math.max(0, Number(state.mutTaint || 0) - 10);
         tb.stability = clampNum(tb.stability + 42, 0, 100);
-        line = `Lượt ${tb.turn}: Dùng [${getItemNameById(helperId)}] (+${heal} HP, -10 Ô Nhiễm) → Trấn Áp +42% (đạt ${tb.stability}%).`;
+        line = `Đạo lôi ${tb.turn}: Dùng [${getItemNameById(helperId)}] (+${heal} HP, -10 Ô Nhiễm) → Trấn Áp +42% (đạt ${tb.stability}%).`;
       } else if (actionId === "force") {
         const chance = clampNum(0.76 - taint * 0.0028 + canCot * 0.001, 0.35, 0.86);
         if (Math.random() < chance) {
           const gain = Math.round(46 + Math.random() * 12);
           tb.stability = clampNum(tb.stability + gain, 0, 100);
-          line = `Lượt ${tb.turn}: Cưỡng Ép Xung Quan thành công! Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
+          line = `Đạo lôi ${tb.turn}: Cưỡng Ép Xung Quan thành công! Trấn Áp +${gain}% (đạt ${tb.stability}%).`;
         } else {
           const mindTribReduce =
             typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
@@ -164,14 +194,14 @@
           state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 8);
           state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 6);
           tb.stability = clampNum(tb.stability + 15, 0, 100);
-          line = `Lượt ${tb.turn}: Cưỡng ép bị Tâm Ma phản phệ (-${dmg} HP, +8 Quỷ, +6 Dị), Trấn Áp chỉ +15% (${tb.stability}%).`;
+          line = `Đạo lôi ${tb.turn}: Cưỡng ép bị Tâm Ma phản phệ (-${dmg} HP, +8 Quỷ, +6 Dị), Trấn Áp chỉ +15% (${tb.stability}%).`;
         }
       } else {
         return false;
       }
 
       tb.logs = [line, ...(tb.logs || [])].slice(0, 5);
-      log(`[Tâm Ma Độ Kiếp] ${line}`);
+      log(`[Đa Trọng Lôi Kiếp] ${line}`);
 
       const passedEarly = tb.stability >= TRIBULATION_CONFIG.passGoal;
       const finishedTurns = tb.turn >= tb.maxTurns;
@@ -179,7 +209,7 @@
       if (passedEarly || (finishedTurns && tb.stability >= TRIBULATION_CONFIG.survivePassThreshold)) {
         state.activeTribulation = null;
         state.freeAttrPoints = Number(state.freeAttrPoints || 0) + TRIBULATION_CONFIG.bonusAttrPoints;
-        log(`[Tâm Ma Độ Kiếp] VƯỢT KIẾP THÀNH CÔNG (${tb.stability}%)! Thưởng +${TRIBULATION_CONFIG.bonusAttrPoints} Điểm Thuộc Tính, tiến hành phá quan lên Tầng ${tb.targetFloor}!`);
+        log(`[Đa Trọng Lôi Kiếp] VƯỢT KIẾP THÀNH CÔNG (${tb.stability}%)! Thưởng +${TRIBULATION_CONFIG.bonusAttrPoints} Điểm Thuộc Tính, tiến hành phá quan lên Tầng ${tb.targetFloor}!`);
         if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("victory");
         if (typeof performBreakthrough === "function") {
           performBreakthrough(true);
@@ -192,21 +222,35 @@
         const hpDmg = Math.max(12, Math.round(maxHp * TRIBULATION_CONFIG.failHpLossPct));
         state.activeTribulation = null;
         state.xp = Math.max(0, Number(state.xp || 0) - xpLoss);
-        state.hp = Math.max(0, Number(state.hp || 0) - hpDmg);
-        state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 10);
-        state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 8);
-        log(`[Tâm Ma Độ Kiếp] Độ kiếp thất bại (${tb.stability}% < ${TRIBULATION_CONFIG.survivePassThreshold}%): trọng thương -${hpDmg} HP, tiêu tán ${xpLoss} Tu Vi (20%), +10 Quỷ Hóa, +8 Dị Hóa.`);
-        if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("hurt");
-        if (state.hp <= 0 && typeof killPlayer === "function") {
-          killPlayer("Tâm Ma phản phệ đến cạn sinh cơ khi độ kiếp đại cảnh");
-        } else if (typeof syncTaintThresholds === "function") {
-          syncTaintThresholds();
+        state.hp = Math.max(1, Number(state.hp || 1) - hpDmg);
+        if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.applyTribulationFailurePenalty === "function") {
+          DIFFICULTY_SYSTEM.applyTribulationFailurePenalty(state, log);
+        } else {
+          state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 10);
+          state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 8);
         }
+        log(`[Đa Trọng Lôi Kiếp] Độ kiếp thất bại (${tb.stability}% < ${TRIBULATION_CONFIG.survivePassThreshold}%): trọng thương -${hpDmg} HP, tiêu tán ${xpLoss} Tu Vi.`);
+        if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("hurt");
+        if (typeof syncTaintThresholds === "function") syncTaintThresholds();
         if (typeof saveGameState === "function") saveGameState(state);
         return true;
       }
 
       tb.turn += 1;
+      if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.startTribulationWaveTimer === "function") {
+        DIFFICULTY_SYSTEM.startTribulationWaveTimer({
+          onUpdate: (wt) => {
+            const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
+            if (bar && wt) bar.textContent = `⏱ ${wt.remaining.toFixed(1)}s`;
+          },
+          onTimeout: () => {
+            if (state.activeTribulation && !state.isDead) {
+              TRIBULATION_SYSTEM.choose("nganh-khang", state, log);
+              if (typeof render === "function") render();
+            }
+          }
+        });
+      }
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
     },
@@ -217,27 +261,32 @@
       const tb = state?.activeTribulation;
       if (!tb || !state.started || state.isDead) {
         overlay.hidden = true;
+        if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cancelTribulationWaveTimer === "function") {
+          DIFFICULTY_SYSTEM.cancelTribulationWaveTimer();
+        }
         return;
       }
 
       const helperId = findHelperItemInInventory(state);
-      const promptText = TRIBULATION_CONFIG.prompts[Math.min(TRIBULATION_CONFIG.prompts.length - 1, Math.max(0, tb.turn - 1))];
+      const promptText = TRIBULATION_CONFIG.prompts[Math.min(TRIBULATION_CONFIG.prompts.length - 1, Math.max(0, (tb.turn - 1) % TRIBULATION_CONFIG.prompts.length))];
       const taintTotal = Number(state.ghostTaint || 0) + Number(state.mutTaint || 0);
-      const canCot = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state.attrs?.canCot || 10);
-      const forcePct = Math.round(clampNum(0.76 - taintTotal * 0.0028 + canCot * 0.001, 0.35, 0.86) * 100);
+      const wt = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getTribulationWaveState === "function")
+        ? DIFFICULTY_SYSTEM.getTribulationWaveState()
+        : { remaining: 6.0 };
+      const bId = state.branchId || "luyen-khi";
 
       overlay.hidden = false;
       overlay.innerHTML = `
         <div class="hv-trib-card">
           <div class="hv-trib-head">
-            <span class="hv-trib-kicker">⚡ TÂM MA ĐỘ KIẾP • LƯỢT ${tb.turn}/${tb.maxTurns}</span>
+            <span class="hv-trib-kicker">⚡ ĐA TRỌNG LÔI KIẾP • ĐẠO LÔI ${tb.turn}/${tb.maxTurns} <strong class="hv-trib-wave-timer">⏱ ${Number(wt.remaining || 0).toFixed(1)}s</strong></span>
             <h2 class="hv-trib-title">${escHtml(tb.fromName)} ➔ ${escHtml(tb.toName)}</h2>
             <p class="hv-trib-prompt">${escHtml(promptText)}</p>
           </div>
 
           <div class="hv-trib-meter-wrap">
             <div class="stat-row">
-              <span>Trấn Áp Tâm Ma (Đạt 100% hoặc hết lượt 3 ≥ ${TRIBULATION_CONFIG.survivePassThreshold}%)</span>
+              <span>Trấn Áp Thiên Lôi (Đạt 100% hoặc hết ${tb.maxTurns} đạo ≥ ${TRIBULATION_CONFIG.survivePassThreshold}%)</span>
               <strong>${tb.stability}%</strong>
             </div>
             <div class="cs-hp-bar">
@@ -251,18 +300,22 @@
             </div>
           </div>
 
-          <div class="option-list">
-            <button type="button" class="option-btn" data-trib-act="guard">
-              <strong>🛡 Thủ Tâm Định Thần (An Toàn)</strong>
-              <br><small>Tốn 6 Minh Tâm • Tăng chắc +16~36% Trấn Áp dựa theo Minh Tâm &amp; Căn Cốt.</small>
+          <div class="option-list hv-trib-stances">
+            <button type="button" class="option-btn ${bId === "luyen-the" ? "is-favored" : ""}" data-trib-act="nganh-khang">
+              <strong>🛡 Ngạnh Kháng ${bId === "luyen-the" ? "(Lợi Thể Tu ★)" : ""}</strong>
+              <br><small>Lấy HP/Thủ đỡ thẳng đạo lôi — Thể Tu giảm 40% lôi thương &amp; +18% tỉ lệ qua.</small>
+            </button>
+            <button type="button" class="option-btn ${(bId === "luyen-khi" || bId === "kiem-tu") ? "is-favored" : ""}" data-trib-act="hoa-khi">
+              <strong>🌀 Hóa Khí ${(bId === "luyen-khi" || bId === "kiem-tu") ? "(Lợi Luyện Khí / Kiếm Tu ★)" : ""}</strong>
+              <br><small>Tiêu Linh Khí / 2 điểm Thông Thạo triệt tiêu lôi lực — giảm mạnh sát thương HP.</small>
+            </button>
+            <button type="button" class="option-btn ${bId === "quy-tu" ? "is-favored" : ""}" data-trib-act="nghich-kiep">
+              <strong>🩸 Nghịch Kiếp ${bId === "quy-tu" ? "(Lợi Quỷ Tu ★)" : ""}</strong>
+              <br><small>Chủ động nhận +8 Quỷ / +6 Dị Hóa để tăng mạnh tỉ lệ vượt đạo lôi (+35% ổn định).</small>
             </button>
             <button type="button" class="option-btn ${helperId ? "" : "is-locked"}" data-trib-act="item" ${helperId ? "" : "disabled"}>
-              <strong>✨ Dùng Đan / Phù Trợ Kiếp ${helperId ? `(${escHtml(getItemNameById(helperId))})` : "(Không có trong kho)"}</strong>
+              <strong>✨ Dùng Đan / Phù Trợ Kiếp ${helperId ? `(${escHtml(getItemNameById(helperId))})` : "(Không có)"}</strong>
               <br><small>${helperId ? "Tiêu 1 món • +42% Trấn Áp chắc chắn, hồi 15% HP & giảm -10 Ô Nhiễm." : "Cần Thanh Tâm Đan / Tịnh Tâm Hương / Hộ Thân Đan / Hộ Mạch Linh Đan."}</small>
-            </button>
-            <button type="button" class="option-btn" data-trib-act="force">
-              <strong>🔥 Cưỡng Ép Xung Quan (Tỷ lệ ${forcePct}%)</strong>
-              <br><small>Thành công +46~58% Trấn Áp • Thất bại phản phệ -14% HP, +8 Quỷ Hóa, +6 Dị Hóa.</small>
             </button>
           </div>
 

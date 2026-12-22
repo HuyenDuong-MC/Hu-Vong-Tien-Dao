@@ -202,6 +202,19 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.onFoeKilled === "function") {
     MIND_METHODS_SYSTEM.onFoeKilled(foe, state, logFn);
   }
+  // v3.1.3: Huyết Nguyệt x2 lượt rơi Tàn Quyển Tâm Pháp & Nguyên liệu Lò hiếm
+  if (
+    typeof DIFFICULTY_SYSTEM !== "undefined" &&
+    typeof DIFFICULTY_SYSTEM.getBloodMoonStatus === "function" &&
+    DIFFICULTY_SYSTEM.getBloodMoonStatus().active
+  ) {
+    if (typeof ALCHEMY_SYSTEM !== "undefined" && typeof ALCHEMY_SYSTEM.rollFurnaceMaterialDropFromFoe === "function") {
+      ALCHEMY_SYSTEM.rollFurnaceMaterialDropFromFoe(foe, state, logFn);
+    }
+    if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.onFoeKilled === "function") {
+      MIND_METHODS_SYSTEM.onFoeKilled(foe, state, logFn);
+    }
+  }
 
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&

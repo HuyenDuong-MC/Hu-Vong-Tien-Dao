@@ -124,8 +124,48 @@
           else this.render(state);
           return;
         }
+        const repairBtn = ev.target.closest("[data-alch-repair]");
+        if (repairBtn && !repairBtn.disabled && typeof global.DIFFICULTY_SYSTEM !== "undefined") {
+          global.DIFFICULTY_SYSTEM.repairFurnace(repairBtn.dataset.alchRepair, state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-alch-beat-hit]") && typeof global.DIFFICULTY_SYSTEM !== "undefined") {
+          global.DIFFICULTY_SYSTEM.attemptAlchemyBeat(state, logFn);
+          return;
+        }
         const brewBtn = ev.target.closest("[data-alch-brew]");
         if (brewBtn && !brewBtn.disabled) {
+          if (
+            this._selectedTierIdx >= 5 &&
+            typeof global.DIFFICULTY_SYSTEM !== "undefined" &&
+            typeof global.DIFFICULTY_SYSTEM.startAlchemyBeat === "function" &&
+            !global.DIFFICULTY_SYSTEM.getAlchemyBeatState().active
+          ) {
+            const lineK = this._selectedLine;
+            const tierI = this._selectedTierIdx;
+            const herbI = this._selectedHerbId || null;
+            global.DIFFICULTY_SYSTEM.startAlchemyBeat(state, {
+              lineKey: lineK,
+              tierIdx: tierI,
+              herbId: herbI,
+              logFn,
+              onUpdate: (bs) => {
+                const cur = document.querySelector("#nv-alchemy-panel .hv-alch-beat-cursor");
+                const tmr = document.querySelector("#nv-alchemy-panel .hv-alch-beat-timer");
+                if (cur && bs) cur.style.left = `${(bs.cursor * 100).toFixed(1)}%`;
+                if (tmr && bs) tmr.textContent = `${bs.remaining.toFixed(1)}s`;
+              },
+              onFinish: (beatRes) => {
+                global.ALCHEMY_SYSTEM.brewPill(state, lineK, tierI, logFn, herbI, beatRes);
+                if (renderAll) renderAll();
+                else this.render(state);
+              }
+            });
+            this.render(state);
+            return;
+          }
           global.ALCHEMY_SYSTEM.brewPill(state, this._selectedLine, this._selectedTierIdx, logFn, this._selectedHerbId || null);
           if (renderAll) renderAll();
           else this.render(state);
@@ -320,16 +360,25 @@
 
       // Lò đang đặt trên Đan Đài
       const activeUnlock = r.furnace ? unlockOf(r.furnace) : null;
+      const activeWear = (r.furnace && typeof global.DIFFICULTY_SYSTEM !== "undefined" && typeof global.DIFFICULTY_SYSTEM.getFurnaceWear === "function")
+        ? global.DIFFICULTY_SYSTEM.getFurnaceWear(state, r.furnace.id)
+        : 0;
+      const repairCost = (r.furnace && activeWear > 0 && typeof global.DIFFICULTY_SYSTEM !== "undefined")
+        ? global.DIFFICULTY_SYSTEM.getFurnaceRepairCost(r.furnace.id)
+        : null;
       const furnaceHtml = r.furnace
         ? `
           <div class="hv-furnace-active hv-furnace-card ${activeUnlock.overCap ? "is-over-cap" : ""}">
             ${activeUnlock.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(activeUnlock.lockReason)}">🔒</span>` : ""}
             <div>
-              <div>🏺 <strong>${this._esc(r.furnace.name)}</strong> ${this._badge(r.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(r.furnace.tier)} · Bậc ${activeUnlock.gradeNumber}</span></div>
+              <div>🏺 <strong>${this._esc(r.furnace.name)}</strong> ${this._badge(r.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(r.furnace.tier)} · Bậc ${activeUnlock.gradeNumber}</span>${activeWear > 0 ? ` <span class="hv-rar-tag" style="color:#fca5a5;border-color:#ef4444;">Nứt ${activeWear}%</span>` : ""}</div>
               <div class="hv-furnace-req ${activeUnlock.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(activeUnlock.unlockRealmName)}${activeUnlock.overCap ? " (Vượt trần hiện tại)" : ""}</div>
               <div class="hv-alch-sub">Tối đa bậc Đan: <strong>Phẩm ${this._esc(tiers[r.maxCraftableTierIndex])} · Bậc ${r.maxCraftableTierIndex + 1}</strong> (Lò: ${this._esc(tiers[r.furnace.maxPillTierIndex])} + Khống Hỏa: +${r.fireControl.alchemyTierBonus}) • +${Math.round(r.furnace.successBonus * 100)}% Thành Đan • -${Math.round(r.furnace.explodeReduce * 100)}% Nổ Lò</div>
             </div>
-            <button type="button" class="nv-unequip-btn" data-alch-unequip-furnace="1" ${state.isDead ? "disabled" : ""}>Thu về Kho</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${activeWear > 0 && repairCost ? `<button type="button" class="choice-chip" data-alch-repair="${this._esc(r.furnace.id)}" ${state.isDead ? "disabled" : ""}>🔧 Sửa Lò (${repairCost.normalMats} NL + ${repairCost.linhThach} Hạ)</button>` : ""}
+              <button type="button" class="nv-unequip-btn" data-alch-unequip-furnace="1" ${state.isDead ? "disabled" : ""}>Thu về Kho</button>
+            </div>
           </div>
         `
         : `<div class="hv-furnace-empty">🏺 Chưa đặt Lò Luyện Đan — mua ở <strong>Thương Hội NPC</strong> (Phàm → Thượng, tỷ lệ hiếm Linh Phẩm) hoặc săn Boss T4+.</div>`;
@@ -376,6 +425,25 @@
       if (preview.taintCost?.ghost > 0) flameTaintParts.push(`+${preview.taintCost.ghost} Quỷ Hóa`);
       if (preview.taintCost?.mut > 0) flameTaintParts.push(`+${preview.taintCost.mut} Dị Hóa`);
 
+      const beatSt = (typeof global.DIFFICULTY_SYSTEM !== "undefined" && typeof global.DIFFICULTY_SYSTEM.getAlchemyBeatState === "function")
+        ? global.DIFFICULTY_SYSTEM.getAlchemyBeatState()
+        : { active: false };
+      const beatHtml = beatSt.active
+        ? `
+          <div class="hv-alch-beat-box">
+            <div class="hv-alch-beat-head">
+              <strong>🔥 NHỊP ĐIỀU HỎA (Địa+): Canh vùng ổn định!</strong>
+              <span class="hv-alch-beat-timer">${beatSt.remaining.toFixed(1)}s</span>
+            </div>
+            <div class="hv-alch-beat-track">
+              <div class="hv-alch-beat-zone" style="left:${beatSt.zoneStart * 100}%;width:${(beatSt.zoneEnd - beatSt.zoneStart) * 100}%"></div>
+              <div class="hv-alch-beat-cursor" style="left:${(beatSt.cursor * 100).toFixed(1)}%"></div>
+            </div>
+            <button type="button" class="hv-alch-beat-btn" data-alch-beat-hit="1">🔥 ĐIỀU HỎA NGAY (-50% Đan Độc • +15% Đan Văn)</button>
+          </div>
+        `
+        : "";
+
       const previewHtml = preview.pill ? `
         <div class="hv-alch-preview">
           <div class="hv-alch-preview-head">
@@ -394,7 +462,7 @@
             Chi phí: <b>${preview.availMats}/${preview.cost.matCount}</b> vật phẩm thường${preview.herb ? ` + 🌿 <b>1 ${this._esc(preview.herb.name)}</b>` : ""} • 💠 <b>${this._esc(this._fmtLt(preview.cost.linhThach))}</b>
           </div>
           ${!preview.canBrew && preview.blockReason ? `<div class="hv-alch-block">🔒 ${this._esc(preview.blockReason)}</div>` : ""}
-          <button type="button" class="cloud-btn is-sm is-primary hv-alch-brew-btn" data-alch-brew="1" ${preview.canBrew ? "" : "disabled"}>🔥 Khởi Hỏa Luyện Đan</button>
+          ${beatHtml || `<button type="button" class="cloud-btn is-sm is-primary hv-alch-brew-btn" data-alch-brew="1" ${preview.canBrew ? "" : "disabled"}>🔥 ${preview.needsFireBeat ? "Khởi Hỏa + Điều Hỏa (Địa+)" : "Khởi Hỏa Luyện Đan"}</button>`}
         </div>
       ` : "";
 

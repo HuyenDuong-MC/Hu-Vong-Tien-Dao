@@ -331,18 +331,25 @@
       ? { ghost: Number(activeFlame.taintCost.ghost || 0), mut: Number(activeFlame.taintCost.mut || 0) }
       : null;
 
+    const wearPct = (r.furnace && typeof global.DIFFICULTY_SYSTEM !== "undefined" && typeof global.DIFFICULTY_SYSTEM.getFurnaceWear === "function")
+      ? global.DIFFICULTY_SYSTEM.getFurnaceWear(state, r.furnace.id)
+      : 0;
+    const wearSuccPenalty = (r.furnace && typeof global.DIFFICULTY_SYSTEM !== "undefined" && typeof global.DIFFICULTY_SYSTEM.getFurnaceWearSuccessPenalty === "function")
+      ? global.DIFFICULTY_SYSTEM.getFurnaceWearSuccessPenalty(state, r.furnace.id)
+      : 0;
+
     const baseSuccess = Math.max(0.24, 0.78 - idx * 0.042);
     const successChance = clampNum(
-      baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc + flameQualityBonus * 0.45,
-      0.18,
+      baseSuccess + furnaceSucc + (lvl - 1) * 0.015 + triBonus + herbSucc + flameQualityBonus * 0.45 - wearSuccPenalty,
+      0.12,
       0.98
     );
 
     const baseExplode = Math.min(0.42, 0.07 + idx * 0.024);
     const explodeChance = clampNum(
-      baseExplode - furnaceExpRed - fireStab - herbExpRed - flameBurnReduce,
+      baseExplode - furnaceExpRed - fireStab - herbExpRed - flameBurnReduce + wearSuccPenalty * 0.5,
       0.01,
-      0.45
+      0.55
     );
 
     const highGradeChance = idx < 13
@@ -361,6 +368,7 @@
     const hasMats = availMats >= cost.matCount;
     const hasLt = curLt >= cost.linhThach;
     const canBrew = Boolean(r.ready && withinCap && hasMats && hasLt && pill);
+    const needsFireBeat = Boolean(idx >= 5 && typeof global.DIFFICULTY_SYSTEM !== "undefined");
 
     let blockReason = "";
     if (!state || state.isDead) blockReason = "Nhân vật đã tử vong";
@@ -380,6 +388,9 @@
       tribulationMult,
       danLoiChance,
       taintCost,
+      wearPct,
+      wearSuccPenalty,
+      needsFireBeat,
       targetTierIdx: idx,
       cost,
       availMats,
@@ -390,7 +401,7 @@
     };
   }
 
-  function brewPill(state, lineKey, targetTierIdx, logFn, selectedHerbId = null) {
+  function brewPill(state, lineKey, targetTierIdx, logFn, selectedHerbId = null, beatResult = null) {
     const log = typeof logFn === "function" ? logFn : () => {};
     if (!state || state.isDead) return { ok: false, outcome: "blocked" };
     normalizeState(state);
@@ -423,6 +434,8 @@
 
     const herbNote = prev.herb ? ` (phối [${prev.herb.name} • ${prev.herb.tier}])` : "";
     const flameNote = prev.activeFlame ? ` [🔥 ${prev.activeFlame.name}]` : "";
+    const effHighGrade = clampNum(prev.highGradeChance + Number(beatResult?.highGradeBonus || 0), 0.02, 0.92);
+    const effExplode = clampNum(prev.explodeChance + Number(beatResult?.explodeBonus || 0), 0.01, 0.72);
 
     // Roll kết quả
     const roll = Math.random();
@@ -430,13 +443,16 @@
       // Thành Đan!
       let outPill = prev.pill;
       let isHighGrade = false;
-      if (prev.upgradePill && Math.random() < prev.highGradeChance) {
+      if (prev.upgradePill && Math.random() < effHighGrade) {
         outPill = prev.upgradePill;
         isHighGrade = true;
         state.alchemyStats.highGradeCount += 1;
       }
       state.inventory.push(outPill.id);
       state.alchemyStats.successCount += 1;
+      if (beatResult?.hit && typeof outPill === "object") {
+        outPill._beatToxicityMult = Number(beatResult.toxicityMult || 0.50);
+      }
 
       // Ghi dấu taintCost từ Hỏa Chủng lên đan thành phẩm
       let flameMark = null;
@@ -478,15 +494,24 @@
       return { ok: true, outcome: isHighGrade ? "high-grade" : "success", pill: outPill, flameMark, danLoi };
     }
 
-    // Thất bại -> kiểm tra nổ lò (Phản Hỏa)
+    // Thất bại -> kiểm tra nổ lò (Phản Hỏa + Hao Mòn Lò bậc Địa+)
     const expRoll = Math.random();
-    if (expRoll < prev.explodeChance) {
+    if (expRoll < effExplode) {
       state.alchemyStats.explodeCount += 1;
       const maxHp = Math.max(50, Number(state.maxHp || 100));
       const dmg = Math.max(5, Math.round(maxHp * (0.06 + prev.targetTierIdx * 0.008)));
       state.hp = Math.max(1, Number(state.hp || 1) - dmg);
       const mutAdd = Math.min(10, 2 + Math.floor(prev.targetTierIdx / 2));
       state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mutAdd);
+      if (
+        prev.targetTierIdx >= 5 &&
+        state.equippedFurnace &&
+        typeof global.DIFFICULTY_SYSTEM !== "undefined" &&
+        typeof global.DIFFICULTY_SYSTEM.addFurnaceWear === "function"
+      ) {
+        const wearAdd = global.DIFFICULTY_CONFIG?.ALCHEMY_HARDCORE?.furnaceWear?.explodeWearAdd || 22;
+        global.DIFFICULTY_SYSTEM.addFurnaceWear(state, state.equippedFurnace, wearAdd, log);
+      }
       gainAlchemyExp(state, 4, log);
       log(`[NỔ LÒ • PHẢN HỎA] Hỏa hầu mất kiểm soát khi luyện [${prev.pill.name}] — -${dmg} Khí Huyết, +${mutAdd} Dị Hóa!`);
       if (typeof global.syncTaintThresholds === "function") global.syncTaintThresholds();
