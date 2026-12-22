@@ -105,6 +105,15 @@ function createInitialState() {
     lastActionWasGhostSm: false,
     ghostSmStreakTurns: 0,
     devouredTurnsLeft: 0,
+    linhThach: 0,
+    manuals: [],
+    equippedManuals: {
+      chuTu: null,
+      khongHoa: null,
+      phuTro: null
+    },
+    manualFragments: 0,
+    furnaceDropCounts: {},
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -325,6 +334,19 @@ function loadGameState() {
       userId: typeof cm.userId === "string" && cm.userId ? cm.userId : null,
       daoHao: typeof cm.daoHao === "string" ? cm.daoHao.trim().slice(0, 28) : ""
     };
+
+    merged.linhThach = Math.max(0, Math.floor(Number(merged.linhThach) || 0));
+    merged.manuals = Array.isArray(parsed.manuals)
+      ? Array.from(new Set(parsed.manuals.filter((id) => typeof id === "string" && id.trim())))
+      : [];
+    const eqMan = parsed.equippedManuals && typeof parsed.equippedManuals === "object" ? parsed.equippedManuals : {};
+    merged.equippedManuals = {
+      chuTu: typeof eqMan.chuTu === "string" && merged.manuals.includes(eqMan.chuTu) ? eqMan.chuTu : null,
+      khongHoa: typeof eqMan.khongHoa === "string" && merged.manuals.includes(eqMan.khongHoa) ? eqMan.khongHoa : null,
+      phuTro: typeof eqMan.phuTro === "string" && merged.manuals.includes(eqMan.phuTro) ? eqMan.phuTro : null
+    };
+    merged.manualFragments = Math.max(0, Math.floor(Number(parsed.manualFragments) || 0));
+    merged.furnaceDropCounts = parsed.furnaceDropCounts && typeof parsed.furnaceDropCounts === "object" ? parsed.furnaceDropCounts : {};
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

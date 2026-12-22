@@ -370,6 +370,147 @@ function renderProfileFoundationBox(state) {
   `;
 }
 
+let activeProfileManualFilter = "all";
+
+function renderProfileManualsBox(state) {
+  const box = document.getElementById("profile-manuals-box");
+  if (!box || !state || typeof MANUALS_SYSTEM === "undefined") return;
+
+  MANUALS_SYSTEM.normalizeState(state);
+  const eq = MANUALS_SYSTEM.getEquippedManualObjects(state);
+  const bonuses = MANUALS_SYSTEM.getActiveBonuses(state);
+  const fc = bonuses.fireControl;
+  const bl = bonuses.backlash;
+  const fragCount = Number(state.manualFragments || 0);
+  const fragReq = MANUALS_SYSTEM.FRAGMENTS_REQUIRED;
+  const canCombine = !state.isDead && fragCount >= fragReq;
+  const floor = MANUALS_SYSTEM.getCurrentFloor(state);
+  const safeMaxIdx = MANUALS_SYSTEM.getSafeManualTierIndex(floor) + MANUALS_SYSTEM.BACKLASH_SAFE_OFFSET;
+
+  const badgeOf = (tier) => (typeof TIER_CONFIG !== "undefined"
+    ? TIER_CONFIG.getBadgeHtml(tier)
+    : `<span class="hv-tier-badge">${escapeProfileText(tier)}</span>`);
+
+  const slotOrder = ["chuTu", "khongHoa", "phuTro"];
+  const slotsHtml = slotOrder.map((slotKey) => {
+    const meta = MANUALS_SYSTEM.slotMeta[slotKey];
+    const m = eq[slotKey];
+    if (!m) {
+      return `
+        <div class="hv-manual-slot is-empty">
+          <div class="hv-manual-slot-head">
+            <span>${meta.icon} <strong>${escapeProfileText(meta.label)}</strong></span>
+            <span class="hv-manual-slot-empty">Trống</span>
+          </div>
+          <div class="hv-manual-slot-desc">${escapeProfileText(meta.roleDesc)}</div>
+        </div>
+      `;
+    }
+    const overDiff = Math.max(0, m.tierIndex - safeMaxIdx);
+    return `
+      <div class="hv-manual-slot ${overDiff > 0 ? "is-backlash" : "is-equipped"}">
+        <div class="hv-manual-slot-head">
+          <span>${meta.icon} <strong>${escapeProfileText(m.name)}</strong> ${badgeOf(m.tier)}</span>
+          <button type="button" class="nv-unequip-btn" data-manual-unequip="${slotKey}" ${state.isDead ? "disabled" : ""}>Gỡ</button>
+        </div>
+        <div class="hv-manual-slot-eff">${escapeProfileText(MANUALS_SYSTEM.formatManualEffectSummary(m))}</div>
+        ${overDiff > 0 ? `<div class="hv-manual-over-tag">⚠ Vượt cảnh +${overDiff} bậc (gây Phản Phệ)</div>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  const ownedManuals = (state.manuals || [])
+    .map((id) => MANUALS_SYSTEM.getManualById(id))
+    .filter(Boolean)
+    .sort((a, b) => b.tierIndex - a.tierIndex || a.name.localeCompare(b.name, "vi"));
+
+  const filtered = activeProfileManualFilter === "all"
+    ? ownedManuals
+    : ownedManuals.filter((m) => m.group === activeProfileManualFilter);
+
+  const filterChips = [
+    { id: "all", label: `Tất cả (${ownedManuals.length})` },
+    { id: "chu-tu", label: "📘 Chủ Tu" },
+    { id: "khong-hoa", label: "🔥 Khống Hỏa" },
+    { id: "phu-tro", label: "🌀 Phụ Trợ" }
+  ].map((f) => `<button type="button" class="choice-chip ${activeProfileManualFilter === f.id ? "is-selected" : ""}" data-manual-filter="${f.id}">${f.label}</button>`).join("");
+
+  const listHtml = filtered.length
+    ? filtered.map((m) => {
+        const isEquipped = state.equippedManuals[m.slot] === m.id;
+        const meta = MANUALS_SYSTEM.slotMeta[m.slot];
+        const overDiff = Math.max(0, m.tierIndex - safeMaxIdx);
+        return `
+          <div class="hv-manual-row ${isEquipped ? "is-active" : ""}">
+            <div class="hv-manual-row-info">
+              <div class="hv-manual-row-title">${meta.icon} <strong>${escapeProfileText(m.name)}</strong> ${badgeOf(m.tier)} <span class="hv-rar-tag">${escapeProfileText(meta.label)}</span></div>
+              <div class="hv-manual-row-eff">${escapeProfileText(MANUALS_SYSTEM.formatManualEffectSummary(m))}</div>
+              <div class="hv-manual-row-desc">${escapeProfileText(m.desc)}${overDiff > 0 ? ` • <span style="color:#fca5a5;">⚠ Vượt ngưỡng T${floor} (+${overDiff} bậc)</span>` : ""}</div>
+            </div>
+            <button type="button" class="choice-chip ${isEquipped ? "is-selected" : ""}" data-manual-equip="${escapeProfileText(m.id)}" ${state.isDead || isEquipped ? "disabled" : ""}>${isEquipped ? "Đang Dùng" : "Trang Bị"}</button>
+          </div>
+        `;
+      }).join("")
+    : `<div class="event-desc" style="margin:6px 0 0;">Chưa có bí tịch Công Pháp nào trong mục này — đánh quái/Boss hoặc ghé <strong>Thương Hội NPC</strong> để tìm mua (có bán Thuật Khống Hỏa).</div>`;
+
+  box.innerHTML = `
+    <div class="section-label">Công Pháp (14 Bậc) &amp; Khống Hỏa</div>
+    <div class="hv-fire-control-pill ${fc.unlocked ? "is-unlocked" : "is-locked"}">
+      <span>${fc.unlocked ? "🔥 Đã Mở Khống Hỏa (Sẵn sàng Lò Luyện Đan):" : "🔒 Chưa Mở Khống Hỏa:"}</span>
+      <strong>${escapeProfileText(fc.label)}</strong>
+    </div>
+    ${bl.active ? `<div class="hv-backlash-banner">⚠ ${escapeProfileText(bl.label)}</div>` : `<div class="hv-manual-safe-note">Ngưỡng an toàn Tầng ${floor}: tối đa <strong>${escapeProfileText(bl.safeMaxTierName)}</strong> (vượt quá 2 bậc sẽ kích hoạt Phản Phệ Vượt Cảnh).</div>`}
+
+    <div class="hv-manual-slots-grid">${slotsHtml}</div>
+
+    <div class="hv-fragments-box">
+      <div class="hv-fragments-info">
+        <strong>🧩 Tàn Quyển Công Pháp: ${fragCount} / ${fragReq} mảnh</strong>
+        <span>Rớt từ quái/Boss Tầng 6+ • Ghép đủ 3 mảnh nhận Công Pháp bậc cao hơn tầng hiện tại</span>
+      </div>
+      <button type="button" class="cloud-btn is-sm is-primary" data-manual-combine="1" ${canCombine ? "" : "disabled"}>Ghép Bí Kíp (${fragCount}/${fragReq})</button>
+    </div>
+
+    <div class="hv-manual-filter-row">${filterChips}</div>
+    <div class="hv-manual-list">${listHtml}</div>
+  `;
+
+  box.querySelectorAll("[data-manual-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeProfileManualFilter = btn.dataset.manualFilter || "all";
+      renderProfileManualsBox(state);
+    });
+  });
+
+  box.querySelectorAll("[data-manual-equip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const logFn = typeof addLog === "function" ? addLog : null;
+      MANUALS_SYSTEM.equipManual(btn.dataset.manualEquip, state, logFn);
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  });
+
+  box.querySelectorAll("[data-manual-unequip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const logFn = typeof addLog === "function" ? addLog : null;
+      MANUALS_SYSTEM.unequipManual(btn.dataset.manualUnequip, state, logFn);
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  });
+
+  const combineBtn = box.querySelector("[data-manual-combine]");
+  if (combineBtn) {
+    combineBtn.addEventListener("click", () => {
+      const logFn = typeof addLog === "function" ? addLog : null;
+      MANUALS_SYSTEM.combineFragments(state, logFn);
+      if (typeof render === "function") render();
+      else renderProfileTab();
+    });
+  }
+}
+
 function renderProfileTab() {
   const state = getProfileState();
   if (!state) return;
@@ -381,16 +522,25 @@ function renderProfileTab() {
         <section id="profile-stats-box" class="profile-card"></section>
         <section id="profile-kimdan-box" class="profile-card" hidden></section>
         <section id="profile-equipment-box" class="profile-card"></section>
+        <section id="profile-manuals-box" class="profile-card"></section>
         <section id="profile-foundation-box" class="profile-card"></section>
         <section id="profile-corruption-box" class="profile-card"></section>
       </div>
     `;
+  } else if (host && !document.getElementById("profile-manuals-box")) {
+    const eqBox = document.getElementById("profile-equipment-box");
+    const manSec = document.createElement("section");
+    manSec.id = "profile-manuals-box";
+    manSec.className = "profile-card";
+    if (eqBox && eqBox.parentNode) eqBox.parentNode.insertBefore(manSec, eqBox.nextSibling);
+    else host.appendChild(manSec);
   }
 
   renderProfileHeaderBox(state);
   renderProfileStatsBox(state);
   renderProfileKimDanBox(state);
   renderProfileEquipmentBox(state);
+  renderProfileManualsBox(state);
   renderProfileFoundationBox(state);
 
   const corrBox = document.getElementById("profile-corruption-box");

@@ -1996,7 +1996,10 @@ const ITEM_DATA = {
   ]
 };
 
-const ITEM_RARITY_ORDER = ["Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên", "Tiên", "Thánh", "Thần", "Siêu Thoát"];
+const ITEM_RARITY_ORDER = [
+  "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
+  "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
+];
 const ITEM_RARITY_BAND_CLASSES = [
   "nv-rarity-band-ground",
   "nv-rarity-band-spirit",
@@ -2004,6 +2007,9 @@ const ITEM_RARITY_BAND_CLASSES = [
 ];
 
 function getItemRarityBandClass(rarity) {
+  if (typeof TIER_CONFIG !== "undefined" && typeof TIER_CONFIG.getTierDef === "function") {
+    return TIER_CONFIG.getTierDef(rarity).bandClass || ITEM_RARITY_BAND_CLASSES[0];
+  }
   const index = ITEM_RARITY_ORDER.indexOf(String(rarity || ""));
   if (index < 0) return ITEM_RARITY_BAND_CLASSES[0];
   if (index <= 3) return ITEM_RARITY_BAND_CLASSES[0];

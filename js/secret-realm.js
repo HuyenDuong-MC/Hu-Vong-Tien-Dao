@@ -365,7 +365,10 @@
         const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 2) : 2;
         const ltGain = ECONOMY_HELPERS.getSecretRealmLinhThach(sr.modeId, floor);
         ECONOMY_HELPERS.addLinhThach(state, ltGain);
-        ltBonusTxt = `, +${ltGain} Linh Thạch`;
+        const ltFmt = typeof ECONOMY_HELPERS.formatLinhThach === "function"
+          ? ECONOMY_HELPERS.formatLinhThach(ltGain, { compact: true })
+          : `${ltGain} Linh Thạch`;
+        ltBonusTxt = `, +${ltFmt} Linh Thạch`;
       }
       log(`[Rương Bí Cảnh] Mở [${choice.label}]: +${xpGain} Tu Vi${ltBonusTxt}${choice.attrPoints ? `, +${choice.attrPoints} Điểm TT` : ""}${choice.items?.length ? `, nhận ${choice.items.map(getItemNameById).join(" & ")}` : ""}!`);
       state.secretRealm = null;

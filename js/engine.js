@@ -73,6 +73,9 @@ function getXpBonus(state = gameState, includeZoneBuffs = false) {
   if (typeof ATTR_SYSTEM !== "undefined") {
     bonus += Number(ATTR_SYSTEM.getDerived(state).xpBonus || 0);
   }
+  if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.getActiveBonuses === "function") {
+    bonus += Number(MANUALS_SYSTEM.getActiveBonuses(state).xpBonus || 0);
+  }
   if (includeZoneBuffs) {
     const trait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
     bonus += Number(trait?.xpMult || 1) - 1;
@@ -81,7 +84,7 @@ function getXpBonus(state = gameState, includeZoneBuffs = false) {
       bonus += Number(WEATHER_SYSTEM.getEffects(state).xpMult || 1) - 1;
     }
   }
-  return clamp(bonus, -0.95, 2.0);
+  return clamp(bonus, -0.95, 2.5);
 }
 
 function getLuyenKhiSignatureRules() {
@@ -865,6 +868,10 @@ function foeRetaliate() {
     ? ` [${zoneTrait.leylineLabel}: công địch +${zoneTrait.leylinePressurePct}%]`
     : "";
   const offeringDamageTaken = Number(getEquippedCombatEffects(gameState).damageTakenBonus || 0);
+  const manualBacklash = (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.getBacklashStatus === "function")
+    ? MANUALS_SYSTEM.getBacklashStatus(gameState)
+    : null;
+  const backlashDamageTaken = manualBacklash && manualBacklash.active ? Number(manualBacklash.damageTakenBonus || 0) : 0;
   const lowHpAtkMult =
     foe.specialTrait && !foe.traitDispelled && foe.specialTrait.lowHpAtkBonus &&
     (Number(foe.hp || 0) / Math.max(1, Number(foe.maxHp || foe.hp || 1))) < Number(foe.specialTrait.lowHpThreshold || 0.4)
@@ -885,14 +892,17 @@ function foeRetaliate() {
   } else {
     mitigatedIncoming = baseIncoming - Math.round(canCotVal * c.mitigationPerCanCot);
   }
-  const raw = Math.max(c.minDamage, Math.round(mitigatedIncoming * (1 + offeringDamageTaken)));
+  const raw = Math.max(c.minDamage, Math.round(mitigatedIncoming * (1 + offeringDamageTaken + backlashDamageTaken)));
 
   let dmg = raw;
   let shieldAbsorbed = 0;
   let amp = "";
+  if (backlashDamageTaken > 0) {
+    amp += ` (Phản Phệ Vượt Cảnh +${Math.round(backlashDamageTaken * 100)}%)`;
+  }
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     const mult = ELDRITCH_RULES_SYSTEM.getIncomingDamageMultiplier(gameState);
-    if (mult > 1) amp = ` (Dị Hóa khuếch đại +${Math.round((mult - 1) * 100)}%)`;
+    if (mult > 1) amp += ` (Dị Hóa khuếch đại +${Math.round((mult - 1) * 100)}%)`;
     const incoming = applyIncomingDamageWithDaoGuiShield(raw, foe.name, null, "Đòn đánh");
     dmg = incoming.totalDamage;
     shieldAbsorbed = incoming.absorbed;
@@ -905,6 +915,9 @@ function foeRetaliate() {
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
   const shieldNote = shieldAbsorbed > 0 ? ` • Khiên đỡ ${shieldAbsorbed}` : "";
   addLog(`[Đòn đánh] ${foe.name} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${shieldNote}${amp}.`);
+  if (manualBacklash && manualBacklash.active && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
+    MANUALS_SYSTEM.applyBacklashTurnTick(gameState, addLog, "giao chiến");
+  }
   if (typeof UI_FX !== "undefined") {
     const netHpLoss = Math.max(0, dmg - shieldAbsorbed);
     if (netHpLoss > 0) UI_FX.pop("player", `-${netHpLoss}`, "hurt");
@@ -1136,9 +1149,12 @@ function damageCurrentFoe(dmg, opts = {}) {
     gameState.xp += rewardXp;
     let ltNote = "";
     if (typeof ECONOMY_HELPERS !== "undefined") {
-      const ltDrop = ECONOMY_HELPERS.getFoeLinhThachDrop(defeatedFoe, gameState);
-      ECONOMY_HELPERS.addLinhThach(gameState, ltDrop);
-      ltNote = ` & +${ltDrop} Linh Thạch`;
+      const ltRoll = typeof ECONOMY_HELPERS.rollFoeLinhThachDrop === "function"
+        ? ECONOMY_HELPERS.rollFoeLinhThachDrop(defeatedFoe, gameState)
+        : { total: ECONOMY_HELPERS.getFoeLinhThachDrop(defeatedFoe, gameState), text: "" };
+      ECONOMY_HELPERS.addLinhThach(gameState, ltRoll.total);
+      const ltLabel = ltRoll.text || `${ltRoll.total} Hạ`;
+      ltNote = ` & +${ltLabel} Linh Thạch`;
     }
     addLog(`Hạ gục ${defeatedFoe.name}, nhận +${rewardXp} Tu Vi${ltNote}!`);
     if (attrDerived && attrDerived.effects.winHealPct > 0) {
@@ -1323,6 +1339,9 @@ function performCultivate() {
 
   gameState.xp += gain;
   addLog(`Tu luyện tích lũy +${gain} Tu Vi, hồi +${hpGain} Khí Huyết, +${rules.sanityRegenOnCultivate} Minh Tâm.`);
+  if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
+    MANUALS_SYSTEM.applyBacklashTurnTick(gameState, addLog, "tu luyện");
+  }
   if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.tickTurn(gameState, addLog);
 
   if (

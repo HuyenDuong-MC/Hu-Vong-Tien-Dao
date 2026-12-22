@@ -182,11 +182,14 @@
     const branchResBonus = Math.min(cfg.linhLuc.resCap, Math.floor(ll / cfg.linhLuc.resStep));
     const xpBonus = asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap);
     const breakthroughRiskReduction = asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap);
-    const taintResist = asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap);
+    const manualBonuses = (typeof global.MANUALS_SYSTEM !== "undefined" && typeof global.MANUALS_SYSTEM.getActiveBonuses === "function")
+      ? global.MANUALS_SYSTEM.getActiveBonuses(state)
+      : null;
+    const taintResist = Math.min(0.75, asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap) + Number(manualBonuses?.taintResistPct || 0));
     const cleanseBonus = asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.cleanseK, cfg.minhTam.cleanseCap);
-    const dodgeChance = asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap);
+    const dodgeChance = Math.min(0.65, asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap) + Number(manualBonuses?.dodgeBonus || 0));
     const comboChance = asym(td, cfg.tocDo.comboK, cfg.tocDo.comboCap);
-    const critChance = cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap);
+    const critChance = Math.min(0.85, cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap) + Number(manualBonuses?.critBonus || 0));
     const bonusLootChance = asym(mm, cfg.mayMan.lootK, cfg.mayMan.lootCap);
 
     return {

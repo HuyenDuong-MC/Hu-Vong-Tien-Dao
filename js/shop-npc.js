@@ -63,6 +63,20 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  function fmtLt(amount) {
+    if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.formatLinhThach === "function") {
+      return ECONOMY_HELPERS.formatLinhThach(amount, { compact: true });
+    }
+    return `${amount} Linh Thạch`;
+  }
+
+  function pickManualPool(state) {
+    if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.pickShopManuals === "function") {
+      return MANUALS_SYSTEM.pickShopManuals(state, 2);
+    }
+    return [];
+  }
+
   function ensureShopState(state) {
     if (!state) return null;
     if (!state.npcShopState || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
@@ -71,10 +85,15 @@
         turnsUntilRefresh: ECONOMY_CONFIG.npcRotateInterval,
         rotatingIds: pickRotatingPool(state),
         boughtRotatingIdx: [],
+        rotatingManualIds: pickManualPool(state),
+        boughtManualIdx: [],
         blackMarketId: bm.id,
         blackMarketPrice: bm.price,
         blackMarketBought: false
       };
+    } else if (!Array.isArray(state.npcShopState.rotatingManualIds) || state.npcShopState.rotatingManualIds.length === 0) {
+      state.npcShopState.rotatingManualIds = pickManualPool(state);
+      state.npcShopState.boughtManualIdx = [];
     }
     return state.npcShopState;
   }
@@ -85,6 +104,8 @@
       turnsUntilRefresh: ECONOMY_CONFIG.npcRotateInterval,
       rotatingIds: pickRotatingPool(state),
       boughtRotatingIdx: [],
+      rotatingManualIds: pickManualPool(state),
+      boughtManualIdx: [],
       blackMarketId: bm.id,
       blackMarketPrice: bm.price,
       blackMarketBought: false
@@ -107,7 +128,7 @@
       if (shop.turnsUntilRefresh <= 0) {
         refreshStock(state);
         if (typeof logFn === "function") {
-          logFn("[Thương Hội NPC] Hàng luân phiên đã cập nhật đợt mới!");
+          logFn("[Thương Hội NPC] Hàng luân phiên & Bí Tịch Công Pháp đã cập nhật đợt mới!");
         }
       }
     },
@@ -118,12 +139,12 @@
       const cost = this.getRefreshCost();
       const cur = ECONOMY_HELPERS.getLinhThach(state);
       if (cur < cost) {
-        log(`[Thương Hội] Cần ${cost} Linh Thạch để làm mới quầy (hiện có ${cur}).`);
+        log(`[Thương Hội] Cần ${fmtLt(cost)} để làm mới quầy (hiện có ${fmtLt(cur)}).`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -cost);
       refreshStock(state);
-      log(`[Thương Hội] Tốn ${cost} Linh Thạch làm mới Quầy Luân Phiên!`);
+      log(`[Thương Hội] Tốn ${fmtLt(cost)} làm mới Quầy Luân Phiên & Bí Tịch Công Pháp!`);
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
     },
@@ -135,13 +156,13 @@
       if (!entry) return false;
       const cur = ECONOMY_HELPERS.getLinhThach(state);
       if (cur < entry.price) {
-        log(`[Thương Hội] Không đủ ${entry.price} Linh Thạch để mua.`);
+        log(`[Thương Hội] Không đủ ${fmtLt(entry.price)} để mua.`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -entry.price);
       state.inventory.push(entry.id);
       const val = ECONOMY_HELPERS.getItemValuation(entry.id);
-      log(`[Thương Hội] Mua [${val.name}] với giá ${entry.price} Linh Thạch.`);
+      log(`[Thương Hội] Mua [${val.name}] với giá ${fmtLt(entry.price)}.`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -161,13 +182,45 @@
       const val = ECONOMY_HELPERS.getItemValuation(itemId);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
       if (cur < val.basePrice) {
-        log(`[Thương Hội] Cần ${val.basePrice} Linh Thạch để mua [${val.name}].`);
+        log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${val.name}].`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(itemId);
       shop.boughtRotatingIdx = [...(shop.boughtRotatingIdx || []), idx];
-      log(`[Thương Hội] Mua hàng luân phiên [${val.name}] giá ${val.basePrice} Linh Thạch!`);
+      log(`[Thương Hội] Mua hàng luân phiên [${val.name}] giá ${fmtLt(val.basePrice)}!`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return true;
+    },
+
+    buyManual(slotIdx, state, logFn) {
+      const log = typeof logFn === "function" ? logFn : () => {};
+      if (!state || state.isDead || !state.started || typeof MANUALS_SYSTEM === "undefined") return false;
+      const shop = ensureShopState(state);
+      const idx = Number(slotIdx);
+      const manualId = (shop.rotatingManualIds || [])[idx];
+      if (!manualId) return false;
+      if ((shop.boughtManualIdx || []).includes(idx)) {
+        log("[Thương Hội] Bí tịch này đã được mua — chờ đợt mới hoặc bấm Làm mới.");
+        return false;
+      }
+      const manual = MANUALS_SYSTEM.getManualById(manualId);
+      if (!manual) return false;
+      MANUALS_SYSTEM.normalizeState(state);
+      if (state.manuals.includes(manualId)) {
+        log(`[Thương Hội] Bạn đã lĩnh ngộ [${manual.name} • ${manual.tier}] rồi.`);
+        return false;
+      }
+      const price = MANUALS_SYSTEM.getManualPrice(manualId);
+      const cur = ECONOMY_HELPERS.getLinhThach(state);
+      if (cur < price) {
+        log(`[Thương Hội] Cần ${fmtLt(price)} để mua bí tịch [${manual.name}].`);
+        return false;
+      }
+      ECONOMY_HELPERS.addLinhThach(state, -price);
+      shop.boughtManualIdx = [...(shop.boughtManualIdx || []), idx];
+      MANUALS_SYSTEM.learnManual(manualId, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -188,7 +241,7 @@
       const price = Number(shop.blackMarketPrice || 300);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
       if (cur < price) {
-        log(`[Quầy Cấm] Không đủ ${price} Linh Thạch.`);
+        log(`[Quầy Cấm] Không đủ ${fmtLt(price)}.`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -price);
@@ -205,7 +258,7 @@
       state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mAdd);
 
       const val = ECONOMY_HELPERS.getItemValuation(shop.blackMarketId);
-      log(`[Quầy Cấm Hắc Triều] Mua [${val.name}] giá ${price} Linh Thạch (+${gAdd} Quỷ Hóa, +${mAdd} Dị Hóa)!`);
+      log(`[Quầy Cấm Hắc Triều] Mua [${val.name}] giá ${fmtLt(price)} (+${gAdd} Quỷ Hóa, +${mAdd} Dị Hóa)!`);
       if (typeof global.syncTaintThresholds === "function") global.syncTaintThresholds();
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -223,7 +276,7 @@
       const val = ECONOMY_HELPERS.getItemValuation(itemId);
       state.inventory.splice(invIdx, 1);
       ECONOMY_HELPERS.addLinhThach(state, val.sellPrice);
-      log(`[Thương Hội] Thanh lý [${val.name}] thu về +${val.sellPrice} Linh Thạch.`);
+      log(`[Thương Hội] Thanh lý [${val.name}] thu về +${fmtLt(val.sellPrice)}.`);
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
     },
@@ -257,7 +310,7 @@
       }
       state.inventory = kept;
       ECONOMY_HELPERS.addLinhThach(state, totalGain);
-      log(`[Thương Hội] Bán nhanh ${count} món Phàm/Hạ thu về +${totalGain} Linh Thạch!`);
+      log(`[Thương Hội] Bán nhanh ${count} món Phàm/Hạ thu về +${fmtLt(totalGain)}!`);
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return count;
     }

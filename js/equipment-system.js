@@ -200,6 +200,15 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     });
   });
 
+  if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.getActiveBonuses === "function") {
+    const manualBonus = MANUALS_SYSTEM.getActiveBonuses(state).statBonus || {};
+    Object.keys(manualBonus).forEach((k) => {
+      if (k in nextAttrs) {
+        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(manualBonus[k] || 0);
+      }
+    });
+  }
+
   Object.keys(nextAttrs).forEach((key) => {
     nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, 550);
   });

@@ -20,11 +20,11 @@ function isLandscapeLayout() {
 
 function classifyLogEntry(line) {
   const s = String(line || "");
-  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[/.test(s)) return "log-loot";
+  if (/Chiến lợi phẩm|Cơ duyên|Nhặt được|Thiên Lôi Dịch|Chế tạo thành công|thu được \[|Tàn Quyển|Ghép Bí Kíp|Lĩnh ngộ Công Pháp/.test(s)) return "log-loot";
   if (/Thiên Tượng|Lôi Vũ|Hứng Lôi Dịch|Huyết Vụ|Sương Xám|Cầu Lôi Phù/.test(s)) return "log-weather";
-  if (/TỬ VONG|Phản phệ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại/.test(s)) return "log-danger";
+  if (/TỬ VONG|Phản phệ|Phản Phệ|QUỶ DỊ THÔN PHỆ|HẮC TRIỀU|Suy Kiệt|Dị Biến Khu Vực|Sống Lại/.test(s)) return "log-danger";
   if (/Đánh trúng|Hạ gục|phản công|Chiêu thức|Đụng Độ|Gặp |Rút lui|CHẠM TRÁN/.test(s)) return "log-combat";
-  if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan/.test(s)) return "log-cultivate";
+  if (/Tu luyện|Đột phá|Tĩnh tâm|Dưỡng khí|Tu Vi|Kim Đan|vận chuyển Công Pháp/.test(s)) return "log-cultivate";
   return "";
 }
 
@@ -372,6 +372,25 @@ function renderVitals() {
   const surplusXp = Math.max(0, currentXp - xpReq);
   if (xpText) xpText.textContent = `${shownXp} / ${xpReq}${surplusXp > 0 ? ` (+${surplusXp})` : ""}`;
   if (xpBar) xpBar.style.width = `${(shownXp / xpReq) * 100}%`;
+
+  const ltValEl = document.getElementById("linh-thach-val");
+  if (ltValEl && typeof ECONOMY_HELPERS !== "undefined") {
+    const lt = ECONOMY_HELPERS.getLinhThach(gameState);
+    if (typeof ECONOMY_HELPERS.formatLinhThachHtml === "function") {
+      ltValEl.innerHTML = ECONOMY_HELPERS.formatLinhThachHtml(lt, { compact: true });
+    } else {
+      ltValEl.textContent = `${lt.toLocaleString("vi-VN")} Hạ`;
+    }
+  }
+
+  const blSideEl = document.getElementById("manual-backlash-sidebar");
+  if (blSideEl && typeof MANUALS_SYSTEM !== "undefined") {
+    const bl = MANUALS_SYSTEM.getBacklashStatus(gameState);
+    blSideEl.hidden = !bl.active;
+    if (bl.active) {
+      blSideEl.textContent = `⚠ Phản Phệ Vượt Cảnh (+${bl.maxExcess} bậc): +${Math.round(bl.damageTakenBonus * 100)}% ST nhận, +${bl.mutGainPerTurn} Dị Hóa/lượt`;
+    }
+  }
 
   const nguyenAnhBox = document.getElementById("nguyen-anh-choice-block");
   const nguyenAnhPending = !gameState.isDead && gameState.nguyenAnhChoice === "pending";

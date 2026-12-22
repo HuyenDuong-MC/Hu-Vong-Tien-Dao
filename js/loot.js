@@ -184,6 +184,9 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   if (!Array.isArray(state.inventory)) state.inventory = [];
 
   if (typeof rollKimDanMaterials === "function") rollKimDanMaterials(foe, state, logFn); // vật phẩm thăng phẩm Kim Đan (kim-dan-pham.js)
+  if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.rollManualDropFromFoe === "function") {
+    MANUALS_SYSTEM.rollManualDropFromFoe(foe, state, logFn);
+  }
 
   if (
     foe.id === DAOGUI_CONFIG.itemIds.monster &&

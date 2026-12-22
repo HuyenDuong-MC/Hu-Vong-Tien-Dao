@@ -50,6 +50,9 @@
 
     _renderHeader(state) {
       const lt = ECONOMY_HELPERS.getLinhThach(state);
+      const ltHtml = typeof ECONOMY_HELPERS.formatLinhThachHtml === "function"
+        ? ECONOMY_HELPERS.formatLinhThachHtml(lt, { compact: false })
+        : `<strong>${lt.toLocaleString("vi-VN")}</strong> Linh Thạch`;
       const mailCnt = typeof MARKET_SERVICE !== "undefined" ? MARKET_SERVICE.getUnclaimedMailCount() : 0;
       const inCnt = typeof MARKET_SERVICE !== "undefined" ? MARKET_SERVICE.getPendingOffersInCount() : 0;
       const p2pBadge = mailCnt + inCnt;
@@ -58,7 +61,8 @@
         <div class="hv-mkt-banner">
           <div>
             <div class="hv-mkt-kicker">THƯƠNG HỘI • VẠN BẢO LÂU</div>
-            <div class="hv-mkt-bal">💠 <strong>${lt.toLocaleString("vi-VN")}</strong> Linh Thạch</div>
+            <div class="hv-mkt-bal">💠 ${ltHtml}</div>
+            <div class="hv-mkt-sub-rate">1 Trung = 100 Hạ • 1 Thượng = 10.000 Hạ (Tổng: ${lt.toLocaleString("vi-VN")} Hạ)</div>
           </div>
           <div class="hv-mkt-note">Tử vong mất sạch Linh Thạch mang theo • Hòm Thư giữ nguyên</div>
         </div>
@@ -68,6 +72,12 @@
           <button type="button" class="cloud-subtab ${this._subTab === "p2p" ? "is-active" : ""}" data-mkt-tab="p2p">P2P &amp; Thư${p2pBadge > 0 ? ` (${p2pBadge})` : ""}</button>
         </div>
       `;
+    },
+
+    _fmtPrice(p) {
+      return typeof ECONOMY_HELPERS.formatLinhThach === "function"
+        ? ECONOMY_HELPERS.formatLinhThach(p, { compact: true })
+        : String(p);
     },
 
     _renderNpcPane(state) {
@@ -86,7 +96,7 @@
               <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
               <div class="hv-shop-desc">${this._esc(val.desc)}</div>
             </div>
-            <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-fixed="${this._esc(entry.id)}" ${canBuy ? "" : "disabled"}>💠 ${entry.price}</button>
+            <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-fixed="${this._esc(entry.id)}" ${canBuy ? "" : "disabled"}>💠 ${this._esc(this._fmtPrice(entry.price))}</button>
           </div>
         `;
       }).join("");
@@ -101,10 +111,44 @@
               <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
               <div class="hv-shop-desc">${this._esc(val.desc)}</div>
             </div>
-            <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-rot="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${val.basePrice}`}</button>
+            <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-rot="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
           </div>
         `;
       }).join("");
+
+      let manualShopHtml = "";
+      if (typeof MANUALS_SYSTEM !== "undefined") {
+        MANUALS_SYSTEM.normalizeState(state);
+        const rows = (shop.rotatingManualIds || []).map((manualId, idx) => {
+          const m = MANUALS_SYSTEM.getManualById(manualId);
+          if (!m) return "";
+          const price = MANUALS_SYSTEM.getManualPrice(manualId);
+          const owned = (state.manuals || []).includes(manualId);
+          const soldOut = (shop.boughtManualIdx || []).includes(idx) || owned;
+          const canBuy = !disabledAll && !soldOut && lt >= price;
+          const slotMeta = MANUALS_SYSTEM.slotMeta[m.slot] || { icon: "📜", label: m.group };
+          const badge = typeof TIER_CONFIG !== "undefined"
+            ? TIER_CONFIG.getBadgeHtml(m.tier)
+            : `<span class="hv-rar-tag">${this._esc(m.tier)}</span>`;
+          return `
+            <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
+              <div class="hv-shop-info">
+                <div class="hv-shop-name">${slotMeta.icon} ${this._esc(m.name)} ${badge} <span class="hv-rar-tag">${this._esc(slotMeta.label)}</span></div>
+                <div class="hv-shop-desc">${this._esc(MANUALS_SYSTEM.formatManualEffectSummary(m))} • ${this._esc(m.desc)}</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-manual="${idx}" ${canBuy ? "" : "disabled"}>${owned ? "Đã học" : (soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(price))}`)}</button>
+            </div>
+          `;
+        }).filter(Boolean).join("");
+        if (rows) {
+          manualShopHtml = `
+            <section class="event-panel cloud-card">
+              <div class="section-label">📜 Bí Tịch Công Pháp (Ưu tiên Hạ → Linh • Có Thuật Khống Hỏa)</div>
+              <div class="hv-shop-list">${rows}</div>
+            </section>
+          `;
+        }
+      }
 
       let bmHtml = "";
       if (bmOpen && shop.blackMarketId) {
@@ -119,7 +163,7 @@
                 <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
                 <div class="hv-shop-desc">${this._esc(val.desc)}</div>
               </div>
-              <button type="button" class="cloud-btn is-sm is-warn" data-npc-buy-bm="1" ${canBuy ? "" : "disabled"}>${shop.blackMarketBought ? "Đã mua" : `💠 ${shop.blackMarketPrice}`}</button>
+              <button type="button" class="cloud-btn is-sm is-warn" data-npc-buy-bm="1" ${canBuy ? "" : "disabled"}>${shop.blackMarketBought ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(shop.blackMarketPrice))}`}</button>
             </div>
           </section>
         `;
@@ -138,9 +182,9 @@
             <div class="hv-shop-row">
               <div class="hv-shop-info">
                 <div class="hv-shop-name">${this._esc(it.name)} <b>×${it.count}</b> <span class="hv-rar-tag">${this._esc(it.rarity)}</span></div>
-                <div class="hv-shop-desc">Giá thu mua NPC: +${it.sellPrice} Linh Thạch / món</div>
+                <div class="hv-shop-desc">Giá thu mua NPC: +${this._esc(this._fmtPrice(it.sellPrice))} / món</div>
               </div>
-              <button type="button" class="cloud-btn is-sm" data-npc-sell="${this._esc(it.id)}" ${disabledAll ? "disabled" : ""}>Bán 1 (+${it.sellPrice})</button>
+              <button type="button" class="cloud-btn is-sm" data-npc-sell="${this._esc(it.id)}" ${disabledAll ? "disabled" : ""}>Bán 1 (+${this._esc(this._fmtPrice(it.sellPrice))})</button>
             </div>
           `).join("")
         : `<div class="cloud-muted">Không có vật phẩm thừa nào có thể thanh lý.</div>`;
@@ -151,10 +195,12 @@
           <div class="hv-shop-list">${fixedHtml}</div>
         </section>
 
+        ${manualShopHtml}
+
         <section class="event-panel cloud-card">
           <div class="collapsible-header-row">
             <div class="section-label" style="margin-bottom:0;">Quầy Luân Phiên (Đổi sau ${shop.turnsUntilRefresh} lượt ải)</div>
-            <button type="button" class="cloud-btn is-sm" data-npc-refresh="1" ${disabledAll || lt < refreshCost ? "disabled" : ""}>↻ Làm mới (💠 ${refreshCost})</button>
+            <button type="button" class="cloud-btn is-sm" data-npc-refresh="1" ${disabledAll || lt < refreshCost ? "disabled" : ""}>↻ Làm mới (💠 ${this._esc(this._fmtPrice(refreshCost))})</button>
           </div>
           <div class="hv-shop-list" style="margin-top:8px">${rotHtml}</div>
         </section>
@@ -472,6 +518,13 @@
         const rotBtn = ev.target.closest("[data-npc-buy-rot]");
         if (rotBtn && !rotBtn.disabled) {
           NPC_SHOP.buyRotating(Number(rotBtn.dataset.npcBuyRot), gameState, logFn);
+          if (typeof render === "function") render();
+          return;
+        }
+
+        const manBtn = ev.target.closest("[data-npc-buy-manual]");
+        if (manBtn && !manBtn.disabled) {
+          NPC_SHOP.buyManual(Number(manBtn.dataset.npcBuyManual), gameState, logFn);
           if (typeof render === "function") render();
           return;
         }
