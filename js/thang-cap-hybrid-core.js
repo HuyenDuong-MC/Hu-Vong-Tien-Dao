@@ -1603,13 +1603,15 @@
         hitFlash = 0.25;
         sound.playMinigameFail(reason === "overpressure" || isParryGame);
         if (isParryGame) {
-          showToast(`Hộ Đan chưa vững (${ex.hits || 0}/${parryStates.length}) • Lôi kiếp xung kích`);
+          const failPrefix = mgCfg.failToastPrefix || "Hộ Đan chưa vững";
+          const failSuffix = mgCfg.failToastSuffix || "Lôi kiếp xung kích";
+          showToast(`${failPrefix} (${ex.hits || 0}/${parryStates.length}) • ${failSuffix}`);
         } else if (reason === "overpressure") {
-          showToast("Xung Khí quá áp • Đạo Đài nứt vỡ!");
+          showToast(mgCfg.overpressureToast || "Xung Khí quá áp • Đạo Đài nứt vỡ!");
         } else if (isHoldGame) {
-          showToast("Khí chưa ngưng tụ đủ • Chưa thành ấn Đạo Đài");
+          showToast(mgCfg.underchargeToast || "Khí chưa ngưng tụ đủ • Chưa thành ấn Đạo Đài");
         } else {
-          showToast("Lệch nhịp Đan Điền");
+          showToast(mgCfg.missToast || "Lệch nhịp Đan Điền");
         }
       }
 
@@ -1680,14 +1682,15 @@
             const hitCount = parryStates.filter((w) => w.status === "hit").length;
             sound.playParryHit(hitCount, Boolean(gradeCfg && gradeCfg.glitchMode), Boolean(gradeCfg && gradeCfg.eclipseMode));
             if (hitCount < parryStates.length) {
-              showToast(`⚡ Hộ Đan chắn lôi ${hitCount}/${parryStates.length}`, 850);
+              const hitPrefix = mgCfg.hitToastPrefix || "⚡ Hộ Đan chắn lôi";
+              showToast(`${hitPrefix} ${hitCount}/${parryStates.length}`, 850);
             }
           } else {
             target.status = "miss";
             target.resolvedAt = runTime;
             parryBoltFlash = 1.0;
             sound.playParryMiss();
-            showToast("Lệch nhịp chắn lôi!", 750);
+            showToast(mgCfg.missWaveToast || "Lệch nhịp chắn lôi!", 750);
           }
           checkParryCompletion();
         } else if (isHoldGame) {
@@ -1840,17 +1843,36 @@
             ovCtx.stroke();
           });
 
-          // 3 Parry wave status pips above Core
+          // Parry wave status pips positioned BELOW minigame ring (never covers face/chest)
           ovCtx.shadowBlur = 0;
-          const pipY = cyCore - barrierR - w * 0.055;
-          const pipGap = w * 0.055;
+          const pipR = w * 0.014;
+          const pipGap = w * 0.052;
+          const pipY = Math.min(h * 0.87, cyCore + barrierR + w * 0.052);
+          const pillW = Math.max(w * 0.14, (parryStates.length - 1) * pipGap + pipR * 4.4);
+          const pillH = pipR * 3.2;
+          const pillR = pillH * 0.5;
+          const pillX = cxCore - pillW * 0.5;
+          const pillTop = pipY - pillH * 0.5;
+          ovCtx.beginPath();
+          ovCtx.moveTo(pillX + pillR, pillTop);
+          ovCtx.lineTo(pillX + pillW - pillR, pillTop);
+          ovCtx.arc(pillX + pillW - pillR, pipY, pillR, -Math.PI * 0.5, Math.PI * 0.5);
+          ovCtx.lineTo(pillX + pillR, pillTop + pillH);
+          ovCtx.arc(pillX + pillR, pipY, pillR, Math.PI * 0.5, Math.PI * 1.5);
+          ovCtx.closePath();
+          ovCtx.fillStyle = "rgba(5, 10, 18, 0.72)";
+          ovCtx.fill();
+          ovCtx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+          ovCtx.lineWidth = Math.max(1.0, w * 0.002);
+          ovCtx.stroke();
+
           parryStates.forEach((ws, idx) => {
             const px = cxCore + (idx - (parryStates.length - 1) * 0.5) * pipGap;
             ovCtx.beginPath();
-            ovCtx.arc(px, pipY, w * 0.014, 0, Math.PI * 2);
-            ovCtx.fillStyle = ws.status === "hit" ? "#fde047" : (ws.status === "miss" ? "#ef4444" : "rgba(148, 163, 184, 0.45)");
+            ovCtx.arc(px, pipY, pipR, 0, Math.PI * 2);
+            ovCtx.fillStyle = ws.status === "hit" ? "#fde047" : (ws.status === "miss" ? "#ef4444" : "rgba(148, 163, 184, 0.48)");
             ovCtx.fill();
-            ovCtx.strokeStyle = "rgba(255,255,255,0.65)";
+            ovCtx.strokeStyle = "rgba(255,255,255,0.75)";
             ovCtx.lineWidth = Math.max(1.2, w * 0.0025);
             ovCtx.stroke();
           });

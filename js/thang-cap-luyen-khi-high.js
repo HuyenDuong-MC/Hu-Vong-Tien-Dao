@@ -20,8 +20,10 @@
     [0.500, 0.505, 2], [0.352, 0.520, 2], [0.648, 0.520, 2], [0.500, 0.585, 2],
     [0.335, 0.548, 3], [0.665, 0.548, 3]
   ];
-  // Biến thể thấp hơn 5% cho Hóa Thần (nhường khoảng trên cho Pháp Tướng khổng lồ, Đan Điền uv.y ≈ 0.365)
-  const HOA_THAN_ACUPOINTS = STD_ACUPOINTS.map(([x, y, w]) => [x, Number((y + 0.050).toFixed(3)), w]);
+  // Biến thể thấp hơn cho Nguyên Anh MP4 (Đan Điền yTop ≈ 0.640 -> uv.y ≈ 0.360)
+  const NGUYEN_ANH_ACUPOINTS = STD_ACUPOINTS.map(([x, y, w]) => [x, Number((y + 0.055).toFixed(3)), w]);
+  // Biến thể ngồi thấp hơn cho Hóa Thần & Luyện Hư MP4 (Đan Điền yTop ≈ 0.670 -> uv.y ≈ 0.330)
+  const LOW_SEAT_ACUPOINTS = STD_ACUPOINTS.map(([x, y, w]) => [x, Number((y + 0.080).toFixed(3)), w]);
 
   function rgbStr(arr, alpha) {
     const r = Math.round((arr[0] || 0) * 255);
@@ -219,10 +221,10 @@
     artBottomFallback: 0.0,
     camPullDy: 0.0,
     baguaPullDy: 0.0,
-    dantianVid: { x: 0.500, y: 0.445 },
-    dantianArt: { x: 0.500, y: 0.445 },
-    baguaVid:   { x: 0.500, y: 0.295 },
-    baguaArt:   { x: 0.500, y: 0.295 },
+    dantianVid: { x: 0.500, y: 0.360 },
+    dantianArt: { x: 0.500, y: 0.450 },
+    baguaVid:   { x: 0.500, y: 0.165 },
+    baguaArt:   { x: 0.500, y: 0.270 },
     vortex:     { x: 0.500, y: 0.900 },
     pillar: true,
     particleScale: 1.25,
@@ -242,9 +244,13 @@
       minHits: 2,
       passLabel: "PHÁ ĐAN KHAI ANH",
       perfectLabel: "VIÊN MÃN NGUYÊN ANH (3/3)",
+      hitToastPrefix: "✦ Phá Đan xung lực",
+      missWaveToast: "Lệch nhịp phá đan!",
+      failToastPrefix: "Vỏ Đan chưa vỡ",
+      failToastSuffix: "Nguyên Anh chấn động",
       hintText: "✦ Phá Đan Khai Anh • Chạm đúng 3 nhịp xung lực làm nứt vỏ Kim Đan! ✦"
     },
-    acupoints: STD_ACUPOINTS,
+    acupoints: NGUYEN_ANH_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
       const sh = NGUYEN_ANH_SHELL_COLORS[env.gradeId] || NGUYEN_ANH_SHELL_COLORS["default"];
       const dark = env.gradeId === "quy-di" || env.gradeId === "me-vong";
@@ -320,10 +326,10 @@
     artBottomFallback: 0.0,
     camPullDy: 0.0,
     baguaPullDy: 0.0,
-    dantianVid: { x: 0.500, y: 0.365 },
-    dantianArt: { x: 0.500, y: 0.365 },
-    baguaVid:   { x: 0.500, y: 0.215 },
-    baguaArt:   { x: 0.500, y: 0.215 },
+    dantianVid: { x: 0.500, y: 0.330 },
+    dantianArt: { x: 0.500, y: 0.330 },
+    baguaVid:   { x: 0.500, y: 0.165 },
+    baguaArt:   { x: 0.500, y: 0.145 },
     pillar: true,
     particleScale: 1.28,
     taintVariant: true,
@@ -350,9 +356,11 @@
       pressureSweetMin: 0.76,
       pressureSweetMax: 0.92,
       passLabel: "XUẤT KHIẾU NGƯNG THẦN",
+      overpressureToast: "Thần thức quá tải • Pháp Tướng nhiễu loạn!",
+      underchargeToast: "Nguyên Thần chưa tụ đủ • Xuất khiếu thất bại",
       hintText: "✦ Nhấn giữ dẫn Nguyên Thần xuất khiếu • Thả tay vùng vàng (76–92%)! ✦"
     },
-    acupoints: HOA_THAN_ACUPOINTS,
+    acupoints: LOW_SEAT_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
       drawProceduralBackdrop(ctx, w, h, {
         figImg: env.figImg,
@@ -432,6 +440,8 @@
       pressureSweetMin: 0.75,
       pressureSweetMax: 0.91,
       passLabel: "QUỶ TƯỚNG KHAI NHÃN",
+      overpressureToast: "Quỷ khí phản phệ • Pháp Tướng cuồng loạn!",
+      underchargeToast: "Huyết khí chưa đủ • Quỷ Tướng chưa khai nhãn",
       hintText: "🩸 Nhấn giữ ép Quỷ Tướng hiện hình • Thả tay vùng vàng (75–91%)! 🩸"
     },
     acupoints: STD_ACUPOINTS,
@@ -505,10 +515,10 @@
     artBottomFallback: 0.0,
     camPullDy: 0.0,
     baguaPullDy: 0.0,
-    dantianVid: { x: 0.500, y: 0.415 },
-    dantianArt: { x: 0.500, y: 0.415 },
-    baguaVid:   { x: 0.500, y: 0.275 },
-    baguaArt:   { x: 0.500, y: 0.275 },
+    dantianVid: { x: 0.500, y: 0.330 },
+    dantianArt: { x: 0.500, y: 0.330 },
+    baguaVid:   { x: 0.500, y: 0.165 },
+    baguaArt:   { x: 0.500, y: 0.165 },
     vortex:     { x: 0.500, y: 0.905 },
     pillar: true,
     voidRiftMode: true,
@@ -539,9 +549,13 @@
       minHits: 2,
       passLabel: "ĐỊNH HƯ ĐẠO ẤN",
       perfectLabel: "HƯ KHÔNG VIÊN MÃN (3/3)",
+      hitToastPrefix: "❖ Khóa Hư Đạo Ấn",
+      missWaveToast: "Lệch nhịp khóa ấn!",
+      failToastPrefix: "Đạo Ấn chưa vững",
+      failToastSuffix: "Hư Không phản chấn",
       hintText: "❖ Khe nứt Hư Không mở rộng • Chạm đúng 3 nhịp khóa Đạo Ấn (≥2/3)! ❖"
     },
-    acupoints: STD_ACUPOINTS,
+    acupoints: LOW_SEAT_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
       drawProceduralBackdrop(ctx, w, h, {
         figImg: env.figImg,
@@ -639,6 +653,10 @@
       minHits: 2,
       passLabel: "CƯỠNG NUỐT HƯ VÕNG",
       perfectLabel: "THÔN PHỆ TOÀN PHẦN (3/3)",
+      hitToastPrefix: "🩸 Thôn Phệ Hư Võng",
+      missWaveToast: "Trúng ảo ảnh Hư Võng!",
+      failToastPrefix: "Cưỡng nuốt bất thành",
+      failToastSuffix: "Hư Võng cắn trả",
       hintText: "🩸 Hư Võng nhiễu loạn • Bỏ qua vòng giả đỏ, khóa đúng 3 vòng lam thật! 🩸"
     },
     acupoints: STD_ACUPOINTS,
@@ -700,10 +718,10 @@
     artBottomFallback: 0.0,
     camPullDy: 0.0,
     baguaPullDy: 0.0,
-    dantianVid: { x: 0.500, y: 0.415 },
-    dantianArt: { x: 0.500, y: 0.415 },
-    baguaVid:   { x: 0.500, y: 0.275 },
-    baguaArt:   { x: 0.500, y: 0.275 },
+    dantianVid: { x: 0.500, y: 0.420 },
+    dantianArt: { x: 0.500, y: 0.419 },
+    baguaVid:   { x: 0.500, y: 0.240 },
+    baguaArt:   { x: 0.500, y: 0.235 },
     pillar: true,
     particleScale: 1.35,
     taintVariant: true,
@@ -730,6 +748,8 @@
       pressureSweetMin: 0.78,
       pressureSweetMax: 0.92,
       passLabel: "THIÊN ĐỊA HỢP NHẤT",
+      overpressureToast: "Thiên địa phản chấn • Đạo Văn tản mát!",
+      underchargeToast: "Cộng hưởng chưa đủ • Chưa hợp Thiên Địa",
       hintText: "✦ Nhấn giữ dẫn Cửu Chuyển Đạo Văn • Thả tay vùng vàng (78–92%)! ✦"
     },
     acupoints: STD_ACUPOINTS,
@@ -827,6 +847,8 @@
       pressureSweetMin: 0.78,
       pressureSweetMax: 0.92,
       passLabel: "HIẾN TẾ PHÚC SINH",
+      overpressureToast: "Huyết tế quá ngưỡng • Tế đàn vỡ nát!",
+      underchargeToast: "Huyết khí chưa đầy • Phúc Sinh chưa ứng",
       hintText: "🩸 Huyết Nguyệt soi chiếu • Giữ nén tế đàn, thả tay vùng vàng (78–92%)! 🩸"
     },
     acupoints: STD_ACUPOINTS,
@@ -917,6 +939,10 @@
       minHits: 3,
       passLabel: "CỬU TRỌNG ĐỘ KIẾP",
       perfectLabel: "VIÊN MÃN PHI THĂNG (4/4)",
+      hitToastPrefix: "⚡ Chắn Thiên Lôi",
+      missWaveToast: "Trúng Lôi Kiếp!",
+      failToastPrefix: "Độ Kiếp chấn thương",
+      failToastSuffix: "Thiên Lôi xuyên giáp",
       hintText: "⚡ Cửu Trọng Thiên Lôi • Chạm đúng nhịp chắn 4 đợt Lôi Kiếp (≥3/4)! ⚡"
     },
     acupoints: STD_ACUPOINTS,
@@ -1029,6 +1055,10 @@
       minHits: 3,
       passLabel: "NGHỊCH THIÊN PHÁ KIẾP",
       perfectLabel: "TRẢM KIẾP VÔ ĐỊCH (4/4)",
+      hitToastPrefix: "🩸 Xé Rách Sát Lôi",
+      missWaveToast: "Trúng Sát Lôi phản phệ!",
+      failToastPrefix: "Phá Kiếp chưa trọn",
+      failToastSuffix: "Sát Lôi xung kích",
       hintText: "🩸 Nghịch Thiên Phá Kiếp • Xé rách 4 đợt Sát Lôi (bỏ qua bóng mờ đỏ, ≥3/4)! 🩸"
     },
     acupoints: STD_ACUPOINTS,
