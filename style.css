@@ -2881,3 +2881,44 @@ body.feedback-boss #event-panel {
     margin-bottom: 12px;
   }
 }
+
+.hv-mind-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+}
+
+.hv-mind-bag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hv-mind-bag-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.hv-mind-bag-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+
+.hv-mind-bag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}

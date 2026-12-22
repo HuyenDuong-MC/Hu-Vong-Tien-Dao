@@ -91,6 +91,13 @@
     return [];
   }
 
+  function pickMindMethodPool(state) {
+    if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.pickShopMindMethods === "function") {
+      return MIND_METHODS_SYSTEM.pickShopMindMethods(state);
+    }
+    return [];
+  }
+
   function ensureShopState(state) {
     if (!state) return null;
     if (!state.npcShopState || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
@@ -101,6 +108,8 @@
         boughtRotatingIdx: [],
         rotatingManualIds: pickManualPool(state),
         boughtManualIdx: [],
+        rotatingMindMethodIds: pickMindMethodPool(state),
+        boughtMindMethodIdx: [],
         rotatingFurnaceIds: pickFurnacePool(state),
         boughtFurnaceIdx: [],
         rotatingSeedIds: pickSeedPool(state),
@@ -113,6 +122,10 @@
       if (!Array.isArray(state.npcShopState.rotatingManualIds) || state.npcShopState.rotatingManualIds.length === 0) {
         state.npcShopState.rotatingManualIds = pickManualPool(state);
         state.npcShopState.boughtManualIdx = [];
+      }
+      if (!Array.isArray(state.npcShopState.rotatingMindMethodIds) || state.npcShopState.rotatingMindMethodIds.length === 0) {
+        state.npcShopState.rotatingMindMethodIds = pickMindMethodPool(state);
+        state.npcShopState.boughtMindMethodIdx = [];
       }
       if (!Array.isArray(state.npcShopState.rotatingFurnaceIds) || state.npcShopState.rotatingFurnaceIds.length === 0) {
         state.npcShopState.rotatingFurnaceIds = pickFurnacePool(state);
@@ -134,6 +147,8 @@
       boughtRotatingIdx: [],
       rotatingManualIds: pickManualPool(state),
       boughtManualIdx: [],
+      rotatingMindMethodIds: pickMindMethodPool(state),
+      boughtMindMethodIdx: [],
       rotatingFurnaceIds: pickFurnacePool(state),
       boughtFurnaceIdx: [],
       rotatingSeedIds: pickSeedPool(state),
@@ -259,6 +274,40 @@
       ECONOMY_HELPERS.addLinhThach(state, -price);
       shop.boughtManualIdx = [...(shop.boughtManualIdx || []), idx];
       MANUALS_SYSTEM.learnManual(manualId, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
+      if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
+      if (typeof global.saveGameState === "function") global.saveGameState(state);
+      return true;
+    },
+
+    buyMindMethod(slotIdx, state, logFn) {
+      const log = typeof logFn === "function" ? logFn : () => {};
+      if (!state || state.isDead || !state.started || typeof MIND_METHODS_SYSTEM === "undefined" || typeof MIND_METHODS_CATALOG === "undefined") {
+        return false;
+      }
+      const shop = ensureShopState(state);
+      const idx = Number(slotIdx);
+      const methodId = (shop.rotatingMindMethodIds || [])[idx];
+      if (!methodId) return false;
+      if ((shop.boughtMindMethodIdx || []).includes(idx)) {
+        log("[Thương Hội] Bí Kíp Tâm Pháp này đã bán hết — chờ đợt mới hoặc Làm mới.");
+        return false;
+      }
+      const method = MIND_METHODS_CATALOG.getById(methodId);
+      if (!method) return false;
+      if (method.gradeRank > MIND_METHODS_SYSTEM.MIND_SHOP_RULES.maxNpcGradeRank) {
+        log("[Thương Hội] Tâm Pháp bậc Huyền → Thánh không bán tại Shop NPC.");
+        return false;
+      }
+      const price = MIND_METHODS_SYSTEM.getMindMethodShopPrice(methodId, { isStarterSlot: idx === 0 });
+      if (price == null) return false;
+      const cur = ECONOMY_HELPERS.getLinhThach(state);
+      if (cur < price) {
+        log(`[Thương Hội] Cần ${fmtLt(price)} để mua Bí Kíp [${method.name} • ${method.gradeName}].`);
+        return false;
+      }
+      ECONOMY_HELPERS.addLinhThach(state, -price);
+      shop.boughtMindMethodIdx = [...(shop.boughtMindMethodIdx || []), idx];
+      MIND_METHODS_SYSTEM.addMindMethodItem(methodId, 1, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;

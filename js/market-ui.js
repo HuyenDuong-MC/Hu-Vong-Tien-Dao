@@ -150,6 +150,40 @@
         }
       }
 
+      if (typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_CATALOG !== "undefined") {
+        MIND_METHODS_SYSTEM.normalizeState(state);
+        const mindRows = (shop.rotatingMindMethodIds || []).map((methodId, idx) => {
+          const m = MIND_METHODS_CATALOG.getById(methodId);
+          if (!m || m.gradeRank > MIND_METHODS_SYSTEM.MIND_SHOP_RULES.maxNpcGradeRank) return "";
+          const isStarter = idx === 0 && m.gradeRank === 1;
+          const price = MIND_METHODS_SYSTEM.getMindMethodShopPrice(methodId, { isStarterSlot: isStarter });
+          if (price == null) return "";
+          const owned = (state.mindMethods || []).includes(methodId);
+          const bagCnt = Number(state.mindMethodItems?.[methodId] || 0);
+          const soldOut = (shop.boughtMindMethodIdx || []).includes(idx);
+          const canBuy = !disabledAll && !soldOut && lt >= price;
+          const softTag = isStarter ? `<span class="hv-rar-tag" style="color:#6ee7b7;border-color:#34d399;">Giá mềm • Đúng nhánh</span>` : "";
+          const statusNote = owned ? `Đã học${bagCnt > 0 ? ` • Túi ×${bagCnt}` : ""} (mua thêm để Hấp thụ / bán Chợ)` : (bagCnt > 0 ? `Đang có trong Túi Bí Kíp ×${bagCnt}` : "Vào Túi Bí Kíp để Học");
+          return `
+            <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
+              <div class="hv-shop-info">
+                <div class="hv-shop-name">📘 ${this._esc(m.name)} <span class="hv-rar-tag">${this._esc(m.gradeName)}</span> <span class="hv-rar-tag">${this._esc(m.branchName)}</span> ${softTag}</div>
+                <div class="hv-shop-desc">Chủ Tu • ${this._esc(m.styleName)} • Cap ${m.cap} • ${this._esc(statusNote)}</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-mind="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(price))}`}</button>
+            </div>
+          `;
+        }).filter(Boolean).join("");
+        if (mindRows) {
+          manualShopHtml += `
+            <section class="event-panel cloud-card">
+              <div class="section-label">📘 Quầy Tâm Pháp Chủ Tu (Hạ → Địa theo Tầng • Huyền–Thánh chỉ rớt Tinh Anh/Boss)</div>
+              <div class="hv-shop-list">${mindRows}</div>
+            </section>
+          `;
+        }
+      }
+
       let furnaceShopHtml = "";
       if (typeof ALCHEMY_DATA !== "undefined") {
         const fRows = (shop.rotatingFurnaceIds || []).map((fId, idx) => {
@@ -615,6 +649,13 @@
         const manBtn = ev.target.closest("[data-npc-buy-manual]");
         if (manBtn && !manBtn.disabled) {
           NPC_SHOP.buyManual(Number(manBtn.dataset.npcBuyManual), gameState, logFn);
+          if (typeof render === "function") render();
+          return;
+        }
+
+        const mindBtn = ev.target.closest("[data-npc-buy-mind]");
+        if (mindBtn && !mindBtn.disabled) {
+          NPC_SHOP.buyMindMethod(Number(mindBtn.dataset.npcBuyMind), gameState, logFn);
           if (typeof render === "function") render();
           return;
         }

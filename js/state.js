@@ -140,6 +140,7 @@ function createInitialState() {
     mindMethodInherited: {},
     mindMethodLastTick: 0,
     mindMethodFragments: {},
+    mindMethodItems: {},
     equippedTitle: null,
     unlockedTitles: [],
     cloudMeta: {
@@ -483,6 +484,16 @@ function loadGameState() {
       if (rank >= 1 && rank <= 10 && cnt > 0) cleanMindFrags[String(rank)] = cnt;
     });
     merged.mindMethodFragments = cleanMindFrags;
+    const rawMindItems = parsed.mindMethodItems && typeof parsed.mindMethodItems === "object"
+      ? parsed.mindMethodItems
+      : {};
+    const cleanMindItems = {};
+    Object.keys(rawMindItems).forEach((id) => {
+      if (!isValidMindId(id)) return;
+      const cnt = Math.max(0, Math.floor(Number(rawMindItems[id]) || 0));
+      if (cnt > 0) cleanMindItems[id] = cnt;
+    });
+    merged.mindMethodItems = cleanMindItems;
 
     if (merged.isDead) merged.hp = 0;
     refreshActionResources(merged);

@@ -149,6 +149,7 @@
         LIST.push(Object.freeze({
           id: `tp-${grade.key}-${branch.id}-${i + 1}`,
           name,
+          role: "chu-tu",
           branch: branch.id,
           branchName: branch.name,
           gradeKey: grade.key,

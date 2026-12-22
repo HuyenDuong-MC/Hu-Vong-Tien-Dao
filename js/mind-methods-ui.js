@@ -150,6 +150,15 @@
         triggerMainRender();
         return;
       }
+      if (action === "item-learn" || action === "item-absorb" || action === "item-keep") {
+        const id = target.dataset.methodId;
+        const mode = action === "item-learn" ? "learn" : action === "item-absorb" ? "absorb" : "keep";
+        if (id && typeof sys.useMindMethodItem === "function") {
+          sys.useMindMethodItem(id, mode, st, logFn);
+        }
+        triggerMainRender();
+        return;
+      }
       if (action === "start-enlight") {
         sys.setEnlightenmentCallbacks(updateEnlightenmentDom, () => triggerMainRender());
         sys.startEnlightenment(st, { source: "bottleneck", logFn });
@@ -388,6 +397,39 @@
       `;
     }
 
+    // Phần 4b: Túi Bí Kíp Tâm Pháp (mindMethodItems) — chưa có thì [Học], đã có thì [Hấp thụ +Thông Thạo] hoặc [Giữ lại bán Chợ]
+    const bagIds = Object.keys(st.mindMethodItems || {}).filter(
+      (id) => Number(st.mindMethodItems[id] || 0) > 0 && Boolean(cat.getById(id))
+    );
+    const bagHtml = bagIds.length
+      ? `
+        <div class="hv-mind-bag">
+          <div class="hv-mind-sublabel">Túi Bí Kíp Tâm Pháp (${bagIds.reduce((s, id) => s + Number(st.mindMethodItems[id] || 0), 0)} quyển):</div>
+          <div class="hv-mind-bag-list">
+            ${bagIds.map((id) => {
+              const m = cat.getById(id);
+              const cnt = Number(st.mindMethodItems[id] || 0);
+              const owned = st.mindMethods.includes(id);
+              const btns = owned
+                ? `<button type="button" class="hv-mind-btn-primary" data-mind-action="item-absorb" data-method-id="${m.id}">Hấp thụ +Thông Thạo</button>
+                   <button type="button" class="hv-mind-btn-sm" data-mind-action="item-keep" data-method-id="${m.id}">Giữ lại bán Chợ</button>`
+                : `<button type="button" class="hv-mind-btn-primary" data-mind-action="item-learn" data-method-id="${m.id}">Học Bí Kíp</button>
+                   <button type="button" class="hv-mind-btn-sm" data-mind-action="item-keep" data-method-id="${m.id}">Giữ lại bán Chợ</button>`;
+              return `
+                <div class="hv-mind-bag-row">
+                  <div class="hv-mind-bag-info">
+                    <strong>${esc(m.name)} ×${cnt}</strong>
+                    <span class="hv-mind-card-meta">${esc(m.gradeName)} • ${esc(m.branchName)} • ${owned ? "Đã sở hữu" : "Chưa học"}</span>
+                  </div>
+                  <div class="hv-mind-bag-actions">${btns}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `
+      : "";
+
     panel.innerHTML = `
       <div class="hv-mind-header">
         <div class="section-label" style="margin-bottom:0;">TÂM PHÁP (160 BỘ) &amp; THÔNG THẠO</div>
@@ -398,6 +440,7 @@
       ${gateHtml}
       ${activeHtml}
       ${enlightHtml}
+      ${bagHtml}
       ${fragsHtml}
       ${catalogHtml}
     `;

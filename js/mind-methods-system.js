@@ -50,13 +50,7 @@
       minGain: 8
     },
     fragments: {
-      required: 3,
-      dropChanceNormal: 0.16,
-      dropChanceElite: 0.32,
-      dropChanceBoss: 0.58,
-      directDropNormal: 0.07,
-      directDropElite: 0.16,
-      directDropBoss: 0.32
+      required: 3
     },
     inheritance: {
       ratio: 0.15,
@@ -74,6 +68,25 @@
       bottleneckTriggerChance: 0.55,
       missCooldownMs: 15000
     }
+  };
+
+  // Quy tắc rơi Tâm Pháp & Tàn Quyển (Data-Driven)
+  // Quái Thường 0% | Tinh Anh 6%/22% | Boss Thường 25% (15% +1 bậc)/55% | Boss Ẩn 85% (40% +1 bậc)/100% (1–2 mảnh)
+  const MIND_DROP_RULES = {
+    normal:     { bookChance: 0,    fragmentChance: 0,    overGradeChance: 0,    fragmentRange: [0, 0] },
+    elite:      { bookChance: 0.06, fragmentChance: 0.22, overGradeChance: 0,    fragmentRange: [1, 1] },
+    boss:       { bookChance: 0.25, fragmentChance: 0.55, overGradeChance: 0.15, fragmentRange: [1, 1] },
+    hiddenBoss: { bookChance: 0.85, fragmentChance: 1.00, overGradeChance: 0.40, fragmentRange: [1, 2] },
+    sameBranchWeight: 0.55
+  };
+
+  // Quy tắc Shop NPC: khóa trần Hạ (1) -> Địa (5) mở theo tầng; luôn có 1 bộ Hạ đúng nhánh giá mềm; Huyền (6) -> Thánh (10) KHÔNG bán NPC
+  const MIND_SHOP_RULES = {
+    maxNpcGradeRank: 5,
+    floorMaxGrade: { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 5, 7: 5, 8: 5, 9: 5 },
+    rotatingCount: 3,
+    starterHaDiscountMult: 0.65,
+    basePricesByGrade: { 1: 60, 2: 180, 3: 480, 4: 1200, 5: 2800 }
   };
 
   // Bảng Cổng Đột Phá: ánh xạ từng cảnh giới (81 tiểu cảnh trải từ Tầng 1–9) sang phẩm Tâm Pháp yêu cầu (1..10)
@@ -205,6 +218,17 @@
       if (rank >= 1 && rank <= 10 && cnt > 0) cleanFrags[String(rank)] = cnt;
     });
     state.mindMethodFragments = cleanFrags;
+
+    const rawItems = state.mindMethodItems && typeof state.mindMethodItems === "object"
+      ? state.mindMethodItems
+      : {};
+    const cleanItems = {};
+    Object.keys(rawItems).forEach((id) => {
+      if (!validId(id)) return;
+      const cnt = Math.max(0, Math.floor(Number(rawItems[id]) || 0));
+      if (cnt > 0) cleanItems[id] = cnt;
+    });
+    state.mindMethodItems = cleanItems;
 
     return state;
   }
@@ -523,7 +547,144 @@
     return 0.05;
   }
 
-  // Thực chiến: hạ quái / Tinh Anh / Boss → cộng Thông Thạo + rớt Tàn Quyển / Tâm Pháp + kích hoạt Đốn Ngộ
+  function pickWeightedDropBranch(myBranch) {
+    const all = ["luyen-khi", "the-tu", "quy-tu", "kiem-tu"];
+    if (Math.random() < MIND_DROP_RULES.sameBranchWeight) return myBranch;
+    const others = all.filter((b) => b !== myBranch);
+    return others[Math.floor(Math.random() * others.length)];
+  }
+
+  // Túi Bí Kíp Tâm Pháp (mindMethodItems): lưu sách rơi/mua để người chơi tự chọn Học / Hấp thụ / Giữ bán Chợ
+  function addMindMethodItem(methodId, qty = 1, state, logFn, sourceLabel = "Cơ duyên") {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    const count = Math.max(1, Math.floor(Number(qty) || 1));
+    if (!st || !cat || !methodId) return { ok: false };
+    normalizeState(st);
+    const method = cat.getById(methodId);
+    if (!method) return { ok: false };
+
+    st.mindMethodItems[methodId] = Number(st.mindMethodItems[methodId] || 0) + count;
+    const owned = st.mindMethods.includes(methodId);
+    if (typeof logFn === "function") {
+      const hint = owned
+        ? "Đã sở hữu — chọn [Hấp thụ +Thông Thạo] hoặc [Giữ lại bán Chợ] ở Túi Bí Kíp."
+        : "Đã cất vào Túi Bí Kíp — mở tab Tu Luyện để [Học].";
+      logFn(`★ [${sourceLabel}] Nhận Bí Kíp [${method.name} • ${method.gradeName} • ${method.branchName}] ×${count}. ${hint}`);
+    }
+    const saveFn = getSaveFn();
+    if (saveFn) saveFn(st);
+    return { ok: true, method, owned, bagCount: st.mindMethodItems[methodId] };
+  }
+
+  function useMindMethodItem(methodId, mode, state, logFn) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat || !methodId) return { ok: false, reason: "Dữ liệu không hợp lệ." };
+    normalizeState(st);
+    const method = cat.getById(methodId);
+    const have = Number(st.mindMethodItems[methodId] || 0);
+    if (!method || have <= 0) return { ok: false, reason: "Không có Bí Kíp này trong túi." };
+
+    const owned = st.mindMethods.includes(methodId);
+    if (mode === "keep") {
+      if (typeof logFn === "function") {
+        logFn(`[Túi Bí Kíp] Đã giữ lại [${method.name} • ${method.gradeName}] ×${have} để giao dịch / bán Chợ.`);
+      }
+      return { ok: true, mode: "keep", method, remaining: have };
+    }
+
+    if (mode === "learn") {
+      if (owned) return { ok: false, reason: "Đã học Tâm Pháp này, hãy chọn Hấp thụ hoặc Giữ lại bán Chợ." };
+      st.mindMethodItems[methodId] = have - 1;
+      if (st.mindMethodItems[methodId] <= 0) delete st.mindMethodItems[methodId];
+      const res = learnMindMethod(methodId, st, logFn, "Học từ Túi Bí Kíp");
+      return { ok: true, mode: "learn", method, remaining: Number(st.mindMethodItems[methodId] || 0), learnResult: res };
+    }
+
+    if (mode === "absorb") {
+      if (!owned) return { ok: false, reason: "Chưa học Tâm Pháp này — cần [Học] trước khi hấp thụ bản trùng." };
+      st.mindMethodItems[methodId] = have - 1;
+      if (st.mindMethodItems[methodId] <= 0) delete st.mindMethodItems[methodId];
+      const dupGain = Math.max(
+        MASTERY_GAIN_RULES.duplicate.minGain,
+        Math.round(method.cap * MASTERY_GAIN_RULES.duplicate.capRatio)
+      );
+      const res = addMastery(st, methodId, dupGain, logFn);
+      if (typeof logFn === "function") {
+        logFn(`[Hấp Thụ Bí Kíp] Hấp thụ bản trùng [${method.name} • ${method.gradeName}] → +${res.added} Thông Thạo (${res.after}/${method.cap}).`);
+      }
+      const saveFn = getSaveFn();
+      if (saveFn) saveFn(st);
+      return { ok: true, mode: "absorb", method, added: res.added, mastery: res.after, remaining: Number(st.mindMethodItems[methodId] || 0) };
+    }
+
+    return { ok: false, reason: "Thao tác không hợp lệ." };
+  }
+
+  // Shop NPC: khóa trần Hạ (1) -> Địa (5) mở theo tầng; luôn có 1 bộ Hạ đúng nhánh giá mềm; Huyền (6) -> Thánh (10) KHÔNG bán NPC
+  function getShopMaxGradeForFloor(floor) {
+    const fl = Math.max(1, Math.min(9, Math.floor(Number(floor) || 1)));
+    const mapped = Number(MIND_SHOP_RULES.floorMaxGrade[fl] || 1);
+    return Math.max(1, Math.min(MIND_SHOP_RULES.maxNpcGradeRank, mapped));
+  }
+
+  function getMindMethodShopPrice(methodId, opts = {}) {
+    const cat = getCatalog();
+    const method = cat ? cat.getById(methodId) : null;
+    if (!method || method.gradeRank > MIND_SHOP_RULES.maxNpcGradeRank) return null;
+    const base = Number(MIND_SHOP_RULES.basePricesByGrade[method.gradeRank] || 60);
+    if (opts.isStarterSlot && method.gradeRank === 1) {
+      return Math.max(1, Math.round(base * MIND_SHOP_RULES.starterHaDiscountMult));
+    }
+    return base;
+  }
+
+  function pickShopMindMethods(state, count = MIND_SHOP_RULES.rotatingCount) {
+    const st = state || getGameStateFallback();
+    const cat = getCatalog();
+    if (!st || !cat) return [];
+    normalizeState(st);
+
+    const total = Math.max(1, Math.floor(Number(count) || MIND_SHOP_RULES.rotatingCount));
+    const realm = getCurrentRealmSafe(st);
+    const maxGrade = getShopMaxGradeForFloor(realm.floor);
+    const myBranch = getMindBranchForGameBranch(st.branchId);
+    const picked = [];
+
+    // Slot 0: luôn đảm bảo có 1 bộ Hạ (1) đúng nhánh đang tu với giá mềm
+    const haMyBranch = cat.getByBranchAndGrade(myBranch, 1);
+    const haUnowned = haMyBranch.filter((m) => !st.mindMethods.includes(m.id));
+    const slot0Pool = haUnowned.length ? haUnowned : haMyBranch;
+    if (slot0Pool.length) {
+      picked.push(slot0Pool[Math.floor(Math.random() * slot0Pool.length)].id);
+    }
+
+    // Các suất xoay vòng tiếp theo: bậc 1..maxGrade (tối đa Địa = 5, TUYỆT ĐỐI không vượt trần 5)
+    const eligible = cat.list.filter(
+      (m) => m.gradeRank >= 1 && m.gradeRank <= maxGrade && m.gradeRank <= MIND_SHOP_RULES.maxNpcGradeRank
+    );
+    let guard = 0;
+    while (picked.length < total && guard < 40) {
+      guard += 1;
+      const wantBranch = pickWeightedDropBranch(myBranch);
+      const wantGrade = maxGrade > 1 && Math.random() < 0.72
+        ? Math.max(2, Math.min(maxGrade, maxGrade - (Math.random() < 0.4 ? 1 : 0)))
+        : 1 + Math.floor(Math.random() * maxGrade);
+      let pool = eligible.filter(
+        (m) => m.branch === wantBranch && m.gradeRank === wantGrade && !picked.includes(m.id)
+      );
+      if (!pool.length) {
+        pool = eligible.filter((m) => !picked.includes(m.id));
+      }
+      if (!pool.length) break;
+      picked.push(pool[Math.floor(Math.random() * pool.length)].id);
+    }
+
+    return picked;
+  }
+
+  // Thực chiến: hạ quái / Tinh Anh / Boss Thường / Boss Ẩn → Thông Thạo + Drop theo MIND_DROP_RULES + Nhịp Đốn Ngộ
   function onFoeKilled(foe, state, logFn) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
@@ -531,20 +692,23 @@
     normalizeState(st);
 
     const kind = String(foe.kind || "");
-    const isBoss = kind === "Boss" || kind.includes("Vượt Cấp");
-    const isElite = kind === "Tinh Anh";
+    const isHiddenBoss = Boolean(foe.isHiddenBoss) || kind.includes("Boss Ẩn") || kind.includes("Vượt Cấp");
+    const isBoss = !isHiddenBoss && kind === "Boss";
+    const isElite = !isHiddenBoss && !isBoss && kind === "Tinh Anh";
+    const dropTier = isHiddenBoss ? "hiddenBoss" : isBoss ? "boss" : isElite ? "elite" : "normal";
+    const dropRule = MIND_DROP_RULES[dropTier];
+
     const realm = getCurrentRealmSafe(st);
     const foeFloor = Math.max(1, Math.min(10, Math.floor(Number(foe.floor || realm.floor || 1))));
-    const luckBonus = typeof global.getLuckDropBonus === "function" ? global.getLuckDropBonus(st) : 0;
 
     let masteryGain = 0;
     let enlightenmentTriggered = false;
 
-    // 1. Tích lũy thông thạo cho Tâm Pháp đang vận chuyển
+    // 1. Tích lũy thông thạo cho Tâm Pháp đang vận chuyển (có suy giảm theo tầng)
     if (st.activeMindMethod) {
       const active = cat.getById(st.activeMindMethod);
       if (active) {
-        const base = isBoss
+        const base = (isBoss || isHiddenBoss)
           ? MASTERY_GAIN_RULES.combat.boss
           : isElite
           ? MASTERY_GAIN_RULES.combat.elite
@@ -563,7 +727,7 @@
           const inBottleneck =
             prog.ratio >= MASTERY_GAIN_RULES.enlightenment.bottleneckMinRatio &&
             prog.ratio < MASTERY_GAIN_RULES.enlightenment.bottleneckMaxRatio;
-          if (isBoss && Math.random() < MASTERY_GAIN_RULES.enlightenment.bossTriggerChance) {
+          if ((isBoss || isHiddenBoss) && Math.random() < MASTERY_GAIN_RULES.enlightenment.bossTriggerChance) {
             enlightenmentTriggered = Boolean(startEnlightenment(st, { source: "boss", logFn }).ok);
           } else if (inBottleneck && Math.random() < MASTERY_GAIN_RULES.enlightenment.bottleneckTriggerChance) {
             enlightenmentTriggered = Boolean(startEnlightenment(st, { source: "bottleneck", logFn }).ok);
@@ -572,54 +736,53 @@
       }
     }
 
-    // 2. Drop Tàn Quyển Tâm Pháp theo bậc tương ứng tầng
-    const targetGrade = Math.max(1, Math.min(10, foeFloor + (isBoss && foeFloor >= 9 ? 1 : 0)));
-    const fragChance = Math.min(
-      0.85,
-      (isBoss
-        ? MASTERY_GAIN_RULES.fragments.dropChanceBoss
-        : isElite
-        ? MASTERY_GAIN_RULES.fragments.dropChanceElite
-        : MASTERY_GAIN_RULES.fragments.dropChanceNormal) * (1 + luckBonus)
-    );
+    // 2. Drop Tàn Quyển Tâm Pháp theo MIND_DROP_RULES (Quái Thường = 0%)
+    const baseGrade = Math.max(1, Math.min(10, foeFloor));
     let droppedFragmentGrade = 0;
-    if (Math.random() < fragChance) {
-      const k = String(targetGrade);
-      st.mindMethodFragments[k] = Number(st.mindMethodFragments[k] || 0) + 1;
-      droppedFragmentGrade = targetGrade;
-      const gObj = cat.getGrade(targetGrade);
+    let droppedFragmentCount = 0;
+    if (dropRule.fragmentChance > 0 && Math.random() < dropRule.fragmentChance) {
+      const [minF, maxF] = dropRule.fragmentRange || [1, 1];
+      const count = minF + Math.floor(Math.random() * (maxF - minF + 1));
+      const fragGrade = dropRule.overGradeChance > 0 && Math.random() < dropRule.overGradeChance
+        ? Math.min(10, baseGrade + 1)
+        : baseGrade;
+      const k = String(fragGrade);
+      st.mindMethodFragments[k] = Number(st.mindMethodFragments[k] || 0) + count;
+      droppedFragmentGrade = fragGrade;
+      droppedFragmentCount = count;
+      const gObj = cat.getGrade(fragGrade);
       if (typeof logFn === "function") {
         const req = MASTERY_GAIN_RULES.fragments.required;
         const cur = st.mindMethodFragments[k];
-        logFn(`★ [Tàn Quyển Tâm Pháp] Thu thập +1 Tàn Quyển bậc ${gObj.name} (${cur}/${req}).`);
+        logFn(`★ [Tàn Quyển Tâm Pháp] Thu thập +${count} Tàn Quyển bậc ${gObj.name} (${cur}/${req}).`);
       }
     }
 
-    // 3. Drop trực tiếp Tâm Pháp theo tầng (ưu tiên nhánh đang tu)
-    const directChance = Math.min(
-      0.65,
-      (isBoss
-        ? MASTERY_GAIN_RULES.fragments.directDropBoss
-        : isElite
-        ? MASTERY_GAIN_RULES.fragments.directDropElite
-        : MASTERY_GAIN_RULES.fragments.directDropNormal) * (1 + luckBonus)
-    );
+    // 3. Drop Bí Kíp Tâm Pháp vào túi mindMethodItems (Quái Thường = 0%, trọng số 55% đúng nhánh)
     let droppedMethod = null;
-    if (Math.random() < directChance) {
+    if (dropRule.bookChance > 0 && Math.random() < dropRule.bookChance) {
+      const overUp = dropRule.overGradeChance > 0 && Math.random() < dropRule.overGradeChance;
+      const bookGrade = overUp ? Math.min(10, baseGrade + 1) : baseGrade;
       const myBranch = getMindBranchForGameBranch(st.branchId);
-      const poolAll = cat.getByBranchAndGrade(myBranch, targetGrade);
-      const unowned = poolAll.filter((m) => !st.mindMethods.includes(m.id));
-      const pool = unowned.length ? unowned : poolAll;
+      const chosenBranch = pickWeightedDropBranch(myBranch);
+      const pool = cat.getByBranchAndGrade(chosenBranch, bookGrade);
       if (pool.length) {
         const picked = pool[Math.floor(Math.random() * pool.length)];
-        learnMindMethod(picked.id, st, logFn, `Chiến lợi phẩm ${foe.name}`);
+        addMindMethodItem(picked.id, 1, st, logFn, `Chiến lợi phẩm ${foe.name}`);
         droppedMethod = picked;
       }
     }
 
     const saveFn = getSaveFn();
-    if (saveFn && (masteryGain > 0 || droppedFragmentGrade > 0)) saveFn(st);
-    return { masteryGain, enlightenmentTriggered, droppedFragmentGrade, droppedMethod };
+    if (saveFn && (masteryGain > 0 || droppedFragmentCount > 0)) saveFn(st);
+    return {
+      dropTier,
+      masteryGain,
+      enlightenmentTriggered,
+      droppedFragmentGrade,
+      droppedFragmentCount,
+      droppedMethod
+    };
   }
 
   // Vận công / bế quan tính lười theo chênh lệch thời gian (KHÔNG dùng setInterval)
@@ -925,6 +1088,8 @@
     version: "3.1.1",
     MASTERY_STAGES,
     MASTERY_GAIN_RULES,
+    MIND_DROP_RULES,
+    MIND_SHOP_RULES,
     REALM_MIND_GATES,
     getMindBranchForGameBranch,
     normalizeState,
@@ -939,6 +1104,11 @@
     equipMindMethod,
     unequipMindMethod,
     claimStarterMindMethod,
+    addMindMethodItem,
+    useMindMethodItem,
+    getShopMaxGradeForFloor,
+    getMindMethodShopPrice,
+    pickShopMindMethods,
     getFloorDecayMultiplier,
     onFoeKilled,
     syncMeditationProgress,
