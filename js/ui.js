@@ -227,6 +227,9 @@ function setActiveTab(tabName) {
   if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.onTabChange === "function") {
     DIFFICULTY_UI.onTabChange(tabName);
   }
+  if (tabName === "stage" && typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
+    PIXEL_MAP.sync(gameState);
+  }
 }
 
 function getGhostStateLabel(ghostTaint) {
@@ -1096,6 +1099,7 @@ function render() {
     renderProfileTab();
   }
   renderWorldMap();
+  if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") PIXEL_MAP.sync(gameState);
   renderCraftingInInventoryTab();
   renderVitals();
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.render(gameState);
