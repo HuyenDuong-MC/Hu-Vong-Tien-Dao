@@ -13,6 +13,7 @@
         "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
       ];
 
+  const _mf=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
   const FRAGMENTS_REQUIRED = 3;
   const FRAGMENT_MIN_FLOOR = 6;
   const BACKLASH_SAFE_OFFSET = 2; // Trang bị vượt quá 2 bậc so với tầng hiện tại sẽ kích hoạt Phản Phệ
@@ -177,7 +178,7 @@
     } else {
       state.manuals = Array.from(new Set(state.manuals.filter((id) => MANUAL_MAP.has(id))));
     }
-    const eq = (state.equippedManuals && typeof state.equippedManuals === "object")
+    const eq = (state.equippedManuals && typeof state.equippedManuals === "object" && !Array.isArray(state.equippedManuals))
       ? state.equippedManuals
       : {};
     state.equippedManuals = {
@@ -185,8 +186,8 @@
       khongHoa: (eq.khongHoa && state.manuals.includes(eq.khongHoa) && getManualById(eq.khongHoa)?.slot === "khongHoa") ? eq.khongHoa : null,
       phuTro: (eq.phuTro && state.manuals.includes(eq.phuTro) && getManualById(eq.phuTro)?.slot === "phuTro") ? eq.phuTro : null
     };
-    state.manualFragments = Math.max(0, Math.floor(Number(state.manualFragments) || 0));
-    if (!state.furnaceDropCounts || typeof state.furnaceDropCounts !== "object") {
+    state.manualFragments = Math.max(0, Math.floor(_mf(state.manualFragments, 0)));
+    if (!state.furnaceDropCounts || typeof state.furnaceDropCounts !== "object" || Array.isArray(state.furnaceDropCounts)) {
       state.furnaceDropCounts = {};
     }
     return state;
@@ -194,15 +195,15 @@
 
   function getCurrentFloor(state) {
     if (typeof global.getCurrentRealm === "function") {
-      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm().floor || 1))));
+      return Math.max(1, Math.min(9, Math.floor(_mf(global.getCurrentRealm()?.floor, 1))));
     }
-    const idx = Math.max(0, Math.floor(Number(state?.realmIndex || 0)));
+    const idx = Math.max(0, Math.floor(_mf(state?.realmIndex, 0)));
     return Math.max(1, Math.min(9, Math.floor(idx / 9) + 1));
   }
 
   function getSafeManualTierIndex(floor) {
     // T1: Hạ(0) .. T9: Thánh(8); được phép vượt tới +2 bậc không bị phản phệ
-    return Math.max(0, Math.min(8, Math.floor(Number(floor || 1)) - 1));
+    return Math.max(0, Math.min(8, Math.floor(_mf(floor, 1)) - 1));
   }
 
   function getEquippedManualObjects(state) {
@@ -223,8 +224,8 @@
     const source = hasFireRoot && manual
       ? "both"
       : (hasFireRoot ? "root" : (manual ? "manual" : "none"));
-    const alchemyTierBonus = (hasFireRoot ? 1 : 0) + Number(manual?.alchemyTierBonus || 0);
-    const furnaceStabilityBonus = Math.min(0.85, (hasFireRoot ? 0.10 : 0) + Number(manual?.furnaceStabilityBonus || 0));
+    const alchemyTierBonus = (hasFireRoot ? 1 : 0) + _mf(manual?.alchemyTierBonus, 0);
+    const furnaceStabilityBonus = Math.min(0.85, (hasFireRoot ? 0.10 : 0) + _mf(manual?.furnaceStabilityBonus, 0));
 
     let label = "Chưa mở Khống Hỏa (cần Hỏa Linh Căn hoặc Công Pháp Khống Hỏa)";
     if (source === "both") {
@@ -315,10 +316,10 @@
   }
 
   function applyBacklashTurnTick(state, logFn, contextLabel = "vận công") {
-    if (!state || state.isDead) return 0;
+    if (!state || state.isDead || Number(state.hp) <= 0) return 0;
     const bl = getBacklashStatus(state);
     if (!bl.active || bl.mutGainPerTurn <= 0) return 0;
-    state.mutTaint = Math.min(100, Math.max(0, Number(state.mutTaint || 0) + bl.mutGainPerTurn));
+    state.mutTaint = Math.min(100, Math.max(0, _mf(state.mutTaint, 0) + bl.mutGainPerTurn));
     if (typeof logFn === "function") {
       const names = bl.offending.map((x) => `[${x.manual.name} • ${x.manual.tier}]`).join(", ");
       logFn(`[Phản Phệ Vượt Cảnh] Cưỡng ép ${contextLabel} với ${names} vượt ngưỡng Tầng ${bl.floor} (+${bl.mutGainPerTurn} Dị Hóa).`);
@@ -346,14 +347,14 @@
     const m = getManualById(manualId);
     if (!m) return 100;
     if (typeof global.ECONOMY_HELPERS !== "undefined" && typeof global.ECONOMY_HELPERS.getItemValuation === "function") {
-      return global.ECONOMY_HELPERS.getItemValuation(manualId).basePrice;
+      const _vp = _mf(global.ECONOMY_HELPERS.getItemValuation(manualId)?.basePrice, 0); if (_vp > 0) return _vp;
     }
-    const base = typeof global.TIER_CONFIG !== "undefined" ? global.TIER_CONFIG.getTierDef(m.tier).priceBase : 65;
+    const base = typeof global.TIER_CONFIG !== "undefined" ? _mf(global.TIER_CONFIG.getTierDef(m.tier)?.priceBase, 65) : 65;
     return Math.round(base * 1.65);
   }
 
   function learnManual(manualId, state, logFn, sourceLabel = "Cơ duyên") {
-    if (!state || !manualId) return { ok: false, duplicate: false };
+    if (!state || state.isDead || Number(state.hp) <= 0 || !manualId) return { ok: false, duplicate: false };
     normalizeState(state);
     const manual = getManualById(manualId);
     if (!manual) return { ok: false, duplicate: false };
@@ -401,7 +402,7 @@
   }
 
   function equipManual(manualId, state, logFn) {
-    if (!state || state.isDead) return false;
+    if (!state || state.isDead || Number(state.hp) <= 0) return false;
     normalizeState(state);
     const manual = getManualById(manualId);
     if (!manual || !state.manuals.includes(manualId)) return false;
@@ -421,9 +422,9 @@
   }
 
   function unequipManual(slotKey, state, logFn) {
-    if (!state || state.isDead) return false;
+    if (!state || state.isDead || Number(state.hp) <= 0) return false;
     normalizeState(state);
-    if (!(slotKey in state.equippedManuals) || !state.equippedManuals[slotKey]) return false;
+    if (typeof slotKey !== "string" || !Object.prototype.hasOwnProperty.call(state.equippedManuals, slotKey) || !state.equippedManuals[slotKey]) return false;
     const prev = getManualById(state.equippedManuals[slotKey]);
     state.equippedManuals[slotKey] = null;
     if (typeof global.applyEquipmentStatsAndSync === "function") {
@@ -437,6 +438,8 @@
   }
 
   function pickShopManuals(state, count = 2) {
+    if (!state) return [];
+    const lim = Math.min(12, Math.max(1, Math.floor(_mf(count, 2))));
     normalizeState(state);
     const floor = getCurrentFloor(state);
     // Shop NPC ưu tiên Hạ → Linh (index 0..3)
@@ -460,14 +463,14 @@
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
     for (const m of rest) {
-      if (picked.length >= count) break;
+      if (picked.length >= lim) break;
       picked.push(m.id);
     }
     return picked;
   }
 
   function rollManualDropFromFoe(foe, state, logFn) {
-    if (!foe || !state || state.isDead) return null;
+    if (!foe || !state || state.isDead || Number(state.hp) <= 0) return null;
     normalizeState(state);
 
     const floor = getCurrentFloor(state);
@@ -475,7 +478,7 @@
     const isOver = kind.includes("Vượt Cấp");
     const isBoss = kind === "Boss" || isOver;
     const isElite = kind === "Tinh Anh";
-    const luckBonus = typeof global.getLuckDropBonus === "function" ? global.getLuckDropBonus(state) : 0;
+    const luckBonus = typeof global.getLuckDropBonus === "function" ? Math.max(0, _mf(global.getLuckDropBonus(state), 0)) : 0;
 
     let result = null;
 
@@ -504,7 +507,7 @@
       const cap = typeof global.TIER_CONFIG !== "undefined"
         ? global.TIER_CONFIG.getFloorDropCap(floor, "manual", kind)
         : { index: Math.min(8, floor - 1 + (isBoss ? 1 : 0)) };
-      let maxIdx = Math.min(8, cap.index); // Khóa rơi tự nhiên tối đa tới Thánh (index 8)
+      let maxIdx = Math.max(0, Math.min(8, Math.floor(_mf(cap?.index, Math.min(8, floor - 1 + (isBoss ? 1 : 0)))))); // Khóa rơi tự nhiên tối đa tới Thánh (index 8)
 
       // Ngoại lệ duy nhất: Boss ẩn hoặc Vượt Cấp tại T9 có tỷ lệ nhỏ chạm bậc Đế (index 9)
       if (floor >= 9 && (isOver || foe.isHiddenBoss) && Math.random() < 0.08) {
@@ -535,7 +538,7 @@
   }
 
   function combineFragments(state, logFn) {
-    if (!state || state.isDead) return { ok: false, reason: "Không thể ghép lúc này." };
+    if (!state || state.isDead || Number(state.hp) <= 0) return { ok: false, reason: "Không thể ghép lúc này." };
     normalizeState(state);
     if (state.manualFragments < FRAGMENTS_REQUIRED) {
       const msg = `Cần đủ ${FRAGMENTS_REQUIRED} Mảnh Tàn Quyển Công Pháp để ghép (hiện có ${state.manualFragments}).`;
@@ -577,7 +580,7 @@
       // Đã có hết bậc này -> hoàn 1 mảnh + thưởng Tu Vi lĩnh ngộ
       state.manualFragments += 1;
       const xpBonus = Math.round(120 * Math.pow(1.4, floor - 1));
-      state.xp = Number(state.xp || 0) + xpBonus;
+      state.xp = Math.max(0, _mf(state.xp, 0)) + xpBonus;
       if (typeof logFn === "function") {
         logFn(`[Ghép Bí Kíp] Chắp nối tàn quyển trùng [${picked.name} • ${picked.tier}] — lĩnh ngộ ngược +${xpBonus} Tu Vi và hoàn lại 1 Mảnh Tàn Quyển!`);
       }

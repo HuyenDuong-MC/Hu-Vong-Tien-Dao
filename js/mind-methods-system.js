@@ -126,6 +126,7 @@
     logFnRef: null
   };
 
+  const _mmf=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
   function getCatalog() {
     if (typeof MIND_METHODS_CATALOG !== "undefined") return MIND_METHODS_CATALOG;
     return global.MIND_METHODS_CATALOG || null;
@@ -148,16 +149,15 @@
 
   function getCurrentRealmSafe(state) {
     const st = state || getGameStateFallback();
-    if (typeof getCurrentRealm === "function" && (!state || state === getGameStateFallback())) {
-      return getCurrentRealm();
-    }
-    if (typeof global.getCurrentRealm === "function" && (!state || state === getGameStateFallback())) {
-      return global.getCurrentRealm();
+    if (!state || state === getGameStateFallback()) {
+      const _r = typeof getCurrentRealm === "function" ? getCurrentRealm() : (typeof global.getCurrentRealm === "function" ? global.getCurrentRealm() : null);
+      if (_r) return _r;
     }
     const cd = typeof CULTIVATION_DATA !== "undefined" ? CULTIVATION_DATA : global.CULTIVATION_DATA;
+    const rb = cd?.realmsByBranch;
     const branchId = st?.branchId || "luyen-khi";
-    const list = cd?.realmsByBranch?.[branchId] || cd?.realmsByBranch?.["luyen-khi"] || [];
-    const idx = Math.max(0, Math.min(list.length - 1, Math.floor(Number(st?.realmIndex || 0))));
+    const list = (rb && typeof rb === "object" && Object.prototype.hasOwnProperty.call(rb, branchId) ? rb[branchId] : rb?.["luyen-khi"]) || [];
+    const idx = list.length ? Math.max(0, Math.min(list.length - 1, Math.floor(_mmf(st?.realmIndex, 0)))) : 0;
     return list[idx] || { name: "Phàm Cảnh", floor: 1, xpReq: 100 };
   }
 
@@ -171,7 +171,7 @@
   function normalizeState(state) {
     if (!state || typeof state !== "object") return state;
     const cat = getCatalog();
-    const validId = (id) => typeof id === "string" && id.trim() && (!cat || Boolean(cat.getById(id)));
+    const validId=(id)=>typeof id==="string"&&id.trim()&&id!=="__proto__"&&id!=="constructor"&&id!=="prototype"&&(!cat||Boolean(cat.getById(id)));
 
     const list = Array.isArray(state.mindMethods)
       ? Array.from(new Set(state.mindMethods.filter(validId)))
@@ -183,20 +183,20 @@
         ? state.activeMindMethod
         : null;
 
-    const rawMastery = state.mindMethodMastery && typeof state.mindMethodMastery === "object"
+    const rawMastery = state.mindMethodMastery && typeof state.mindMethodMastery === "object" && !Array.isArray(state.mindMethodMastery)
       ? state.mindMethodMastery
       : {};
     const cleanMastery = {};
     Object.keys(rawMastery).forEach((id) => {
       if (!validId(id)) return;
       const m = cat ? cat.getById(id) : null;
-      const cap = m ? m.cap : 9999;
-      const val = Math.max(0, Math.min(cap, Math.floor(Number(rawMastery[id]) || 0)));
+      const cap = m && Number.isFinite(Number(m.cap)) && Number(m.cap) > 0 ? Number(m.cap) : 9999;
+      const val = Math.max(0, Math.min(cap, Math.floor(_mmf(rawMastery[id], 0))));
       if (val > 0 || list.includes(id)) cleanMastery[id] = val;
     });
     state.mindMethodMastery = cleanMastery;
 
-    const rawInh = state.mindMethodInherited && typeof state.mindMethodInherited === "object"
+    const rawInh = state.mindMethodInherited && typeof state.mindMethodInherited === "object" && !Array.isArray(state.mindMethodInherited)
       ? state.mindMethodInherited
       : {};
     const cleanInh = {};
@@ -208,24 +208,24 @@
     const tick = Number(state.mindMethodLastTick);
     state.mindMethodLastTick = Number.isFinite(tick) && tick >= 0 ? Math.floor(tick) : 0;
 
-    const rawFrags = state.mindMethodFragments && typeof state.mindMethodFragments === "object"
+    const rawFrags = state.mindMethodFragments && typeof state.mindMethodFragments === "object" && !Array.isArray(state.mindMethodFragments)
       ? state.mindMethodFragments
       : {};
     const cleanFrags = {};
     Object.keys(rawFrags).forEach((k) => {
-      const rank = Math.floor(Number(k));
-      const cnt = Math.max(0, Math.floor(Number(rawFrags[k]) || 0));
+      const rank = /^\d+$/.test(k) ? Number(k) : -1;
+      const cnt = Math.max(0, Math.floor(_mmf(rawFrags[k], 0)));
       if (rank >= 1 && rank <= 10 && cnt > 0) cleanFrags[String(rank)] = cnt;
     });
     state.mindMethodFragments = cleanFrags;
 
-    const rawItems = state.mindMethodItems && typeof state.mindMethodItems === "object"
+    const rawItems = state.mindMethodItems && typeof state.mindMethodItems === "object" && !Array.isArray(state.mindMethodItems)
       ? state.mindMethodItems
       : {};
     const cleanItems = {};
     Object.keys(rawItems).forEach((id) => {
       if (!validId(id)) return;
-      const cnt = Math.max(0, Math.floor(Number(rawItems[id]) || 0));
+      const cnt = Math.max(0, Math.floor(_mmf(rawItems[id], 0)));
       if (cnt > 0) cleanItems[id] = cnt;
     });
     state.mindMethodItems = cleanItems;
@@ -237,13 +237,13 @@
     if (!state || !methodId) return 0;
     const cat = getCatalog();
     const m = cat ? cat.getById(methodId) : null;
-    const raw = Math.max(0, Math.floor(Number(state.mindMethodMastery?.[methodId] || 0)));
+    const raw = state.mindMethodMastery && Object.prototype.hasOwnProperty.call(state.mindMethodMastery, methodId) ? Math.max(0, Math.floor(_mmf(state.mindMethodMastery[methodId], 0))) : 0;
     return m ? Math.min(m.cap, raw) : raw;
   }
 
   function getMasteryStage(mastery, cap) {
-    const safeCap = Math.max(1, Number(cap || 1));
-    const safeVal = Math.max(0, Math.min(safeCap, Number(mastery || 0)));
+    const safeCap = Math.max(1, _mmf(cap, 1));
+    const safeVal = Math.max(0, Math.min(safeCap, _mmf(mastery, 0)));
     const ratio = safeVal / safeCap;
     if (safeVal >= safeCap) return MASTERY_STAGES[4]; // Đăng Phong 100%
     if (ratio >= 0.80) return MASTERY_STAGES[3];      // Viên Mãn 80–99%
@@ -257,7 +257,8 @@
     const method = cat ? cat.getById(methodId) : null;
     if (!method) return null;
     const mastery = getMastery(state, methodId);
-    const ratio = mastery / method.cap;
+    const safeCap = Math.max(1, _mmf(method.cap, 1));
+    const ratio = Math.min(1, Math.max(0, mastery / safeCap));
     const pct = mastery >= method.cap ? 100 : Math.min(99, Math.floor(ratio * 100));
     const stage = getMasteryStage(mastery, method.cap);
     return {
@@ -308,9 +309,9 @@
 
     const stats = { ...empty.stats };
     const mult = prog.stage.effectMult;
-    Object.keys(prog.method.stats).forEach((k) => {
-      if (k in stats) {
-        stats[k] = Math.round(Number(prog.method.stats[k]) * mult * 10) / 10;
+    Object.keys(prog.method.stats || {}).forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(stats, k)) {
+        stats[k] = Math.round(_mmf(prog.method.stats[k], 0) * mult * 10) / 10;
       }
     });
     if (prog.stage.id === "dang-phong") {
@@ -330,10 +331,10 @@
   }
 
   function getGateForRealm(realmIndex, realmObj) {
-    const idx = Math.max(0, Math.floor(Number(realmIndex || 0)));
+    const idx = Math.max(0, Math.floor(_mmf(realmIndex, 0)));
     const found = REALM_MIND_GATES.find((g) => idx >= g.minIndex && idx <= g.maxIndex);
     if (found) return found;
-    const fl = Math.max(1, Math.min(9, Math.floor(Number(realmObj?.floor || 1))));
+    const fl = Math.max(1, Math.min(9, Math.floor(_mmf(realmObj?.floor, 1))));
     return REALM_MIND_GATES.find((g) => g.floor === fl) || REALM_MIND_GATES[0];
   }
 
@@ -345,7 +346,7 @@
     }
     normalizeState(st);
     const cat = getCatalog();
-    const realmIndex = realmIndexOverride != null ? Number(realmIndexOverride) : Number(st.realmIndex || 0);
+    const realmIndex = realmIndexOverride != null ? _mmf(realmIndexOverride, _mmf(st.realmIndex, 0)) : _mmf(st.realmIndex, 0);
     const realm = realmObjOverride || getCurrentRealmSafe(st);
     const gate = getGateForRealm(realmIndex, realm);
     const requiredGrade = gate.requiredGrade;
@@ -393,10 +394,10 @@
     if (!method || !state.mindMethods.includes(methodId)) {
       return { added: 0, before: 0, after: 0, stageChanged: false };
     }
-    const amount = Math.max(0, Math.floor(Number(rawAmount) || 0));
+    const amount = Math.max(0, Math.floor(_mmf(rawAmount, 0)));
     const before = getMastery(state, methodId);
     const prevStage = getMasteryStage(before, method.cap);
-    const after = Math.min(method.cap, before + amount);
+    const after = Math.min(Math.max(1, _mmf(method.cap, 1)), before + amount);
     const added = after - before;
     state.mindMethodMastery[methodId] = after;
     const nextStage = getMasteryStage(after, method.cap);
@@ -445,8 +446,7 @@
     let autoEquipped = false;
     const myBranch = getMindBranchForGameBranch(st.branchId);
     if (!st.activeMindMethod && method.branch === myBranch) {
-      equipMindMethod(methodId, st, logFn);
-      autoEquipped = true;
+      autoEquipped = Boolean(equipMindMethod(methodId, st, logFn)?.ok);
     }
 
     if (typeof logFn === "function") {
@@ -461,7 +461,7 @@
   function equipMindMethod(methodId, state, logFn) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !cat || !methodId) return { ok: false, inherited: false, bonus: 0 };
+    if (!st || st.isDead || Number(st.hp) <= 0 || !cat || !methodId) return { ok: false, inherited: false, bonus: 0 };
     normalizeState(st);
     const method = cat.getById(methodId);
     if (!method || !st.mindMethods.includes(methodId)) {
@@ -486,7 +486,7 @@
         const other = cat.getById(otherId);
         if (!other || other.branch !== method.branch || other.gradeRank >= method.gradeRank) return false;
         const otherMastery = getMastery(st, otherId);
-        return otherMastery / other.cap >= MASTERY_GAIN_RULES.inheritance.minSourceRatio;
+        return _mmf(other.cap, 0) > 0 && otherMastery / other.cap >= MASTERY_GAIN_RULES.inheritance.minSourceRatio;
       });
 
       if (hasLowerMastered) {
@@ -511,7 +511,7 @@
 
   function unequipMindMethod(state, logFn) {
     const st = state || getGameStateFallback();
-    if (!st) return false;
+    if (!st || st.isDead || Number(st.hp) <= 0) return false;
     normalizeState(st);
     if (!st.activeMindMethod) return false;
     st.activeMindMethod = null;
@@ -539,7 +539,7 @@
 
   // Suy giảm thông thạo khi đánh quái tầng thấp hơn phẩm Tâm Pháp
   function getFloorDecayMultiplier(gradeRank, foeFloor) {
-    const diff = Number(gradeRank || 1) - Number(foeFloor || 1);
+    const diff = _mmf(gradeRank, 1) - _mmf(foeFloor, 1);
     const table = MASTERY_GAIN_RULES.combat.floorDecay;
     for (let i = 0; i < table.length; i++) {
       if (diff <= table[i].maxDiff) return table[i].mult;
@@ -558,13 +558,13 @@
   function addMindMethodItem(methodId, qty = 1, state, logFn, sourceLabel = "Cơ duyên") {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    const count = Math.max(1, Math.floor(Number(qty) || 1));
+    const count = Math.max(1, Math.floor(_mmf(qty, 1)));
     if (!st || !cat || !methodId) return { ok: false };
     normalizeState(st);
     const method = cat.getById(methodId);
     if (!method) return { ok: false };
 
-    st.mindMethodItems[methodId] = Number(st.mindMethodItems[methodId] || 0) + count;
+    st.mindMethodItems[methodId] = Math.max(0, Math.floor(_mmf(st.mindMethodItems[methodId], 0))) + count;
     const owned = st.mindMethods.includes(methodId);
     if (typeof logFn === "function") {
       const hint = owned
@@ -580,10 +580,10 @@
   function useMindMethodItem(methodId, mode, state, logFn) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !cat || !methodId) return { ok: false, reason: "Dữ liệu không hợp lệ." };
+    if (!st || st.isDead || Number(st.hp) <= 0 || !cat || !methodId) return { ok: false, reason: "Dữ liệu không hợp lệ." };
     normalizeState(st);
     const method = cat.getById(methodId);
-    const have = Number(st.mindMethodItems[methodId] || 0);
+    const have = Math.max(0, Math.floor(_mmf(st.mindMethodItems[methodId], 0)));
     if (!method || have <= 0) return { ok: false, reason: "Không có Bí Kíp này trong túi." };
 
     const owned = st.mindMethods.includes(methodId);
@@ -599,7 +599,8 @@
       st.mindMethodItems[methodId] = have - 1;
       if (st.mindMethodItems[methodId] <= 0) delete st.mindMethodItems[methodId];
       const res = learnMindMethod(methodId, st, logFn, "Học từ Túi Bí Kíp");
-      return { ok: true, mode: "learn", method, remaining: Number(st.mindMethodItems[methodId] || 0), learnResult: res };
+      if (!res?.ok) { st.mindMethodItems[methodId] = have; return { ok: false, reason: "Không thể học Bí Kíp lúc này.", learnResult: res }; }
+      return { ok: true, mode: "learn", method, remaining: Math.max(0, Math.floor(_mmf(st.mindMethodItems[methodId], 0))), learnResult: res };
     }
 
     if (mode === "absorb") {
@@ -624,8 +625,8 @@
 
   // Shop NPC: khóa trần Hạ (1) -> Địa (5) mở theo tầng; luôn có 1 bộ Hạ đúng nhánh giá mềm; Huyền (6) -> Thánh (10) KHÔNG bán NPC
   function getShopMaxGradeForFloor(floor) {
-    const fl = Math.max(1, Math.min(9, Math.floor(Number(floor) || 1)));
-    const mapped = Number(MIND_SHOP_RULES.floorMaxGrade[fl] || 1);
+    const fl = Math.max(1, Math.min(9, Math.floor(_mmf(floor, 1))));
+    const mapped = _mmf(MIND_SHOP_RULES.floorMaxGrade[fl], 1);
     return Math.max(1, Math.min(MIND_SHOP_RULES.maxNpcGradeRank, mapped));
   }
 
@@ -633,7 +634,7 @@
     const cat = getCatalog();
     const method = cat ? cat.getById(methodId) : null;
     if (!method || method.gradeRank > MIND_SHOP_RULES.maxNpcGradeRank) return null;
-    const base = Number(MIND_SHOP_RULES.basePricesByGrade[method.gradeRank] || 60);
+    const base = _mmf(MIND_SHOP_RULES.basePricesByGrade[method.gradeRank], 60);
     if (opts.isStarterSlot && method.gradeRank === 1) {
       return Math.max(1, Math.round(base * MIND_SHOP_RULES.starterHaDiscountMult));
     }
@@ -646,7 +647,7 @@
     if (!st || !cat) return [];
     normalizeState(st);
 
-    const total = Math.max(1, Math.floor(Number(count) || MIND_SHOP_RULES.rotatingCount));
+    const total = Math.min(12, Math.max(1, Math.floor(_mmf(count, MIND_SHOP_RULES.rotatingCount))));
     const realm = getCurrentRealmSafe(st);
     const maxGrade = getShopMaxGradeForFloor(realm.floor);
     const myBranch = getMindBranchForGameBranch(st.branchId);
@@ -661,7 +662,7 @@
     }
 
     // Các suất xoay vòng tiếp theo: bậc 1..maxGrade (tối đa Địa = 5, TUYỆT ĐỐI không vượt trần 5)
-    const eligible = cat.list.filter(
+    const eligible = (Array.isArray(cat.list) ? cat.list : []).filter(
       (m) => m.gradeRank >= 1 && m.gradeRank <= maxGrade && m.gradeRank <= MIND_SHOP_RULES.maxNpcGradeRank
     );
     let guard = 0;
@@ -688,7 +689,7 @@
   function onFoeKilled(foe, state, logFn) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !foe || !cat || st.isDead) return null;
+    if (!st || !foe || !cat || st.isDead || Number(st.hp) <= 0) return null;
     normalizeState(st);
 
     const kind = String(foe.kind || "");
@@ -699,7 +700,7 @@
     const dropRule = MIND_DROP_RULES[dropTier];
 
     const realm = getCurrentRealmSafe(st);
-    const foeFloor = Math.max(1, Math.min(10, Math.floor(Number(foe.floor || realm.floor || 1))));
+    const foeFloor = Math.max(1, Math.min(10, Math.floor(_mmf(foe.floor || realm?.floor, 1))));
 
     let masteryGain = 0;
     let enlightenmentTriggered = false;
@@ -747,7 +748,7 @@
         ? Math.min(10, baseGrade + 1)
         : baseGrade;
       const k = String(fragGrade);
-      st.mindMethodFragments[k] = Number(st.mindMethodFragments[k] || 0) + count;
+      st.mindMethodFragments[k] = Math.max(0, Math.floor(_mmf(st.mindMethodFragments[k], 0))) + count;
       droppedFragmentGrade = fragGrade;
       droppedFragmentCount = count;
       const gObj = cat.getGrade(fragGrade);
@@ -789,10 +790,10 @@
   function syncMeditationProgress(state, nowMs = Date.now(), logFn = null, actionBonus = false) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !cat || st.isDead) return { gained: 0, intervals: 0 };
+    if (!st || !cat || st.isDead || Number(st.hp) <= 0) return { gained: 0, intervals: 0 };
     normalizeState(st);
 
-    const now = Number.isFinite(Number(nowMs)) ? Math.floor(Number(nowMs)) : Date.now();
+    const now = Math.max(0, Math.floor(_mmf(nowMs, Date.now())));
     if (!st.activeMindMethod) {
       st.mindMethodLastTick = now;
       return { gained: 0, intervals: 0 };
@@ -845,16 +846,16 @@
   function combineFragments(gradeRank, state, logFn) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !cat || st.isDead) return { ok: false, reason: "Không thể ghép lúc này." };
+    if (!st || !cat || st.isDead || Number(st.hp) <= 0) return { ok: false, reason: "Không thể ghép lúc này." };
     normalizeState(st);
 
-    const rank = Math.floor(Number(gradeRank));
+    const rank = gradeRank == null || gradeRank === "" || typeof gradeRank === "boolean" || !Number.isInteger(Number(gradeRank)) ? -1 : Number(gradeRank);
     const grade = cat.getGrade(rank);
     if (!grade) return { ok: false, reason: "Bậc Tâm Pháp không hợp lệ." };
 
     const req = MASTERY_GAIN_RULES.fragments.required;
     const key = String(rank);
-    const have = Number(st.mindMethodFragments[key] || 0);
+    const have = Math.max(0, Math.floor(_mmf(st.mindMethodFragments[key], 0)));
     if (have < req) {
       const msg = `Cần đủ ${req} Tàn Quyển bậc ${grade.name} (hiện có ${have}).`;
       if (typeof logFn === "function") logFn(`[Ghép Tàn Quyển] ${msg}`);
@@ -872,6 +873,7 @@
     if (unowned.length > 0) {
       const picked = unowned[Math.floor(Math.random() * unowned.length)];
       const res = learnMindMethod(picked.id, st, logFn, `Ghép ${req} Tàn Quyển ${grade.name}`);
+      if (!res?.ok) { st.mindMethodFragments[key] = have; return { ok: false, reason: "Không thể học Tâm Pháp lúc này.", learnResult: res }; }
       return { ok: true, convertedToMastery: false, method: picked, learnResult: res };
     }
 
@@ -904,10 +906,10 @@
   function startEnlightenment(state, opts = {}) {
     const st = state || getGameStateFallback();
     const cat = getCatalog();
-    if (!st || !cat || st.isDead) return { ok: false, reason: "Không thể kích hoạt Đốn Ngộ." };
+    if (!st || !cat || st.isDead || Number(st.hp) <= 0) return { ok: false, reason: "Không thể kích hoạt Đốn Ngộ." };
     normalizeState(st);
 
-    const now = Number(opts.nowMs || Date.now());
+    const now = _mmf(opts.nowMs, Date.now());
     if (enlightenmentRuntime.active) return { ok: false, reason: "Đang trong Nhịp Đốn Ngộ." };
     if (!opts.force && now < enlightenmentRuntime.cooldownUntil) {
       return { ok: false, reason: "Đang hồi chiêu Nhịp Đốn Ngộ.", cooldownMs: enlightenmentRuntime.cooldownUntil - now };
@@ -948,7 +950,7 @@
       enlightenmentRuntime.lastFrameMs = typeof performance !== "undefined" ? performance.now() : Date.now();
       const loop = (ts) => {
         if (!enlightenmentRuntime.active) return;
-        const dt = Math.min(0.05, Math.max(0, (ts - enlightenmentRuntime.lastFrameMs) / 1000));
+        const dt = Math.min(0.05, Math.max(0, _mmf((ts - enlightenmentRuntime.lastFrameMs) / 1000, 0)));
         enlightenmentRuntime.lastFrameMs = ts;
         stepSimulation(dt);
         if (typeof enlightenmentRuntime.onUpdate === "function") {
@@ -967,7 +969,7 @@
   // Hàm bước mô phỏng thuần theo deltaTime (giây) — dễ kiểm thử trong Node không cần DOM/RAF
   function stepSimulation(dtSec, nowMs = Date.now()) {
     if (!enlightenmentRuntime.active) return getEnlightenmentState();
-    const dt = Math.max(0, Number(dtSec) || 0);
+    const dt = Math.min(enlightenmentRuntime.duration + 0.1, Math.max(0, _mmf(dtSec, 0)));
     const speed = MASTERY_GAIN_RULES.enlightenment.cursorSpeed;
 
     enlightenmentRuntime.elapsed += dt;
@@ -994,7 +996,7 @@
     const methodName = enlightenmentRuntime.methodName;
     stopEnlightenmentLoop();
     enlightenmentRuntime.active = false;
-    enlightenmentRuntime.cooldownUntil = Number(nowMs) + MASTERY_GAIN_RULES.enlightenment.missCooldownMs;
+    enlightenmentRuntime.cooldownUntil = _mmf(nowMs, Date.now()) + MASTERY_GAIN_RULES.enlightenment.missCooldownMs;
     enlightenmentRuntime.lastResult = {
       hit: false,
       gained: 0,
@@ -1013,6 +1015,7 @@
   function attemptEnlightenmentBeat(state, logFn, nowMs = Date.now()) {
     if (!enlightenmentRuntime.active) return { ok: false, hit: false, reason: "Không có Nhịp Đốn Ngộ đang mở." };
     const st = state || enlightenmentRuntime.stateRef || getGameStateFallback();
+    if (!st || st.isDead || Number(st.hp) <= 0) { cancelEnlightenment(); return { ok: false, hit: false, reason: "Không thể Đốn Ngộ lúc này." }; }
     const log = typeof logFn === "function" ? logFn : enlightenmentRuntime.logFnRef;
     const pos = enlightenmentRuntime.cursor;
     const inZone = pos >= enlightenmentRuntime.zoneStart && pos <= enlightenmentRuntime.zoneEnd;
@@ -1024,6 +1027,7 @@
 
     const methodId = enlightenmentRuntime.methodId;
     const prog = getMethodProgress(st, methodId);
+    if (!prog || !prog.owned) { cancelEnlightenment(); return { ok: false, hit: false, reason: "Tâm Pháp không còn hợp lệ." }; }
     const boosted = Math.round(enlightenmentRuntime.baseGain * MASTERY_GAIN_RULES.enlightenment.hitMult);
     let targetGain = boosted;
     let brokeBottleneck = false;
@@ -1060,6 +1064,8 @@
     enlightenmentRuntime.active = false;
     enlightenmentRuntime.onUpdate = null;
     enlightenmentRuntime.onFinish = null;
+    enlightenmentRuntime.stateRef = null;
+    enlightenmentRuntime.logFnRef = null;
   }
 
   function setEnlightenmentCallbacks(onUpdate, onFinish) {
@@ -1079,7 +1085,7 @@
       cursor: enlightenmentRuntime.cursor,
       zoneStart: enlightenmentRuntime.zoneStart,
       zoneEnd: enlightenmentRuntime.zoneEnd,
-      cooldownRemainingMs: Math.max(0, enlightenmentRuntime.cooldownUntil - Number(nowMs)),
+      cooldownRemainingMs: Math.max(0, enlightenmentRuntime.cooldownUntil - _mmf(nowMs, Date.now())),
       lastResult: enlightenmentRuntime.lastResult
     };
   }

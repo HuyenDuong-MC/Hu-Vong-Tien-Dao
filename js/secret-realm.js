@@ -209,6 +209,7 @@
 
   function buildChestChoices(state, sr) {
     const mode = getMode(sr.modeId);
+    sr.vaultXp=Math.max(0,Math.round(_sf(sr.vaultXp,0)));
     const pills = shuffleCopy(SECRET_REALM_CONFIG.rarePills).slice(0, 2);
     const branchSm = SECRET_REALM_CONFIG.branchSms[state.branchId];
     const hasBranchSm = !branchSm || (Array.isArray(state.inventory) && state.inventory.includes(branchSm));
@@ -265,7 +266,7 @@
     start(modeId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       if(!state||state.isDead||Number(state.hp)<=0||!state.started)return false;
-      const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+      const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm()?.floor || 1) : 1;
       if (floor < SECRET_REALM_CONFIG.minFloor) {
         log(`Bí Cảnh Liên Hoàn mở khóa từ Tầng ${SECRET_REALM_CONFIG.minFloor} trở lên (hiện Tầng ${floor}).`);
         return false;
@@ -356,9 +357,8 @@
       state.secretRealm=null;const xpGain=Math.max(0,Math.round(_sf(sr.vaultXp,0)*_sf(choice.xpBonusMult,1)));state.xp=_sf(state.xp,0)+xpGain;const _ap=Math.max(0,Math.floor(_sf(choice.attrPoints,0)));if(_ap>0)state.freeAttrPoints=Math.max(0,Math.floor(_sf(state.freeAttrPoints,0)))+_ap;if(Array.isArray(choice.items)&&choice.items.length){if(!Array.isArray(state.inventory))state.inventory=[];choice.items.forEach(id=>{if(id)state.inventory.push(id);});}
       let ltBonusTxt = "";
       if (typeof ECONOMY_HELPERS !== "undefined") {
-        const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 2) : 2;
-        const ltGain = ECONOMY_HELPERS.getSecretRealmLinhThach(sr.modeId, floor);
-        ECONOMY_HELPERS.addLinhThach(state, ltGain);
+        const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm()?.floor || 2) : 2;
+        const ltGain=Math.max(0,Math.floor(_sf(ECONOMY_HELPERS.getSecretRealmLinhThach(sr.modeId,floor),0)));if(ltGain>0)ECONOMY_HELPERS.addLinhThach(state,ltGain);
         const ltFmt = typeof ECONOMY_HELPERS.formatLinhThach === "function"
           ? ECONOMY_HELPERS.formatLinhThach(ltGain, { compact: true })
           : `${ltGain} Linh Thạch`;
@@ -374,10 +374,8 @@
       const log = typeof logFn === "function" ? logFn : () => {};
       const sr = state?.secretRealm;
       if (!sr) return false;
-      const keptXp = Math.round(Number(sr.vaultXp || 0) * SECRET_REALM_CONFIG.retreatXpKeepRatio);
-      if (keptXp > 0) state.xp = Number(state.xp || 0) + keptXp;
+      const keptXp=Math.max(0,Math.round(_sf(sr.vaultXp,0)*SECRET_REALM_CONFIG.retreatXpKeepRatio));state.secretRealm=null;if(!fromFlee&&state.currentFoe?.isSecretRealm)state.currentFoe=null;if(keptXp>0)state.xp=_sf(state.xp,0)+keptXp;
       log(`[${sr.modeName}] ${fromFlee ? "Rút lui khỏi trận" : "Rời khỏi Bí Cảnh"} tại Ải ${sr.stage}/${sr.totalStages} — bảo toàn 30% Kho Tu Vi (+${keptXp} Tu Vi).`);
-      state.secretRealm = null;
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
     },
@@ -397,6 +395,7 @@
         else paneStage.prepend(panel);
 
         panel.addEventListener("click", (ev) => {
+          if (typeof gameState === "undefined") return;
           const toggleBtn = ev.target.closest("button[data-sr-toggle]");
           if (toggleBtn) {
             panelUiState.collapsed = !panelUiState.collapsed;
@@ -429,7 +428,7 @@
         });
       }
 
-      const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+      const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm()?.floor || 1) : 1;
       const sr = state.secretRealm;
 
       if (sr) {
@@ -458,7 +457,7 @@
         } else if (sr.phase === "chest_pick") {
           const chests = sr.pendingChest || [];
           bodyHtml = `
-            <p class="event-desc"><strong>CHINH PHỤC ${escHtml(sr.modeName.toUpperCase())}!</strong> Chọn <strong>1 trong 3 Rương Bảo Thưởng</strong>:</p>
+            <p class="event-desc"><strong>CHINH PHỤC ${escHtml(String(sr.modeName || "Bí Cảnh").toUpperCase())}!</strong> Chọn <strong>1 trong 3 Rương Bảo Thưởng</strong>:</p>
             <div class="option-list">
               ${chests.map((c) => `
                 <button type="button" class="option-btn hv-sr-choice is-chest" data-sr-chest="${escHtml(c.id)}">
