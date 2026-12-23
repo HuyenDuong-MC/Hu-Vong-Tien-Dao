@@ -128,8 +128,8 @@ html, body {
   gap: 6px;
   margin-bottom: 12px;
 }
-@media (min-width: 640px) {
-  .adm-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 720px) {
+  .adm-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 .adm-tab {

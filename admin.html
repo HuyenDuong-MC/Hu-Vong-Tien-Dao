@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin v2)</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
-  <link rel="stylesheet" href="admin.css?v=2.2.0" />
+  <link rel="stylesheet" href="admin.css?v=3.1.6" />
   <style>
     /* === Tab 5: Cutscene Studio (v2.7.2) === */
     .adm-cs-toggles {
@@ -603,9 +603,9 @@
                       <option value="kiem-tu">Kiếm Tu</option>
                     </select>
                   </label>
-                  <label class="adm-field" style="justify-content:center">
+                  <div class="adm-field" style="justify-content:center">
                     <label class="adm-check" style="margin-top:14px"><input type="checkbox" id="td-req-daogui" /> <span>Yêu cầu dấu ấn Đạo Quỷ</span></label>
-                  </label>
+                  </div>
                 </div>
               </div>
 
@@ -875,10 +875,18 @@
 
   <div id="adm-toast" class="adm-toast" role="status" aria-live="polite"></div>
 
-  <!-- Dữ liệu thuần của game (Data-Driven: tự cập nhật mọi vật phẩm, cảnh giới, danh hiệu) -->
-  <script src="js/data.js?v=1.8.20"></script>
+  <!-- Dữ liệu thuần của game (Data-Driven: đồng bộ đầy đủ vật phẩm, cảnh giới, gói mở rộng, danh hiệu) -->
+  <script src="js/data.js?v=3.1.4"></script>
+  <script src="js/tier-config.js?v=2.9.0"></script>
   <script src="js/cultivation.js?v=1.9.6"></script>
-  <script src="js/items.js?v=2.5.0"></script>
+  <script src="js/items.js?v=2.9.0"></script>
+  <script src="js/monsters.js?v=1.8.20"></script>
+  <script src="js/alchemy-data.js?v=3.1.2"></script>
+  <script src="js/herb-data.js?v=2.11.0"></script>
+  <script src="js/flames-data.js?v=3.1.0"></script>
+  <script src="js/attr-system.js?v=3.1.3"></script>
+  <script src="js/content-pack-v23.js?v=2.8.0"></script>
+  <script src="js/content-pack-v28.js?v=3.1.2"></script>
   <script src="js/titles-config.js?v=2.2.0"></script>
   <!-- Module Cutscene Thăng Cấp (chỉ phát xem trước, không ghi Save) -->
   <script src="js/thang-cap-fx.js?v=2.7.0"></script>
@@ -887,7 +895,8 @@
   <script src="js/thang-cap-luyen-khi-high.js?v=2.7.5"></script>
   <script src="js/thang-cap-scenes-gemini.js?v=1.8.20"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/admin-config.js?v=1.0.0"></script>
-  <script src="js/admin-dashboard.js?v=2.7.2"></script>
+  <script src="js/supabase-config.js?v=1.0.1"></script>
+  <script src="js/admin-config.js?v=3.1.6"></script>
+  <script src="js/admin-dashboard.js?v=3.1.6"></script>
 </body>
 </html>
