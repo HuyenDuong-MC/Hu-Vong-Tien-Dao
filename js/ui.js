@@ -1288,6 +1288,12 @@ function render() {
 
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "";
+    const foeFrame = document.getElementById("foe-portrait-frame");
+    const foeImg = document.getElementById("foe-portrait-img");
+    const foeTier = document.getElementById("foe-portrait-tier");
+    if (foeFrame && foeImg && typeof FOE_ART !== "undefined" && typeof FOE_ART.syncPortrait === "function") {
+      FOE_ART.syncPortrait(foeFrame, foeImg, foeTier, foe);
+    }
     const traitTag = foe.specialTrait && !foe.traitDispelled ? ` [${foe.specialTrait.label}]` : "";
     if (foeHudLabel) foeHudLabel.textContent = `${foe.kind || "Yêu Tà"} • ${foe.name}${traitTag}`;
     if (foeHpText) foeHpText.textContent = `${foeCurHp} / ${foeMaxHp}`;
@@ -1316,6 +1322,10 @@ function render() {
         ? `${turnInfo.label}. Bấm "Tiến Vào Ải" để thăm dò địa mạch hoặc khám phá.`
         : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`}`;
     }
+  }
+
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(gameState);
   }
 
   const loiHost = document.getElementById("loi-minigame-host");

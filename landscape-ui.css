@@ -1090,3 +1090,27 @@ body {
     display: none;
   }
 }
+
+/* Chân dung địch nổi bật ở cột chiến đấu giữa trên màn ngang rộng */
+@media (min-width: 1024px) {
+  .hv-col-center .foe-hud-inner {
+    gap: 12px;
+    align-items: center;
+  }
+
+  .hv-col-center .foe-portrait-frame {
+    width: 98px;
+    height: 98px;
+    border-radius: 12px;
+  }
+
+  .hv-col-center .foe-portrait-tier {
+    font-size: 0.6rem;
+    padding: 2px 4px;
+  }
+
+  .foe-portrait-frame.is-stage {
+    width: 88px;
+    height: 88px;
+  }
+}

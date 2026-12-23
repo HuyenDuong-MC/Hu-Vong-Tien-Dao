@@ -340,6 +340,9 @@ function resetGameToStart() {
   gameState.tempShield = 0;
   gameState.nextAtkBonus = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(gameState);
+  }
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
@@ -360,6 +363,9 @@ function killPlayer(reason) {
   resetBranchResources(gameState);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
+    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+      MUSIC_PLAYER.syncCombatBgm(gameState);
+    }
     return;
   }
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.onPlayerDeath(reason, addLog);
@@ -371,6 +377,9 @@ function killPlayer(reason) {
   gameState.activeMinigame = null;
   gameState.leylineScoutBuff = null;
   gameState.nguyenAnhChoice = null;
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(gameState);
+  }
   addLog(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu.`);
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -1044,6 +1053,9 @@ function foeRetaliate() {
     if (shieldAbsorbed > 0) UI_FX.pop("player", `Đỡ ${shieldAbsorbed}`, "shield");
     UI_FX.shake("player", dmg >= Math.round(maxHp * 0.18));
   }
+  if (typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
+    FOE_ART.triggerVfx("attack");
+  }
   // Kiểm tra tử vong NGAY SAU đòn đánh (tránh mọi tick/hồi phục phía sau cứu sống giả)
   if (curHp <= 0) {
     gameState.hp = 0;
@@ -1143,6 +1155,9 @@ function performFlee() {
     gameState.kiemKhi = 0;
     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${actualSanCost} Minh Tâm.`);
     gameState.currentFoe = null;
+    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+      MUSIC_PLAYER.syncCombatBgm(gameState);
+    }
     if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
       COMBAT_STAGE.onFleeSuccess();
     }
@@ -1284,6 +1299,9 @@ function damageCurrentFoe(dmg, opts = {}) {
     UI_FX.pop("foe", fxText, fxKind);
     UI_FX.shake("foe", isHeavy);
   }
+  if (typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
+    FOE_ART.triggerVfx(isCrit ? "crit" : "hit");
+  }
   if (!gameState.isDead && Number(gameState.hp) > 0 && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.sword, gameState)) {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
     const healPct = hpRatio < DAOGUI_CONFIG.sword.lowHpThreshold
@@ -1362,6 +1380,9 @@ function damageCurrentFoe(dmg, opts = {}) {
       }
     }
     gameState.currentFoe = null;
+    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+      MUSIC_PLAYER.syncCombatBgm(gameState);
+    }
     gameState.hienTeStance = 0;
     if (gameState.branchId === "kiem-tu") gameState.kiemKhi = 0;
     if (typeof clearStageTurnBuffs === "function") {
@@ -2387,6 +2408,12 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       if (typeof triggerGameFeedback === "function") {
         triggerGameFeedback("boss", `Chạm trán vượt cấp: ${pick.name}`);
       }
+      if (typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
+        FOE_ART.triggerVfx("boss-enter");
+      }
+      if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+        MUSIC_PLAYER.syncCombatBgm(gameState);
+      }
       return true;
     }
   }
@@ -2423,14 +2450,20 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   gameState.hienTeStance = 0;
   addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} • Nguồn: ${gameState.currentFoe.origin} (${gameState.currentFoe.hp} HP).`);
   if (typeof ATTR_SYSTEM !== "undefined") ATTR_SYSTEM.onBattleStart(gameState, addLog);
+  const foeKind = String(gameState.currentFoe.kind || "");
+  const isBoss =
+    Boolean(gameState.currentFoe.isHiddenBoss) ||
+    foeKind === "Boss" ||
+    foeKind.includes("Boss Ẩn") ||
+    foeKind.includes("Vượt Cấp");
   if (typeof triggerGameFeedback === "function") {
-    const foeKind = String(gameState.currentFoe.kind || "");
-    const isBoss =
-      Boolean(gameState.currentFoe.isHiddenBoss) ||
-      foeKind === "Boss" ||
-      foeKind.includes("Boss Ẩn") ||
-      foeKind.includes("Vượt Cấp");
     triggerGameFeedback(isBoss ? "boss" : "encounter", `Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name}`);
+  }
+  if (isBoss && typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
+    FOE_ART.triggerVfx("boss-enter");
+  }
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(gameState);
   }
   return true;
 }

@@ -329,6 +329,9 @@
 
               <article id="cs-foe-card" class="cs-fighter">
                 <div class="cs-fighter-head">
+                  <div id="cs-foe-portrait-frame" class="foe-portrait-frame is-stage foe-tier-normal" data-foe-id="">
+                    <img id="cs-foe-portrait-img" class="foe-portrait-img" src="assets/foes/default-foe.webp" alt="Chân dung địch" decoding="async" width="512" height="512" />
+                  </div>
                   <div class="cs-fighter-titles">
                     <div class="cs-role-tag">ĐỐI THỦ</div>
                     <h2 id="cs-foe-name" class="cs-fighter-name">Yêu Tà</h2>
@@ -586,6 +589,11 @@
     if (foeCard) {
       foeCard.className = "cs-fighter" +
         (isVictoryHold ? " is-defeated" : (isOver ? " cs-tier-overleveled" : isBoss ? " cs-tier-boss" : isQuyDi ? " cs-tier-quydi" : ""));
+    }
+    const csFrame = document.getElementById("cs-foe-portrait-frame");
+    const csImg = document.getElementById("cs-foe-portrait-img");
+    if (csFrame && csImg && typeof FOE_ART !== "undefined" && typeof FOE_ART.syncPortrait === "function") {
+      FOE_ART.syncPortrait(csFrame, csImg, null, foeObj);
     }
     if (foeName) foeName.textContent = foeObj.name || "Yêu Tà";
     if (foeSub) foeSub.textContent = `${kind} • Nguồn: ${foeObj.origin || "Hư Võng Chi Địa"}`;

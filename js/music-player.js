@@ -267,5 +267,131 @@
     updateControls("Chạm Phát để bắt đầu");
   }
 
+  // =========================================================================
+  // NHẠC CHIẾN ĐẤU RIÊNG CHO BOSS & BOSS ẨN (UI/Audio state riêng, không lưu vào save_data)
+  // =========================================================================
+  const bossBgmState = {
+    activeKey: null,
+    activeFoeUid: null,
+    prevTrackIndex: null,
+    prevWasPlaying: false
+  };
+
+  function findTrackIndexByFilename(targetFilename) {
+    if (!targetFilename) return -1;
+    const norm = String(targetFilename).trim().toLowerCase();
+    for (let i = 0; i < TRACKS.length; i++) {
+      if (String(TRACKS[i]).trim().toLowerCase() === norm) return i;
+    }
+    const baseTarget = getTrackLabel(targetFilename).toLowerCase();
+    for (let i = 0; i < TRACKS.length; i++) {
+      if (getTrackLabel(TRACKS[i]).toLowerCase() === baseTarget) return i;
+    }
+    return -1;
+  }
+
+  function resolveBossBgmLocal(foe) {
+    if (typeof window.resolveBossBgm === "function") return window.resolveBossBgm(foe);
+    if (!foe || typeof foe !== "object") return null;
+    const id = String(foe.id || "").trim();
+    const kind = String(foe.kind || "").trim();
+    if (Boolean(foe.isHiddenBoss) || kind === "Boss Ẩn" || kind.includes("Boss Ẩn") || /-hboss-/i.test(id)) {
+      return { key: "hiddenBoss", title: "Life's a Struggle", filename: "Life's a struggle .mp3" };
+    }
+    if (kind === "Boss" || /-boss-/i.test(id)) {
+      return { key: "boss", title: "Hộp Bát Âm", filename: "Hộp Bát Âm .mp3" };
+    }
+    return null;
+  }
+
+  function syncCombatBgm(state) {
+    const inActiveCombat = Boolean(state && !state.isDead && state.currentFoe);
+    const target = inActiveCombat ? resolveBossBgmLocal(state.currentFoe) : null;
+
+    if (target) {
+      const foeUid = `${String(state.currentFoe.id || state.currentFoe.name || "")}|${target.key}`;
+      // Chỉ đổi nhạc 1 lần khi vào trận gặp Boss / Boss Ẩn (không reset mỗi lượt đánh)
+      if (bossBgmState.activeKey === target.key && bossBgmState.activeFoeUid === foeUid) {
+        return { changed: false, mode: target.key, trackIndex };
+      }
+      const targetIdx = findTrackIndexByFilename(target.filename);
+      if (targetIdx < 0) {
+        if (typeof console !== "undefined") console.warn("[MUSIC_PLAYER] Missing Boss BGM track:", target.filename);
+        return { changed: false, mode: null, trackIndex, missing: target.filename };
+      }
+
+      if (bossBgmState.activeKey === null) {
+        bossBgmState.prevTrackIndex = trackIndex;
+        bossBgmState.prevWasPlaying = Boolean(isPlaying && !audio.paused);
+      }
+      bossBgmState.activeKey = target.key;
+      bossBgmState.activeFoeUid = foeUid;
+      trackIndex = targetIdx;
+
+      // Tôn trọng trạng thái tắt tiếng hoặc đang tạm dừng — không tự ép bật âm thanh
+      if (!isMuted && bossBgmState.prevWasPlaying) {
+        updateControls(target.key === "hiddenBoss" ? `☠ Nhạc Boss Ẩn: ${target.title}` : `★ Nhạc Boss: ${target.title}`);
+        playCurrentTrack();
+      } else {
+        updateControls(
+          isMuted
+            ? `${target.title} (đang tắt tiếng)`
+            : `${target.title} (chạm ▶ để phát)`
+        );
+      }
+      return { changed: true, mode: target.key, trackIndex, played: !isMuted && bossBgmState.prevWasPlaying };
+    }
+
+    // Rời trận (thắng, rút lui, đổi khu, tọa hóa) -> trả về bài trước trận
+    if (bossBgmState.activeKey !== null) {
+      const restoreIdx =
+        Number.isInteger(bossBgmState.prevTrackIndex) &&
+        bossBgmState.prevTrackIndex >= 0 &&
+        bossBgmState.prevTrackIndex < TRACKS.length
+          ? bossBgmState.prevTrackIndex
+          : 0;
+      const shouldResume = Boolean(bossBgmState.prevWasPlaying && !isMuted && isPlaying);
+      bossBgmState.activeKey = null;
+      bossBgmState.activeFoeUid = null;
+      bossBgmState.prevTrackIndex = null;
+      bossBgmState.prevWasPlaying = false;
+
+      trackIndex = restoreIdx;
+      if (shouldResume) {
+        updateControls("Trở lại nhạc nền");
+        playCurrentTrack();
+      } else {
+        updateControls(isPlaying ? "Đã tạm dừng" : "Chạm Phát để bắt đầu");
+      }
+      return { changed: true, mode: "restored", trackIndex, resumed: shouldResume };
+    }
+
+    return { changed: false, mode: null, trackIndex };
+  }
+
+  window.MUSIC_PLAYER = {
+    syncCombatBgm,
+    resolveBossBgm: resolveBossBgmLocal,
+    findTrackIndexByFilename,
+    getTrackList: () => [...TRACKS],
+    getState: () => ({
+      trackIndex,
+      trackFilename: TRACKS[trackIndex],
+      isPlaying,
+      isMuted,
+      isShuffle,
+      isPanelOpen,
+      bossBgm: { ...bossBgmState }
+    }),
+    _setPlaybackStateForTest: ({ playing, muted, index } = {}) => {
+      if (typeof index === "number" && index >= 0 && index < TRACKS.length) trackIndex = index;
+      if (typeof muted === "boolean") {
+        isMuted = muted;
+        audio.muted = muted;
+      }
+      if (typeof playing === "boolean") isPlaying = playing;
+    }
+  };
+
   document.addEventListener("DOMContentLoaded", bindMusicPlayer);
 })();

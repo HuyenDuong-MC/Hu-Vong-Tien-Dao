@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Serif:wght@600;700;800&display=swap" />
-  <link rel="stylesheet" href="style.css?v=3.1.4" />
+  <link rel="stylesheet" href="style.css?v=3.1.5" />
   <link rel="stylesheet" href="profile-2col-layout.css?v=1.9.2" />
-  <link rel="stylesheet" href="landscape-ui.css?v=3.1.4" />
+  <link rel="stylesheet" href="landscape-ui.css?v=3.1.5" />
   <link rel="stylesheet" href="cloud-ui.css?v=1.0.2" />
   <link rel="stylesheet" href="theme-xianxia.css?v=2.7.0" />
   <link rel="stylesheet" href="combat-stage.css?v=2.5.0" />
@@ -268,12 +268,20 @@
                 <span id="encounter-badge">Chưa chạm trán</span>
               </div>
               <div id="foe-hud" class="foe-hud" style="display: none;">
-                <div class="stat-row">
-                  <span id="foe-hud-label">Sinh Lực Yêu Tà</span>
-                  <strong id="foe-hp-text">0 / 0</strong>
-                </div>
-                <div class="bar foe-bar">
-                  <div id="foe-hp-bar" class="fill foe"></div>
+                <div class="foe-hud-inner">
+                  <div id="foe-portrait-frame" class="foe-portrait-frame foe-tier-normal" data-foe-id="">
+                    <img id="foe-portrait-img" class="foe-portrait-img" src="assets/foes/default-foe.webp" alt="Chân dung địch" decoding="async" width="512" height="512" />
+                    <span id="foe-portrait-tier" class="foe-portrait-tier"></span>
+                  </div>
+                  <div class="foe-hud-meta">
+                    <div class="stat-row">
+                      <span id="foe-hud-label">Sinh Lực Yêu Tà</span>
+                      <strong id="foe-hp-text">0 / 0</strong>
+                    </div>
+                    <div class="bar foe-bar">
+                      <div id="foe-hp-bar" class="fill foe"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div id="loi-minigame-host" class="loi-minigame-host" hidden></div>
@@ -404,6 +412,7 @@
   <script src="js/flames-data.js?v=3.1.0"></script>
   <script src="js/mind-methods-catalog-160.js?v=3.1.1"></script>
   <script src="js/difficulty-config.js?v=3.1.3"></script>
+  <script src="js/foe-art.js?v=3.1.5"></script>
   <script src="js/state.js?v=3.1.3"></script>
   <script src="js/world-decay.js?v=1.9.8"></script>
   <script src="js/organ-damage.js?v=1.8.20"></script>
@@ -418,7 +427,7 @@
   <script src="js/audio-sync.js?v=1.8.20"></script>
   <script src="js/feedback.js?v=1.8.20"></script>
   <script src="js/combat-sfx.js?v=2.5.1"></script>
-  <script src="js/music-player.js?v=3.1.4"></script>
+  <script src="js/music-player.js?v=3.1.5"></script>
   <script src="js/cultivation.js?v=1.9.6"></script>
   <script src="js/monsters.js?v=1.8.20"></script>
   <script src="js/events.js?v=1.8.20"></script>
@@ -448,7 +457,7 @@
   <script src="js/weather-minigame.js?v=1.9.1"></script>
   <script src="js/equipment-system.js?v=3.1.1"></script>
   <script src="js/kim-dan-pham.js?v=1.9.6"></script>
-  <script src="js/engine.js?v=3.1.4"></script>
+  <script src="js/engine.js?v=3.1.5"></script>
   <script src="js/profile-ui.js?v=3.1.4"></script>
   <script src="js/alchemy-ui.js?v=3.1.3"></script>
   <script src="js/garden-ui.js?v=2.11.0"></script>
@@ -456,8 +465,8 @@
   <script src="js/difficulty-ui.js?v=3.1.3"></script>
   <script src="js/ui-layout-v2.js?v=2.7.0"></script>
   <script src="js/ui-rework-v3.js?v=3.0.0"></script>
-  <script src="js/combat-stage.js?v=2.8.0"></script>
-  <script src="js/ui.js?v=3.1.4"></script>
+  <script src="js/combat-stage.js?v=3.1.5"></script>
+  <script src="js/ui.js?v=3.1.5"></script>
   <script src="js/ui-name-unified.js?v=1.8.20"></script>
   <script src="js/profile-2col-layout.js?v=1.9.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
