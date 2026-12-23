@@ -256,12 +256,12 @@ const MONSTER_DATA = {
       id: "phu-tang-quy",
       name: "Phù Tang Quỷ",
       kind: "Đạo Quỷ • Phù Tang",
-      minFloor: DAOGUI_CONFIG.phuTangFloor.min,
-      maxFloor: DAOGUI_CONFIG.phuTangFloor.max,
+      minFloor: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG.phuTangFloor ? DAOGUI_CONFIG.phuTangFloor.min : 6,
+      maxFloor: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG.phuTangFloor ? DAOGUI_CONFIG.phuTangFloor.max : 7,
       zones: ["hoang-tuyen-do-khau"],
-      hp: DAOGUI_CONFIG.phuTangMonster.hp,
-      atk: DAOGUI_CONFIG.phuTangMonster.atk,
-      xp: DAOGUI_CONFIG.phuTangMonster.xp,
+      hp: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG.phuTangMonster ? DAOGUI_CONFIG.phuTangMonster.hp : 405,
+      atk: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG.phuTangMonster ? DAOGUI_CONFIG.phuTangMonster.atk : 73,
+      xp: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG.phuTangMonster ? DAOGUI_CONFIG.phuTangMonster.xp : 1.5,
       lootPool: ["vp-hoang-tuyen-chieu-linh-phu", "vp-hon-dang-dan-dan", "vp-tinh-tran-ngoc-lo"]
     },
     {

@@ -1,3 +1,88 @@
+function safeFiniteNum(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function getDaoGuiConfig() {
+  return typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG ? DAOGUI_CONFIG : null;
+}
+
+function isDangGiaiActiveSafe(state = gameState, now) {
+  return typeof isDangGiaiActive === "function" ? Boolean(isDangGiaiActive(state, now)) : false;
+}
+
+function isDaoGuiItemEquippedSafe(itemId, state = gameState) {
+  return Boolean(itemId && typeof isDaoGuiItemEquipped === "function" && isDaoGuiItemEquipped(itemId, state));
+}
+
+function clearDaoGuiTemporaryStateSafe(state = gameState) {
+  if (typeof clearDaoGuiTemporaryState === "function") clearDaoGuiTemporaryState(state);
+}
+
+function formatDaoGuiRemainingSafe(ms) {
+  if (typeof formatDaoGuiRemaining === "function") return formatDaoGuiRemaining(ms);
+  const sec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+  return `${sec}s`;
+}
+
+function getOrganConfig() {
+  return typeof ORGAN_CONFIG !== "undefined" && ORGAN_CONFIG ? ORGAN_CONFIG : null;
+}
+
+function scaleTaintGainSafe(state, amount) {
+  const n = safeFiniteNum(amount, 0);
+  if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function") {
+    return safeFiniteNum(ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, n), n);
+  }
+  return n;
+}
+
+function getGameBalance() {
+  const b = typeof GAME_DATA !== "undefined" && GAME_DATA && GAME_DATA.balance ? GAME_DATA.balance : null;
+  const baseKillXp = safeFiniteNum(b?.baseKillXp, 10);
+  const killXpGrowthPerFloor = safeFiniteNum(b?.killXpGrowthPerFloor, 1.5);
+  const tuLuyenKillEquivalent = safeFiniteNum(b?.tuLuyenKillEquivalent, 4);
+  return {
+    baseKillXp: baseKillXp > 0 ? baseKillXp : 10,
+    killXpGrowthPerFloor: killXpGrowthPerFloor > 0 ? killXpGrowthPerFloor : 1.5,
+    tuLuyenKillEquivalent: tuLuyenKillEquivalent > 0 ? tuLuyenKillEquivalent : 4
+  };
+}
+
+function cancelBossParrySafe() {
+  if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cancelBossParry === "function") {
+    DIFFICULTY_SYSTEM.cancelBossParry();
+  }
+}
+
+function cleanupDifficultySafe() {
+  if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cleanupAll === "function") {
+    DIFFICULTY_SYSTEM.cleanupAll();
+  }
+}
+
+function cancelLoiMinigameSafe() {
+  if (typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.cancel === "function") {
+    LOI_MINIGAME.cancel();
+  }
+}
+
+function syncCombatBgmSafe(state = gameState) {
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(state);
+  }
+}
+
+function tickWeatherTurnSafe(state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
+  if (typeof WEATHER_SYSTEM === "undefined") return;
+  const prevId = WEATHER_SYSTEM.getCurrent(state)?.id || null;
+  WEATHER_SYSTEM.tickTurn(state, logFn);
+  const nextId = WEATHER_SYSTEM.getCurrent(state)?.id || null;
+  if (nextId !== prevId || nextId !== "loi-vu") {
+    cancelLoiMinigameSafe();
+  }
+}
+
 function getEquippedCombatEffects(state = gameState) {
   const result = {
     dmgMultBonus: 0,
@@ -12,7 +97,7 @@ function getEquippedCombatEffects(state = gameState) {
   if (!state || !state.equipped || typeof getEquipmentById !== "function") {
     return result;
   }
-  const ghostVal = Number(state.ghostTaint || 0);
+  const ghostVal = safeFiniteNum(state.ghostTaint, 0);
   const eqList = [
     state.equipped.weapon ? getEquipmentById(state.equipped.weapon) : null,
     state.equipped.artifact ? getEquipmentById(state.equipped.artifact) : null
@@ -20,71 +105,86 @@ function getEquippedCombatEffects(state = gameState) {
   eqList.forEach((item) => {
     if (!item || typeof item !== "object") return;
     const requirementMult = typeof getEquipmentRequirementMultiplier === "function"
-      ? getEquipmentRequirementMultiplier(item, state)
+      ? safeFiniteNum(getEquipmentRequirementMultiplier(item, state), 1)
       : 1;
-    result.dmgMultBonus += (Number(item.dmgMultBonus || 0) || 0) * requirementMult;
+    result.dmgMultBonus += safeFiniteNum(item.dmgMultBonus, 0) * requirementMult;
     if (
       item.dmgMultBonusWhenGhostAbove &&
-      ghostVal >= Number(item.dmgMultBonusWhenGhostAbove.threshold || 0)
+      ghostVal >= safeFiniteNum(item.dmgMultBonusWhenGhostAbove.threshold, 0)
     ) {
-      result.dmgMultBonus += (Number(item.dmgMultBonusWhenGhostAbove.bonus || 0) || 0) * requirementMult;
+      result.dmgMultBonus += safeFiniteNum(item.dmgMultBonusWhenGhostAbove.bonus, 0) * requirementMult;
     }
-    result.ghostGainOnTurn += (Number(item.ghostGainOnTurn || 0) || 0) * requirementMult;
-    result.ghostGainOnGhostAtk += (Number(item.ghostGainOnGhostAtk || 0) || 0) * requirementMult;
-    result.mutGainOnTurn += (Number(item.mutGainOnTurn || 0) || 0) * requirementMult;
-    result.sanityRegenBonus += (Number(item.sanityRegenBonus || 0) || 0) * requirementMult;
-    result.kiemKhiGain += (Number(item.kiemKhiGain || 0) || 0) * requirementMult;
+    result.ghostGainOnTurn += safeFiniteNum(item.ghostGainOnTurn, 0) * requirementMult;
+    result.ghostGainOnGhostAtk += safeFiniteNum(item.ghostGainOnGhostAtk, 0) * requirementMult;
+    result.mutGainOnTurn += safeFiniteNum(item.mutGainOnTurn, 0) * requirementMult;
+    result.sanityRegenBonus += safeFiniteNum(item.sanityRegenBonus, 0) * requirementMult;
+    result.kiemKhiGain += safeFiniteNum(item.kiemKhiGain, 0) * requirementMult;
     if (state.branchId === "quy-tu" && item.favoredBranch === "quy-tu") {
       result.ghostTaintDiscount += requirementMult;
     }
   });
-  if (state.hienTeStance === DAOGUI_CONFIG.altarOffering.five.tier) result.damageTakenBonus = DAOGUI_CONFIG.altarOffering.five.damageTaken;
-  if (state.hienTeStance === DAOGUI_CONFIG.altarOffering.fifteen.tier) result.damageTakenBonus = DAOGUI_CONFIG.altarOffering.fifteen.damageTaken;
+  const dgCfg = getDaoGuiConfig();
+  if (dgCfg?.altarOffering) {
+    if (state.hienTeStance === dgCfg.altarOffering.five?.tier) result.damageTakenBonus = dgCfg.altarOffering.five.damageTaken;
+    if (state.hienTeStance === dgCfg.altarOffering.fifteen?.tier) result.damageTakenBonus = dgCfg.altarOffering.fifteen.damageTaken;
+  }
   return result;
 }
 
-let monsterXpWeightMeanCache;
+let monsterXpWeightMeanCache = null;
 
 function getMonsterXpWeightMean() {
-  if (monsterXpWeightMeanCache !== undefined) return monsterXpWeightMeanCache;
   const foes = typeof MONSTER_DATA !== "undefined" && Array.isArray(MONSTER_DATA.foes)
     ? MONSTER_DATA.foes
     : [];
-  const eligibleFoes = foes.filter((foe) => !/Boss|Vượt/.test(String(foe.kind || "")));
-  monsterXpWeightMeanCache = eligibleFoes.length
-    ? eligibleFoes.reduce((total, foe) => total + Number(foe.xp || 0), 0) / eligibleFoes.length
+  if (monsterXpWeightMeanCache && monsterXpWeightMeanCache.len === foes.length) {
+    return monsterXpWeightMeanCache.mean;
+  }
+  const eligibleFoes = foes.filter((foe) => foe && !/Boss|Vượt/.test(String(foe.kind || "")));
+  const rawMean = eligibleFoes.length
+    ? eligibleFoes.reduce((total, foe) => {
+        const xp = Number(foe.xp);
+        return total + (Number.isFinite(xp) && xp > 0 ? xp : 0);
+      }, 0) / eligibleFoes.length
     : 1;
-  return monsterXpWeightMeanCache;
+  const mean = Number.isFinite(rawMean) && rawMean > 0 ? rawMean : 1;
+  monsterXpWeightMeanCache = { len: foes.length, mean };
+  return mean;
 }
 
 function getXpBonus(state = gameState, includeZoneBuffs = false) {
-  let bonus = Number(state?.xpBonus || 0) + Number(state?.blessingXpBonus || 0) + Number(state?.titleXpBonus || 0);
-  const titleBonus = Number(state?.title?.xpBonus || 0);
+  let bonus =
+    safeFiniteNum(Number(state?.xpBonus) || 0, 0) +
+    safeFiniteNum(Number(state?.blessingXpBonus) || 0, 0) +
+    safeFiniteNum(Number(state?.titleXpBonus) || 0, 0);
+  const titleBonus = safeFiniteNum(Number(state?.title?.xpBonus) || 0, 0);
   bonus += titleBonus;
   if (state?.equipped && typeof getEquipmentById === "function") {
     [state.equipped.weapon, state.equipped.artifact].forEach((itemId) => {
       const item = getEquipmentById(itemId);
       const requirementMult = typeof getEquipmentRequirementMultiplier === "function"
-        ? getEquipmentRequirementMultiplier(item, state)
+        ? safeFiniteNum(Number(getEquipmentRequirementMultiplier(item, state)) || 0, 1)
         : 1;
-      bonus += Number(item?.xpBonus || 0) * requirementMult;
+      bonus += safeFiniteNum(Number(item?.xpBonus) || 0, 0) * requirementMult;
     });
   }
   if (typeof ATTR_SYSTEM !== "undefined") {
-    bonus += Number(ATTR_SYSTEM.getDerived(state).xpBonus || 0);
+    bonus += safeFiniteNum(Number(ATTR_SYSTEM.getDerived(state)?.xpBonus) || 0, 0);
   }
   if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.getActiveBonuses === "function") {
-    bonus += Number(MANUALS_SYSTEM.getActiveBonuses(state).xpBonus || 0);
+    bonus += safeFiniteNum(Number(MANUALS_SYSTEM.getActiveBonuses(state)?.xpBonus) || 0, 0);
   }
   if (includeZoneBuffs) {
-    const trait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
-    bonus += Number(trait?.xpMult || 1) - 1;
-    bonus += Number(state.leylineScoutBuff?.xpMultBonus || 0);
+    const trait = typeof getZoneTrait === "function" ? getZoneTrait(state?.zoneIndex, state) : null;
+    const traitXpMult = Number(trait?.xpMult);
+    bonus += (Number.isFinite(traitXpMult) ? traitXpMult : 1) - 1;
+    bonus += safeFiniteNum(Number(state?.leylineScoutBuff?.xpMultBonus) || 0, 0);
     if (typeof WEATHER_SYSTEM !== "undefined") {
-      bonus += Number(WEATHER_SYSTEM.getEffects(state).xpMult || 1) - 1;
+      const weatherXpMult = Number(WEATHER_SYSTEM.getEffects(state)?.xpMult);
+      bonus += (Number.isFinite(weatherXpMult) ? weatherXpMult : 1) - 1;
     }
   }
-  return clamp(bonus, -0.95, 2.5);
+  return Number.isFinite(bonus) ? clamp(bonus, -0.95, 2.5) : 0;
 }
 
 function getLuyenKhiSignatureRules() {
@@ -98,7 +198,7 @@ function getLuyenKhiSignatureRules() {
 }
 
 function resetBranchResources(state = gameState) {
-  if (!state || typeof getBranchResourceConfig !== "function") return;
+  if (!state || typeof CULTIVATION_DATA === "undefined") return;
   Object.values(CULTIVATION_DATA.branchResources || {}).forEach((resource) => {
     if (resource && resource.stateKey) state[resource.stateKey] = 0;
   });
@@ -107,7 +207,7 @@ function resetBranchResources(state = gameState) {
 }
 
 function getBranchReworkRules(key) {
-  return CULTIVATION_DATA.branchRework[key] || {};
+  return (typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.branchRework && CULTIVATION_DATA.branchRework[key]) || {};
 }
 
 function getBranchTaintCleanseMultiplier(state = gameState) {
@@ -118,8 +218,8 @@ function getBranchTaintCleanseMultiplier(state = gameState) {
 
 function gainBranchResource(branchId, amount, logFn = typeof addLog === "function" ? addLog : null) {
   const state = gameState;
-  const config = getBranchResourceConfig(branchId);
-  if (!state || state.branchId !== branchId || !config || !isBranchResourceUnlocked(state)) return 0;
+  const config = typeof getBranchResourceConfig === "function" ? getBranchResourceConfig(branchId) : null;
+  if (!state || state.branchId !== branchId || !config || typeof isBranchResourceUnlocked !== "function" || !isBranchResourceUnlocked(state)) return 0;
   const max = Math.max(1, Number(config.max) || 100);
   const previous = clamp(Number(state[config.stateKey]) || 0, 0, max);
   const linhExtra = Number(amount) > 0 && typeof ATTR_SYSTEM !== "undefined"
@@ -134,7 +234,7 @@ function gainBranchResource(branchId, amount, logFn = typeof addLog === "functio
 function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state || state.branchId !== "luyen-khi" || typeof isBranchResourceUnlocked !== "function" || !isBranchResourceUnlocked(state)) return 0;
   const rules = getLuyenKhiSignatureRules();
-  const max = typeof getBranchResourceMax === "function" ? getBranchResourceMax(state, "luyen-khi") : Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
+  const max = typeof getBranchResourceMax === "function" ? getBranchResourceMax(state, "luyen-khi") : Math.max(1, Number((typeof getBranchResourceConfig === "function" && getBranchResourceConfig("luyen-khi")?.max)) || 100);
   const equippedBonus = ["weapon", "artifact"].reduce((total, slot) => {
     const item = state.equipped?.[slot] && typeof getEquipmentById === "function"
       ? getEquipmentById(state.equipped[slot])
@@ -142,14 +242,15 @@ function addLuyenKhiFlow(baseGain, state = gameState, logFn = typeof addLog === 
     return total + (typeof getLuyenKhiChannelGainBonus === "function" ? getLuyenKhiChannelGainBonus(item, state) : 0);
   }, 0);
   const previous = clamp(Number(state.chanKhi) || 0, 0, max);
-  const activeMultiplier = isDangGiaiActive(state) ? DAOGUI_CONFIG.dangGiai.chanKhiMultiplier : 1;
+  const dgCfg = getDaoGuiConfig();
+  const activeMultiplier = isDangGiaiActiveSafe(state) ? safeFiniteNum(dgCfg?.dangGiai?.chanKhiMultiplier, 1) : 1;
   const linhExtra = Number(baseGain) > 0 && typeof ATTR_SYSTEM !== "undefined"
     ? Number(ATTR_SYSTEM.getDerived(state).branchResBonus || 0)
     : 0;
   const gain = Math.max(0, Number(baseGain) || 0) * activeMultiplier + equippedBonus + linhExtra;
   state.chanKhi = Math.min(max, previous + gain);
   const actualGain = state.chanKhi - previous;
-  const resourceLabel = getBranchResourceConfig("luyen-khi")?.label || "Chân Khí";
+  const resourceLabel = (typeof getBranchResourceConfig === "function" && getBranchResourceConfig("luyen-khi")?.label) || "Chân Khí";
   if (actualGain > 0 && logFn) logFn(`[${resourceLabel}] Lưu chuyển +${actualGain} (${state.chanKhi}/${max}).`);
   return actualGain;
 }
@@ -239,7 +340,10 @@ function getMonsterPool(overleveled = false) {
   if (typeof MONSTER_DATA !== "undefined") {
     return overleveled ? (MONSTER_DATA.overleveledFoes || []) : (MONSTER_DATA.foes || []);
   }
-  return overleveled ? (GAME_DATA.overleveledFoes || []) : (GAME_DATA.foes || []);
+  if (typeof GAME_DATA !== "undefined" && GAME_DATA) {
+    return overleveled ? (GAME_DATA.overleveledFoes || []) : (GAME_DATA.foes || []);
+  }
+  return [];
 }
 
 function getZones() {
@@ -309,6 +413,8 @@ function addLog(text) {
 
 function resetGameToStart() {
   if (typeof createInitialState !== "function") return;
+  cleanupDifficultySafe();
+  cancelLoiMinigameSafe();
   if (typeof clearSavedGameState === "function") {
     clearSavedGameState();
   }
@@ -339,10 +445,11 @@ function resetGameToStart() {
   gameState.npcShopState = null;
   gameState.tempShield = 0;
   gameState.nextAtkBonus = 0;
+  gameState.burnTicks = 0;
+  gameState.dmgReduceHits = 0;
+  gameState.dmgReducePct = 0;
   addLog("Đã làm lại từ đầu — chọn Nhánh Chủ Tu, quay Linh Căn & Thiên Sinh Tính Trạng để nhập đạo.");
-  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-    MUSIC_PLAYER.syncCombatBgm(gameState);
-  }
+  syncCombatBgmSafe(gameState);
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
@@ -351,21 +458,27 @@ function resetGameToStart() {
 function killPlayer(reason) {
   if (gameState.isDead) return;
   if (typeof SPARRING_SYSTEM !== "undefined" && SPARRING_SYSTEM.isActive(gameState)) {
+    cancelBossParrySafe();
     SPARRING_SYSTEM.finish("lose", gameState, addLog);
+    syncCombatBgmSafe(gameState);
     return;
   }
+  cleanupDifficultySafe();
+  cancelLoiMinigameSafe();
   if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(gameState);
   gameState.kiemKhi = 0;
   gameState.secretRealm = null;
   gameState.activeTribulation = null;
   gameState.linhThach = 0;
   gameState.npcShopState = null;
+  gameState.burnTicks = 0;
+  gameState.tempShield = 0;
+  gameState.dmgReduceHits = 0;
+  gameState.dmgReducePct = 0;
   resetBranchResources(gameState);
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.triggerFatalOutcome === "function") {
     ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(gameState, reason, addLog);
-    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-      MUSIC_PLAYER.syncCombatBgm(gameState);
-    }
+    syncCombatBgmSafe(gameState);
     return;
   }
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.onPlayerDeath(reason, addLog);
@@ -377,9 +490,7 @@ function killPlayer(reason) {
   gameState.activeMinigame = null;
   gameState.leylineScoutBuff = null;
   gameState.nguyenAnhChoice = null;
-  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-    MUSIC_PLAYER.syncCombatBgm(gameState);
-  }
+  syncCombatBgmSafe(gameState);
   addLog(`TỬ VONG: ${reason} — Đạo đồ đứt đoạn, hãy bấm Làm Lại Từ Đầu.`);
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
@@ -414,7 +525,9 @@ function applyPlayerHpDamage(rawDmg, reason = "Khí huyết cạn kiệt — th�
   if (state.hp <= 0) {
     state.hp = 0;
     if (typeof SPARRING_SYSTEM !== "undefined" && SPARRING_SYSTEM.isActive(state)) {
+      cancelBossParrySafe();
       SPARRING_SYSTEM.finish("lose", state, addLog);
+      syncCombatBgmSafe(state);
       return true;
     }
     killPlayer(reason);
@@ -424,15 +537,30 @@ function applyPlayerHpDamage(rawDmg, reason = "Khí huyết cạn kiệt — th�
 }
 
 function syncTaintThresholds() {
-  gameState.ghostTaint = clamp(gameState.ghostTaint, 0, 100);
-  gameState.mutTaint = clamp(gameState.mutTaint, 0, 100);
-  if (!Number.isFinite(Number(gameState.hp))) {
+  const rawGhost = Number(gameState.ghostTaint);
+  gameState.ghostTaint = clamp(Number.isFinite(rawGhost) ? rawGhost : 0, 0, 100);
+  const rawMut = Number(gameState.mutTaint);
+  gameState.mutTaint = clamp(Number.isFinite(rawMut) ? rawMut : 0, 0, 100);
+  const rawMaxHp = Number(gameState.maxHp);
+  gameState.maxHp = Number.isFinite(rawMaxHp) && rawMaxHp >= 1 ? Math.round(rawMaxHp) : 100;
+  const rawHp = Number(gameState.hp);
+  if (!Number.isFinite(rawHp)) {
     if (typeof console !== "undefined") console.warn("[HP_SANITIZE] Non-finite HP in syncTaintThresholds:", gameState.hp);
     gameState.hp = 0;
+  } else {
+    gameState.hp = rawHp;
   }
-  gameState.hp = clamp(Number(gameState.hp), 0, Math.max(1, Number(gameState.maxHp || 100)));
-  gameState.sanity = clamp(gameState.sanity, 0, gameState.maxSanity);
-  gameState.branchCore = clamp(gameState.branchCore, 0, gameState.branchMaxCore);
+  gameState.hp = clamp(gameState.hp, 0, gameState.maxHp);
+  const rawMaxSanity = Number(gameState.maxSanity);
+  gameState.maxSanity = Number.isFinite(rawMaxSanity) && rawMaxSanity >= 1 ? Math.round(rawMaxSanity) : 100;
+  const rawSanity = Number(gameState.sanity);
+  gameState.sanity = clamp(Number.isFinite(rawSanity) ? rawSanity : 0, 0, gameState.maxSanity);
+  const rawBranchMaxCore = Number(gameState.branchMaxCore);
+  gameState.branchMaxCore = Number.isFinite(rawBranchMaxCore) && rawBranchMaxCore >= 1 ? rawBranchMaxCore : 80;
+  const rawBranchCore = Number(gameState.branchCore);
+  gameState.branchCore = clamp(Number.isFinite(rawBranchCore) ? rawBranchCore : 0, 0, gameState.branchMaxCore);
+  const rawXp = Number(gameState.xp);
+  gameState.xp = Number.isFinite(rawXp) ? Math.max(0, rawXp) : 0;
 
   if (gameState.isDead) {
     gameState.hp = 0;
@@ -447,7 +575,9 @@ function syncTaintThresholds() {
 
   if (typeof SPARRING_SYSTEM !== "undefined" && SPARRING_SYSTEM.isActive(gameState)) {
     if (gameState.hp <= 0 || gameState.sanity <= 0 || gameState.mutTaint >= mutLethalAt || gameState.ghostTaint >= ghostLethalAt) {
+      cancelBossParrySafe();
       SPARRING_SYSTEM.finish("lose", gameState, addLog);
+      syncCombatBgmSafe(gameState);
     }
     return;
   }
@@ -462,11 +592,7 @@ function syncTaintThresholds() {
   }
 
   if (gameState.ghostTaint >= 76 && gameState.sanity <= 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
-    ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(
-      gameState,
-      "Quỷ Hóa 76–100 lấn át thần thức — phản phệ tất tử",
-      addLog
-    );
+    killPlayer("Quỷ Hóa 76–100 lấn át thần thức — phản phệ tất tử");
     return;
   }
 
@@ -713,6 +839,8 @@ function startGame(customName) {
 
   if (!gameState.hasRolledRoot) rollRootOnce();
   if (!gameState.hasRolledTrait) rollInnateTraitOnce();
+  cancelBossParrySafe();
+  cancelLoiMinigameSafe();
   gameState.started = true;
   gameState.isDead = false;
   gameState.deathReason = "";
@@ -724,6 +852,7 @@ function startGame(customName) {
   gameState.stageTurn = 1;
   gameState.activeZoneMutation = null;
   gameState.activeZoneMutationSig = "none";
+  syncCombatBgmSafe(gameState);
 
   if (typeof applyEquipmentStatsAndSync === "function") {
     applyEquipmentStatsAndSync(gameState, false);
@@ -754,6 +883,7 @@ function triggerDevour(reason) {
 }
 
 function tickDevourTurn() {
+  if (!gameState || !gameState.started || gameState.isDead || Number(gameState.hp) <= 0) return;
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     ELDRITCH_RULES_SYSTEM.tickEldritchTurn(gameState, addLog);
   } else if (gameState.devouredTurnsLeft > 0) {
@@ -766,23 +896,28 @@ function tickDevourTurn() {
 
   if (!gameState || !gameState.started || gameState.isDead || Number(gameState.hp) <= 0) return;
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
-  if (isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask, gameState)) {
-    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) - DAOGUI_CONFIG.mask.mutReductionPerTurn, 0, 100);
+  const dgCfg = getDaoGuiConfig();
+  if (dgCfg?.itemIds?.mask && dgCfg?.mask && isDaoGuiItemEquippedSafe(dgCfg.itemIds.mask, gameState)) {
+    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) - safeFiniteNum(dgCfg.mask.mutReductionPerTurn, 0), 0, 100);
     gameState.maskDamageReady = true;
   }
   let actionHealPct = 0;
-  if (gameState.hienTeStance === DAOGUI_CONFIG.altarOffering.fifteen.tier) actionHealPct = DAOGUI_CONFIG.altarOffering.fifteen.healPct;
-  if (gameState.hienTeStance === "triNhuan") {
-    actionHealPct = DAOGUI_CONFIG.altarOffering.triNhuan.healPct;
-    const mutGain = ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, DAOGUI_CONFIG.altarOffering.triNhuan.mutGain);
-    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + mutGain, 0, 100);
+  if (dgCfg?.altarOffering) {
+    if (gameState.hienTeStance === dgCfg.altarOffering.fifteen?.tier) {
+      actionHealPct = safeFiniteNum(dgCfg.altarOffering.fifteen.healPct, 0);
+    }
+    if (gameState.hienTeStance === "triNhuan" && dgCfg.altarOffering.triNhuan) {
+      actionHealPct = safeFiniteNum(dgCfg.altarOffering.triNhuan.healPct, 0);
+      const mutGain = scaleTaintGainSafe(gameState, dgCfg.altarOffering.triNhuan.mutGain);
+      gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + mutGain, 0, 100);
+    }
   }
   if (actionHealPct > 0) {
     healPlayerHp(Math.round(Number(gameState.maxHp || 100) * actionHealPct), gameState);
   }
   if (Number(gameState.mutTaint || 0) < 45 || Number(gameState.hp || 0) <= 0) return;
   const bleed =
-    (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && ELDRITCH_RULES_SYSTEM.rules.mutHighBleedHpLoss) || 1;
+    (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && ELDRITCH_RULES_SYSTEM.rules?.mutHighBleedHpLoss) || 1;
   if (applyPlayerHpDamage(bleed, "Chảy máu dị hóa liên tục (≥45) cạn kiệt khí huyết")) return;
 }
 
@@ -792,10 +927,7 @@ function applyGhostSmStreak(baseGhostGain) {
     return;
   }
   gameState.exposedToSpiritOrGhost = true;
-  const scaled =
-    typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
-      ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, baseGhostGain)
-      : baseGhostGain;
+  const scaled = scaleTaintGainSafe(gameState, baseGhostGain);
   gameState.ghostTaint += scaled;
 }
 
@@ -835,13 +967,16 @@ function getFloorScale(perFloor) {
 
 function scalePlayerDamage(dmg) {
   const eqEff = getEquippedCombatEffects(gameState);
+  const dgCfg = getDaoGuiConfig();
   let stanceBonus = 0;
-  if (gameState.hienTeStance === DAOGUI_CONFIG.altarOffering.five.tier) stanceBonus = DAOGUI_CONFIG.altarOffering.five.damageBonus;
-  if (gameState.hienTeStance === DAOGUI_CONFIG.altarOffering.fifteen.tier) stanceBonus = DAOGUI_CONFIG.altarOffering.fifteen.damageBonus;
-  if (gameState.hienTeStance === "triNhuan") stanceBonus = DAOGUI_CONFIG.altarOffering.triNhuan.damageBonus;
-  if (isDangGiaiActive(gameState)) stanceBonus += DAOGUI_CONFIG.dangGiai.damageBonus;
-  if (gameState.maskDamageReady && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask, gameState)) {
-    stanceBonus += DAOGUI_CONFIG.mask.nextTurnDamageBonus;
+  if (dgCfg?.altarOffering) {
+    if (gameState.hienTeStance === dgCfg.altarOffering.five?.tier) stanceBonus = safeFiniteNum(dgCfg.altarOffering.five.damageBonus, 0);
+    if (gameState.hienTeStance === dgCfg.altarOffering.fifteen?.tier) stanceBonus = safeFiniteNum(dgCfg.altarOffering.fifteen.damageBonus, 0);
+    if (gameState.hienTeStance === "triNhuan") stanceBonus = safeFiniteNum(dgCfg.altarOffering.triNhuan?.damageBonus, 0);
+  }
+  if (isDangGiaiActiveSafe(gameState)) stanceBonus += safeFiniteNum(dgCfg?.dangGiai?.damageBonus, 0);
+  if (gameState.maskDamageReady && dgCfg?.itemIds?.mask && isDaoGuiItemEquippedSafe(dgCfg.itemIds.mask, gameState)) {
+    stanceBonus += safeFiniteNum(dgCfg.mask?.nextTurnDamageBonus, 0);
     gameState.maskDamageReady = false;
   }
   if (Number(gameState.nextAtkBonus || 0) > 0) {
@@ -855,7 +990,7 @@ function scalePlayerDamage(dmg) {
     mindDmgBonus += Number(ms.atkPct || 0) / 100;
     mindDmgBonus += Number(ms.armorPiercePct || 0) / 200;
     const foeKind = String(gameState.currentFoe?.kind || "");
-    if (Boolean(gameState.currentFoe?.isHiddenBoss) || foeKind === "Boss" || foeKind.includes("Boss Ẩn") || foeKind.includes("Vượt Cấp")) {
+    if (Boolean(gameState.currentFoe?.isHiddenBoss) || /Boss/.test(foeKind) || foeKind.includes("Vượt Cấp")) {
       mindDmgBonus += Number(ms.bossDmgPct || 0) / 100;
     }
     if (Number(ms.taintToAtkPct || 0) > 0) {
@@ -872,7 +1007,8 @@ function scalePlayerDamage(dmg) {
   const supMult = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getSuppressionStatus === "function" && gameState.currentFoe)
     ? Number(DIFFICULTY_SYSTEM.getSuppressionStatus(gameState, gameState.currentFoe).dmgDealtMult || 1)
     : 1;
-  return Math.max(1, Math.round(dmg * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult * diffAtkMult * supMult));
+  const scaled = safeFiniteNum(dmg, 1) * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult * diffAtkMult * supMult;
+  return Number.isFinite(scaled) ? Math.max(1, Math.round(scaled)) : 1;
 }
 
 function getSmiteSelfCost() {
@@ -885,26 +1021,40 @@ function getKiemTuSmiteSelfCost() {
 }
 
 function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố", logFn = typeof addLog === "function" ? addLog : null, category = "Đòn đánh") {
+  if (!gameState || gameState.isDead || Number(gameState.hp) <= 0) {
+    return { totalDamage: 0, hpDamage: 0, absorbed: 0 };
+  }
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
-  if (typeof ORGAN_SYSTEM !== "undefined") rawDmg = Number(rawDmg || 0) * ORGAN_SYSTEM.getCombatMultipliers(gameState).incoming;
-  if (typeof SECRET_REALM !== "undefined") rawDmg = Number(rawDmg || 0) * SECRET_REALM.getIncomingDmgMultiplier(gameState);
-  const tempShield = Math.max(0, Number(gameState.tempShield || 0));
-  const dgShield = Math.max(0, Number(gameState.dangGiaiShield || 0));
+  let dmgVal = Number(rawDmg);
+  if (!Number.isFinite(dmgVal) || dmgVal <= 0) {
+    return { totalDamage: 0, hpDamage: 0, absorbed: 0 };
+  }
+  if (typeof ORGAN_SYSTEM !== "undefined") dmgVal *= safeFiniteNum(ORGAN_SYSTEM.getCombatMultipliers(gameState)?.incoming, 1);
+  if (typeof SECRET_REALM !== "undefined") dmgVal *= safeFiniteNum(SECRET_REALM.getIncomingDmgMultiplier(gameState), 1);
+  const tempShield = Math.max(0, safeFiniteNum(gameState.tempShield, 0));
+  const dgShield = Math.max(0, safeFiniteNum(gameState.dangGiaiShield, 0));
   const shield = tempShield + dgShield;
+  const hasEldritchDamage = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.applyIncomingDamage === "function";
   if (shield <= 0) {
-    const damage = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-      ? ELDRITCH_RULES_SYSTEM.applyIncomingDamage(gameState, rawDmg, sourceLabel, logFn, category)
-      : Math.max(1, Math.round(Number(rawDmg || 0)));
-    if (typeof ELDRITCH_RULES_SYSTEM === "undefined") gameState.hp = Math.max(0, Number(gameState.hp || 0) - damage);
+    const damage = hasEldritchDamage
+      ? ELDRITCH_RULES_SYSTEM.applyIncomingDamage(gameState, dmgVal, sourceLabel, logFn, category)
+      : Math.max(1, Math.round(dmgVal));
+    if (!hasEldritchDamage) gameState.hp = Math.max(0, safeFiniteNum(gameState.hp, 0) - damage);
+    if (!Number.isFinite(Number(gameState.hp)) || Number(gameState.hp) <= 0) {
+      gameState.hp = 0;
+      if (!gameState.isDead) {
+        killPlayer(`Bị ${sourceLabel} đánh gục — khí huyết cạn kiệt.`);
+      }
+    }
     return { totalDamage: damage, hpDamage: damage, absorbed: 0 };
   }
-  const hpBefore = Math.max(0, Number(gameState.hp || 0));
+  const hpBefore = Math.max(0, safeFiniteNum(gameState.hp, 0));
   const virtualState = { ...gameState, hp: hpBefore + shield, isDead: false };
-  const damage = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-    ? ELDRITCH_RULES_SYSTEM.applyIncomingDamage(virtualState, rawDmg, sourceLabel, null, category)
-    : Math.max(1, Math.round(Number(rawDmg || 0)));
-  if (typeof ELDRITCH_RULES_SYSTEM === "undefined") virtualState.hp -= damage;
-  const remaining = Math.max(0, Number(virtualState.hp || 0));
+  const damage = hasEldritchDamage
+    ? ELDRITCH_RULES_SYSTEM.applyIncomingDamage(virtualState, dmgVal, sourceLabel, null, category)
+    : Math.max(1, Math.round(dmgVal));
+  if (!hasEldritchDamage) virtualState.hp -= damage;
+  const remaining = Math.max(0, safeFiniteNum(virtualState.hp, 0));
   gameState.hp = Math.min(hpBefore, remaining);
   const shieldLeft = Math.max(0, remaining - hpBefore);
   const shieldUsed = Math.max(0, shield - shieldLeft);
@@ -914,14 +1064,20 @@ function applyIncomingDamageWithDaoGuiShield(rawDmg, sourceLabel = "Biến cố"
   const hpDamage = hpBefore - gameState.hp;
   const absorbed = Math.min(shield, Math.max(0, damage - hpDamage));
   if (logFn) {
-    const maxHp = Math.max(1, Number(gameState.maxHp || 100));
+    const maxHp = Math.max(1, safeFiniteNum(gameState.maxHp, 100));
     logFn(`[${category}] ${sourceLabel} gây ${damage} sát thương, khiên Đăng Giai đỡ ${absorbed} (còn ${gameState.hp}/${maxHp}).`);
+  }
+  if (gameState.hp <= 0) {
+    gameState.hp = 0;
+    if (!gameState.isDead) {
+      killPlayer(`Khiên vỡ trước ${sourceLabel} — khí huyết cạn kiệt.`);
+    }
   }
   return { totalDamage: damage, hpDamage, absorbed };
 }
 
 function safeApplyIncomingDamage(rawDmg, sourceLabel = "Biến cố") {
-  const amt = Math.max(1, Math.round(Number(rawDmg || 0)));
+  const amt = Math.max(1, Math.round(safeFiniteNum(rawDmg, 0)));
   if (typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.applyIncomingDamage === "function") {
     return applyIncomingDamageWithDaoGuiShield(amt, sourceLabel, addLog).hpDamage;
   }
@@ -930,7 +1086,7 @@ function safeApplyIncomingDamage(rawDmg, sourceLabel = "Biến cố") {
 
 function foeRetaliate() {
   const foe = gameState.currentFoe;
-  if (!foe || foe.hp <= 0 || gameState.isDead) return 0;
+  if (!foe || foe.hp <= 0 || gameState.isDead || Number(gameState.hp) <= 0) return 0;
   if (foe.skipNextRetaliation) {
     foe.skipNextRetaliation = false;
     addLog(`${foe.name} choáng váng, bỏ lỡ lần phản kích.`);
@@ -1036,7 +1192,8 @@ function foeRetaliate() {
     const mult = ELDRITCH_RULES_SYSTEM.getIncomingDamageMultiplier(gameState);
     if (mult > 1) amp += ` (Dị Hóa khuếch đại +${Math.round((mult - 1) * 100)}%)`;
   }
-  const incoming = applyIncomingDamageWithDaoGuiShield(raw, foe.name, null, "Đòn đánh");
+  const foeName = foe.name;
+  const incoming = applyIncomingDamageWithDaoGuiShield(raw, foeName, null, "Đòn đánh");
   const dmg = incoming.totalDamage;
   const shieldAbsorbed = incoming.absorbed;
   if (!Number.isFinite(Number(gameState.hp))) {
@@ -1046,7 +1203,7 @@ function foeRetaliate() {
   const curHp = Math.max(0, Number(gameState.hp));
   const maxHp = Math.max(1, Number(gameState.maxHp || 100));
   const shieldNote = shieldAbsorbed > 0 ? ` • Khiên đỡ ${shieldAbsorbed}` : "";
-  addLog(`[Đòn đánh] ${foe.name} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${shieldNote}${amp}.`);
+  addLog(`[Đòn đánh] ${foeName} phản công${leylineImpact}, gây ${dmg} sát thương Khí Huyết (còn ${curHp}/${maxHp})${shieldNote}${amp}.`);
   if (typeof UI_FX !== "undefined") {
     const netHpLoss = Math.max(0, dmg - shieldAbsorbed);
     if (netHpLoss > 0) UI_FX.pop("player", `-${netHpLoss}`, "hurt");
@@ -1057,10 +1214,12 @@ function foeRetaliate() {
     FOE_ART.triggerVfx("attack");
   }
   // Kiểm tra tử vong NGAY SAU đòn đánh (tránh mọi tick/hồi phục phía sau cứu sống giả)
-  if (curHp <= 0) {
+  if (gameState.isDead || curHp <= 0) {
     gameState.hp = 0;
-    if (syncAndCheckDeath()) return 0;
-    killPlayer(`Bị ${foe.name} đánh gục — khí huyết cạn kiệt.`);
+    if (!gameState.isDead) {
+      if (syncAndCheckDeath()) return 0;
+      killPlayer(`Bị ${foeName} đánh gục — khí huyết cạn kiệt.`);
+    }
     return 0;
   }
   if (manualBacklash && manualBacklash.active && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
@@ -1101,21 +1260,20 @@ function foeRetaliate() {
       addLog(`[Thực Hồn] ${foe.name} hút mất -${sLoss} Minh Tâm!`);
     }
     if (foe.specialTrait.mutOnHit) {
-      const mGain = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, Number(foe.specialTrait.mutOnHit))
-        : Number(foe.specialTrait.mutOnHit);
+      const mGain = scaleTaintGainSafe(gameState, Number(foe.specialTrait.mutOnHit));
       gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + mGain, 0, 100);
       addLog(`[Huyết Vực] Huyết khí ăn mòn kinh mạch (+${mGain} Dị Hóa).`);
     }
   }
-  if (Number(gameState.hp) <= 0 && syncAndCheckDeath()) return 0;
+  if ((gameState.isDead || Number(gameState.hp) <= 0) && syncAndCheckDeath()) return 0;
   return dmg;
 }
 
 function performFlee() {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (typeof expireDangGiaiWindow === "function") expireDangGiaiWindow(gameState);
-  if (isDangGiaiActive(gameState)) {
+  if (isDangGiaiActiveSafe(gameState)) {
     addLog("Thương Khương Đăng Giai đang khóa đường rút lui.");
     return;
   }
@@ -1125,22 +1283,23 @@ function performFlee() {
     return;
   }
   if (foe.isSparring && typeof SPARRING_SYSTEM !== "undefined") {
+    cancelBossParrySafe();
     SPARRING_SYSTEM.finish("flee", gameState, addLog);
+    syncCombatBgmSafe(gameState);
     return;
   }
-  clearDaoGuiTemporaryState(gameState);
-  resetBranchResources(gameState);
   const f = getCombatRules().flee;
   const fails = Number(foe.fleeFails || 0);
-  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs.tocDo || 0);
-  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs.mayMan || 0);
+  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs?.tocDo || 0);
+  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs?.mayMan || 0);
   let chance =
     f.baseChance +
     tocVal * f.perToc +
     luckVal * f.perLuck +
     fails * (f.perFailBonus || 0);
-  if (String(foe.kind).includes("Vượt Cấp")) chance -= f.overleveledPenalty;
-  else if (foe.kind === "Boss") chance -= f.bossPenalty;
+  const foeKindStr = String(foe.kind || "");
+  if (foeKindStr.includes("Vượt Cấp")) chance -= f.overleveledPenalty;
+  else if (foe.isHiddenBoss || /Boss/.test(foeKindStr)) chance -= f.bossPenalty;
   if (typeof WEATHER_SYSTEM !== "undefined") chance += Number(WEATHER_SYSTEM.getEffects(gameState).fleeMod || 0);
   chance = clamp(chance, f.min, f.max);
   const pct = Math.round(chance * 100);
@@ -1149,15 +1308,20 @@ function performFlee() {
   gameState.ghostSmStreakTurns = 0;
 
   if (Math.random() < chance) {
+    clearDaoGuiTemporaryStateSafe(gameState);
+    resetBranchResources(gameState);
+    gameState.burnTicks = 0;
+    gameState.tempShield = 0;
+    gameState.dmgReduceHits = 0;
+    gameState.dmgReducePct = 0;
+    cancelBossParrySafe();
     const sanReduce = typeof ATTR_SYSTEM !== "undefined" ? Number(ATTR_SYSTEM.getDerived(gameState).effects.sanityLossReduce || 0) : 0;
     const actualSanCost = Math.max(1, Math.round(f.sanityCost * (1 - sanReduce)));
     gameState.sanity -= actualSanCost;
     gameState.kiemKhi = 0;
     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${actualSanCost} Minh Tâm.`);
     gameState.currentFoe = null;
-    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-      MUSIC_PLAYER.syncCombatBgm(gameState);
-    }
+    syncCombatBgmSafe(gameState);
     if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
       COMBAT_STAGE.onFleeSuccess();
     }
@@ -1171,17 +1335,19 @@ function performFlee() {
     foe.fleeFails = fails + 1;
     addLog(`Rút lui thất bại (${pct}%) — ${foe.name} chặn đường!`);
     foeRetaliate();
+    if (gameState.isDead || Number(gameState.hp) <= 0) return;
   }
 
   tickDevourTurn();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
   }
   if (!gameState.isDead && typeof syncZoneMutationState === "function") {
     syncZoneMutationState(gameState, addLog);
   }
-  if (!gameState.isDead && typeof WEATHER_SYSTEM !== "undefined") {
-    WEATHER_SYSTEM.tickTurn(gameState, addLog);
+  if (!gameState.isDead) {
+    tickWeatherTurnSafe(gameState, addLog);
   }
   syncTaintThresholds();
 }
@@ -1191,14 +1357,8 @@ function applyZoneVictoryTrait(defeatedFoe) {
   if (!tr) return;
 
   const xpMult = Number(tr.xpMult || 1);
-  const ghostGain =
-    tr.ghostOnWin && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-      ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, tr.ghostOnWin)
-      : Number(tr.ghostOnWin || 0);
-  const mutGain =
-    tr.mutOnWin && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-      ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, tr.mutOnWin)
-      : Number(tr.mutOnWin || 0);
+  const ghostGain = tr.ghostOnWin ? scaleTaintGainSafe(gameState, tr.ghostOnWin) : 0;
+  const mutGain = tr.mutOnWin ? scaleTaintGainSafe(gameState, tr.mutOnWin) : 0;
 
   if (ghostGain) {
     gameState.ghostTaint += ghostGain;
@@ -1222,19 +1382,17 @@ function applyZoneVictoryTrait(defeatedFoe) {
       addLog(`[Thiên Tượng ${curW.icon} ${curW.name}] Lôi khí khuấy động thức hải (${wEff.sanityOnWin} Minh Tâm).`);
     }
     if (wEff.ghostOnWin) {
-      const scaledWGhost = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, wEff.ghostOnWin)
-        : wEff.ghostOnWin;
+      const scaledWGhost = scaleTaintGainSafe(gameState, wEff.ghostOnWin);
       gameState.ghostTaint += scaledWGhost;
       gameState.exposedToSpiritOrGhost = true;
       addLog(`[Thiên Tượng ${curW.icon} ${curW.name}] Sương máu thấm vào kinh mạch (+${scaledWGhost} Quỷ Hóa).`);
     }
-    WEATHER_SYSTEM.tickTurn(gameState, addLog);
+    tickWeatherTurnSafe(gameState, addLog);
   }
 }
 
 function damageCurrentFoe(dmg, opts = {}) {
-  if (!gameState.currentFoe || dmg <= 0) return;
+  if (!gameState || !gameState.currentFoe || gameState.isDead || Number(gameState.hp) <= 0 || !Number.isFinite(dmg) || dmg <= 0) return;
   const allItems = getSmAndItems();
   const foe = gameState.currentFoe;
   if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getSuppressionStatus === "function") {
@@ -1267,7 +1425,7 @@ function damageCurrentFoe(dmg, opts = {}) {
       if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "HƯ THUẪN!", "shield");
     }
   }
-  foe.hp = Math.max(0, foe.hp - finalDmg);
+  foe.hp = Math.max(0, safeFiniteNum(foe.hp, 0) - finalDmg);
   if (foe.hp > 0 && typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.applyAffixOnPlayerHit === "function") {
     DIFFICULTY_SYSTEM.applyAffixOnPlayerHit(foe, finalDmg, gameState, addLog);
     if (gameState.isDead || Number(gameState.hp) <= 0) {
@@ -1302,36 +1460,42 @@ function damageCurrentFoe(dmg, opts = {}) {
   if (typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
     FOE_ART.triggerVfx(isCrit ? "crit" : "hit");
   }
-  if (!gameState.isDead && Number(gameState.hp) > 0 && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.sword, gameState)) {
+  const dgCfg = getDaoGuiConfig();
+  if (!gameState.isDead && Number(gameState.hp) > 0 && dgCfg?.itemIds?.sword && dgCfg?.sword && isDaoGuiItemEquippedSafe(dgCfg.itemIds.sword, gameState)) {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
-    const healPct = hpRatio < DAOGUI_CONFIG.sword.lowHpThreshold
-      ? DAOGUI_CONFIG.sword.lowHpHealPct
-      : DAOGUI_CONFIG.sword.healPct;
+    const healPct = hpRatio < dgCfg.sword.lowHpThreshold
+      ? dgCfg.sword.lowHpHealPct
+      : dgCfg.sword.healPct;
     const heal = healPlayerHp(Math.round(Number(gameState.maxHp || 100) * healPct), gameState);
     if (heal > 0 && typeof UI_FX !== "undefined") UI_FX.pop("player", `+${heal} HP`, "heal");
-    if (foe.hp > 0 && Math.random() < DAOGUI_CONFIG.sword.mutationChance) foe.daoguiMutation = true;
+    if (foe.hp > 0 && Math.random() < dgCfg.sword.mutationChance) foe.daoguiMutation = true;
     if (foe.hp > 0 && foe.daoguiMutation) {
-      const mutationDamage = Math.max(1, Math.round(Number(foe.maxHp || foe.hp) * DAOGUI_CONFIG.sword.mutationDamagePct));
+      const mutationDamage = Math.max(1, Math.round(Number(foe.maxHp || foe.hp) * dgCfg.sword.mutationDamagePct));
       foe.hp = Math.max(0, Number(foe.hp || 0) - mutationDamage);
       addLog(`Dị biến từ kiếm cốt rút ${mutationDamage} sinh lực của ${foe.name}.`);
       if (typeof UI_FX !== "undefined") UI_FX.pop("foe", `-${mutationDamage}`, "taint");
     }
-    if (foe.hp > 0 && Math.random() < DAOGUI_CONFIG.sword.stunChance) {
+    if (foe.hp > 0 && Math.random() < dgCfg.sword.stunChance) {
       foe.skipNextRetaliation = true;
       addLog(`${foe.name} bị kiếm cốt làm choáng, bỏ lỡ lần phản kích kế tiếp.`);
       if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "CHOÁNG!", "stun");
     }
   }
-  if (gameState.currentFoe.hp <= 0) {
+  if (gameState.currentFoe && gameState.currentFoe.hp <= 0) {
     const defeatedFoe = gameState.currentFoe;
+    cancelBossParrySafe();
     if (defeatedFoe.isSparring && typeof SPARRING_SYSTEM !== "undefined") {
       SPARRING_SYSTEM.finish("win", gameState, addLog);
+      syncCombatBgmSafe(gameState);
       return;
     }
     const attrDerived = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
-    const killXpExtra = attrDerived ? Number(attrDerived.effects.killXpBonus || 0) : 0;
-    const rewardXp = Math.max(1, Math.round(Number(defeatedFoe.xp || 0) * (1 + getXpBonus(gameState, true) + killXpExtra)));
-    gameState.xp += rewardXp;
+    const killXpExtra = attrDerived ? safeFiniteNum(Number(attrDerived.effects?.killXpBonus) || 0, 0) : 0;
+    const foeXpVal = safeFiniteNum(Number(defeatedFoe.xp) || 0, 0);
+    const bonusXpVal = safeFiniteNum(getXpBonus(gameState, true), 0);
+    const rawRewardXp = foeXpVal * (1 + bonusXpVal + killXpExtra);
+    const rewardXp = Number.isFinite(rawRewardXp) ? Math.max(1, Math.round(rawRewardXp)) : 1;
+    gameState.xp = safeFiniteNum(Number(gameState.xp) || 0, 0) + rewardXp;
     let ltNote = "";
     if (typeof ECONOMY_HELPERS !== "undefined") {
       const ltRoll = typeof ECONOMY_HELPERS.rollFoeLinhThachDrop === "function"
@@ -1370,9 +1534,9 @@ function damageCurrentFoe(dmg, opts = {}) {
         addLog(`[Phúc Duyên May Mắn] Khí vận bộc phát — kích hoạt thêm 1 lượt rơi chiến lợi phẩm!`);
         rollLootFromFoe(defeatedFoe, gameState, addLog);
       }
-    } else if (defeatedFoe.kind.includes("Vượt Cấp") && gameState.inventory.length < allItems.length) {
+    } else if (String(defeatedFoe.kind || "").includes("Vượt Cấp") && gameState.inventory.length < allItems.length) {
       const nextItem = allItems.find(
-        (it) => isItemAllowedForBranch(it, gameState) && !gameState.inventory.includes(it.id)
+        (it) => (typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(it, gameState)) && !gameState.inventory.includes(it.id)
       );
       if (nextItem) {
         gameState.inventory.push(nextItem.id);
@@ -1380,9 +1544,8 @@ function damageCurrentFoe(dmg, opts = {}) {
       }
     }
     gameState.currentFoe = null;
-    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-      MUSIC_PLAYER.syncCombatBgm(gameState);
-    }
+    gameState.burnTicks = 0;
+    syncCombatBgmSafe(gameState);
     gameState.hienTeStance = 0;
     if (gameState.branchId === "kiem-tu") gameState.kiemKhi = 0;
     if (typeof clearStageTurnBuffs === "function") {
@@ -1395,15 +1558,17 @@ function damageCurrentFoe(dmg, opts = {}) {
 }
 
 function offerDaoguiSwordIfEligible() {
-  const hasSword = typeof isItemAlreadyOwned === "function" && isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.sword, gameState);
+  const dgCfg = getDaoGuiConfig();
+  if (!dgCfg?.itemIds?.sword || !dgCfg?.sword) return false;
+  const hasSword = typeof isItemAlreadyOwned === "function" && isItemAlreadyOwned(dgCfg.itemIds.sword, gameState);
   const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
-  if (hasSword || Number(gameState.dangGiaiCount || 0) < DAOGUI_CONFIG.sword.offerActivation || hpRatio >= DAOGUI_CONFIG.sword.offerHpBelow) return false;
+  if (hasSword || Number(gameState.dangGiaiCount || 0) < dgCfg.sword.offerActivation || hpRatio >= dgCfg.sword.offerHpBelow) return false;
   gameState.activeScenario = {
     id: "daogui-xuong-song",
     kind: "daogui-sword-offer",
     step: 0,
     title: "Rút Xương Sống Rèn Kiếm",
-    desc: `Nếu xác nhận, ngươi sẽ mất vĩnh viễn ${Math.round(DAOGUI_CONFIG.sword.permanentHpPenalty * 100)}% máu tối đa và ${Math.round(DAOGUI_CONFIG.sword.permanentSanityPenalty * 100)}% Minh Tâm tối đa; có thể bù bằng điểm thuộc tính. Tổn thất này tồn tại dù có tháo kiếm.`,
+    desc: `Nếu xác nhận, ngươi sẽ mất vĩnh viễn ${Math.round(dgCfg.sword.permanentHpPenalty * 100)}% máu tối đa và ${Math.round(dgCfg.sword.permanentSanityPenalty * 100)}% Minh Tâm tối đa; có thể bù bằng điểm thuộc tính. Tổn thất này tồn tại dù có tháo kiếm.`,
     options: [
       { label: "Rút xương sống rèn thành kiếm", action: "take" },
       { label: "Từ chối", action: "decline" }
@@ -1413,68 +1578,78 @@ function offerDaoguiSwordIfEligible() {
 }
 
 function useDaoguiCombatAction(action) {
-  if (gameState.isDead || !gameState.currentFoe || !isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.scripture, gameState)) return false;
+  const dgCfg = getDaoGuiConfig();
+  const organCfg = getOrganConfig();
+  if (
+    !dgCfg ||
+    gameState.isDead ||
+    Number(gameState.hp) <= 0 ||
+    gameState.activeMinigame ||
+    gameState.activeTribulation ||
+    !gameState.currentFoe ||
+    !isDaoGuiItemEquippedSafe(dgCfg.itemIds?.scripture, gameState)
+  ) return false;
   const now = Date.now();
   if (action === "offering") {
-    if (gameState.hienTeStance === "triNhuan" || gameState.hienTeStance === DAOGUI_CONFIG.altarOffering.fifteen.tier) {
+    if (gameState.hienTeStance === "triNhuan" || gameState.hienTeStance === dgCfg.altarOffering.fifteen.tier) {
       addLog("Đã hiến tối đa trong lần giao chiến này.");
       return false;
     }
     if (!gameState.hienTeStance) {
       const hpBefore = Number(gameState.hp || 0);
-      const cost = Math.max(1, Math.round(hpBefore * DAOGUI_CONFIG.altarOffering.five.hpCostPct));
+      const cost = Math.max(1, Math.round(hpBefore * dgCfg.altarOffering.five.hpCostPct));
       gameState.currentFoe.daoguiOfferingBaseHp = hpBefore;
       gameState.hp = clamp(hpBefore - cost, 0, Number(gameState.maxHp || 100));
-      gameState.hienTeStance = DAOGUI_CONFIG.altarOffering.five.tier;
-      if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.offering, addLog);
-      addLog(`Hiến tế ${DAOGUI_CONFIG.altarOffering.five.tier}% Khí Huyết hiện tại (${cost}) để tăng uy lực.`);
+      gameState.hienTeStance = dgCfg.altarOffering.five.tier;
+      if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.costs?.offering) ORGAN_SYSTEM.addDamage(gameState, organCfg.costs.offering, addLog);
+      addLog(`Hiến tế ${dgCfg.altarOffering.five.tier}% Khí Huyết hiện tại (${cost}) để tăng uy lực.`);
     } else {
       const baseHp = Number(gameState.currentFoe.daoguiOfferingBaseHp || gameState.hp || 0);
-      const extraPct = DAOGUI_CONFIG.altarOffering.fifteen.hpCostPct - DAOGUI_CONFIG.altarOffering.five.hpCostPct;
+      const extraPct = dgCfg.altarOffering.fifteen.hpCostPct - dgCfg.altarOffering.five.hpCostPct;
       const cost = Math.max(1, Math.round(baseHp * extraPct));
       gameState.hp = clamp(Number(gameState.hp || 0) - cost, 0, Number(gameState.maxHp || 100));
-      gameState.hienTeStance = DAOGUI_CONFIG.altarOffering.fifteen.tier;
-      if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.offeringUpgrade, addLog);
-      addLog(`Nâng tế lên ${DAOGUI_CONFIG.altarOffering.fifteen.tier}%, chỉ hiến thêm ${cost} Khí Huyết.`);
+      gameState.hienTeStance = dgCfg.altarOffering.fifteen.tier;
+      if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.costs?.offeringUpgrade) ORGAN_SYSTEM.addDamage(gameState, organCfg.costs.offeringUpgrade, addLog);
+      addLog(`Nâng tế lên ${dgCfg.altarOffering.fifteen.tier}%, chỉ hiến thêm ${cost} Khí Huyết.`);
     }
   } else if (action === "tri-nhuan") {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
-    if (hpRatio >= DAOGUI_CONFIG.altarOffering.triNhuan.hpThreshold || ![DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier].includes(gameState.hienTeStance)) return false;
-    if (typeof ORGAN_SYSTEM !== "undefined") {
-      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, ORGAN_CONFIG.unlockThresholds.triNhuan, "Trí Nhuận Ngũ Hành");
+    if (hpRatio >= dgCfg.altarOffering.triNhuan.hpThreshold || ![dgCfg.altarOffering.five.tier, dgCfg.altarOffering.fifteen.tier].includes(gameState.hienTeStance)) return false;
+    if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.unlockThresholds?.triNhuan) {
+      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, organCfg.unlockThresholds.triNhuan, "Trí Nhuận Ngũ Hành");
       if (gateMsg) { addLog(gateMsg); return false; }
     }
-    const hpCost = Math.max(1, Math.round(Number(gameState.hp || 0) * DAOGUI_CONFIG.altarOffering.triNhuan.hpCostPct));
-    const sanityCost = Math.round(Number(gameState.sanity || 0) * DAOGUI_CONFIG.altarOffering.triNhuan.sanityCostPct);
+    const hpCost = Math.max(1, Math.round(Number(gameState.hp || 0) * dgCfg.altarOffering.triNhuan.hpCostPct));
+    const sanityCost = Math.round(Number(gameState.sanity || 0) * dgCfg.altarOffering.triNhuan.sanityCostPct);
     gameState.hp = clamp(Number(gameState.hp || 0) - hpCost, 0, Number(gameState.maxHp || 100));
     gameState.sanity = clamp(Number(gameState.sanity || 0) - sanityCost, 0, Number(gameState.maxSanity || 100));
     gameState.hienTeStance = "triNhuan";
-    if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.triNhuan, addLog);
+    if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.costs?.triNhuan) ORGAN_SYSTEM.addDamage(gameState, organCfg.costs.triNhuan, addLog);
     addLog(`Trí Nhuận Ngũ Hành đổi thêm ${hpCost} Khí Huyết và ${sanityCost} Minh Tâm lấy uy năng.`);
     if (syncAndCheckDeath()) return false;
   } else if (action === "dang-giai") {
     const hpRatio = Number(gameState.hp || 0) / Math.max(1, Number(gameState.maxHp || 100));
     if (
-      hpRatio >= DAOGUI_CONFIG.dangGiai.hpBelow ||
-      Number(gameState.mutTaint || 0) <= DAOGUI_CONFIG.dangGiai.minMutTaint ||
-      Number(gameState.sanity || 0) < DAOGUI_CONFIG.dangGiai.minSanity ||
+      hpRatio >= dgCfg.dangGiai.hpBelow ||
+      Number(gameState.mutTaint || 0) <= dgCfg.dangGiai.minMutTaint ||
+      Number(gameState.sanity || 0) < dgCfg.dangGiai.minSanity ||
       now < Number(gameState.dangGiaiCooldownUntil || 0)
     ) return false;
-    if (typeof ORGAN_SYSTEM !== "undefined") {
-      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, ORGAN_CONFIG.unlockThresholds.dangGiai, "Thương Khương Đăng Giai");
+    if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.unlockThresholds?.dangGiai) {
+      const gateMsg = ORGAN_SYSTEM.checkUnlockThreshold(gameState, organCfg.unlockThresholds.dangGiai, "Thương Khương Đăng Giai");
       if (gateMsg) { addLog(gateMsg); return false; }
     }
-    if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.addDamage(gameState, ORGAN_CONFIG.costs.dangGiai, addLog);
+    if (typeof ORGAN_SYSTEM !== "undefined" && organCfg?.costs?.dangGiai) ORGAN_SYSTEM.addDamage(gameState, organCfg.costs.dangGiai, addLog);
     const isFree = Boolean(gameState.dangGiaiFreeNext);
-    if (!isFree) gameState.sanity = clamp(Number(gameState.sanity || 0) - DAOGUI_CONFIG.dangGiai.sanityCost, 0, Number(gameState.maxSanity || 100));
+    if (!isFree) gameState.sanity = clamp(Number(gameState.sanity || 0) - dgCfg.dangGiai.sanityCost, 0, Number(gameState.maxSanity || 100));
     gameState.dangGiaiFreeNext = false;
-    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) - DAOGUI_CONFIG.dangGiai.mutReduction, 0, 100);
+    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) - dgCfg.dangGiai.mutReduction, 0, 100);
     gameState.dangGiaiCount = Math.max(0, Number(gameState.dangGiaiCount || 0)) + 1;
-    if (gameState.dangGiaiCount % DAOGUI_CONFIG.dangGiai.activationsPerFree === 0) gameState.dangGiaiFreeNext = true;
-    gameState.dangGiaiActiveUntil = now + DAOGUI_CONFIG.dangGiai.durationMs;
-    gameState.dangGiaiCooldownUntil = now + DAOGUI_CONFIG.dangGiai.cooldownMs;
-    gameState.dangGiaiShield = Math.round(Number(gameState.maxHp || 100) * DAOGUI_CONFIG.dangGiai.shieldMaxHpPct);
-    addLog(`Thương Khương Đăng Giai khai mở trong ${formatDaoGuiRemaining(DAOGUI_CONFIG.dangGiai.durationMs)}.${isFree ? " Lần dùng này miễn phí Minh Tâm." : ""}`);
+    if (gameState.dangGiaiCount % dgCfg.dangGiai.activationsPerFree === 0) gameState.dangGiaiFreeNext = true;
+    gameState.dangGiaiActiveUntil = now + dgCfg.dangGiai.durationMs;
+    gameState.dangGiaiCooldownUntil = now + dgCfg.dangGiai.cooldownMs;
+    gameState.dangGiaiShield = Math.round(Number(gameState.maxHp || 100) * dgCfg.dangGiai.shieldMaxHpPct);
+    addLog(`Thương Khương Đăng Giai khai mở trong ${formatDaoGuiRemainingSafe(dgCfg.dangGiai.durationMs)}.${isFree ? " Lần dùng này miễn phí Minh Tâm." : ""}`);
     offerDaoguiSwordIfEligible();
     if (syncAndCheckDeath()) return false;
   } else {
@@ -1488,14 +1663,15 @@ function useDaoguiCombatAction(action) {
 
 function performCultivate() {
   if (gameState.isDead || Number(gameState.hp) <= 0) return;
-  if (!spendActionResource("cultivation")) {
-    addLog(`Đã hết lượt tu luyện • Hồi lượt sau ${formatDaoGuiRemaining(getActionResourceWaitMs("cultivation"))}.`);
+  if (typeof spendActionResource === "function" && !spendActionResource("cultivation")) {
+    const waitMs = typeof getActionResourceWaitMs === "function" ? getActionResourceWaitMs("cultivation") : 0;
+    addLog(`Đã hết lượt tu luyện • Hồi lượt sau ${formatDaoGuiRemainingSafe(waitMs)}.`);
     return;
   }
   const realm = getCurrentRealm();
   const rules = getCultivationRules();
-  const mult = gameState.root ? gameState.root.xpMult : 1;
-  const balance = GAME_DATA.balance;
+  const mult = gameState.root ? safeFiniteNum(gameState.root.xpMult, 1) : 1;
+  const balance = getGameBalance();
   const healMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1;
 
@@ -1508,6 +1684,7 @@ function performCultivate() {
       Math.pow(balance.killXpGrowthPerFloor, Number(realm.floor || 1) - 1) *
       mult * (1 + getXpBonus(gameState)) * weatherCultMult * diffQiMult
   );
+  if (!Number.isFinite(gain) || gain < 1) gain = 1;
   const hpGain = Math.max(1, Math.round(rules.hpRegenOnCultivate * healMult));
 
   healPlayerHp(hpGain, gameState);
@@ -1529,7 +1706,7 @@ function performCultivate() {
     }
   }
 
-  gameState.xp += gain;
+  gameState.xp = safeFiniteNum(gameState.xp, 0) + safeFiniteNum(gain, 0);
   addLog(`Tu luyện tích lũy +${gain} Tu Vi, hồi +${hpGain} Khí Huyết, +${rules.sanityRegenOnCultivate} Minh Tâm.`);
   if (typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.applyBacklashTurnTick === "function") {
     MANUALS_SYSTEM.applyBacklashTurnTick(gameState, addLog, "tu luyện");
@@ -1556,7 +1733,7 @@ function performCultivate() {
   if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
     GARDEN_SYSTEM.onWorldTurnTick(gameState, addLog);
   }
-  if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.tickTurn(gameState, addLog);
+  tickWeatherTurnSafe(gameState, addLog);
 
   if (
     !gameState.isDead &&
@@ -1564,14 +1741,8 @@ function performCultivate() {
     gameState.exposedToSpiritOrGhost &&
     Math.random() < rules.highFloorTaintChance
   ) {
-    const gGain =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rules.highFloorGhostGain)
-        : rules.highFloorGhostGain;
-    const mGain =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rules.highFloorMutGain)
-        : rules.highFloorMutGain;
+    const gGain = scaleTaintGainSafe(gameState, rules.highFloorGhostGain);
+    const mGain = scaleTaintGainSafe(gameState, rules.highFloorMutGain);
     gameState.ghostTaint += gGain;
     gameState.mutTaint += mGain;
     gameState.sanity -= rules.highFloorSanityLoss;
@@ -1594,14 +1765,15 @@ function performCultivate() {
 }
 function performNourish() {
   if (gameState.isDead || Number(gameState.hp) <= 0) return;
-  if (!gameState.currentFoe && !spendActionResource("stamina")) {
-    addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemaining(getActionResourceWaitMs("stamina"))}.`);
+  if (!gameState.currentFoe && typeof spendActionResource === "function" && !spendActionResource("stamina")) {
+    const waitMs = typeof getActionResourceWaitMs === "function" ? getActionResourceWaitMs("stamina") : 0;
+    addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemainingSafe(waitMs)}.`);
     return;
   }
   const foeHealMult = typeof CONTENT_PACK_V28 !== "undefined" ? CONTENT_PACK_V28.getFoeHealMultiplier(gameState) : 1;
   const healMult =
     (typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.getHealMultiplier(gameState) : 1) * foeHealMult;
-  const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs.canCot || 0);
+  const canCotVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
   const scaledCanCot = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(canCotVal) : canCotVal;
   const rawHeal = 18 + Math.round(scaledCanCot * 0.6);
   const attrHealMult = typeof ATTR_SYSTEM !== "undefined" ? (1 + ATTR_SYSTEM.getDerived(gameState).healBonus) : 1;
@@ -1635,8 +1807,9 @@ function performNourish() {
 }
 
 function performBreakthrough(bypassTribulation = false) {
-  if (gameState.isDead) return;
-  if (gameState.activeTribulation && !bypassTribulation) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.nguyenAnhChoice === "pending") return;
+  if ((gameState.activeTribulation || gameState.activeMinigame) && !bypassTribulation) return;
   const realms = getBranchRealms();
   const realm = getCurrentRealm();
   const rules = getCultivationRules();
@@ -1667,6 +1840,7 @@ function performBreakthrough(bypassTribulation = false) {
     typeof TRIBULATION_SYSTEM !== "undefined" &&
     TRIBULATION_SYSTEM.shouldTrigger(gameState, realm, upcomingRealm)
   ) {
+    cancelLoiMinigameSafe();
     TRIBULATION_SYSTEM.start(gameState, realm, upcomingRealm, addLog);
     return;
   }
@@ -1682,14 +1856,8 @@ function performBreakthrough(bypassTribulation = false) {
   gameState.xp -= realm.xpReq;
 
   if (Math.random() < failChance) {
-    const gFail =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rules.failGhostGain)
-        : rules.failGhostGain;
-    const mFail =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rules.failMutGain)
-        : rules.failMutGain;
+    const gFail = scaleTaintGainSafe(gameState, rules.failGhostGain);
+    const mFail = scaleTaintGainSafe(gameState, rules.failMutGain);
     const mindBacklashReduce =
       typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
         ? Math.min(0.6, Number(MIND_METHODS_SYSTEM.getActiveBonuses(gameState).stats.backlashReducePct || 0) / 100)
@@ -1711,7 +1879,10 @@ function performBreakthrough(bypassTribulation = false) {
       gameState.nguyenAnhChoice == null
     ) {
       gameState.nguyenAnhChoice = "pending";
-      gameState.activeMinigame = createNguyenAnhChoiceDialog();
+      cancelLoiMinigameSafe();
+      if (!gameState.activeMinigame) {
+        gameState.activeMinigame = createNguyenAnhChoiceDialog();
+      }
       addLog("Bước vào Nguyên Anh Hạ: trước mặt mở ra ngã rẽ hấp thu Dị Hóa.");
     }
     const awardedAttrPoints = nextRealm.floor > realm.floor ? 15 : 10;
@@ -1865,6 +2036,7 @@ function performBreakthrough(bypassTribulation = false) {
   }
   if (syncAndCheckDeath()) return;
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, true, addLog);
@@ -1873,15 +2045,16 @@ function performBreakthrough(bypassTribulation = false) {
 }
 
 function performGhostAttack() {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (!gameState.currentFoe) {
     addLog("Chưa có mục tiêu để Dẫn Quỷ.");
     if (typeof saveGameState === "function") saveGameState(gameState);
     return;
   }
 
-  const strVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs.sucManh || 0);
-  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const strVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs?.linhLuc || 0);
   const sStr = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(strVal) : strVal;
   const sLinh = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(linhVal) : linhVal;
   const baseDmg = 20 + Math.round(sStr * 0.8 + sLinh * 0.5);
@@ -1892,10 +2065,12 @@ function performGhostAttack() {
   const dmg = scalePlayerDamage(Math.round(baseDmg * ghostMult));
 
   damageCurrentFoe(dmg);
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   applyGhostSmStreak(11);
   applyTurnEquipmentEffects(gameState, { usedGhostAtk: true, usedAttackTurn: true });
   if (syncAndCheckDeath()) return;
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
 
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -1905,9 +2080,10 @@ function performGhostAttack() {
 }
 
 function performCalm() {
-  if (gameState.isDead) return;
-  if (!gameState.currentFoe && !spendActionResource("stamina")) {
-    addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemaining(getActionResourceWaitMs("stamina"))}.`);
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (!gameState.currentFoe && typeof spendActionResource === "function" && !spendActionResource("stamina")) {
+    const waitMs = typeof getActionResourceWaitMs === "function" ? getActionResourceWaitMs("stamina") : 0;
+    addLog(`Đã hết Thể Lực • Hồi 1 điểm sau ${formatDaoGuiRemainingSafe(waitMs)}.`);
     return;
   }
   const attrDerived = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
@@ -1924,10 +2100,10 @@ function performCalm() {
   let calmXpNote = "";
   if (attrDerived && attrDerived.effects.calmXpRatio > 0) {
     const realm = getCurrentRealm();
-    const bal = GAME_DATA.balance;
+    const bal = getGameBalance();
     const baseCult = bal.tuLuyenKillEquivalent * bal.baseKillXp * Math.pow(bal.killXpGrowthPerFloor, Number(realm.floor || 1) - 1);
     const bonusXp = Math.max(4, Math.round(baseCult * attrDerived.effects.calmXpRatio));
-    gameState.xp += bonusXp;
+    gameState.xp = safeFiniteNum(gameState.xp, 0) + bonusXp;
     calmXpNote = ` • Ngộ Tính +${bonusXp} Tu Vi`;
   }
   applyTurnEquipmentEffects(gameState, { usedCultivateOrCalm: true });
@@ -1939,6 +2115,7 @@ function performCalm() {
   }
   if (syncAndCheckDeath()) return;
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
     ELDRITCH_RULES_SYSTEM.applyPostActionTaintChecks(gameState, false, addLog);
@@ -1950,16 +2127,19 @@ function performCalm() {
 }
 
 function performSmite() {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (!gameState.currentFoe) {
     const resourceUnlocked = typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState);
-    const actionName = resourceUnlocked ? getBranchResourceConfig(gameState.branchId)?.actionLabel || "Phá Tà" : "Phá Tà";
+    const actionName = resourceUnlocked && typeof getBranchResourceConfig === "function"
+      ? getBranchResourceConfig(gameState.branchId)?.actionLabel || "Phá Tà"
+      : "Phá Tà";
     addLog(`Chưa có mục tiêu để ${actionName}.`);
     if (typeof saveGameState === "function") saveGameState(gameState);
     return;
   }
 
-  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs?.linhLuc || 0);
   const sLinh = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(linhVal) : linhVal;
   const baseDmg = 24 + Math.round(sLinh * 0.9);
   const ghostMult =
@@ -1971,16 +2151,17 @@ function performSmite() {
   const isLuyenKhi = gameState.branchId === "luyen-khi" && resourceUnlocked;
   const isQuyTu = gameState.branchId === "quy-tu" && resourceUnlocked;
   const isLuyenThe = gameState.branchId === "luyen-the" && resourceUnlocked;
-  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, Number(getBranchResourceConfig("kiem-tu")?.max) || 100) : 0;
+  const getBranchMax = (bId) => (typeof getBranchResourceConfig === "function" ? Number(getBranchResourceConfig(bId)?.max) : 100) || 100;
+  const kiemKhiConsumed = isKiemTu ? clamp(Number(gameState.kiemKhi) || 0, 0, getBranchMax("kiem-tu")) : 0;
   const chanKhiRules = getLuyenKhiSignatureRules();
-  const chanKhiBaseMax = Math.max(1, Number(getBranchResourceConfig("luyen-khi")?.max) || 100);
+  const chanKhiBaseMax = Math.max(1, getBranchMax("luyen-khi"));
   const chanKhiMax = typeof getBranchResourceMax === "function" ? getBranchResourceMax(gameState, "luyen-khi") : chanKhiBaseMax;
   const chanKhiConsumed = isLuyenKhi ? clamp(Number(gameState.chanKhi) || 0, 0, chanKhiMax) : 0;
   const minhHonRules = getBranchReworkRules("minhHon");
-  const minhHonMax = Number(getBranchResourceConfig("quy-tu")?.max) || 100;
+  const minhHonMax = getBranchMax("quy-tu");
   const minhHonConsumed = isQuyTu ? clamp(Number(gameState.minhHon) || 0, 0, minhHonMax) : 0;
   const huyetKhiRules = getBranchReworkRules("huyetKhi");
-  const huyetKhiMax = Number(getBranchResourceConfig("luyen-the")?.max) || 100;
+  const huyetKhiMax = getBranchMax("luyen-the");
   const huyetKhiConsumed = isLuyenThe ? clamp(Number(gameState.huyetKhi) || 0, 0, huyetKhiMax) : 0;
   const kiemKhiMultiplier = 1 + 1.5 * (kiemKhiConsumed / 100);
   const chanKhiMultiplier = 1 + (Number(chanKhiRules.maxBurstBonus) || 0.35) * (chanKhiConsumed / chanKhiBaseMax);
@@ -2017,7 +2198,7 @@ function performSmite() {
     gameState.minhHon = 0;
     const rawTaint = Number(minhHonRules.taintGainMin ?? 2) +
       (Number(minhHonRules.taintGainMax ?? 6) - Number(minhHonRules.taintGainMin ?? 2)) * minhHonRatio;
-    minhHonTaintGain = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+    minhHonTaintGain = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
       ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawTaint)
       : Math.round(rawTaint);
     gameState.ghostTaint = clamp(Number(gameState.ghostTaint || 0) + minhHonTaintGain, 0, 100);
@@ -2034,8 +2215,9 @@ function performSmite() {
   gameState.lastActionWasGhostSm = false;
   gameState.ghostSmStreakTurns = 0;
   damageCurrentFoe(dmg);
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
-  const actionName = resourceUnlocked
+  const actionName = resourceUnlocked && typeof getBranchResourceConfig === "function"
     ? getBranchResourceConfig(gameState.branchId)?.actionLabel || "Phá Tà"
     : "Phá Tà";
   const kiemKhiNote = isKiemTu ? `, tiêu hao ${kiemKhiConsumed} Kiếm Khí` : "";
@@ -2053,6 +2235,7 @@ function performSmite() {
     addLog(`[Tự tổ / Chiêu thức] ${actionName} tiêu hao ${selfCost} Khí Huyết${burstNote}, giáng ${dmg} sát thương chuẩn.`);
   }
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
 
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -2063,6 +2246,7 @@ function performSmite() {
 
 function useSmOrItem(itemId) {
   if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (!gameState.inventory.includes(itemId)) {
     addLog("Vật phẩm/SM này hiện không có trong Kho Đồ.");
     return;
@@ -2128,10 +2312,23 @@ function useSmOrItem(itemId) {
     appliedParts.push(`+${ptsAdd} Điểm TT`);
     addLog(`[Đạo Quả Đan Dược] Nhận thêm +${ptsAdd} Điểm Thuộc Tính tự do!`);
   }
+  if (eff.dispelFoeTrait && gameState.currentFoe) {
+    if (gameState.currentFoe.specialTrait) {
+      gameState.currentFoe.traitDispelled = true;
+      addLog(`[Phá Dị] Lôi phù đánh tan đặc dị [${gameState.currentFoe.specialTrait.label}] của ${gameState.currentFoe.name}!`);
+    }
+    if (Array.isArray(gameState.currentFoe.affixes) && gameState.currentFoe.affixes.length > 0) {
+      gameState.currentFoe.affixesDispelled = true;
+      appliedParts.push("Tê liệt Từ Tố địch");
+      addLog(`[Phá Dị] Lôi phù vô hiệu hóa toàn bộ Từ Tố của ${gameState.currentFoe.name}!`);
+    }
+    if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "PHÁ DỊ!", "crit");
+  }
   if (eff.dmg) {
     const smMult = attrDerivedUse ? attrDerivedUse.smDmgMult : 1;
     const dealt = scalePlayerDamage(Math.round(eff.dmg * smMult));
     damageCurrentFoe(dealt);
+    if (gameState.isDead || Number(gameState.hp) <= 0) return;
     appliedParts.push(`${dealt} ST`);
     if (attrDerivedUse && attrDerivedUse.effects.smSanityGain > 0) {
       gameState.sanity += attrDerivedUse.effects.smSanityGain;
@@ -2188,18 +2385,6 @@ function useSmOrItem(itemId) {
     ORGAN_SYSTEM.heal(gameState, orgAmt, addLog);
     appliedParts.push(`Ngũ Tạng +${orgAmt}%`);
   }
-  if (eff.dispelFoeTrait && gameState.currentFoe) {
-    if (gameState.currentFoe.specialTrait) {
-      gameState.currentFoe.traitDispelled = true;
-      addLog(`[Phá Dị] Lôi phù đánh tan đặc dị [${gameState.currentFoe.specialTrait.label}] của ${gameState.currentFoe.name}!`);
-    }
-    if (Array.isArray(gameState.currentFoe.affixes) && gameState.currentFoe.affixes.length > 0) {
-      gameState.currentFoe.affixesDispelled = true;
-      appliedParts.push("Tê liệt Từ Tố địch");
-      addLog(`[Phá Dị] Lôi phù vô hiệu hóa toàn bộ Từ Tố của ${gameState.currentFoe.name}!`);
-    }
-    if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "PHÁ DỊ!", "crit");
-  }
   if (eff.dmgReduceHits && eff.dmgReducePct && !(pillMeta.notes || []).some((n) => n.includes("Cửu Chuyển"))) {
     gameState.dmgReducePct = Math.max(Number(gameState.dmgReducePct || 0), Number(eff.dmgReducePct));
     gameState.dmgReduceHits = Number(gameState.dmgReduceHits || 0) + Number(eff.dmgReduceHits);
@@ -2214,15 +2399,13 @@ function useSmOrItem(itemId) {
     addLog(`[Tịnh Thế] Thanh tẩy Suy Tàn Thế Giới: ${beforeD}% → ${afterD}%.`);
   }
   if (eff.summonWeather && typeof WEATHER_SYSTEM !== "undefined") {
+    cancelLoiMinigameSafe();
     WEATHER_SYSTEM.setWeather(gameState, eff.summonWeather, eff.weatherTurns || 6, addLog, item.name);
     appliedParts.push(`Triệu hồi ${eff.summonWeather}`);
   }
   if (eff.mut) {
     const rawMut = eff.mut < 0 ? Math.round(eff.mut * cleanseMult * pillMult) : eff.mut;
-    const scaledMut =
-      rawMut > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawMut)
-        : rawMut;
+    const scaledMut = rawMut > 0 ? scaleTaintGainSafe(gameState, rawMut) : rawMut;
     gameState.mutTaint += scaledMut;
     appliedParts.push(`${scaledMut > 0 ? "+" : ""}${scaledMut} Dị Hóa`);
   }
@@ -2231,10 +2414,7 @@ function useSmOrItem(itemId) {
     applyGhostSmStreak(eff.ghost || 10);
   } else {
     const rawGhost = (eff.ghost || 0) < 0 ? Math.round(eff.ghost * cleanseMult * pillMult) : eff.ghost || 0;
-    const gDelta =
-      rawGhost > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, rawGhost)
-        : rawGhost;
+    const gDelta = rawGhost > 0 ? scaleTaintGainSafe(gameState, rawGhost) : rawGhost;
     if (gDelta !== 0) {
       gameState.ghostTaint += gDelta;
       appliedParts.push(`${gDelta > 0 ? "+" : ""}${gDelta} Quỷ Hóa`);
@@ -2255,6 +2435,7 @@ function useSmOrItem(itemId) {
   }
   if (syncAndCheckDeath()) return;
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
 
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -2264,7 +2445,8 @@ function useSmOrItem(itemId) {
 }
 
 function performNormalAttack() {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (!gameState.currentFoe) {
     addLog("Chưa có mục tiêu để Đánh Thường.");
     if (typeof saveGameState === "function") saveGameState(gameState);
@@ -2286,11 +2468,13 @@ function performNormalAttack() {
   gameState.ghostSmStreakTurns = 0;
 
   damageCurrentFoe(dmg);
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   if (!gameState.isDead && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0 && typeof ATTR_SYSTEM !== "undefined") {
     const combo = ATTR_SYSTEM.rollCombo(gameState);
     if (combo.triggered) {
       const comboDmg = Math.max(3, Math.round(dmg * combo.ratio));
       damageCurrentFoe(comboDmg, { isCombo: true, allowCrit: true });
+      if (gameState.isDead || Number(gameState.hp) <= 0) return;
     }
   }
   if (gameState.branchId === "quy-tu") {
@@ -2300,7 +2484,7 @@ function performNormalAttack() {
   }
   addLuyenKhiFlow(getLuyenKhiSignatureRules().normalAttackGain, gameState);
   if (gameState.branchId === "kiem-tu" && typeof isBranchResourceUnlocked === "function" && isBranchResourceUnlocked(gameState) && gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) {
-    const kiemKhiMax = Number(getBranchResourceConfig("kiem-tu")?.max) || 100;
+    const kiemKhiMax = (typeof getBranchResourceConfig === "function" ? Number(getBranchResourceConfig("kiem-tu")?.max) : 100) || 100;
     const previousKiemKhi = clamp(Number(gameState.kiemKhi) || 0, 0, kiemKhiMax);
     const linhResExtra = typeof ATTR_SYSTEM !== "undefined" ? Number(ATTR_SYSTEM.getDerived(gameState).branchResBonus || 0) : 0;
     const kiemKhiGain = 12 + getEquippedCombatEffects(gameState).kiemKhiGain + linhResExtra;
@@ -2311,6 +2495,7 @@ function performNormalAttack() {
   applyTurnEquipmentEffects(gameState, { usedAttackTurn: true });
   if (syncAndCheckDeath()) return;
   foeRetaliate();
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
 
   tickDevourTurn();
   if (!gameState.isDead && typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
@@ -2324,7 +2509,7 @@ function performNormalAttack() {
 
 function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const realm = getCurrentRealm();
-  const floor = Number(realm.floor || 1);
+  const floor = Math.max(1, Math.floor(safeFiniteNum(realm.floor, 1)));
   const zone = (typeof getCurrentMapZone === "function" && getCurrentMapZone(gameState)) || {};
   const combat = getCombatRules();
   const hasFloorSpawnTable =
@@ -2350,41 +2535,61 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       ? gameState.baseAttrsSnapshot
       : branch.baseAttrs || {};
     const getBaseAttr = (key) => {
-      let value = Number(baseAttrs[key] || 0) +
-        Number(gameState.allocatedAttrs?.[key] || 0) *
-          (typeof getAttrStepValue === "function" ? getAttrStepValue(key) : 1);
+      let value = safeFiniteNum(Number(baseAttrs[key]) || 0, 0) +
+        safeFiniteNum(Number(gameState.allocatedAttrs?.[key]) || 0, 0) *
+          (typeof getAttrStepValue === "function" ? safeFiniteNum(getAttrStepValue(key), 1) : 1);
       if (gameState.hasRolledTrait && gameState.innateTrait) {
         if (key === "canCot" && gameState.innateTrait.id === "cuong-trang") value += 2;
         if (key === "khiHuyet" && gameState.innateTrait.id === "cuong-trang") value += 10;
       }
-      return value;
+      return Number.isFinite(value) ? value : 0;
     };
-    const baseDamage = 14 + Math.round(getBaseAttr("sucManh") * 0.75 + getBaseAttr("canCot") * 0.35);
+    const baseDamage = Math.max(1, 14 + Math.round(getBaseAttr("sucManh") * 0.75 + getBaseAttr("canCot") * 0.35));
     const baseHp = Math.max(50, getBaseAttr("khiHuyet"));
     const adjustment = combat.dynamicAdjustment || {};
-    const expectedDamage = Number(adjustment.expectedDamage?.[floor - 1] || adjustment.expectedDamage?.at(-1) || 459);
-    const expectedHp = Number(adjustment.expectedHpBase || 203) + Number(adjustment.expectedHpPerFloor || 177) * (floor - 1);
-    const softClamp = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.config.dynamicAdjustClamp : { min: 0.92, max: 1.08 };
-    const foeMult = adjustment.enabled
-      ? clamp(
-          Math.sqrt((baseDamage * baseHp) / Math.max(1, expectedDamage * expectedHp)),
-          softClamp.min,
-          softClamp.max
-        )
+    const expectedDmgRaw = Number(adjustment.expectedDamage?.[floor - 1] ?? adjustment.expectedDamage?.at(-1) ?? 459);
+    const expectedDamage = Number.isFinite(expectedDmgRaw) && expectedDmgRaw > 0 ? expectedDmgRaw : 459;
+    const expectedHpRaw = safeFiniteNum(adjustment.expectedHpBase, 203) + safeFiniteNum(adjustment.expectedHpPerFloor, 177) * Math.max(0, floor - 1);
+    const expectedHp = Number.isFinite(expectedHpRaw) && expectedHpRaw > 0 ? expectedHpRaw : 203;
+    const softClamp = (typeof ATTR_SYSTEM !== "undefined" && ATTR_SYSTEM.config?.dynamicAdjustClamp) || { min: 0.92, max: 1.08 };
+    const clampMin = safeFiniteNum(softClamp.min, 0.92);
+    const clampMax = safeFiniteNum(softClamp.max, 1.08);
+    const rawFoeMult = adjustment.enabled
+      ? Math.sqrt(Math.max(0, (baseDamage * baseHp) / Math.max(1, expectedDamage * expectedHp)))
       : 1;
-    const power = Number(zone.foePower || 1);
+    const foeMult = Number.isFinite(rawFoeMult) && rawFoeMult > 0
+      ? clamp(rawFoeMult, clampMin, clampMax)
+      : 1;
+    const powerRaw = Number(zone.foePower);
+    const power = Number.isFinite(powerRaw) && powerRaw > 0 ? powerRaw : 1;
     const worldMult = typeof WORLD_DECAY !== "undefined" ? WORLD_DECAY.getFoeMultipliers(gameState) : { hp: 1, atk: 1 };
-    const hpScale = (1 + (floor - 1) * Number(combat.hpScalePerFloor || 0.5)) * power * foeMult * worldMult.hp;
-    const atkScale = (1 + (floor - 1) * Number(combat.atkScalePerFloor || 0.2)) * power * foeMult * worldMult.atk;
-    const growth = Math.pow(GAME_DATA.balance.killXpGrowthPerFloor, floor - 1);
+    const worldHp = safeFiniteNum(worldMult?.hp, 1) > 0 ? safeFiniteNum(worldMult?.hp, 1) : 1;
+    const worldAtk = safeFiniteNum(worldMult?.atk, 1) > 0 ? safeFiniteNum(worldMult?.atk, 1) : 1;
+    const hpScale = (1 + (floor - 1) * safeFiniteNum(combat.hpScalePerFloor, 0.5)) * power * foeMult * worldHp;
+    const atkScale = (1 + (floor - 1) * safeFiniteNum(combat.atkScalePerFloor, 0.2)) * power * foeMult * worldAtk;
+    const bal = getGameBalance();
+    const growth = Math.pow(bal.killXpGrowthPerFloor, Math.max(0, floor - 1));
+    const pickHpRaw = Number(pick.hp) || 30;
+    const pickHp = Number.isFinite(pickHpRaw) && pickHpRaw > 0 ? pickHpRaw : 30;
+    const pickAtkRaw = Number(pick.atk) || 6;
+    const pickAtk = Number.isFinite(pickAtkRaw) && pickAtkRaw > 0 ? pickAtkRaw : 6;
+    const pickXpRaw = Number(pick.xp);
+    const pickXp = Number.isFinite(pickXpRaw) && pickXpRaw > 0 ? pickXpRaw : 1;
+    const xpMean = getMonsterXpWeightMean();
+    const rawScaledHp = pickHp * hpScale;
+    const scaledHp = Number.isFinite(rawScaledHp) ? Math.max(10, Math.round(rawScaledHp)) : 30;
+    const rawScaledAtk = pickAtk * atkScale;
+    const scaledAtk = Number.isFinite(rawScaledAtk) ? Math.max(3, Math.round(rawScaledAtk)) : 6;
+    const rawXp = (pickXp / xpMean) * bal.baseKillXp * growth;
+    const scaledXp = Number.isFinite(rawXp) ? Math.max(1, Math.round(rawXp)) : Math.max(1, Math.round(bal.baseKillXp));
     const built = {
       ...pick,
       floor: isOverleveled ? Math.min(9, floor + 1) : floor,
       origin: pick.origin || zone.origin || zone.name || "Hư Võng Chi Địa",
-      maxHp: Math.max(10, Math.round(pick.hp * hpScale)),
-      hp: Math.max(10, Math.round(pick.hp * hpScale)),
-      atk: Math.max(3, Math.round(pick.atk * atkScale)),
-      xp: Math.max(1, Math.round((pick.xp / getMonsterXpWeightMean()) * GAME_DATA.balance.baseKillXp * growth))
+      maxHp: scaledHp,
+      hp: scaledHp,
+      atk: scaledAtk,
+      xp: scaledXp
     };
     if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.scaleFoeForDifficulty === "function") {
       return DIFFICULTY_SYSTEM.scaleFoeForDifficulty(built, gameState);
@@ -2401,6 +2606,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     const fallbackOverPool = overPool.length > 0 ? overPool : getMonsterPool(true).filter((f) => Number(f.minFloor || 1) <= floor);
     const pick = fallbackOverPool[Math.floor(Math.random() * fallbackOverPool.length)];
     if (pick) {
+      cancelLoiMinigameSafe();
       gameState.currentFoe = buildScaledFoe(pick);
       gameState.hienTeStance = 0;
       addLog(`PHÚ QUÝ HIỂM TRUNG CẦU! Chạm trán ${pick.name} vượt cấp • Nguồn: ${gameState.currentFoe.origin} — phần thưởng lớn nhưng sát khí ngập trời!`);
@@ -2411,9 +2617,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       if (typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
         FOE_ART.triggerVfx("boss-enter");
       }
-      if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-        MUSIC_PLAYER.syncCombatBgm(gameState);
-      }
+      syncCombatBgmSafe(gameState);
       return true;
     }
   }
@@ -2446,6 +2650,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
     }
   }
 
+  cancelLoiMinigameSafe();
   gameState.currentFoe = buildScaledFoe(pick);
   gameState.hienTeStance = 0;
   addLog(`Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name} • Nguồn: ${gameState.currentFoe.origin} (${gameState.currentFoe.hp} HP).`);
@@ -2453,8 +2658,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   const foeKind = String(gameState.currentFoe.kind || "");
   const isBoss =
     Boolean(gameState.currentFoe.isHiddenBoss) ||
-    foeKind === "Boss" ||
-    foeKind.includes("Boss Ẩn") ||
+    /Boss/.test(foeKind) ||
     foeKind.includes("Vượt Cấp");
   if (typeof triggerGameFeedback === "function") {
     triggerGameFeedback(isBoss ? "boss" : "encounter", `Gặp ${gameState.currentFoe.kind}: ${gameState.currentFoe.name}`);
@@ -2462,9 +2666,7 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
   if (isBoss && typeof FOE_ART !== "undefined" && typeof FOE_ART.triggerVfx === "function") {
     FOE_ART.triggerVfx("boss-enter");
   }
-  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
-    MUSIC_PLAYER.syncCombatBgm(gameState);
-  }
+  syncCombatBgmSafe(gameState);
   return true;
 }
 
@@ -2488,9 +2690,11 @@ function createStageEntryScenario(zone) {
 }
 
 function triggerTranhHonMinigame(reasonLabel = "Biến cố hư võng") {
-  if (gameState.isDead) return false;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return false;
+  if (gameState.nguyenAnhChoice === "pending" || gameState.activeMinigame || gameState.activeTribulation) return false;
   const mg = typeof EVENT_DATA !== "undefined" && EVENT_DATA.minigame;
   if (!mg || !Array.isArray(mg.choices)) return false;
+  cancelLoiMinigameSafe();
   gameState.activeMinigame = {
     id: mg.id,
     title: mg.title,
@@ -2523,7 +2727,7 @@ function createNguyenAnhChoiceDialog() {
 }
 
 function chooseMinigameOption(choiceId) {
-  if (gameState.isDead || !gameState.activeMinigame) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0 || !gameState.activeMinigame) return;
   if (gameState.nguyenAnhChoice === "pending" && gameState.activeMinigame.kind === "nguyen_anh_choice") {
     if (choiceId === "nguyen-anh-continue") {
       gameState.nguyenAnhChoice = "continue";
@@ -2572,14 +2776,8 @@ function chooseMinigameOption(choiceId) {
     gameState.ghostSmStreakTurns = 0;
     addLog("[Minigame Trấn Hồn] Giữ tâm định thần: +12 Minh Tâm, -5 Quỷ Hóa, +12 Tu Vi.");
   } else if (choiceId === "borrow-ghost") {
-    const gGain =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, 10)
-        : 10;
-    const mGain =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, 6)
-        : 6;
+    const gGain = scaleTaintGainSafe(gameState, 10);
+    const mGain = scaleTaintGainSafe(gameState, 6);
     gameState.xp += 32;
     gameState.ghostTaint += gGain;
     gameState.mutTaint += mGain;
@@ -2605,14 +2803,17 @@ function chooseMinigameOption(choiceId) {
 }
 
 function exploreStage() {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
+  if (gameState.nguyenAnhChoice === "pending" || gameState.activeTribulation) return;
   const zones = getZones();
-  const previousZoneIndex = Number(gameState.zoneIndex || 0);
-  const idx = Math.max(0, Math.min(zones.length - 1, Number(gameState.zoneIndex || 0)));
+  const rawZoneIdx = Number(gameState.zoneIndex) || 0;
+  const previousZoneIndex = Number.isFinite(rawZoneIdx) ? Math.floor(rawZoneIdx) : 0;
+  const idx = zones.length > 0 ? Math.max(0, Math.min(zones.length - 1, previousZoneIndex)) : 0;
   gameState.zoneIndex = idx;
   if (idx !== previousZoneIndex) {
     resetBranchResources(gameState);
-    clearDaoGuiTemporaryState(gameState);
+    clearDaoGuiTemporaryStateSafe(gameState);
+    cancelLoiMinigameSafe();
   }
   const zone = zones[idx] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1 };
 
@@ -2640,19 +2841,24 @@ function exploreStage() {
   }
 
   const floor = Number(getCurrentRealm().floor || 1);
-  const canFindDaoguiScripture =
+  const dgCfg = getDaoGuiConfig();
+  const canFindDaoguiScripture = Boolean(
+    dgCfg?.altar &&
+    dgCfg?.itemIds?.scripture &&
     gameState.branchId === "luyen-khi" &&
     gameState.nguyenAnhChoice === "absorb" &&
-    floor >= DAOGUI_CONFIG.altar.minFloor &&
-    Number(gameState.mutTaint || 0) > DAOGUI_CONFIG.altar.minMutTaint &&
-    !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.scripture, gameState);
+    floor >= dgCfg.altar.minFloor &&
+    Number(gameState.mutTaint || 0) > dgCfg.altar.minMutTaint &&
+    (typeof isItemAlreadyOwned !== "function" || !isItemAlreadyOwned(dgCfg.itemIds.scripture, gameState))
+  );
   if (typeof NGU_QUY_SYSTEM !== "undefined" && NGU_QUY_SYSTEM.maybeTriggerEncounter(gameState, addLog)) {
     syncTaintThresholds();
     return;
-  } else if (canFindDaoguiScripture && Math.random() < DAOGUI_CONFIG.altar.chance) {
+  } else if (canFindDaoguiScripture && Math.random() < dgCfg.altar.chance) {
     gameState.activeScenario = createDaoguiAltarScenario();
     addLog("Phát hiện Tế Đàn Huyết Nhục cùng một tà điển cổ.");
-  } else if (!gameState.leylineScoutDoneForEntry && typeof createLeylineScoutMinigame === "function") {
+  } else if (!gameState.leylineScoutDoneForEntry && !gameState.activeMinigame && typeof createLeylineScoutMinigame === "function") {
+    cancelLoiMinigameSafe();
     gameState.activeMinigame = createLeylineScoutMinigame(zone, gameState);
     addLog(`[Thăm Dò Địa Mạch] Mở màn tại ${zone.name} — chọn 1 trong 3 hướng trước khi tiến vào ải.`);
   } else {
@@ -2670,8 +2876,8 @@ function exploreStage() {
   if (!gameState.isDead && typeof WORLD_DECAY !== "undefined") {
     WORLD_DECAY.onExploreTick(gameState, addLog);
   }
-  if (!gameState.isDead && typeof WEATHER_SYSTEM !== "undefined") {
-    WEATHER_SYSTEM.tickTurn(gameState, addLog);
+  if (!gameState.isDead) {
+    tickWeatherTurnSafe(gameState, addLog);
   }
   if (!gameState.isDead && typeof NPC_SHOP !== "undefined" && typeof NPC_SHOP.onExploreTick === "function") {
     NPC_SHOP.onExploreTick(gameState, addLog);
@@ -2680,8 +2886,9 @@ function exploreStage() {
 }
 
 function chooseScenarioOption(optionIndex) {
-  if (gameState.isDead) return;
+  if (gameState.isDead || Number(gameState.hp) <= 0) return;
   if (gameState.nguyenAnhChoice === "pending") return;
+  if (gameState.activeMinigame || gameState.activeTribulation) return;
   const scenarios = getScenarios();
   const scenario = gameState.activeScenario;
   if (!scenario) return;
@@ -2713,13 +2920,16 @@ function chooseScenarioOption(optionIndex) {
   }
 
   if (scenario.kind === "daogui-altar") {
-    const scripture = getEquipmentById(DAOGUI_CONFIG.itemIds.scripture);
+    const dgCfg = getDaoGuiConfig();
+    const scriptureId = dgCfg?.itemIds?.scripture;
+    const scripture = scriptureId && typeof getEquipmentById === "function" ? getEquipmentById(scriptureId) : null;
     if (
+      scriptureId &&
       opt.action === "take" &&
-      isItemAllowedForBranch(scripture, gameState) &&
-      !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.scripture, gameState)
+      (typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(scripture, gameState)) &&
+      (typeof isItemAlreadyOwned !== "function" || !isItemAlreadyOwned(scriptureId, gameState))
     ) {
-      gameState.inventory.push(DAOGUI_CONFIG.itemIds.scripture);
+      gameState.inventory.push(scriptureId);
       addLog("Đã nhặt tà điển từ Tế Đàn Huyết Nhục.");
     } else {
       addLog("Ngươi bỏ qua tế đàn, không chạm vào tà điển.");
@@ -2756,14 +2966,21 @@ function chooseScenarioOption(optionIndex) {
   }
 
   if (scenario.kind === "daogui-sword-offer") {
-    if (opt.action === "take" && !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.sword, gameState)) {
+    const dgCfg = getDaoGuiConfig();
+    const swordId = dgCfg?.itemIds?.sword;
+    if (
+      swordId &&
+      dgCfg?.sword &&
+      opt.action === "take" &&
+      (typeof isItemAlreadyOwned !== "function" || !isItemAlreadyOwned(swordId, gameState))
+    ) {
       gameState.xuongSongPenalty = {
-        hpPct: DAOGUI_CONFIG.sword.permanentHpPenalty,
-        msPct: DAOGUI_CONFIG.sword.permanentSanityPenalty
+        hpPct: dgCfg.sword.permanentHpPenalty,
+        msPct: dgCfg.sword.permanentSanityPenalty
       };
-      gameState.inventory.push(DAOGUI_CONFIG.itemIds.sword);
+      gameState.inventory.push(swordId);
       if (typeof applyEquipmentStatsAndSync === "function") applyEquipmentStatsAndSync(gameState, true);
-      addLog(`Đã rút xương sống rèn kiếm; mất vĩnh viễn ${Math.round(DAOGUI_CONFIG.sword.permanentHpPenalty * 100)}% máu tối đa và ${Math.round(DAOGUI_CONFIG.sword.permanentSanityPenalty * 100)}% Minh Tâm tối đa, có thể bù bằng điểm thuộc tính.`);
+      addLog(`Đã rút xương sống rèn kiếm; mất vĩnh viễn ${Math.round(dgCfg.sword.permanentHpPenalty * 100)}% máu tối đa và ${Math.round(dgCfg.sword.permanentSanityPenalty * 100)}% Minh Tâm tối đa, có thể bù bằng điểm thuộc tính.`);
     } else {
       addLog("Ngươi từ chối rút xương sống, giữ nguyên căn cơ.");
     }
@@ -2773,10 +2990,10 @@ function chooseScenarioOption(optionIndex) {
     return;
   }
 
-  const triVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("triTue", gameState) : Number(gameState.attrs.triTue || 0);
-  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs.linhLuc || 0);
-  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs.tocDo || 0);
-  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs.mayMan || 0);
+  const triVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("triTue", gameState) : Number(gameState.attrs?.triTue || 0);
+  const linhVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("linhLuc", gameState) : Number(gameState.attrs?.linhLuc || 0);
+  const tocVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("tocDo", gameState) : Number(gameState.attrs?.tocDo || 0);
+  const luckVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", gameState) : Number(gameState.attrs?.mayMan || 0);
 
   if (scenario.step === 0) {
     if (opt.type === "scout") {
@@ -2852,14 +3069,8 @@ function chooseScenarioOption(optionIndex) {
   const roll = Math.random() + logicScore * 0.008;
 
   if (opt.type === "eldritch") {
-    const gOpt =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, 12)
-        : 12;
-    const mOpt =
-      typeof ELDRITCH_RULES_SYSTEM !== "undefined"
-        ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(gameState, 10)
-        : 10;
+    const gOpt = scaleTaintGainSafe(gameState, 12);
+    const mOpt = scaleTaintGainSafe(gameState, 10);
     gameState.exposedToSpiritOrGhost = true;
     gameState.ghostTaint += gOpt;
     gameState.mutTaint += mOpt;
@@ -2868,15 +3079,8 @@ function chooseScenarioOption(optionIndex) {
 
   if (opt.isFinale) {
     if (roll < 0.42) {
-      if (typeof ELDRITCH_RULES_SYSTEM !== "undefined") {
-        ELDRITCH_RULES_SYSTEM.triggerFatalOutcome(
-          gameState,
-          `Thất bại thảm khốc tại "${opt.label}" — cái chết bất thình lình giáng xuống`,
-          addLog
-        );
-      } else {
-        killPlayer(`Lựa chọn "${opt.label}" thất bại thảm khốc — cái chết bất thình lình giáng xuống!`);
-      }
+      killPlayer(`Thất bại thảm khốc tại "${opt.label}" — cái chết bất thình lình giáng xuống`);
+      return;
     } else {
       const bonusXp = opt.type === "eldritch" ? 65 : 45;
       gameState.xp += bonusXp;
@@ -2895,6 +3099,10 @@ function chooseScenarioOption(optionIndex) {
       } else {
         gameState.hp -= rawLoss;
       }
+      if (gameState.isDead || Number(gameState.hp) <= 0) {
+        syncTaintThresholds();
+        return;
+      }
       gameState.sanity -= 10;
       addLog(`"${opt.label}" gặp biến cố hóc búa: mất Khí Huyết, -10 Minh Tâm.`);
     } else {
@@ -2905,7 +3113,14 @@ function chooseScenarioOption(optionIndex) {
     const nextScenario = scenarios.find((s) => s.step === opt.nextStep) || null;
     gameState.activeScenario = nextScenario;
 
-    if (!gameState.isDead && (opt.nextStep === 3 || Number(gameState.sanity || 0) <= 35)) {
+    if (
+      !gameState.isDead &&
+      Number(gameState.hp) > 0 &&
+      gameState.nguyenAnhChoice !== "pending" &&
+      !gameState.activeMinigame &&
+      !gameState.activeTribulation &&
+      (opt.nextStep === 3 || Number(gameState.sanity || 0) <= 35)
+    ) {
       triggerTranhHonMinigame(`Ngã rẽ "${opt.label}"`);
     } else if (
       !gameState.isDead &&

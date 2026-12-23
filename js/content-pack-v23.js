@@ -28,6 +28,7 @@
       hp: 155,
       atk: 26,
       xp: 1.30,
+      zones: ["huyet-nguyet-te-dan", "suong-xam-co-thanh", "co-thien-di-tich"],
       origin: "Huyết Trì Phế Tích • Tầng 4+",
       lootPool: ["vp-cuu-menh-huyet-ngoc", "vp-huyet-hoan", "vp-ho-mach-linh-dan"]
     },
@@ -41,6 +42,7 @@
       hp: 245,
       atk: 34,
       xp: 1.75,
+      zones: ["co-thien-di-tich", "suong-xam-co-thanh", "vo-gian-hu-hai"],
       origin: "Cổ Điện Không Mặt • Tầng 5+",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-thanh-minh-dan-lo", "vp-huyen-giap-phu", "sm-linh-tran-bao-pha"]
     },
@@ -54,6 +56,7 @@
       hp: 215,
       atk: 38,
       xp: 1.45,
+      zones: ["hoang-tuyen-do-khau", "u-minh-co-trach", "vo-gian-hu-hai"],
       origin: "U Minh Trùng Cốc • Tầng 6+",
       lootPool: ["vp-hon-dang-dan-dan", "tran-ma-phu", "vp-tinh-tam-huong", "sm-bach-quy-da-hanh"]
     },
@@ -67,6 +70,7 @@
       hp: 270,
       atk: 44,
       xp: 1.60,
+      zones: ["thi-son-huyet-hai", "thien-ngoai-tang-vuc"],
       origin: "Kiếm Trũng Huyết Sát • Tầng 7+",
       lootPool: ["vp-hoi-xuan-linh-tieu", "vp-cuong-huyet-dan", "sm-kiem-khi-hoa-hong", "sm-bat-hoai-chien-hong"]
     },
@@ -80,6 +84,7 @@
       hp: 360,
       atk: 54,
       xp: 2.00,
+      zones: ["phuc-to-than-mieu", "vo-thuong-hu-dien", "hu-vong-hach-tam"],
       origin: "Vực Sâu Hư Võng • Tầng 8+",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-tinh-tam-huong", "mat-hu-vong-hach", "mat-me-vong-tinh"]
     },
@@ -93,6 +98,7 @@
       hp: 460,
       atk: 66,
       xp: 2.25,
+      zones: ["vo-thuong-hu-dien", "thien-ngoai-tang-vuc"],
       origin: "Cửu Trọng Thiên Kiếp • Tầng 9",
       lootPool: ["vp-thien-tang-huyen-tinh", "vp-cuu-menh-huyet-ngoc", "vp-cuong-huyet-dan", "cau-loi-phu"]
     }
@@ -260,7 +266,7 @@
 
   function addTaintSafe(state, ghostDelta, mutDelta) {
     const scalePos = (v) =>
-      v > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+      v > 0 && typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
         ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, v)
         : v;
     if (ghostDelta) state.ghostTaint = Math.max(0, Math.min(100, Number(state.ghostTaint || 0) + scalePos(ghostDelta)));
@@ -513,41 +519,65 @@
   // =========================================================================
   // 4. ĐĂNG KÝ DỮ LIỆU VÀO MONSTER_DATA & WRAPPING CRAFTING
   // =========================================================================
+  function getWrappedPacksSet() {
+    if (!(global.__craftingWrappedPacks instanceof Set)) {
+      global.__craftingWrappedPacks = new Set();
+    }
+    return global.__craftingWrappedPacks;
+  }
+
   function registerMonsters() {
-    if (typeof MONSTER_DATA === "undefined" || !Array.isArray(MONSTER_DATA.foes)) return;
-    const existingNames = new Set(MONSTER_DATA.foes.map((f) => String(f.name || "")));
+    if (typeof MONSTER_DATA === "undefined" || !Array.isArray(MONSTER_DATA.foes)) return 0;
+    const existingIds = new Set(MONSTER_DATA.foes.map((f) => String(f?.id || "").trim()).filter(Boolean));
+    const existingNames = new Set(MONSTER_DATA.foes.map((f) => String(f?.name || "").trim()).filter(Boolean));
+    let added = 0;
     EXTRA_FOES.forEach((foe) => {
-      if (!existingNames.has(foe.name)) {
-        MONSTER_DATA.foes.push({ ...foe });
-      }
+      const idKey = String(foe.id || "").trim();
+      const nameKey = String(foe.name || "").trim();
+      if ((idKey && existingIds.has(idKey)) || (nameKey && existingNames.has(nameKey))) return;
+      MONSTER_DATA.foes.push({
+        ...foe,
+        zones: Array.isArray(foe.zones) ? [...foe.zones] : undefined,
+        lootPool: Array.isArray(foe.lootPool) ? [...foe.lootPool] : []
+      });
+      if (idKey) existingIds.add(idKey);
+      if (nameKey) existingNames.add(nameKey);
+      added += 1;
     });
+    return added;
   }
 
   function registerCraftingRecipes() {
-    if (typeof global.getCraftingRecipes === "function" && !global.getCraftingRecipes._v23Wrapped) {
+    const wrappedPacks = getWrappedPacksSet();
+
+    if (typeof global.getCraftingRecipes === "function" && !wrappedPacks.has("v23:getCraftingRecipes") && !global.getCraftingRecipes._v23Wrapped) {
       const origGet = global.getCraftingRecipes;
       const wrappedGet = function (state) {
         const base = origGet(state) || [];
+        const existingIds = new Set(base.map((r) => String(r?.id || "")));
         const avail = typeof global.getCraftableInventoryIndices === "function"
           ? global.getCraftableInventoryIndices(state).length
           : 0;
-        const extras = EXTRA_RECIPES.map((r) => ({
-          ...r,
-          canCraft: avail >= r.requiresAnyCount
-        }));
+        const extras = EXTRA_RECIPES
+          .filter((r) => !existingIds.has(r.id))
+          .map((r) => ({
+            ...r,
+            canCraft: avail >= r.requiresAnyCount
+          }));
         return [...base, ...extras];
       };
       wrappedGet._v23Wrapped = true;
+      wrappedPacks.add("v23:getCraftingRecipes");
       global.getCraftingRecipes = wrappedGet;
     }
 
-    if (typeof global.craftItem === "function" && !global.craftItem._v23Wrapped) {
+    if (typeof global.craftItem === "function" && !wrappedPacks.has("v23:craftItem") && !global.craftItem._v23Wrapped) {
       const origCraft = global.craftItem;
       const wrappedCraft = function (recipeId, state, logFn) {
         const rec = EXTRA_RECIPES.find((r) => r.id === recipeId);
         if (!rec) return origCraft(recipeId, state, logFn);
         const log = typeof logFn === "function" ? logFn : () => {};
-        if (!state || state.isDead) return false;
+        if (!state || state.isDead || Number(state.hp) <= 0) return false;
         const indices = typeof global.getCraftableInventoryIndices === "function"
           ? global.getCraftableInventoryIndices(state)
           : [];
@@ -563,18 +593,27 @@
         return true;
       };
       wrappedCraft._v23Wrapped = true;
+      wrappedPacks.add("v23:craftItem");
       global.craftItem = wrappedCraft;
     }
   }
 
-  registerMonsters();
-  registerCraftingRecipes();
+  function registerAll() {
+    const monstersAdded = registerMonsters();
+    registerCraftingRecipes();
+    return { monstersAdded, registered: true };
+  }
+
+  registerAll();
 
   global.CONTENT_PACK_V23 = {
-    version: "2.3.1",
+    version: "2.3.2",
     foes: EXTRA_FOES,
     darkEncounters: DARK_ENCOUNTERS,
     recipes: EXTRA_RECIPES,
+    registerAll,
+    registerMonsters,
+    registerCraftingRecipes,
     pickDarkEncounter,
     resolveDarkEncounter
   };

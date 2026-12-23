@@ -124,29 +124,11 @@
     box.innerHTML = chips.join("");
   }
 
-  function render(state) {
-    const st = getStateSafe(state);
-    const sys = getSys();
-    const cfg = getCfg();
-    if (!st || !sys || !cfg) return;
+  let inRender = false;
+  let restoringStageTab = false;
 
-    const strip = ensureVitalStrip();
-    if (!strip) return;
-
-    const eff = sys.getEffectiveStats(st);
-    const bm = sys.getBloodMoonStatus();
-    const preset = sys.getPreset(st);
-    const parry = sys.getBossParryState();
-
-    // 1. Banner mảnh Huyết Nguyệt
-    const bmHtml = bm.active
-      ? `<div class="hv-blood-moon-banner is-active">🩸 <strong>HUYẾT NGUYỆT ĐANG LÊN</strong> (${fmtMinSec(bm.remainingMs)}) • Quái +50% Công, Ô Nhiễm tăng — Đổi lại <b>×2 Tàn Quyển &amp; Lõi Lò Hiếm</b>!</div>`
-      : `<div class="hv-blood-moon-banner">🌙 Huyết Nguyệt kế tiếp sau ${fmtMinSec(bm.nextInMs)} (5p / 30p thực)</div>`;
-
-    // 2. Khung đỏ Sát Chiêu Boss [PHÁ CHIÊU] hitbox lớn cho mobile
-    let parryHtml = "";
-    if (parry.active) {
-      parryHtml = `
+  function buildBossParryHtml(parry) {
+    return `
         <div class="hv-boss-parry-box">
           <div class="hv-boss-parry-head">
             <span>🚨 <strong>${esc(parry.foeName)}</strong> GỒNG SÁT CHIÊU!</span>
@@ -160,88 +142,249 @@
           </button>
         </div>
       `;
+  }
+
+  function isCombatStageOpen() {
+    return Boolean(
+      typeof COMBAT_STAGE !== "undefined" &&
+      typeof COMBAT_STAGE.isOpen === "function" &&
+      COMBAT_STAGE.isOpen()
+    );
+  }
+
+  function ensureStageParryOverlay() {
+    if (typeof document === "undefined" || !document.body) return null;
+    let overlay = document.getElementById("hv-stage-parry-overlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "hv-stage-parry-overlay";
+      overlay.hidden = true;
+      overlay.style.cssText = [
+        "position:fixed",
+        "top:max(12px, env(safe-area-inset-top))",
+        "left:50%",
+        "transform:translateX(-50%)",
+        "width:min(94vw, 560px)",
+        "z-index:72",
+        "pointer-events:auto",
+        "box-sizing:border-box",
+        "display:none"
+      ].join(";");
+      document.body.appendChild(overlay);
+    }
+    if (!overlay.dataset.diffBound) {
+      overlay.dataset.diffBound = "1";
+      overlay.addEventListener("click", (ev) => {
+        const btn = ev.target.closest('[data-diff-act="boss-parry"]');
+        if (!btn) return;
+        const sys = getSys();
+        const st = getStateSafe();
+        const logFn = getLogFn();
+        if (!sys || !st) return;
+        sys.attemptBossParry(st, logFn);
+        triggerRender();
+      });
+    }
+    return overlay;
+  }
+
+  function syncStageParryOverlay(state) {
+    if (typeof document === "undefined") return;
+    const st = getStateSafe(state);
+    const sys = getSys();
+    const parry = sys && typeof sys.getBossParryState === "function" ? sys.getBossParryState() : null;
+    const parryValid = Boolean(parry?.active && st && st.currentFoe && !st.isDead && Number(st.hp) > 0);
+    const stageOpen = isCombatStageOpen();
+    const overlay = document.getElementById("hv-stage-parry-overlay") || (parryValid && stageOpen ? ensureStageParryOverlay() : null);
+
+    if (overlay) {
+      if (parryValid && stageOpen) {
+        overlay.hidden = false;
+        overlay.style.display = "block";
+        const foeTag = String(parry.foeName || "");
+        if (!overlay.querySelector(".hv-boss-parry-box") || overlay.dataset.parryFoe !== foeTag) {
+          overlay.dataset.parryFoe = foeTag;
+          overlay.innerHTML = buildBossParryHtml(parry);
+        } else {
+          const fill = overlay.querySelector(".hv-boss-parry-fill");
+          const timer = overlay.querySelector(".hv-boss-parry-timer");
+          if (fill) fill.style.width = `${(parry.pct * 100).toFixed(1)}%`;
+          if (timer) timer.textContent = `${parry.remaining.toFixed(1)}s`;
+        }
+      } else {
+        overlay.hidden = true;
+        overlay.style.display = "none";
+        overlay.dataset.parryFoe = "";
+        if (overlay.innerHTML) overlay.innerHTML = "";
+      }
     }
 
-    // 3. Thanh Trạng Thái Sinh Tử gọn (1 hàng chip wrap đẹp cả ngang & mobile dọc)
-    const chips = [];
-    // Chế độ độ khó
-    const modeBtns = Object.values(cfg.PRESETS).map((p) =>
-      `<button type="button" class="hv-diff-mode-btn ${preset.id === p.id ? "is-active" : ""}" data-diff-act="set-mode" data-mode="${p.id}">${esc(p.shortName)}</button>`
-    ).join("");
-
-    // Trọng Thương Ngũ Tạng
-    if (eff.injured) {
-      const healCost = sys.getHealInjuryCost(st);
-      chips.push(`
-        <span class="hv-vital-chip is-danger">
-          🩸 Trọng Thương (${fmtMinSec(eff.injuryRemainingMs)} · -30% chỉ số)
-          <button type="button" class="hv-vital-mini-btn" data-diff-act="heal-injury">Chữa (${healCost} Hạ)</button>
-        </span>
-      `);
+    if (!inRender && parryValid && !stageOpen) {
+      const strip = document.getElementById("hv-vital-status-bar");
+      if (strip && !strip.querySelector(".hv-boss-parry-box")) {
+        render(st);
+      }
     }
+  }
 
-    // Đan Độc
-    const tox = Math.round(Number(st.pillToxicity || 0));
-    if (tox > 0) {
-      const toxCls = tox >= 100 ? "is-danger" : tox >= 70 ? "is-warn" : "is-info";
-      const toxLabel = tox >= 100 ? "ĐỘC PHÁT!" : tox >= 70 ? "Nhờn Dược -60%" : "Đan Độc";
-      chips.push(`<span class="hv-vital-chip ${toxCls}">☠ ${toxLabel}: ${tox}%</span>`);
+  function render(state) {
+    const st = getStateSafe(state);
+    const sys = getSys();
+    const cfg = getCfg();
+    if (!st || !sys || !cfg) return;
+
+    inRender = true;
+    try {
+      const strip = ensureVitalStrip();
+      if (!strip) {
+        syncStageParryOverlay(st);
+        return;
+      }
+
+      const eff = sys.getEffectiveStats(st);
+      const bm = sys.getBloodMoonStatus();
+      const preset = sys.getPreset(st);
+      const parry = sys.getBossParryState();
+      const stageOpen = isCombatStageOpen();
+      const parryValid = Boolean(parry?.active && st.currentFoe && !st.isDead && Number(st.hp) > 0);
+
+      // 1. Banner mảnh Huyết Nguyệt
+      const bmHtml = bm.active
+        ? `<div class="hv-blood-moon-banner is-active">🩸 <strong>HUYẾT NGUYỆT ĐANG LÊN</strong> (${fmtMinSec(bm.remainingMs)}) • Quái +50% Công, Ô Nhiễm tăng — Đổi lại <b>×2 Tàn Quyển &amp; Lõi Lò Hiếm</b>!</div>`
+        : `<div class="hv-blood-moon-banner">🌙 Huyết Nguyệt kế tiếp sau ${fmtMinSec(bm.nextInMs)} (5p / 30p thực)</div>`;
+
+      // 2. Khung đỏ Sát Chiêu Boss [PHÁ CHIÊU] hitbox lớn cho mobile (chỉ gắn trong strip khi Võ Đài không mở)
+      const parryHtml = parryValid && !stageOpen ? buildBossParryHtml(parry) : "";
+
+      // 3. Thanh Trạng Thái Sinh Tử gọn (1 hàng chip wrap đẹp cả ngang & mobile dọc)
+      const chips = [];
+      // Chế độ độ khó
+      const modeBtns = Object.values(cfg.PRESETS).map((p) =>
+        `<button type="button" class="hv-diff-mode-btn ${preset.id === p.id ? "is-active" : ""}" data-diff-act="set-mode" data-mode="${p.id}">${esc(p.shortName)}</button>`
+      ).join("");
+
+      // Trọng Thương Ngũ Tạng
+      if (eff.injured) {
+        const healCost = sys.getHealInjuryCost(st);
+        chips.push(`
+          <span class="hv-vital-chip is-danger">
+            🩸 Trọng Thương (${fmtMinSec(eff.injuryRemainingMs)} · -30% chỉ số)
+            <button type="button" class="hv-vital-mini-btn" data-diff-act="heal-injury">Chữa (${healCost} Hạ)</button>
+          </span>
+        `);
+      }
+
+      // Đan Độc
+      const tox = Math.round(Number(st.pillToxicity || 0));
+      if (tox > 0) {
+        const toxCls = tox >= 100 ? "is-danger" : tox >= 70 ? "is-warn" : "is-info";
+        const toxLabel = tox >= 100 ? "ĐỘC PHÁT!" : tox >= 70 ? "Nhờn Dược -60%" : "Đan Độc";
+        chips.push(`<span class="hv-vital-chip ${toxCls}">☠ ${toxLabel}: ${tox}%</span>`);
+      }
+
+      // Bất Ổn Kinh Mạch
+      const ins = Math.round(Number(st.meridianInstability || 0));
+      if (ins > 0) {
+        const insCls = ins >= 70 ? "is-danger" : ins >= 40 ? "is-warn" : "is-info";
+        chips.push(`<span class="hv-vital-chip ${insCls}">⚡ Kinh Mạch: ${ins}%${ins >= 70 ? " (-35% Tu)" : ""}</span>`);
+      }
+
+      // Chướng Khí Tầng T3+
+      if (eff.hazardStatus?.active && eff.hazardStatus.hazard) {
+        const h = eff.hazardStatus.hazard;
+        const hCls = eff.hazardStatus.resisted ? "is-good" : "is-warn";
+        chips.push(`<span class="hv-vital-chip ${hCls}" title="${esc(h.desc)}">${h.icon} ${esc(h.name)}${eff.hazardStatus.resisted ? ` (Đã kháng · ${esc(eff.hazardStatus.resistSource)})` : ""}</span>`);
+      }
+
+      // Buff Đan đang hoạt động
+      (st.activePillBuffs || []).forEach((b) => {
+        const turnTxt = b.remainingTurns != null ? ` (${b.remainingTurns}L)` : "";
+        chips.push(`<span class="hv-vital-chip is-good">✨ ${esc(b.name)}${turnTxt}</span>`);
+      });
+
+      strip.innerHTML = `
+        <div class="hv-vital-top-row">
+          <span class="hv-vital-title">⚔ Sinh Tử · ${esc(preset.name)}</span>
+          <div class="hv-diff-mode-group">${modeBtns}</div>
+        </div>
+        ${bmHtml}
+        ${parryHtml}
+        <div class="hv-vital-chips">
+          ${chips.length ? chips.join("") : `<span class="hv-vital-chip is-calm">🌿 Thân tâm ổn định (Đan Độc 0% · Kinh Mạch 0%)</span>`}
+        </div>
+      `;
+
+      renderFoeBadges(st, sys, cfg);
+      syncStageParryOverlay(st);
+    } finally {
+      inRender = false;
     }
-
-    // Bất Ổn Kinh Mạch
-    const ins = Math.round(Number(st.meridianInstability || 0));
-    if (ins > 0) {
-      const insCls = ins >= 70 ? "is-danger" : ins >= 40 ? "is-warn" : "is-info";
-      chips.push(`<span class="hv-vital-chip ${insCls}">⚡ Kinh Mạch: ${ins}%${ins >= 70 ? " (-35% Tu)" : ""}</span>`);
-    }
-
-    // Chướng Khí Tầng T3+
-    if (eff.hazardStatus?.active && eff.hazardStatus.hazard) {
-      const h = eff.hazardStatus.hazard;
-      const hCls = eff.hazardStatus.resisted ? "is-good" : "is-warn";
-      chips.push(`<span class="hv-vital-chip ${hCls}" title="${esc(h.desc)}">${h.icon} ${esc(h.name)}${eff.hazardStatus.resisted ? ` (Đã kháng · ${esc(eff.hazardStatus.resistSource)})` : ""}</span>`);
-    }
-
-    // Buff Đan đang hoạt động
-    (st.activePillBuffs || []).forEach((b) => {
-      const turnTxt = b.remainingTurns != null ? ` (${b.remainingTurns}L)` : "";
-      chips.push(`<span class="hv-vital-chip is-good">✨ ${esc(b.name)}${turnTxt}</span>`);
-    });
-
-    strip.innerHTML = `
-      <div class="hv-vital-top-row">
-        <span class="hv-vital-title">⚔ Sinh Tử · ${esc(preset.name)}</span>
-        <div class="hv-diff-mode-group">${modeBtns}</div>
-      </div>
-      ${bmHtml}
-      ${parryHtml}
-      <div class="hv-vital-chips">
-        ${chips.length ? chips.join("") : `<span class="hv-vital-chip is-calm">🌿 Thân tâm ổn định (Đan Độc 0% · Kinh Mạch 0%)</span>`}
-      </div>
-    `;
-
-    renderFoeBadges(st, sys, cfg);
   }
 
   function updateParryDom(parryState) {
-    const fill = document.querySelector("#hv-vital-status-bar .hv-boss-parry-fill");
-    const timer = document.querySelector("#hv-vital-status-bar .hv-boss-parry-timer");
-    if (fill && parryState) fill.style.width = `${(parryState.pct * 100).toFixed(1)}%`;
-    if (timer && parryState) timer.textContent = `${parryState.remaining.toFixed(1)}s`;
+    if (typeof document === "undefined") return;
+    if (parryState?.active && isCombatStageOpen()) {
+      syncStageParryOverlay(getStateSafe());
+    }
+    if (!parryState) return;
+    const widthVal = `${(parryState.pct * 100).toFixed(1)}%`;
+    const timeTxt = `${parryState.remaining.toFixed(1)}s`;
+    document.querySelectorAll("#hv-vital-status-bar .hv-boss-parry-fill, #hv-stage-parry-overlay .hv-boss-parry-fill").forEach((fill) => {
+      fill.style.width = widthVal;
+    });
+    document.querySelectorAll("#hv-vital-status-bar .hv-boss-parry-timer, #hv-stage-parry-overlay .hv-boss-parry-timer").forEach((timer) => {
+      timer.textContent = timeTxt;
+    });
   }
 
   function onTabChange(tabName) {
+    if (tabName !== "stage" && typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.cancel === "function") {
+      LOI_MINIGAME.cancel();
+    }
     const sys = getSys();
     if (!sys) return;
-    if (tabName !== "stage") sys.cancelBossParry();
+    const st = getStateSafe();
+    const parry = typeof sys.getBossParryState === "function" ? sys.getBossParryState() : null;
+    if (tabName !== "stage") {
+      if (parry?.active && st?.currentFoe && !st.isDead && Number(st.hp) > 0) {
+        if (!restoringStageTab) {
+          restoringStageTab = true;
+          try {
+            const setTabFn = typeof setActiveTab === "function" ? setActiveTab : global.setActiveTab;
+            if (typeof setTabFn === "function") {
+              setTabFn("stage");
+            } else if (typeof document !== "undefined") {
+              document.querySelectorAll(".tab-btn").forEach((btn) => {
+                btn.classList.toggle("is-active", btn.dataset.tab === "stage");
+              });
+              document.querySelectorAll(".module-pane").forEach((pane) => {
+                pane.classList.toggle("is-open", pane.id === "pane-stage");
+              });
+            }
+            const feedbackFn = typeof triggerGameFeedback === "function" ? triggerGameFeedback : global.triggerGameFeedback;
+            if (typeof feedbackFn === "function") {
+              feedbackFn("boss", "⚡ Đang trong cửa sổ Phá Chiêu Boss — hãy bấm [PHÁ CHIÊU] trước!");
+            }
+          } finally {
+            restoringStageTab = false;
+          }
+        }
+        render(st);
+        return;
+      }
+      if (parry?.active) {
+        sys.cancelBossParry();
+      }
+    }
     if (tabName !== "dongphu" && tabName !== "inventory") sys.cancelAlchemyBeat();
-    render();
+    render(st);
   }
 
   global.DIFFICULTY_UI = {
-    version: "3.1.3",
+    version: "3.1.7",
     render,
     updateParryDom,
+    syncStageParryOverlay,
     onTabChange
   };
 })(typeof window !== "undefined" ? window : globalThis);

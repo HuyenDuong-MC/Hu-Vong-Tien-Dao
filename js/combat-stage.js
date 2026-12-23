@@ -438,7 +438,7 @@
   }
 
   function findEmergencyHealCandidate(state) {
-    if (!state || state.isDead || Number(state.devouredTurnsLeft || 0) > 0) return null;
+    if (!state || state.isDead || Number(state.hp) <= 0 || Number(state.devouredTurnsLeft || 0) > 0) return null;
     const hpRatio = Number(state.hp || 0) / Math.max(1, Number(state.maxHp || 100));
     if (hpRatio >= COMBAT_UI_CONFIG.emergencyHpRatio) return null;
     const inv = Array.isArray(state.inventory) ? state.inventory : [];
@@ -449,7 +449,7 @@
 
     const checkItem = (it) => {
       if (!it || it.isMaterial || it.consumable === false) return false;
-      if (!it.effect || !(Number(it.effect.hpGain) > 0)) return false;
+      if (!it.effect || !(Number(it.effect.hpGain) > 0 || Number(it.effect.hpGainPct) > 0)) return false;
       if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(it, state)) return false;
       if (typeof it.canUse !== "function" || !it.canUse(state)) return false;
       return true;
@@ -523,7 +523,7 @@
       const item = smMap.get(id);
       const allowedBranch = typeof isItemAllowedForBranch === "function" ? isItemAllowedForBranch(item, state) : true;
       const canUseOk = typeof item.canUse === "function" ? Boolean(item.canUse(state)) : false;
-      const usable = !state.isDead && allowedBranch && canUseOk && Number(state.devouredTurnsLeft || 0) === 0;
+      const usable = !state.isDead && Number(state.hp) > 0 && allowedBranch && canUseOk && Number(state.devouredTurnsLeft || 0) === 0;
       return { item, count, usable, allowedBranch };
     }).sort((a, b) => Number(b.usable) - Number(a.usable));
 
@@ -583,7 +583,8 @@
     const fPct = Math.max(0, Math.min(100, (fCur / fMax) * 100));
     const kind = String(foeObj.kind || "Yêu Tà");
     const isOver = kind.includes("Vượt Cấp");
-    const isBoss = kind === "Boss";
+    const isHiddenBoss = Boolean(foeObj.isHiddenBoss || kind.includes("Boss Ẩn"));
+    const isBoss = Boolean(isHiddenBoss || /Boss/.test(kind));
     const isQuyDi = Boolean(foeObj.isQuyDi || kind.includes("Quỷ Dị"));
 
     if (foeCard) {
@@ -599,7 +600,7 @@
     if (foeSub) foeSub.textContent = `${kind} • Nguồn: ${foeObj.origin || "Hư Võng Chi Địa"}`;
     if (foeBadge) {
       foeBadge.className = "cs-tier-badge" + (isVictoryHold ? " is-victory" : isOver ? " is-overleveled" : isBoss ? " is-boss" : isQuyDi ? " is-quydi" : "");
-      foeBadge.textContent = isVictoryHold ? `✦ ĐÃ HẠ GỤC${stageState.victoryXp ? ` (+${stageState.victoryXp} TV)` : ""}` : (isOver ? "VƯỢT CẤP" : isBoss ? "★ BOSS" : isQuyDi ? "QUỶ DỊ" : "ĐỊCH THỦ");
+      foeBadge.textContent = isVictoryHold ? `✦ ĐÃ HẠ GỤC${stageState.victoryXp ? ` (+${stageState.victoryXp} TV)` : ""}` : (isOver ? "VƯỢT CẤP" : isHiddenBoss ? "☠ BOSS ẨN" : isBoss ? "★ BOSS" : isQuyDi ? "QUỶ DỊ" : "ĐỊCH THỦ");
     }
     if (foeAtk) foeAtk.textContent = `Công: ${Number(foeObj.atk || 0)}`;
     if (foeHpFill) foeHpFill.style.width = `${fPct.toFixed(1)}%`;
@@ -751,7 +752,7 @@
     const quickRow = document.getElementById("cs-quick-row");
     if (quickRow) {
       const slots = resolveQuickSlotsForCombat(state);
-      const blocked = Boolean(isVictoryHold || state.isDead || Number(state.devouredTurnsLeft || 0) > 0);
+      const blocked = Boolean(isVictoryHold || state.isDead || Number(state.hp) <= 0 || Number(state.devouredTurnsLeft || 0) > 0);
       quickRow.innerHTML = slots.map((slot, idx) => {
         if (!slot.item) {
           return `<button type="button" class="cs-quick-btn" disabled><span class="cs-quick-name">Ô ${idx + 1}: Trống</span></button>`;
@@ -772,7 +773,7 @@
     const actionsEl = document.getElementById("cs-actions");
     if (actionsEl) {
       const lockedIds = Array.isArray(state.lockedButtonIds) ? state.lockedButtonIds : [];
-      const dead = Boolean(isVictoryHold || state.isDead);
+      const dead = Boolean(isVictoryHold || state.isDead || Number(state.hp) <= 0);
       const isKiemTu = state.branchId === "kiem-tu";
       const kiemTuSelfCost = isKiemTu && typeof getKiemTuSmiteSelfCost === "function" ? getKiemTuSmiteSelfCost() : 0;
       const br = typeof getBranchResourceSnapshot === "function" ? getBranchResourceSnapshot(state) : null;
@@ -782,7 +783,8 @@
         ? (kiemTuSelfCost > 0 ? `Xả Kiếm Khí • -${kiemTuSelfCost} HP` : "Xả toàn bộ Kiếm Khí")
         : (brUnlocked ? (br.actionHint || "Xả tài nguyên nhánh") : "Tốn HP • Chuẩn");
       const fleeBlocked = typeof isDangGiaiActive === "function" && isDangGiaiActive(state);
-      const showDaoGui = !isVictoryHold && typeof isDaoGuiItemEquipped === "function" && isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.scripture, state);
+      const scriptureId = typeof DAOGUI_CONFIG !== "undefined" ? DAOGUI_CONFIG?.itemIds?.scripture : null;
+      const showDaoGui = !isVictoryHold && Boolean(scriptureId) && typeof isDaoGuiItemEquipped === "function" && isDaoGuiItemEquipped(scriptureId, state);
       const isQuyTu = state.branchId === "quy-tu";
       const sealedQuy = !isVictoryHold && isQuyTu && typeof NGU_QUY_SYSTEM !== "undefined" ? NGU_QUY_SYSTEM.getSealed(state) : [];
 
@@ -854,6 +856,12 @@
     stageState.victoryXp = 0;
   }
 
+  function syncStageParryOverlaySafe(state) {
+    if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.syncStageParryOverlay === "function") {
+      DIFFICULTY_UI.syncStageParryOverlay(state);
+    }
+  }
+
   const COMBAT_STAGE = {
     config: COMBAT_UI_CONFIG,
 
@@ -889,7 +897,7 @@
       const reopen = stageState.reopenEl;
 
       // Tử vong hoặc chưa bắt đầu: đóng lập tức để không che màn Tử Vong / Nhập Đạo
-      if (!s.started || s.isDead) {
+      if (!s.started || s.isDead || Number(s.hp) <= 0) {
         clearVictoryHold();
         stageState.lastFoeRef = null;
         stageState.lastFoeSnap = null;
@@ -898,15 +906,15 @@
         stageState.fledThisTurn = false;
         root.hidden = true;
         reopen.hidden = true;
+        syncStageParryOverlaySafe(s);
         return;
       }
 
       // Đang có biến cố / minigame xen ngang giữa trận (vd: Rút Xương Sống Rèn Kiếm): tạm ẩn lớp phủ
       if (s.activeScenario || s.activeMinigame || s.activeTribulation) {
         root.hidden = true;
-        if (s.currentFoe) {
-          reopen.hidden = true;
-        }
+        reopen.hidden = true;
+        syncStageParryOverlaySafe(s);
         return;
       }
 
@@ -927,12 +935,14 @@
           const fPct = Math.round((Math.max(0, Number(s.currentFoe.hp || 0)) / fMax) * 100);
           reopen.textContent = `⚔ ${s.currentFoe.name} (${fPct}%) • Toàn màn hình`;
           reopen.hidden = false;
+          syncStageParryOverlaySafe(s);
           return;
         }
 
         reopen.hidden = true;
         root.hidden = false;
         renderStageContent(s, s.currentFoe, false);
+        syncStageParryOverlaySafe(s);
         return;
       }
 
@@ -941,6 +951,7 @@
         reopen.hidden = true;
         root.hidden = false;
         renderStageContent(s, stageState.lastFoeSnap, true);
+        syncStageParryOverlaySafe(s);
         return;
       }
 
@@ -953,23 +964,26 @@
       stageState.fledThisTurn = false;
       root.hidden = true;
       reopen.hidden = true;
+      syncStageParryOverlaySafe(s);
     },
 
     tickTimers(state) {
       const s = state || (typeof gameState !== "undefined" ? gameState : null);
       if (!s || !this.isOpen() || !s.currentFoe) return;
       const now = Date.now();
+      const dead = Boolean(s.isDead || Number(s.hp) <= 0);
       const fleeBtn = stageState.rootEl?.querySelector('button[data-cs-action="flee"]');
       if (fleeBtn) {
         const fleeBlocked = typeof isDangGiaiActive === "function" && isDangGiaiActive(s, now);
-        fleeBtn.disabled = fleeBlocked || s.isDead || (Array.isArray(s.lockedButtonIds) && s.lockedButtonIds.includes("btn-flee"));
+        fleeBtn.disabled = fleeBlocked || dead || (Array.isArray(s.lockedButtonIds) && s.lockedButtonIds.includes("btn-flee"));
         const sub = fleeBtn.querySelector(".cs-act-sub");
         if (sub) sub.textContent = fleeBlocked ? "Đăng Giai khóa" : "Thoát địch";
       }
       const dgChip = stageState.rootEl?.querySelector("[data-cs-dg-chip]");
       if (dgChip && typeof isDangGiaiActive === "function") {
         if (isDangGiaiActive(s, now)) {
-          dgChip.textContent = `🔥 Đăng Giai ${formatDaoGuiRemaining(s.dangGiaiActiveUntil - now)}`;
+          const rem = typeof formatDaoGuiRemaining === "function" ? formatDaoGuiRemaining(s.dangGiaiActiveUntil - now) : "";
+          dgChip.textContent = `🔥 Đăng Giai ${rem}`;
         } else {
           dgChip.remove();
         }
@@ -979,7 +993,7 @@
           const btn = stageState.rootEl?.querySelector(`button[data-cs-daogui="${act}"]`);
           if (!btn) return;
           const st = getDaoGuiCombatButtonState(s, act, now);
-          btn.disabled = st.disabled || s.isDead;
+          btn.disabled = st.disabled || dead;
           const t = btn.querySelector(".cs-act-title");
           const sub = btn.querySelector(".cs-act-sub");
           if (t) t.textContent = st.label;
@@ -998,6 +1012,7 @@
       if (stageState.reopenEl) { stageState.reopenEl.remove(); stageState.reopenEl = null; }
       if (fxState.layerEl) { fxState.layerEl.remove(); fxState.layerEl = null; }
       if (fxState.vignetteEl) { fxState.vignetteEl.remove(); fxState.vignetteEl = null; }
+      syncStageParryOverlaySafe(null);
     }
   };
 

@@ -230,13 +230,13 @@
 
   // 7) Chướng Khí Tầng (T3+) & Huyết Nguyệt (5 phút mỗi 30 phút thực)
   const FLOOR_HAZARDS = Object.freeze({
-    3: Object.freeze({ id: "am-sat",     name: "Âm Sát Chướng",   icon: "🌫", atkPenaltyPct: 0.08, taintPerTurn: 2,  resistKey: "taintResistPct",  desc: "Tầng 3: -8% Công & +2 Quỷ Hóa mỗi lượt nếu chưa kháng." }),
-    4: Object.freeze({ id: "hoa-doc",    name: "Hỏa Độc Chướng",  icon: "🔥", hpDotPct: 0.025,     toxAdd: 2,        resistKey: "toxicityReducePct", desc: "Tầng 4: Đốt 2.5% HP & +2 Đan Độc mỗi lượt nếu chưa kháng." }),
-    5: Object.freeze({ id: "trong-ap",   name: "Trọng Áp Chướng", icon: "⛰", defPenaltyPct: 0.12, dodgePenalty: 0.08, resistKey: "defPct",        desc: "Tầng 5: -12% Thủ & -8% Né nếu chưa kháng." }),
-    6: Object.freeze({ id: "nhieu-than", name: "Nhiễu Thần Vụ",   icon: "👁", sanityDrain: 4,      instabAdd: 4,     resistKey: "backlashReducePct", desc: "Tầng 6: -4 Minh Tâm & +4 Bất Ổn Kinh Mạch mỗi lượt." }),
-    7: Object.freeze({ id: "am-sat",     name: "Cửu U Âm Sát",    icon: "🌫", atkPenaltyPct: 0.12, taintPerTurn: 3,  resistKey: "taintResistPct",  desc: "Tầng 7: -12% Công & +3 Quỷ Hóa mỗi lượt." }),
-    8: Object.freeze({ id: "hoa-doc",    name: "Thiên Hỏa Độc",   icon: "🔥", hpDotPct: 0.035,     toxAdd: 3,        resistKey: "toxicityReducePct", desc: "Tầng 8: Đốt 3.5% HP & +3 Đan Độc mỗi lượt." }),
-    9: Object.freeze({ id: "trong-ap",   name: "Vô Gian Trọng Áp", icon: "⛰", defPenaltyPct: 0.18, dodgePenalty: 0.12, resistKey: "defPct",       desc: "Tầng 9: -18% Thủ & -12% Né nếu chưa kháng." })
+    3: Object.freeze({ id: "am-sat",      key: "am-sat-t3",     name: "Âm Sát Chướng",   icon: "🌫", atkPenaltyPct: 0.08, taintPerTurn: 2,  resistKey: "taintResistPct",  desc: "Tầng 3: -8% Công & +2 Quỷ Hóa mỗi lượt nếu chưa kháng." }),
+    4: Object.freeze({ id: "hoa-doc",     key: "hoa-doc-t4",    name: "Hỏa Độc Chướng",  icon: "🔥", hpDotPct: 0.025,     toxAdd: 2,        resistKey: "toxicityReducePct", desc: "Tầng 4: Đốt 2.5% HP & +2 Đan Độc mỗi lượt nếu chưa kháng." }),
+    5: Object.freeze({ id: "trong-ap",    key: "trong-ap-t5",   name: "Trọng Áp Chướng", icon: "⛰", defPenaltyPct: 0.12, dodgePenalty: 0.08, resistKey: "defPct",        desc: "Tầng 5: -12% Thủ & -8% Né nếu chưa kháng." }),
+    6: Object.freeze({ id: "nhieu-than",  key: "nhieu-than-t6", name: "Nhiễu Thần Vụ",   icon: "👁", sanityDrain: 4,      instabAdd: 4,     resistKey: "backlashReducePct", desc: "Tầng 6: -4 Minh Tâm & +4 Bất Ổn Kinh Mạch mỗi lượt." }),
+    7: Object.freeze({ id: "am-sat-t7",   key: "am-sat-t7",     name: "Cửu U Âm Sát",    icon: "🌫", atkPenaltyPct: 0.12, taintPerTurn: 3,  resistKey: "taintResistPct",  desc: "Tầng 7: -12% Công & +3 Quỷ Hóa mỗi lượt." }),
+    8: Object.freeze({ id: "hoa-doc-t8",  key: "hoa-doc-t8",    name: "Thiên Hỏa Độc",   icon: "🔥", hpDotPct: 0.035,     toxAdd: 3,        resistKey: "toxicityReducePct", desc: "Tầng 8: Đốt 3.5% HP & +3 Đan Độc mỗi lượt." }),
+    9: Object.freeze({ id: "trong-ap-t9", key: "trong-ap-t9",   name: "Vô Gian Trọng Áp", icon: "⛰", defPenaltyPct: 0.18, dodgePenalty: 0.12, resistKey: "defPct",       desc: "Tầng 9: -18% Thủ & -12% Né nếu chưa kháng." })
   });
 
   const BLOOD_MOON = Object.freeze({

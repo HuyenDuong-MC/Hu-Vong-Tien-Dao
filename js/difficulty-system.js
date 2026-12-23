@@ -66,10 +66,17 @@
       if (typeof killFn === "function" && (!global.gameState || state === global.gameState)) {
         killFn(reason || "Khí huyết cạn kiệt — thân thể ngã xuống giữa Hư Võng chi Địa.");
       } else {
+        cleanupAll();
+        if (typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.cancel === "function") {
+          LOI_MINIGAME.cancel();
+        }
         state.isDead = true;
         state.deathReason = reason || "Khí huyết cạn kiệt — thân thể ngã xuống giữa Hư Võng chi Địa.";
         state.currentFoe = null;
         state.activeTribulation = null;
+        if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+          MUSIC_PLAYER.syncCombatBgm(state);
+        }
         if (typeof logFn === "function") logFn(`TỬ VONG: ${state.deathReason}`);
         const saveFn = getSaveFn();
         if (saveFn) saveFn(state);
@@ -583,6 +590,10 @@
     }
 
     st.currentFoe = null;
+    cancelBossParry();
+    if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+      MUSIC_PLAYER.syncCombatBgm(st);
+    }
     if (typeof logFn === "function") {
       logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương Ngũ Tạng 3 phút (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
     }
@@ -862,6 +873,7 @@
   // =========================================================================
   const bossParryRt = {
     active: false,
+    runToken: 0,
     foeName: "",
     incomingDmg: 0,
     duration: 1.75,
@@ -875,6 +887,7 @@
   };
 
   function stopBossParryLoop() {
+    bossParryRt.runToken += 1;
     if (bossParryRt.rafId != null && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(bossParryRt.rafId);
     }
@@ -885,8 +898,9 @@
   function startBossParry(state, foe, opts = {}) {
     const st = state || getStateSafe();
     const cfg = getCfg()?.BOSS_PARRY_SKILL;
-    if (!st || !foe || !cfg || st.isDead || bossParryRt.active) return { ok: false };
+    if (!st || !foe || !cfg || st.isDead || Number(st.hp) <= 0 || bossParryRt.active) return { ok: false };
     stopBossParryLoop();
+    const token = ++bossParryRt.runToken;
     const dur = opts.duration || (cfg.windowMinSec + Math.random() * (cfg.windowMaxSec - cfg.windowMinSec));
     const maxHp = Math.max(50, Number(st.maxHp || 100));
     bossParryRt.active = true;
@@ -896,8 +910,8 @@
     bossParryRt.elapsed = 0;
     bossParryRt.stateRef = st;
     bossParryRt.logFnRef = typeof opts.logFn === "function" ? opts.logFn : null;
-    bossParryRt.onUpdate = typeof opts.onUpdate === "function" ? opts.onUpdate : bossParryRt.onUpdate;
-    bossParryRt.onFinish = typeof opts.onFinish === "function" ? opts.onFinish : bossParryRt.onFinish;
+    bossParryRt.onUpdate = typeof opts.onUpdate === "function" ? opts.onUpdate : null;
+    bossParryRt.onFinish = typeof opts.onFinish === "function" ? opts.onFinish : null;
 
     if (typeof bossParryRt.logFnRef === "function") {
       bossParryRt.logFnRef(`🚨 [SÁT CHIÊU BOSS] ${foe.name} đang gồng tuyệt kỹ (${dur.toFixed(1)}s) — Bấm [PHÁ CHIÊU] ngay!`);
@@ -906,12 +920,14 @@
     if (!opts.manualStep && typeof requestAnimationFrame === "function") {
       bossParryRt.lastMs = typeof performance !== "undefined" ? performance.now() : Date.now();
       const loop = (ts) => {
-        if (!bossParryRt.active) return;
-        const dt = Math.min(0.05, Math.max(0, (ts - bossParryRt.lastMs) / 1000));
+        if (!bossParryRt.active || bossParryRt.runToken !== token) return;
+        const rawDt = (ts - bossParryRt.lastMs) / 1000;
+        const dt = Number.isFinite(rawDt) ? Math.min(0.05, Math.max(0, rawDt)) : 0;
         bossParryRt.lastMs = ts;
         stepBossParry(dt);
+        if (bossParryRt.runToken !== token) return;
         if (typeof bossParryRt.onUpdate === "function") bossParryRt.onUpdate(getBossParryState());
-        if (bossParryRt.active) bossParryRt.rafId = requestAnimationFrame(loop);
+        if (bossParryRt.active && bossParryRt.runToken === token) bossParryRt.rafId = requestAnimationFrame(loop);
       };
       bossParryRt.rafId = requestAnimationFrame(loop);
     }
@@ -920,7 +936,14 @@
 
   function stepBossParry(dtSec, nowMs = Date.now()) {
     if (!bossParryRt.active) return getBossParryState();
-    bossParryRt.elapsed += Math.max(0, Number(dtSec) || 0);
+    const st = bossParryRt.stateRef || getStateSafe();
+    if (!st || !st.currentFoe || st.isDead || Number(st.hp) <= 0) {
+      cancelBossParry();
+      return getBossParryState();
+    }
+    const rawDt = Number(dtSec);
+    const dt = Number.isFinite(rawDt) ? Math.max(0, rawDt) : 0;
+    bossParryRt.elapsed += dt;
     if (bossParryRt.elapsed >= bossParryRt.duration) {
       resolveBossParryMiss(nowMs);
     }
@@ -936,21 +959,27 @@
     const onFinish = bossParryRt.onFinish;
     stopBossParryLoop();
     bossParryRt.active = false;
+    bossParryRt.stateRef = null;
+    bossParryRt.logFnRef = null;
     bossParryRt.onUpdate = null;
     bossParryRt.onFinish = null;
 
-    if (st && !st.isDead) {
-      if (cfg?.missAppliesInjury) {
-        st.injuryUntil = Math.floor(Number(nowMs) || Date.now()) + (getCfg()?.COMBAT_PENALTIES?.injuryDurationMs || 180000);
-      }
-      if (typeof log === "function") {
-        log(`💥 [HỤT PHÁ CHIÊU] Trúng trọn sát chiêu của ${foeName}: -${dmg} HP (65% HP tối đa) + Trọng Thương Ngũ Tạng!`);
-      }
-      const killed = applyFatalHpDamage(st, dmg, `Hụt Phá Chiêu — bị sát chiêu của ${foeName} đánh tử vong.`, log);
-      if (!killed) {
-        const saveFn = getSaveFn();
-        if (saveFn) saveFn(st);
-      }
+    if (!st?.currentFoe || st.isDead || Number(st.hp) <= 0) {
+      const cancelledRes = { ok: false, parried: false, cancelled: true, dmgTaken: 0, injured: false, killed: Boolean(st?.isDead) };
+      if (typeof onFinish === "function") onFinish(cancelledRes);
+      return cancelledRes;
+    }
+
+    if (cfg?.missAppliesInjury) {
+      st.injuryUntil = Math.floor(Number(nowMs) || Date.now()) + (getCfg()?.COMBAT_PENALTIES?.injuryDurationMs || 180000);
+    }
+    if (typeof log === "function") {
+      log(`💥 [HỤT PHÁ CHIÊU] Trúng trọn sát chiêu của ${foeName}: -${dmg} HP (65% HP tối đa) + Trọng Thương Ngũ Tạng!`);
+    }
+    const killed = applyFatalHpDamage(st, dmg, `Hụt Phá Chiêu — bị sát chiêu của ${foeName} đánh tử vong.`, log);
+    if (!killed) {
+      const saveFn = getSaveFn();
+      if (saveFn) saveFn(st);
     }
     const res = { ok: true, parried: false, dmgTaken: dmg, injured: true, killed: Boolean(st?.isDead) };
     if (typeof onFinish === "function") onFinish(res);
@@ -967,26 +996,32 @@
     const onFinish = bossParryRt.onFinish;
     stopBossParryLoop();
     bossParryRt.active = false;
+    bossParryRt.stateRef = null;
+    bossParryRt.logFnRef = null;
     bossParryRt.onUpdate = null;
     bossParryRt.onFinish = null;
+
+    if (!st?.currentFoe || st.isDead || Number(st.hp) <= 0) {
+      const cancelledRes = { ok: false, parried: false, cancelled: true, dmgTaken: 0, injured: false, killed: Boolean(st?.isDead) };
+      if (typeof onFinish === "function") onFinish(cancelledRes);
+      return cancelledRes;
+    }
 
     const blockedDmg = Math.round(incoming * (cfg?.parryBlockPct || 0.80));
     const takenDmg = Math.max(1, incoming - blockedDmg);
     const reflectDmg = Math.max(5, Math.round(incoming * (cfg?.parryReflectPct || 0.20)));
 
-    if (st && !st.isDead) {
-      if (st.currentFoe && Number(st.currentFoe.hp || 0) > 0) {
-        st.currentFoe.hp = Math.max(1, Number(st.currentFoe.hp) - reflectDmg);
-        st.currentFoe.skipNextRetaliation = true;
-      }
-      if (typeof log === "function") {
-        log(`⚡ [PHÁ CHIÊU CHUẨN!] Chặn 80% sát chiêu ${foeName} (chỉ nhận ${takenDmg} HP), phản ${reflectDmg} sát thương + CHOÁNG Boss 1 nhịp!`);
-      }
-      const killed = applyFatalHpDamage(st, takenDmg, `Chấn thương khi đỡ sát chiêu của ${foeName} khiến khí huyết cạn kiệt.`, log);
-      if (!killed) {
-        const saveFn = getSaveFn();
-        if (saveFn) saveFn(st);
-      }
+    if (st.currentFoe && Number(st.currentFoe.hp || 0) > 0) {
+      st.currentFoe.hp = Math.max(1, Number(st.currentFoe.hp) - reflectDmg);
+      st.currentFoe.skipNextRetaliation = true;
+    }
+    if (typeof log === "function") {
+      log(`⚡ [PHÁ CHIÊU CHUẨN!] Chặn 80% sát chiêu ${foeName} (chỉ nhận ${takenDmg} HP), phản ${reflectDmg} sát thương + CHOÁNG Boss 1 nhịp!`);
+    }
+    const killed = applyFatalHpDamage(st, takenDmg, `Chấn thương khi đỡ sát chiêu của ${foeName} khiến khí huyết cạn kiệt.`, log);
+    if (!killed) {
+      const saveFn = getSaveFn();
+      if (saveFn) saveFn(st);
     }
     const res = { ok: true, parried: true, blockedDmg, takenDmg, reflectDmg, stunned: true, killed: Boolean(st?.isDead) };
     if (typeof onFinish === "function") onFinish(res);
@@ -996,6 +1031,8 @@
   function cancelBossParry() {
     stopBossParryLoop();
     bossParryRt.active = false;
+    bossParryRt.stateRef = null;
+    bossParryRt.logFnRef = null;
     bossParryRt.onUpdate = null;
     bossParryRt.onFinish = null;
   }
@@ -1017,6 +1054,7 @@
   // =========================================================================
   const alchBeatRt = {
     active: false,
+    runToken: 0,
     lineKey: "tuVi",
     tierIdx: 5,
     herbId: null,
@@ -1035,6 +1073,7 @@
   };
 
   function stopAlchemyBeatLoop() {
+    alchBeatRt.runToken += 1;
     if (alchBeatRt.rafId != null && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(alchBeatRt.rafId);
     }
@@ -1045,8 +1084,9 @@
   function startAlchemyBeat(state, opts = {}) {
     const st = state || getStateSafe();
     const cfg = getCfg()?.ALCHEMY_HARDCORE?.fireControlBeat;
-    if (!st || !cfg || st.isDead || alchBeatRt.active) return { ok: false };
+    if (!st || !cfg || st.isDead || Number(st.hp) <= 0 || alchBeatRt.active) return { ok: false };
     stopAlchemyBeatLoop();
+    const token = ++alchBeatRt.runToken;
     alchBeatRt.active = true;
     alchBeatRt.lineKey = opts.lineKey || "tuVi";
     alchBeatRt.tierIdx = Number(opts.tierIdx || 5);
@@ -1065,12 +1105,14 @@
     if (!opts.manualStep && typeof requestAnimationFrame === "function") {
       alchBeatRt.lastMs = typeof performance !== "undefined" ? performance.now() : Date.now();
       const loop = (ts) => {
-        if (!alchBeatRt.active) return;
-        const dt = Math.min(0.05, Math.max(0, (ts - alchBeatRt.lastMs) / 1000));
+        if (!alchBeatRt.active || alchBeatRt.runToken !== token) return;
+        const rawDt = (ts - alchBeatRt.lastMs) / 1000;
+        const dt = Number.isFinite(rawDt) ? Math.min(0.05, Math.max(0, rawDt)) : 0;
         alchBeatRt.lastMs = ts;
         stepAlchemyBeat(dt);
+        if (alchBeatRt.runToken !== token) return;
         if (typeof alchBeatRt.onUpdate === "function") alchBeatRt.onUpdate(getAlchemyBeatState());
-        if (alchBeatRt.active) alchBeatRt.rafId = requestAnimationFrame(loop);
+        if (alchBeatRt.active && alchBeatRt.runToken === token) alchBeatRt.rafId = requestAnimationFrame(loop);
       };
       alchBeatRt.rafId = requestAnimationFrame(loop);
     }
@@ -1080,14 +1122,21 @@
   function stepAlchemyBeat(dtSec) {
     if (!alchBeatRt.active) return getAlchemyBeatState();
     const cfg = getCfg()?.ALCHEMY_HARDCORE?.fireControlBeat;
-    const dt = Math.max(0, Number(dtSec) || 0);
+    const rawDt = Number(dtSec);
+    const dt = Number.isFinite(rawDt) ? clamp(rawDt, 0, 10) : 0;
     alchBeatRt.elapsed += dt;
-    let next = alchBeatRt.cursor + alchBeatRt.dir * (cfg?.cursorSpeed || 0.96) * dt;
-    while (next > 1 || next < 0) {
-      if (next > 1) { next = 2 - next; alchBeatRt.dir = -1; }
-      else if (next < 0) { next = -next; alchBeatRt.dir = 1; }
+    const speedRaw = Number(cfg?.cursorSpeed);
+    const speed = Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 0.96;
+    const cur = Number.isFinite(alchBeatRt.cursor) ? clamp(alchBeatRt.cursor, 0, 1) : 0.08;
+    const phase0 = alchBeatRt.dir < 0 ? (2 - cur) : cur;
+    const phase = (((phase0 + speed * dt) % 2) + 2) % 2;
+    if (phase <= 1) {
+      alchBeatRt.cursor = phase;
+      alchBeatRt.dir = phase >= 1 ? -1 : 1;
+    } else {
+      alchBeatRt.cursor = 2 - phase;
+      alchBeatRt.dir = -1;
     }
-    alchBeatRt.cursor = next;
     if (alchBeatRt.elapsed >= alchBeatRt.duration) {
       attemptAlchemyBeat(alchBeatRt.stateRef, alchBeatRt.logFnRef, true);
     }
@@ -1109,6 +1158,8 @@
     const onFinish = alchBeatRt.onFinish;
     stopAlchemyBeatLoop();
     alchBeatRt.active = false;
+    alchBeatRt.stateRef = null;
+    alchBeatRt.logFnRef = null;
     alchBeatRt.onUpdate = null;
     alchBeatRt.onFinish = null;
 
@@ -1152,6 +1203,8 @@
   function cancelAlchemyBeat() {
     stopAlchemyBeatLoop();
     alchBeatRt.active = false;
+    alchBeatRt.stateRef = null;
+    alchBeatRt.logFnRef = null;
     alchBeatRt.onUpdate = null;
     alchBeatRt.onFinish = null;
   }
@@ -1176,6 +1229,7 @@
   // =========================================================================
   const tribWaveRt = {
     active: false,
+    runToken: 0,
     duration: 6.0,
     elapsed: 0,
     rafId: null,
@@ -1191,6 +1245,7 @@
   }
 
   function stopTribulationWaveLoop() {
+    tribWaveRt.runToken += 1;
     if (tribWaveRt.rafId != null && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(tribWaveRt.rafId);
     }
@@ -1200,6 +1255,7 @@
 
   function startTribulationWaveTimer(opts = {}) {
     stopTribulationWaveLoop();
+    const token = ++tribWaveRt.runToken;
     tribWaveRt.active = true;
     tribWaveRt.duration = Number(opts.duration || getCfg()?.TRIBULATION_MULTI_WAVE?.waveDurationSec || 6.0);
     tribWaveRt.elapsed = 0;
@@ -1209,12 +1265,14 @@
     if (!opts.manualStep && typeof requestAnimationFrame === "function") {
       tribWaveRt.lastMs = typeof performance !== "undefined" ? performance.now() : Date.now();
       const loop = (ts) => {
-        if (!tribWaveRt.active) return;
-        const dt = Math.min(0.05, Math.max(0, (ts - tribWaveRt.lastMs) / 1000));
+        if (!tribWaveRt.active || tribWaveRt.runToken !== token) return;
+        const rawDt = (ts - tribWaveRt.lastMs) / 1000;
+        const dt = Number.isFinite(rawDt) ? Math.min(0.05, Math.max(0, rawDt)) : 0;
         tribWaveRt.lastMs = ts;
         stepTribulationWaveTimer(dt);
+        if (tribWaveRt.runToken !== token) return;
         if (typeof tribWaveRt.onUpdate === "function") tribWaveRt.onUpdate(getTribulationWaveState());
-        if (tribWaveRt.active) tribWaveRt.rafId = requestAnimationFrame(loop);
+        if (tribWaveRt.active && tribWaveRt.runToken === token) tribWaveRt.rafId = requestAnimationFrame(loop);
       };
       tribWaveRt.rafId = requestAnimationFrame(loop);
     }
@@ -1223,7 +1281,9 @@
 
   function stepTribulationWaveTimer(dtSec) {
     if (!tribWaveRt.active) return getTribulationWaveState();
-    tribWaveRt.elapsed += Math.max(0, Number(dtSec) || 0);
+    const rawDt = Number(dtSec);
+    const dt = Number.isFinite(rawDt) ? Math.max(0, rawDt) : 0;
+    tribWaveRt.elapsed += dt;
     if (tribWaveRt.elapsed >= tribWaveRt.duration) {
       const cb = tribWaveRt.onTimeout;
       stopTribulationWaveLoop();

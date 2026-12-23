@@ -48,9 +48,10 @@ const LOI_MINIGAME = (() => {
   }
 
   function canOffer(state) {
-    if (!state || !state.started || state.isDead) return false;
-    if (state.currentFoe || state.activeScenario || state.activeMinigame) return false;
-    if (typeof WEATHER_SYSTEM === "undefined") return false;
+    if (!state || !state.started || state.isDead || Number(state.hp) <= 0) return false;
+    if (state.currentFoe || state.activeScenario || state.activeMinigame || state.activeTribulation) return false;
+    if (state.nguyenAnhChoice === "pending") return false;
+    if (typeof WEATHER_SYSTEM === "undefined" || typeof WEATHER_SYSTEM.getCurrent !== "function") return false;
     const cur = WEATHER_SYSTEM.getCurrent(state);
     return Boolean(cur && cur.id === "loi-vu");
   }
@@ -60,10 +61,10 @@ const LOI_MINIGAME = (() => {
   }
 
   function stopLoop() {
-    if (rafId) {
+    if (rafId && typeof cancelAnimationFrame === "function") {
       cancelAnimationFrame(rafId);
-      rafId = 0;
     }
+    rafId = 0;
     cursorEl = null;
     trackEl = null;
     trackWidth = 0;
@@ -71,8 +72,15 @@ const LOI_MINIGAME = (() => {
 
   function step(now) {
     if (!active) return;
-    rafId = requestAnimationFrame(step);
-    const elapsedSec = (now - startTime) / 1000;
+    if (typeof gameState !== "undefined" && !canOffer(gameState)) {
+      cancel();
+      return;
+    }
+    if (typeof requestAnimationFrame === "function") {
+      rafId = requestAnimationFrame(step);
+    }
+    const rawElapsed = (Number(now) - startTime) / 1000;
+    const elapsedSec = Number.isFinite(rawElapsed) ? Math.max(0, rawElapsed) : 0;
     // Ping-pong mượt từ 0 -> 1 -> 0 (dùng transform để tránh layout thrash)
     const raw = (elapsedSec * speedCyclesPerSec * 2) % 2;
     cursorPos = raw <= 1 ? raw : 2 - raw;
@@ -97,7 +105,7 @@ const LOI_MINIGAME = (() => {
     speedCyclesPerSec = 0.68 + Math.random() * 0.14;
     cursorPos = 0;
     active = true;
-    startTime = performance.now();
+    startTime = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
     if (typeof render === "function") render();
     return true;
   }
@@ -111,6 +119,10 @@ const LOI_MINIGAME = (() => {
 
   function resolveCatch(state, logFn) {
     if (!active || !state) return null;
+    if (!canOffer(state)) {
+      cancel();
+      return null;
+    }
     const pos = cursorPos;
     active = false;
     stopLoop();
@@ -251,10 +263,49 @@ const LOI_MINIGAME = (() => {
     if (catchBtn) catchBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); resolveCatch(state); });
     if (cancelBtn) cancelBtn.addEventListener("click", () => cancel());
 
-    if (!rafId) {
+    if (!rafId && typeof requestAnimationFrame === "function") {
       rafId = requestAnimationFrame(step);
     }
   }
+
+  function hookWeatherCancel() {
+    if (typeof WEATHER_SYSTEM === "undefined" || !WEATHER_SYSTEM || WEATHER_SYSTEM._loiCancelHooked) return;
+    WEATHER_SYSTEM._loiCancelHooked = true;
+    const readId = (state) => {
+      if (typeof WEATHER_SYSTEM.getCurrent !== "function") return null;
+      const cur = WEATHER_SYSTEM.getCurrent(state);
+      return cur ? cur.id : null;
+    };
+    if (typeof WEATHER_SYSTEM.setWeather === "function") {
+      const origSet = WEATHER_SYSTEM.setWeather.bind(WEATHER_SYSTEM);
+      WEATHER_SYSTEM.setWeather = function (state, weatherId, turns, logFn) {
+        const res = origSet(state, weatherId, turns, logFn);
+        if (active) cancel();
+        return res;
+      };
+    }
+    if (typeof WEATHER_SYSTEM.tickTurn === "function") {
+      const origTick = WEATHER_SYSTEM.tickTurn.bind(WEATHER_SYSTEM);
+      WEATHER_SYSTEM.tickTurn = function (state, logFn) {
+        const prevId = readId(state);
+        const res = origTick(state, logFn);
+        const nextId = readId(state);
+        if (active && (nextId !== prevId || nextId !== "loi-vu")) cancel();
+        return res;
+      };
+    }
+    if (typeof WEATHER_SYSTEM.onZoneChange === "function") {
+      const origZone = WEATHER_SYSTEM.onZoneChange.bind(WEATHER_SYSTEM);
+      WEATHER_SYSTEM.onZoneChange = function (state, zone, logFn) {
+        const prevId = readId(state);
+        const res = origZone(state, zone, logFn);
+        const nextId = readId(state);
+        if (active && (nextId !== prevId || nextId !== "loi-vu")) cancel();
+        return res;
+      };
+    }
+  }
+  hookWeatherCancel();
 
   if (typeof window !== "undefined") {
     window.addEventListener("resize", () => {
@@ -275,9 +326,13 @@ const LOI_MINIGAME = (() => {
     isActive: () => active,
     canOffer,
     getCooldown,
-    start,
+    start: (state) => {
+      hookWeatherCancel();
+      return start(state);
+    },
     cancel,
     resolveCatch,
-    renderInto
+    renderInto,
+    hookWeatherCancel
   };
 })();

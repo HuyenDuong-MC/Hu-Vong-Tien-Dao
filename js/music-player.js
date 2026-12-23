@@ -41,7 +41,8 @@
     const encodedFilename = encodeURIComponent(filename).replace(/[!'()*]/g, (character) =>
       `%${character.charCodeAt(0).toString(16).toUpperCase()}`
     );
-    return new URL(`assets/audio/${encodedFilename}`, document.baseURI).href;
+    const base = (typeof document !== "undefined" && document.baseURI) ? document.baseURI : "http://localhost/";
+    return new URL(`assets/audio/${encodedFilename}`, base).href;
   }
 
   function getTrackLabel(filename) {
@@ -112,9 +113,15 @@
 
   function playCurrentTrack() {
     try {
-      audio.src = getTrackUrl(TRACKS[trackIndex]);
+      const targetUrl = getTrackUrl(TRACKS[trackIndex]);
+      const srcChanged = audio.src !== targetUrl;
+      if (srcChanged) {
+        audio.src = targetUrl;
+      }
       audio.muted = isMuted;
-      audio.load();
+      if (srcChanged) {
+        audio.load();
+      }
       const playback = audio.play();
       if (playback && typeof playback.then === "function") {
         playback.then(() => {
@@ -149,6 +156,40 @@
     if (shouldPlay) playCurrentTrack();
   }
 
+  let cutsceneDepth = 0;
+  let resumeAfterCutscene = false;
+  let cutsceneTrackIndex = null;
+
+  function handleCutsceneAudioEvent(active) {
+    if (active) {
+      cutsceneDepth += 1;
+      if (cutsceneDepth === 1) {
+        resumeAfterCutscene = Boolean(isPlaying && !audio.paused);
+        cutsceneTrackIndex = trackIndex;
+        if (resumeAfterCutscene) audio.pause();
+      }
+      return;
+    }
+    cutsceneDepth = Math.max(0, cutsceneDepth - 1);
+    if (cutsceneDepth === 0 && resumeAfterCutscene) {
+      const prevTrackIdx = cutsceneTrackIndex;
+      resumeAfterCutscene = false;
+      cutsceneTrackIndex = null;
+      if (isPlaying && !isMuted) {
+        const targetUrl = getTrackUrl(TRACKS[trackIndex]);
+        const trackUnchanged = prevTrackIdx === trackIndex || (audio.src && audio.src === targetUrl);
+        if (trackUnchanged) {
+          const playback = audio.play();
+          if (playback && typeof playback.catch === "function") playback.catch(() => {});
+        } else {
+          playCurrentTrack();
+        }
+      }
+    } else if (cutsceneDepth === 0) {
+      cutsceneTrackIndex = null;
+    }
+  }
+
   function bindMusicPlayer() {
     if (isBound) return;
     const root = document.querySelector(".music-player");
@@ -175,23 +216,24 @@
     audio.muted = isMuted;
     audio.preload = "none";
     audio.addEventListener("error", showPlaybackFailure);
-    audio.addEventListener("ended", () => switchTrack(true, 1));
+    audio.addEventListener("ended", () => {
+      if (bossBgmState.activeKey !== null) {
+        try {
+          audio.currentTime = 0;
+        } catch (_) {}
+        playCurrentTrack();
+        return;
+      }
+      switchTrack(true, 1);
+    });
 
-    let resumeAfterCutscene = false;
     window.addEventListener("hvtd:sound-change", (event) => {
       isMuted = !Boolean(event.detail?.enabled);
       audio.muted = isMuted;
       updateControls(isMuted ? "Đã tắt tiếng" : "Đã bật tiếng");
     });
     window.addEventListener("hvtd:cutscene-audio", (event) => {
-      const active = Boolean(event.detail?.active);
-      if (active) {
-        resumeAfterCutscene = isPlaying && !audio.paused;
-        if (resumeAfterCutscene) audio.pause();
-      } else if (resumeAfterCutscene) {
-        resumeAfterCutscene = false;
-        if (isPlaying && !isMuted) audio.play().catch(() => {});
-      }
+      handleCutsceneAudioEvent(Boolean(event.detail?.active));
     });
 
     // Event delegation duy nhất trên .music-player tránh nhân bản listener
@@ -305,7 +347,8 @@
   }
 
   function syncCombatBgm(state) {
-    const inActiveCombat = Boolean(state && !state.isDead && state.currentFoe);
+    const hpAlive = state && state.hp !== undefined ? Number(state.hp) > 0 : true;
+    const inActiveCombat = Boolean(state && !state.isDead && hpAlive && state.currentFoe);
     const target = inActiveCombat ? resolveBossBgmLocal(state.currentFoe) : null;
 
     if (target) {
@@ -361,7 +404,12 @@
         updateControls("Trở lại nhạc nền");
         playCurrentTrack();
       } else {
-        updateControls(isPlaying ? "Đã tạm dừng" : "Chạm Phát để bắt đầu");
+        audio.pause();
+        try {
+          audio.currentTime = 0;
+        } catch (_) {}
+        isPlaying = false;
+        updateControls("Đã tạm dừng");
       }
       return { changed: true, mode: "restored", trackIndex, resumed: shouldResume };
     }
@@ -381,6 +429,7 @@
       isMuted,
       isShuffle,
       isPanelOpen,
+      cutsceneDepth,
       bossBgm: { ...bossBgmState }
     }),
     _setPlaybackStateForTest: ({ playing, muted, index } = {}) => {

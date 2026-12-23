@@ -533,7 +533,16 @@ function syncZoneMutationState(state = typeof gameState !== "undefined" ? gameSt
       if (logFn) {
         logFn(`[Dị Biến Khu Vực] ${zone.name} kích hoạt ${mut.name} — ${mut.summary}.`);
       }
-      if (mut.tier === "severe" && !state.activeMinigame && !state.currentFoe && typeof triggerMutationSuppressionMinigame === "function") {
+      if (
+        mut.tier === "severe" &&
+        !state.isDead &&
+        Number(state.hp) > 0 &&
+        state.nguyenAnhChoice !== "pending" &&
+        !state.activeMinigame &&
+        !state.activeTribulation &&
+        !state.currentFoe &&
+        typeof triggerMutationSuppressionMinigame === "function"
+      ) {
         triggerMutationSuppressionMinigame(mut, zone, state, logFn);
       }
     } else if (prevSig !== "none" && logFn) {
@@ -597,8 +606,8 @@ function canEnterMapZone(zone, state = typeof gameState !== "undefined" ? gameSt
 }
 
 function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state) return false;
-  if (state.nguyenAnhChoice === "pending") return false;
+  if (!state || state.isDead || Number(state.hp) <= 0) return false;
+  if (state.nguyenAnhChoice === "pending" || state.activeTribulation) return false;
   const zones = getMapZones();
   const targetIndex = zones.findIndex((z) => z.id === zoneId || z.name === zoneId || String(z.id) === String(zoneId));
   if (targetIndex < 0) return false;
@@ -626,6 +635,15 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
     clearDaoGuiTemporaryState(state);
   }
   state.currentFoe = null;
+  if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cleanupAll === "function") {
+    DIFFICULTY_SYSTEM.cleanupAll();
+  }
+  if (typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.cancel === "function") {
+    LOI_MINIGAME.cancel();
+  }
+  if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
+    MUSIC_PLAYER.syncCombatBgm(state);
+  }
   state.activeScenario = null;
   state.activeMinigame = null;
   state.leylineScoutBuff = null;
@@ -683,7 +701,8 @@ function createLeylineScoutMinigame(zone, state = typeof gameState !== "undefine
 }
 
 function triggerMutationSuppressionMinigame(mut, zone, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || state.isDead || !mut || mut.tier !== "severe") return false;
+  if (!state || state.isDead || Number(state.hp) <= 0 || !mut || mut.tier !== "severe") return false;
+  if (state.nguyenAnhChoice === "pending" || state.activeMinigame || state.activeTribulation) return false;
   const z = zone || getCurrentMapZone(state);
   state.activeMinigame = {
     id: "mutation-suppression",
@@ -788,8 +807,12 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
         if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} cộng hưởng chuẩn xác! +28 Tu Vi, +15% Tu Vi & +25% rơi đồ ở lượt này.`);
       } else {
         state.sanity = Math.max(0, Number(state.sanity || 0) - 6);
-        const gLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3) : 3;
-        const mLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3) : 3;
+        const gLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
+          ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3)
+          : 3;
+        const mLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
+          ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3)
+          : 3;
         state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + gLoss);
         state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mLoss);
         state.exposedToSpiritOrGhost = true;
