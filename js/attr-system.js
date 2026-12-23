@@ -122,23 +122,20 @@
       .replace(/'/g, "&#39;");
   }
 
-  function asym(val, k, cap) {
-    const x = Math.max(0, Number(val) || 0);
-    if (x <= 0 || k <= 0 || cap <= 0) return 0;
-    return (x / (x + k)) * cap;
-  }
+  const _af=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
+  function asym(val,k,cap){const x=Math.max(0,_af(val));if(x<=0||!Number.isFinite(k)||k<=0||!Number.isFinite(cap)||cap<=0)return 0;return(x/(x+k))*cap;}
 
   function readAttr(state, key) {
     if (!state) return 0;
     if (typeof global.getEffectiveAttr === "function") {
-      return Math.max(0, Number(global.getEffectiveAttr(key, state)) || 0);
+      return Math.max(0, _af(global.getEffectiveAttr(key, state)));
     }
-    return Math.max(0, Number(state.attrs?.[key]) || 0);
+    return Math.max(0, _af(state.attrs?.[key]));
   }
 
   function getTotalAllocated(state) {
-    if (!state || !state.allocatedAttrs || typeof state.allocatedAttrs !== "object") return 0;
-    return Object.values(state.allocatedAttrs).reduce((sum, v) => sum + Math.max(0, Math.floor(Number(v) || 0)), 0);
+    if (!state || !state.allocatedAttrs || typeof state.allocatedAttrs !== "object" || Array.isArray(state.allocatedAttrs)) return 0;
+    return Object.values(state.allocatedAttrs).reduce((sum, v) => sum + Math.max(0, Math.floor(_af(v))), 0);
   }
 
   function getDerived(state) {
@@ -185,27 +182,27 @@
     });
 
     const mindStats = (typeof global.MIND_METHODS_SYSTEM !== "undefined" && typeof global.MIND_METHODS_SYSTEM.getActiveBonuses === "function")
-      ? global.MIND_METHODS_SYSTEM.getActiveBonuses(state).stats
+      ? global.MIND_METHODS_SYSTEM.getActiveBonuses(state)?.stats
       : null;
     const diffEff = (typeof global.DIFFICULTY_SYSTEM !== "undefined" && typeof global.DIFFICULTY_SYSTEM.getEffectiveStats === "function")
       ? global.DIFFICULTY_SYSTEM.getEffectiveStats(state)
       : null;
 
-    const healBonus = Math.min(cfg.healBonusCap, asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap) + Number(mindStats?.hpRegenPct || 0) / 100);
-    const armorPct = Math.max(0, Math.min(0.78, asym(cc, cfg.canCot.armorK, cfg.canCot.armorCap) + Number(mindStats?.defPct || 0) / 200 + Number(diffEff?.defBonusPct || 0)));
-    const critDmgMult = Math.min(cfg.critDmgMultCap, cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus + Number(mindStats?.critDmgPct || 0) / 100);
+    const healBonus = Math.min(cfg.healBonusCap, asym(Math.max(0, kh - cfg.khiHuyet.healBase), cfg.khiHuyet.healK, cfg.khiHuyet.healCap) + _af(mindStats?.hpRegenPct ) / 100);
+    const armorPct = Math.max(0, Math.min(0.78, asym(cc, cfg.canCot.armorK, cfg.canCot.armorCap) + _af(mindStats?.defPct ) / 200 + _af(diffEff?.defBonusPct )));
+    const critDmgMult = Math.min(cfg.critDmgMultCap, cfg.sucManh.critDmgBase + asym(sm, cfg.sucManh.critDmgK, cfg.sucManh.critDmgAddCap) + effects.critDmgBonus + _af(mindStats?.critDmgPct ) / 100);
     const smDmgBonus = asym(ll, cfg.linhLuc.smK, cfg.linhLuc.smCap);
     const branchResBonus = Math.min(cfg.linhLuc.resCap, Math.floor(ll / cfg.linhLuc.resStep));
-    const xpBonus = Math.min(cfg.xpBonusCap, asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap) + Number(mindStats?.qiRatePct || 0) / 100 + Number(diffEff?.pillBuffs?.qiRatePct || 0));
-    const breakthroughRiskReduction = Math.min(0.75, asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap) + Number(mindStats?.breakthroughBonusPct || 0) / 100 + Number(diffEff?.breakthroughBonusPct || 0));
+    const xpBonus = Math.min(cfg.xpBonusCap, asym(tt, cfg.triTue.xpK, cfg.triTue.xpCap) + _af(mindStats?.qiRatePct ) / 100 + _af(diffEff?.pillBuffs?.qiRatePct ));
+    const breakthroughRiskReduction = Math.min(0.75, asym(tt, cfg.triTue.riskK, cfg.triTue.riskCap) + _af(mindStats?.breakthroughBonusPct ) / 100 + _af(diffEff?.breakthroughBonusPct ));
     const manualBonuses = (typeof global.MANUALS_SYSTEM !== "undefined" && typeof global.MANUALS_SYSTEM.getActiveBonuses === "function")
       ? global.MANUALS_SYSTEM.getActiveBonuses(state)
       : null;
-    const taintResist = Math.min(0.75, asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap) + Number(manualBonuses?.taintResistPct || 0) + Number(mindStats?.taintResistPct || 0) / 100);
+    const taintResist = Math.min(0.75, asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.resistK, cfg.minhTam.resistCap) + _af(manualBonuses?.taintResistPct ) + _af(mindStats?.taintResistPct ) / 100);
     const cleanseBonus = asym(Math.max(0, mt - cfg.minhTam.base), cfg.minhTam.cleanseK, cfg.minhTam.cleanseCap);
-    const dodgeChance = Math.max(0, Math.min(0.65, asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap) + Number(manualBonuses?.dodgeBonus || 0) + Number(mindStats?.dodgePct || 0) / 100 - Number(diffEff?.hazDodgePen || 0)));
+    const dodgeChance = Math.max(0, Math.min(0.65, asym(td, cfg.tocDo.dodgeK, cfg.tocDo.dodgeCap) + _af(manualBonuses?.dodgeBonus ) + _af(mindStats?.dodgePct ) / 100 - _af(diffEff?.hazDodgePen )));
     const comboChance = asym(td, cfg.tocDo.comboK, cfg.tocDo.comboCap);
-    const critChance = Math.min(0.85, cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap) + Number(manualBonuses?.critBonus || 0) + Number(mindStats?.critPct || 0) / 100);
+    const critChance = Math.min(0.85, cfg.mayMan.critBase + asym(mm, cfg.mayMan.critK, cfg.mayMan.critAddCap) + _af(manualBonuses?.critBonus ) + _af(mindStats?.critPct ) / 100);
     const bonusLootChance = asym(mm, cfg.mayMan.lootK, cfg.mayMan.lootCap);
 
     return {
@@ -247,14 +244,14 @@
   }
 
   function getTempShieldCap(state) {
-    const maxHp = Math.max(50, Number(state?.maxHp || 100));
+    const maxHp = Math.max(50, _af(state?.maxHp, 100));
     return Math.round(maxHp * (ATTR_BALANCE_CONFIG.tempShieldMaxHpMult || 1.5));
   }
 
   function addTempShield(state, amount) {
     if (!state) return 0;
-    const add = Math.max(0, Math.round(Number(amount || 0)));
-    const cur = Math.max(0, Number(state.tempShield || 0));
+    const add = Math.max(0, Math.round(_af(amount)));
+    const cur = Math.max(0, _af(state.tempShield));
     const cap = getTempShieldCap(state);
     const next = Math.min(cap, cur + add);
     state.tempShield = next;
@@ -269,7 +266,7 @@
     const str = soft(d.raw.sucManh);
     const body = soft(d.raw.canCot);
     const linh = soft(d.raw.linhLuc);
-    const floor = typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm().floor || 1)) : 1;
+    const floor = typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm()?.floor || 1)) : 1;
     const floorScale = 1 + (floor - 1) * 0.3;
     const eqBonus = typeof global.getEquippedCombatEffects === "function"
       ? Number(global.getEquippedCombatEffects(state).dmgMultBonus || 0)
@@ -285,13 +282,13 @@
   }
 
   function onBattleStart(state, logFn) {
-    if (!state || state.isDead || !state.currentFoe) return;
+    if (!state || state.isDead || Number(state.hp) <= 0 || !state.currentFoe) return;
     const d = getDerived(state);
     const shieldPct = Number(d.effects.battleStartShieldPct || 0);
     if (shieldPct <= 0) return;
-    const maxHp = Math.max(1, Number(state.maxHp || 100));
+    const maxHp = Math.max(1, _af(state.maxHp, 100));
     const gain = Math.min(getTempShieldCap(state), Math.max(10, Math.round(maxHp * shieldPct)));
-    const cur = Math.max(0, Number(state.tempShield || 0));
+    const cur = Math.max(0, _af(state.tempShield));
     if (cur < gain) {
       state.tempShield = gain;
       if (typeof logFn === "function") {
@@ -314,7 +311,7 @@
 
     const oldAlloc = { ...(state.allocatedAttrs || {}) };
     state.allocatedAttrs = {};
-    state.freeAttrPoints = Math.max(0, Math.floor(Number(state.freeAttrPoints || 0))) + total;
+    state.freeAttrPoints = Math.max(0, Math.floor(_af(state.freeAttrPoints))) + total;
 
     if (typeof global.applyEquipmentStatsAndSync === "function") {
       global.applyEquipmentStatsAndSync(state, true);
@@ -337,7 +334,7 @@
     } else {
       state.hp = Math.min(Math.max(1, Number(state.maxHp || 100)), Number(state.hp));
     }
-    state.sanity = Math.min(Math.max(1, Number(state.maxSanity || 100)), Math.max(0, Number(state.sanity || 0)));
+    state.sanity = Math.min(Math.max(1, _af(state.maxSanity, 100)), Math.max(0, _af(state.sanity)));
 
     log(`[Tẩy Tủy Đan] Rửa sạch kinh mạch! Đã hoàn lại +${total} Điểm Thuộc Tính tự do (hiện có ${state.freeAttrPoints} điểm).`);
     if (typeof global.triggerGameFeedback === "function") {
@@ -359,7 +356,7 @@
     const origScale = global.ELDRITCH_RULES_SYSTEM.scaleTaintGain.bind(global.ELDRITCH_RULES_SYSTEM);
     const wrapped = function (state, baseAmount) {
       const scaled = origScale(state, baseAmount);
-      if (scaled <= 0 || !state) return scaled;
+      if (!Number.isFinite(scaled) || scaled <= 0 || !state) return Number.isFinite(scaled) ? scaled : 0;
       const resist = getDerived(state).taintResist;
       if (resist <= 0) return scaled;
       return Math.max(1, Math.round(scaled * (1 - resist)));
@@ -374,7 +371,7 @@
     if (typeof global.getCraftingRecipes === "function" && !global.getCraftingRecipes._v25Wrapped) {
       const origGet = global.getCraftingRecipes;
       const wrappedGet = function (state) {
-        const base = origGet(state) || [];
+        const rawB = origGet(state); const base = Array.isArray(rawB) ? rawB : [];
         if (base.some((r) => r.id === rec.id)) return base;
         const avail = typeof global.getCraftableInventoryIndices === "function"
           ? global.getCraftableInventoryIndices(state).length
@@ -390,7 +387,7 @@
       const wrappedCraft = function (recipeId, state, logFn) {
         if (recipeId !== rec.id) return origCraft(recipeId, state, logFn);
         const log = typeof logFn === "function" ? logFn : () => {};
-        if (!state || state.isDead) return false;
+        if (!state || state.isDead || Number(state.hp) <= 0 || !Array.isArray(state.inventory)) return false;
         const indices = typeof global.getCraftableInventoryIndices === "function"
           ? global.getCraftableInventoryIndices(state)
           : [];
@@ -398,7 +395,7 @@
           log(`Chưa đủ nguyên liệu thường để luyện [${rec.name}] (cần ${rec.requiresAnyCount} món).`);
           return false;
         }
-        const toRemove = indices.slice(0, rec.requiresAnyCount).sort((a, b) => b - a);
+        const toRemove = indices.slice(0, rec.requiresAnyCount).sort((a, b) => b - a); if (toRemove.length < rec.requiresAnyCount) return false;
         toRemove.forEach((idx) => state.inventory.splice(idx, 1));
         state.inventory.push(rec.outputItemId);
         log(`Luyện chế thành công [${rec.name}] (tiêu hao ${rec.requiresAnyCount} món thường)!`);

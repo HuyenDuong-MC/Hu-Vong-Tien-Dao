@@ -43,9 +43,8 @@
       .replace(/'/g, "&#39;");
   }
 
-  function clampNum(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
+  const _tbF=(v,d)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
+  function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):lo;}
 
   function getItemNameById(id) {
     if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.smAndItems)) {
@@ -64,9 +63,9 @@
   }
 
   function computeBaseStability(state) {
-    const san = Number(state.sanity || 0);
-    const canCot = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state.attrs?.canCot || 10);
-    const taint = Number(state.ghostTaint || 0) + Number(state.mutTaint || 0);
+    const san=_tbF(state.sanity,0);
+    const canCot=_tbF(typeof getEffectiveAttr==="function"?getEffectiveAttr("canCot",state):state.attrs?.canCot,10);
+    const taint=_tbF(state.ghostTaint,0)+_tbF(state.mutTaint,0);
     const raw = 42 + Math.round((san - 50) * 0.22) + Math.round(canCot * 0.08) - Math.round(taint * 0.14);
     return clampNum(raw, 22, 62);
   }
@@ -83,7 +82,7 @@
       el.hidden = true;
       el.addEventListener("click", (ev) => {
         const btn = ev.target.closest("button[data-trib-act]");
-        if (!btn || btn.disabled) return;
+        if (!btn || btn.disabled || typeof gameState === "undefined") return;
         TRIBULATION_SYSTEM.choose(btn.dataset.tribAct, gameState, typeof addLog === "function" ? addLog : null);
         if (typeof render === "function") render();
       });
@@ -104,18 +103,20 @@
 
     start(state, curRealm, nextRealm, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      const initStab = computeBaseStability(state);
-      const targetFloor = Number(nextRealm.floor || 4);
+      if(!state||state.isDead||Number(state.hp)<=0||!curRealm||!nextRealm||state.activeTribulation)return false;
+      const initStab=computeBaseStability(state);
+      const targetFloor=Math.max(1,Math.floor(_tbF(nextRealm.floor,4)));
       const maxWaves = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getTribulationWaveCount === "function")
         ? DIFFICULTY_SYSTEM.getTribulationWaveCount(targetFloor)
         : TRIBULATION_CONFIG.maxTurns;
+      if(typeof DIFFICULTY_SYSTEM!=="undefined"&&typeof DIFFICULTY_SYSTEM.cancelTribulationWaveTimer==="function")DIFFICULTY_SYSTEM.cancelTribulationWaveTimer();
       state.activeTribulation = {
         fromName: curRealm.name || `Tầng ${curRealm.floor}`,
         toName: nextRealm.name || `Tầng ${targetFloor}`,
         targetFloor,
         xpReq: Math.max(1, Number(curRealm.xpReq || 100)),
         turn: 1,
-        maxTurns: maxWaves,
+        maxTurns: Math.max(1, Math.floor(_tbF(maxWaves, TRIBULATION_CONFIG.maxTurns))),
         stability: initStab,
         logs: [`Đa Trọng Lôi Kiếp (${maxWaves} đạo lôi) trỗi dậy khi phá quan tiến vào ${nextRealm.name} (Tầng ${targetFloor}) — Đạo Tâm khởi đầu ${initStab}%.`]
       };
@@ -123,10 +124,10 @@
         DIFFICULTY_SYSTEM.startTribulationWaveTimer({
           onUpdate: (wt) => {
             const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
-            if (bar && wt) bar.textContent = `⏱ ${wt.remaining.toFixed(1)}s`;
+            if (bar && wt) bar.textContent = `⏱ ${_tbF(wt.remaining,0).toFixed(1)}s`;
           },
           onTimeout: () => {
-            if (state.activeTribulation && !state.isDead) {
+            if (state.activeTribulation && !state.isDead && !(Number(state.hp) <= 0)) {
               TRIBULATION_SYSTEM.choose("nganh-khang", state, log);
               if (typeof render === "function") render();
             }
@@ -142,29 +143,30 @@
     choose(actionId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       const tb = state?.activeTribulation;
-      if (!tb || state.isDead) return false;
+      if(!tb||state.isDead||Number(state.hp)<=0)return false;
+      if(actionId==="item"&&(!Array.isArray(state.inventory)||!findHelperItemInInventory(state)))return false;
+      if(!["nganh-khang","hoa-khi","nghich-kiep","guard","item","force"].includes(actionId))return false;
+      tb.turn=Math.max(1,Math.floor(_tbF(tb.turn,1)));tb.maxTurns=Math.max(1,Math.floor(_tbF(tb.maxTurns,TRIBULATION_CONFIG.maxTurns)));tb.stability=clampNum(_tbF(tb.stability,0),0,100);
       if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cancelTribulationWaveTimer === "function") {
         DIFFICULTY_SYSTEM.cancelTribulationWaveTimer();
       }
 
-      const maxHp = Math.max(1, Number(state.maxHp || 100));
-      const canCot = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state.attrs?.canCot || 10);
-      const san = Number(state.sanity || 0);
-      const taint = Number(state.ghostTaint || 0) + Number(state.mutTaint || 0);
+      const maxHp=Math.max(1,_tbF(state.maxHp,100));
+      const canCot=_tbF(typeof getEffectiveAttr==="function"?getEffectiveAttr("canCot",state):state.attrs?.canCot,10);
+      const san=_tbF(state.sanity,0);
+      const taint=_tbF(state.ghostTaint,0)+_tbF(state.mutTaint,0);
       let line = "";
 
       if (actionId === "nganh-khang" || actionId === "hoa-khi" || actionId === "nghich-kiep") {
         if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.resolveTribulationStance === "function") {
           const res = DIFFICULTY_SYSTEM.resolveTribulationStance(actionId, state, null);
           if (!res) return false;
-          tb.stability = clampNum(tb.stability + res.stabilityGain, 0, 100);
+          tb.stability = clampNum(tb.stability + _tbF(res.stabilityGain, 0), 0, 100);
           line = `Đạo lôi ${tb.turn}/${tb.maxTurns}: ${res.summary} → Trấn Áp +${res.stabilityGain}% (${tb.stability}%).`;
           if (state.isDead || !Number.isFinite(Number(state.hp)) || Number(state.hp) <= 0) {
             state.hp = 0;
             state.activeTribulation = null;
-            if (!state.isDead && typeof killPlayer === "function") {
-              killPlayer("Lôi kiếp oanh kích — thân thể tan vỡ giữa Đa Trọng Lôi Kiếp.");
-            }
+            if(!state.isDead){if(typeof killPlayer==="function")killPlayer("Lôi kiếp oanh kích — thân thể tan vỡ giữa Đa Trọng Lôi Kiếp.");else state.isDead=true;}
             return true;
           }
         } else {
@@ -180,11 +182,12 @@
         const helperId = findHelperItemInInventory(state);
         if (!helperId) return false;
         const idx = state.inventory.indexOf(helperId);
-        if (idx >= 0) state.inventory.splice(idx, 1);
+        if (idx < 0) return false;
+        state.inventory.splice(idx, 1);
         const heal = Math.round(maxHp * 0.15);
-        state.hp = Math.min(maxHp, Number(state.hp || 0) + heal);
-        state.ghostTaint = Math.max(0, Number(state.ghostTaint || 0) - 10);
-        state.mutTaint = Math.max(0, Number(state.mutTaint || 0) - 10);
+        state.hp = Math.min(maxHp, _tbF(state.hp, 0) + heal);
+        state.ghostTaint = clampNum(_tbF(state.ghostTaint, 0) - 10, 0, 100);
+        state.mutTaint = clampNum(_tbF(state.mutTaint, 0) - 10, 0, 100);
         tb.stability = clampNum(tb.stability + 42, 0, 100);
         line = `Đạo lôi ${tb.turn}: Dùng [${getItemNameById(helperId)}] (+${heal} HP, -10 Ô Nhiễm) → Trấn Áp +42% (đạt ${tb.stability}%).`;
       } else if (actionId === "force") {
@@ -196,13 +199,13 @@
         } else {
           const mindTribReduce =
             typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
-              ? Math.min(0.6, Number(MIND_METHODS_SYSTEM.getActiveBonuses(state).stats.tribulationReducePct || 0) / 100)
+              ? clampNum(_tbF(MIND_METHODS_SYSTEM.getActiveBonuses(state)?.stats?.tribulationReducePct,0)/100,0,0.6)
               : 0;
           const dmg = Math.max(6, Math.round(maxHp * 0.14 * (1 - mindTribReduce)));
           const curHp = Number.isFinite(Number(state.hp)) ? Number(state.hp) : 0;
           state.hp = Math.max(0, curHp - dmg);
-          state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 8);
-          state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 6);
+          state.ghostTaint = clampNum(_tbF(state.ghostTaint, 0) + 8, 0, 100);
+          state.mutTaint = clampNum(_tbF(state.mutTaint, 0) + 6, 0, 100);
           tb.stability = clampNum(tb.stability + 15, 0, 100);
           line = `Đạo lôi ${tb.turn}: Cưỡng ép bị Tâm Ma phản phệ (-${dmg} HP, +8 Quỷ, +6 Dị), Trấn Áp chỉ +15% (${tb.stability}%).`;
           if (state.hp <= 0) {
@@ -226,12 +229,10 @@
 
       if (passedEarly || (finishedTurns && tb.stability >= TRIBULATION_CONFIG.survivePassThreshold)) {
         state.activeTribulation = null;
-        state.freeAttrPoints = Number(state.freeAttrPoints || 0) + TRIBULATION_CONFIG.bonusAttrPoints;
+        state.freeAttrPoints = Math.max(0, Math.floor(_tbF(state.freeAttrPoints, 0))) + TRIBULATION_CONFIG.bonusAttrPoints;
         log(`[Đa Trọng Lôi Kiếp] VƯỢT KIẾP THÀNH CÔNG (${tb.stability}%)! Thưởng +${TRIBULATION_CONFIG.bonusAttrPoints} Điểm Thuộc Tính, tiến hành phá quan lên Tầng ${tb.targetFloor}!`);
         if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("victory");
-        if (typeof performBreakthrough === "function") {
-          performBreakthrough(true);
-        }
+        if(typeof performBreakthrough==="function")performBreakthrough(true);else if(typeof saveGameState==="function")saveGameState(state);
         return true;
       }
 
@@ -239,14 +240,14 @@
         const xpLoss = Math.max(1, Math.round(Number(tb.xpReq || 100) * TRIBULATION_CONFIG.failXpLossRatio));
         const hpDmg = Math.max(12, Math.round(maxHp * TRIBULATION_CONFIG.failHpLossPct));
         state.activeTribulation = null;
-        state.xp = Math.max(0, Number(state.xp || 0) - xpLoss);
+        state.xp = Math.max(0, _tbF(state.xp, 0) - xpLoss);
         const curHp = Number.isFinite(Number(state.hp)) ? Number(state.hp) : 0;
         state.hp = Math.max(0, curHp - hpDmg);
         if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.applyTribulationFailurePenalty === "function") {
           DIFFICULTY_SYSTEM.applyTribulationFailurePenalty(state, log);
         } else {
-          state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 10);
-          state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 8);
+          state.ghostTaint = clampNum(_tbF(state.ghostTaint, 0) + 10, 0, 100);
+          state.mutTaint = clampNum(_tbF(state.mutTaint, 0) + 8, 0, 100);
         }
         log(`[Đa Trọng Lôi Kiếp] Độ kiếp thất bại (${tb.stability}% < ${TRIBULATION_CONFIG.survivePassThreshold}%): trọng thương -${hpDmg} HP, tiêu tán ${xpLoss} Tu Vi.`);
         if (typeof COMBAT_SFX !== "undefined") COMBAT_SFX.play("hurt");
@@ -266,10 +267,10 @@
         DIFFICULTY_SYSTEM.startTribulationWaveTimer({
           onUpdate: (wt) => {
             const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
-            if (bar && wt) bar.textContent = `⏱ ${wt.remaining.toFixed(1)}s`;
+            if (bar && wt) bar.textContent = `⏱ ${_tbF(wt.remaining,0).toFixed(1)}s`;
           },
           onTimeout: () => {
-            if (state.activeTribulation && !state.isDead) {
+            if (state.activeTribulation && !state.isDead && !(Number(state.hp) <= 0)) {
               TRIBULATION_SYSTEM.choose("nganh-khang", state, log);
               if (typeof render === "function") render();
             }
@@ -294,7 +295,7 @@
 
       const helperId = findHelperItemInInventory(state);
       const promptText = TRIBULATION_CONFIG.prompts[Math.min(TRIBULATION_CONFIG.prompts.length - 1, Math.max(0, (tb.turn - 1) % TRIBULATION_CONFIG.prompts.length))];
-      const taintTotal = Number(state.ghostTaint || 0) + Number(state.mutTaint || 0);
+      const taintTotal = Math.round(_tbF(state.ghostTaint, 0) + _tbF(state.mutTaint, 0));
       const wt = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getTribulationWaveState === "function")
         ? DIFFICULTY_SYSTEM.getTribulationWaveState()
         : { remaining: 6.0 };
@@ -304,7 +305,7 @@
       overlay.innerHTML = `
         <div class="hv-trib-card">
           <div class="hv-trib-head">
-            <span class="hv-trib-kicker">⚡ ĐA TRỌNG LÔI KIẾP • ĐẠO LÔI ${tb.turn}/${tb.maxTurns} <strong class="hv-trib-wave-timer">⏱ ${Number(wt.remaining || 0).toFixed(1)}s</strong></span>
+            <span class="hv-trib-kicker">⚡ ĐA TRỌNG LÔI KIẾP • ĐẠO LÔI ${tb.turn}/${tb.maxTurns} <strong class="hv-trib-wave-timer">⏱ ${_tbF(wt?.remaining,0).toFixed(1)}s</strong></span>
             <h2 class="hv-trib-title">${escHtml(tb.fromName)} ➔ ${escHtml(tb.toName)}</h2>
             <p class="hv-trib-prompt">${escHtml(promptText)}</p>
           </div>

@@ -245,7 +245,7 @@ const CULTIVATION_DATA = {
 
 function getNguyenAnhAbsorbChance(mutTaint) {
   const config = CULTIVATION_DATA.branchRework.nguyenAnh;
-  const value = Number(mutTaint) || 0;
+  const value = Number.isFinite(Number(mutTaint)) ? Math.max(0, Number(mutTaint)) : 0;
   if (value < config.lowerThreshold) return 0;
   if (value < config.middleThreshold) {
     return config.lowerOdds + ((value - config.lowerThreshold) / (config.middleThreshold - config.lowerThreshold)) * (config.middleOdds - config.lowerOdds);
@@ -258,7 +258,7 @@ function getNguyenAnhAbsorbChance(mutTaint) {
 
 function getBranchResourceConfig(branchId) {
   const id = typeof branchId === "string" ? branchId : branchId && branchId.branchId;
-  return CULTIVATION_DATA.branchResources[id] || null;
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(CULTIVATION_DATA.branchResources, id) ? CULTIVATION_DATA.branchResources[id] : null;
 }
 
 function isBranchResourceUnlocked(state) {
@@ -266,15 +266,15 @@ function isBranchResourceUnlocked(state) {
   const config = getBranchResourceConfig(state.branchId);
   if (!config) return false;
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : null;
-  return Number(realm?.floor || 1) >= Math.max(1, Number(config.unlockFloor) || 2);
+  return Math.max(1, Number.isFinite(Number(realm?.floor)) ? Number(realm.floor) : 1) >= Math.max(1, Number.isFinite(Number(config.unlockFloor)) ? Number(config.unlockFloor) : 2);
 }
 
 function getBranchResourceMax(state, branchId) {
   const targetBranch = typeof branchId === "string" ? branchId : (state && state.branchId);
   const config = getBranchResourceConfig(targetBranch);
-  const baseMax = Math.max(1, Number(config && config.max) || 100);
+  const baseMax = Math.max(1, Number.isFinite(Number(config?.max)) ? Number(config.max) : 100);
   if (targetBranch === "luyen-khi" && state) {
-    return baseMax + Math.max(0, Math.floor(Number(state.chanKhiMaxBonus) || 0));
+    return baseMax + (Number.isFinite(Number(state.chanKhiMaxBonus)) ? Math.max(0, Math.floor(Number(state.chanKhiMaxBonus))) : 0);
   }
   return baseMax;
 }
@@ -284,8 +284,8 @@ function getBranchResourceSnapshot(state) {
   const config = getBranchResourceConfig(state.branchId);
   if (!config) return null;
   const max = getBranchResourceMax(state, state.branchId);
-  const value = Math.max(0, Math.min(max, Math.floor(Number(state[config.stateKey]) || 0)));
-  return { ...config, value, max, percent: (value / max) * 100, unlocked: isBranchResourceUnlocked(state), color: config.color || "#38bdf8" };
+  const value = Number.isFinite(Number(state[config.stateKey])) ? Math.max(0, Math.min(max, Math.floor(Number(state[config.stateKey])))) : 0;
+  return { ...config, value, max, percent: max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0, unlocked: isBranchResourceUnlocked(state), color: config.color || "#38bdf8" };
 }
 
 function expandCultivationGrades(realms) {

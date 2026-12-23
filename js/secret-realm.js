@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  const _sf=(v,d)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
   const SECRET_REALM_CONFIG = Object.freeze({
     minFloor: 2,
     retreatXpKeepRatio: 0.3,
@@ -41,7 +42,7 @@
         id: "sat-y",
         name: "Sát Ý Bùng Nổ",
         desc: "+20% sát thương gây ra trong toàn bộ Bí Cảnh hiện tại.",
-        apply: (sr) => { sr.dmgBonus = Number(sr.dmgBonus || 0) + 0.2; }
+        apply: (sr) => { sr.dmgBonus = Math.max(0, _sf(sr.dmgBonus, 0)) + 0.2; }
       },
       {
         id: "ho-the",
@@ -51,9 +52,9 @@
           if (typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.addTempShield === "function") {
             ATTR_SYSTEM.addTempShield(state, 70);
           } else {
-            state.tempShield = Math.max(0, Number(state.tempShield || 0)) + 70;
+            state.tempShield = Math.max(0, _sf(state.tempShield, 0)) + 70;
           }
-          sr.dmgReduction = Math.min(0.45, Number(sr.dmgReduction || 0) + 0.15);
+          sr.dmgReduction = Math.min(0.45, Math.max(0, _sf(sr.dmgReduction, 0)) + 0.15);
         }
       },
       {
@@ -63,8 +64,8 @@
         apply: (_sr, state) => {
           const maxHp = Math.max(1, Number(state.maxHp || 100));
           const maxSan = Math.max(1, Number(state.maxSanity || 100));
-          state.hp = Math.min(maxHp, Number(state.hp || 0) + Math.round(maxHp * 0.25));
-          state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 18);
+          state.hp = Math.min(maxHp, _sf(state.hp, 0) + Math.round(maxHp * 0.25));
+          state.sanity = Math.min(maxSan, _sf(state.sanity, 0) + 18);
         }
       },
       {
@@ -72,16 +73,16 @@
         name: "Thanh Tẩy Đạo Tâm",
         desc: "Giảm -18 Quỷ Hóa, -14 Dị Hóa và +12% sát thương trong Bí Cảnh.",
         apply: (sr, state) => {
-          state.ghostTaint = Math.max(0, Number(state.ghostTaint || 0) - 18);
-          state.mutTaint = Math.max(0, Number(state.mutTaint || 0) - 14);
-          sr.dmgBonus = Number(sr.dmgBonus || 0) + 0.12;
+          state.ghostTaint = Math.min(100, Math.max(0, _sf(state.ghostTaint, 0) - 18));
+          state.mutTaint = Math.min(100, Math.max(0, _sf(state.mutTaint, 0) - 14));
+          sr.dmgBonus = Math.max(0, _sf(sr.dmgBonus, 0)) + 0.12;
         }
       },
       {
         id: "hap-tinh",
         name: "Hấp Tinh Thôn Nguyệt",
         desc: "Hồi 12% Khí Huyết tối đa sau mỗi ải thắng tiếp theo trong Bí Cảnh.",
-        apply: (sr) => { sr.healOnWinPct = Number(sr.healOnWinPct || 0) + 0.12; }
+        apply: (sr) => { sr.healOnWinPct = Math.min(1, Math.max(0, _sf(sr.healOnWinPct, 0)) + 0.12); }
       },
       {
         id: "tran-hon",
@@ -90,7 +91,7 @@
         apply: (_sr, state, log) => {
           if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.heal(state, 25, log);
           const maxSan = Math.max(1, Number(state.maxSanity || 100));
-          state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 25);
+          state.sanity = Math.min(maxSan, _sf(state.sanity, 0) + 25);
         }
       }
     ],
@@ -129,11 +130,11 @@
   }
 
   function pickOne(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
+    return Array.isArray(arr)&&arr.length?arr[Math.floor(Math.random()*arr.length)]:null;
   }
 
   function shuffleCopy(arr) {
-    const copy = [...arr];
+    const copy = Array.isArray(arr) ? [...arr] : [];
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -159,7 +160,7 @@
     if (!sr) return false;
     const mode = getMode(sr.modeId);
     const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 2 };
-    const floor = Math.max(2, Number(realm.floor || 2));
+    const floor = Math.max(2, Math.floor(_sf(realm?.floor, 2)));
     const isFinal = sr.stage >= sr.totalStages;
     const allFoes = typeof getMonsterPool === "function"
       ? getMonsterPool(false)
@@ -174,14 +175,14 @@
     const combat = typeof getCombatRules === "function" ? getCombatRules() : {};
     const worldMult = typeof WORLD_DECAY !== "undefined" ? WORLD_DECAY.getFoeMultipliers(state) : { hp: 1, atk: 1 };
     const stageIdx = Math.max(0, Math.min(mode.hpMults.length - 1, sr.stage - 1));
-    const hpScale = (1 + (floor - 1) * Number(combat.hpScalePerFloor || 0.25)) * mode.hpMults[stageIdx] * worldMult.hp;
-    const atkScale = (1 + (floor - 1) * Number(combat.atkScalePerFloor || 0.08)) * mode.atkMults[stageIdx] * worldMult.atk;
+    const hpScale=(1+(floor-1)*_sf(combat?.hpScalePerFloor,0.25))*_sf(mode.hpMults[stageIdx],1)*_sf(worldMult?.hp,1);
+    const atkScale=(1+(floor-1)*_sf(combat?.atkScalePerFloor,0.08))*_sf(mode.atkMults[stageIdx],1)*_sf(worldMult?.atk,1);
     const meanXp = typeof getMonsterXpWeightMean === "function" ? getMonsterXpWeightMean() : 45;
     const baseKillXp = (typeof GAME_DATA !== "undefined" && GAME_DATA.balance?.baseKillXp) || 24;
     const growth = Math.pow((typeof GAME_DATA !== "undefined" && GAME_DATA.balance?.killXpGrowthPerFloor) || 1.38, floor - 1);
 
-    const foeMaxHp = Math.max(40, Math.round(Number(pick.hp || 80) * hpScale));
-    const foeAtk = Math.max(6, Math.round(Number(pick.atk || 14) * atkScale));
+    const foeMaxHp=Math.max(40,Math.round(_sf(pick.hp,80)*hpScale)||40);
+    const foeAtk=Math.max(6,Math.round(_sf(pick.atk,14)*atkScale)||6);
     const foeXp = Math.max(15, Math.round((Number(pick.xp || 40) / Math.max(1, meanXp)) * baseKillXp * growth * (isFinal ? 1.35 : 1.05)));
 
     state.currentFoe = {
@@ -252,18 +253,18 @@
 
     getOutgoingDmgBonus(state) {
       if (!state || !state.secretRealm || !state.currentFoe?.isSecretRealm) return 0;
-      return Math.max(0, Number(state.secretRealm.dmgBonus || 0));
+      return Math.max(0,_sf(state.secretRealm.dmgBonus,0));
     },
 
     getIncomingDmgMultiplier(state) {
       if (!state || !state.secretRealm || !state.currentFoe?.isSecretRealm) return 1;
-      const red = Math.max(0, Math.min(SECRET_REALM_CONFIG.maxDmgReduction, Number(state.secretRealm.dmgReduction || 0)));
+      const red = Math.max(0,Math.min(SECRET_REALM_CONFIG.maxDmgReduction,_sf(state.secretRealm.dmgReduction,0)));
       return 1 - red;
     },
 
     start(modeId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if(!state||state.isDead||Number(state.hp)<=0||!state.started)return false;
       const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
       if (floor < SECRET_REALM_CONFIG.minFloor) {
         log(`Bí Cảnh Liên Hoàn mở khóa từ Tầng ${SECRET_REALM_CONFIG.minFloor} trở lên (hiện Tầng ${floor}).`);
@@ -293,23 +294,23 @@
         pendingChest: []
       };
       panelUiState.collapsed = false;
-      spawnStageFoe(state, log);
+      if(!spawnStageFoe(state,log)){state.secretRealm=null;return false;}
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
     },
 
     onFoeDefeated(defeatedFoe, rewardXp, state, logFn) {
-      if (!defeatedFoe?.isSecretRealm || !state || !state.secretRealm || state.isDead) return false;
+      if(!defeatedFoe?.isSecretRealm||!state||!state.secretRealm||state.isDead||Number(state.hp)<=0||state.secretRealm.phase!=="fighting")return false;
       const log = typeof logFn === "function" ? logFn : () => {};
       const sr = state.secretRealm;
       const mode = getMode(sr.modeId);
-      const addedVault = Math.max(12, Math.round(Number(rewardXp || 0) * mode.vaultMult));
-      sr.vaultXp = Number(sr.vaultXp || 0) + addedVault;
+      const addedVault=Math.max(12,Math.round(_sf(rewardXp,0)*_sf(mode.vaultMult,1)));
+      sr.vaultXp=Math.max(0,_sf(sr.vaultXp,0))+addedVault;
 
-      if (Number(sr.healOnWinPct || 0) > 0) {
-        const maxHp = Math.max(1, Number(state.maxHp || 100));
-        const heal = Math.max(1, Math.round(maxHp * Number(sr.healOnWinPct)));
-        state.hp = Math.min(maxHp, Number(state.hp || 0) + heal);
+      if(_sf(sr.healOnWinPct,0)>0){
+        const maxHp=Math.max(1,_sf(state.maxHp,100));
+        const heal=Math.max(1,Math.round(maxHp*Math.min(1,_sf(sr.healOnWinPct,0))));
+        state.hp=Math.min(maxHp,_sf(state.hp,0)+heal);
         log(`[Hấp Tinh Thôn Nguyệt] Hồi +${heal} Khí Huyết sau khi vượt ải.`);
       }
 
@@ -332,7 +333,7 @@
     pickBuff(buffId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       const sr = state?.secretRealm;
-      if (!sr || sr.phase !== "buff_pick" || state.isDead) return false;
+      if(!sr||sr.phase!=="buff_pick"||state.isDead||Number(state.hp)<=0||state.currentFoe||!Array.isArray(sr.pendingBuffs)||!sr.pendingBuffs.includes(buffId))return false;
       const def = SECRET_REALM_CONFIG.buffs.find((b) => b.id === buffId);
       if (!def) return false;
       def.apply(sr, state, log);
@@ -341,7 +342,7 @@
       sr.stage += 1;
       sr.phase = "fighting";
       log(`[Ban Phước Bí Cảnh] Nhận [${def.name}] — bước vào Ải ${sr.stage}/${sr.totalStages}!`);
-      spawnStageFoe(state, log);
+      if(!spawnStageFoe(state,log)){sr.stage=Math.max(1,sr.stage-1);sr.phase="buff_pick";}
       if (typeof saveGameState === "function") saveGameState(state);
       return true;
     },
@@ -349,17 +350,10 @@
     pickChest(choiceId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       const sr = state?.secretRealm;
-      if (!sr || sr.phase !== "chest_pick" || state.isDead) return false;
+      if(!sr||sr.phase!=="chest_pick"||state.isDead||Number(state.hp)<=0)return false;
       const choice = (sr.pendingChest || []).find((c) => c.id === choiceId);
       if (!choice) return false;
-      const xpGain = Math.max(0, Math.round(Number(sr.vaultXp || 0) * Number(choice.xpBonusMult || 1)));
-      state.xp = Number(state.xp || 0) + xpGain;
-      if (choice.attrPoints > 0) {
-        state.freeAttrPoints = Number(state.freeAttrPoints || 0) + choice.attrPoints;
-      }
-      if (Array.isArray(choice.items) && choice.items.length) {
-        choice.items.forEach((id) => state.inventory.push(id));
-      }
+      state.secretRealm=null;const xpGain=Math.max(0,Math.round(_sf(sr.vaultXp,0)*_sf(choice.xpBonusMult,1)));state.xp=_sf(state.xp,0)+xpGain;const _ap=Math.max(0,Math.floor(_sf(choice.attrPoints,0)));if(_ap>0)state.freeAttrPoints=Math.max(0,Math.floor(_sf(state.freeAttrPoints,0)))+_ap;if(Array.isArray(choice.items)&&choice.items.length){if(!Array.isArray(state.inventory))state.inventory=[];choice.items.forEach(id=>{if(id)state.inventory.push(id);});}
       let ltBonusTxt = "";
       if (typeof ECONOMY_HELPERS !== "undefined") {
         const floor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 2) : 2;
@@ -371,7 +365,6 @@
         ltBonusTxt = `, +${ltFmt} Linh Thạch`;
       }
       log(`[Rương Bí Cảnh] Mở [${choice.label}]: +${xpGain} Tu Vi${ltBonusTxt}${choice.attrPoints ? `, +${choice.attrPoints} Điểm TT` : ""}${choice.items?.length ? `, nhận ${choice.items.map(getItemNameById).join(" & ")}` : ""}!`);
-      state.secretRealm = null;
       if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã nhận ${choice.label}`);
       if (typeof saveGameState === "function") saveGameState(state);
       return true;

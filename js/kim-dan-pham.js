@@ -64,7 +64,7 @@ function kdAttr(state, key) {
   return Number(state && state.attrs && state.attrs[key]) || 0;
 }
 function kdCountItem(state, id) {
-  return (state.inventory || []).filter((x) => x === id).length;
+  return state && Array.isArray(state.inventory) ? state.inventory.filter((x) => x === id).length : 0;
 }
 function kdItemName(id) {
   const all = typeof ITEM_DATA !== "undefined" && ITEM_DATA.smAndItems ? ITEM_DATA.smAndItems : [];
@@ -84,17 +84,17 @@ function getKimDanRequirements(state, gradeId) {
     });
   }
   if (spec.ghostTaintRange) {
-    const t = Number(state.ghostTaint) || 0;
+    const t = Number.isFinite(Number(state.ghostTaint)) ? Number(state.ghostTaint) : 0;
     out.push({ label: `Quỷ Hóa từ ${spec.ghostTaintRange[0]} đến ${spec.ghostTaintRange[1]} (hiện ${t})`, ok: t >= spec.ghostTaintRange[0] && t <= spec.ghostTaintRange[1] });
   }
   if (spec.mutTaintRange) {
-    const m = Number(state.mutTaint) || 0;
+    const m = Number.isFinite(Number(state.mutTaint)) ? Number(state.mutTaint) : 0;
     out.push({ label: `Dị Hóa từ ${spec.mutTaintRange[0]} đến ${spec.mutTaintRange[1]} (hiện ${m})`, ok: m >= spec.mutTaintRange[0] && m <= spec.mutTaintRange[1] });
   }
   if (spec.rootRankMin) {
     const rk = state.root ? Number(state.root.rank) || 0 : 0;
     const nameOk = !spec.rootName || (state.root && state.root.name === spec.rootName);
-    const tier = (typeof GAME_DATA !== "undefined" ? GAME_DATA.rootQualities : []).find((q) => q.rank === spec.rootRankMin);
+    const tier = (typeof GAME_DATA !== "undefined" && Array.isArray(GAME_DATA.rootQualities) ? GAME_DATA.rootQualities : []).find((q) => q.rank === spec.rootRankMin);
     out.push({ label: `${spec.rootName || "Linh căn"} từ ${tier ? tier.name : "rank " + spec.rootRankMin} trở lên`, ok: nameOk && rk >= spec.rootRankMin });
   }
   (spec.items || []).forEach((id) => out.push({ label: `Sở hữu ${kdItemName(id)}`, ok: kdCountItem(state, id) >= 1 }));
@@ -115,24 +115,25 @@ function resolveKimDanGrade(state, realm) {
 // Trải lôi kiếp của phẩm: trừ % khí huyết tối đa theo từng lần, ghi nhật ký, tiêu hao vật phẩm yêu cầu.
 function applyKimDanTribulation(state, gradeId, log) {
   const spec = KIM_DAN_PHAM[gradeId];
-  if (!spec) return { totalHits: 0, totalDmg: 0 };
+  if (!state || state.isDead || !spec) return { totalHits: 0, totalDmg: 0 };
   const say = typeof log === "function" ? log : () => {};
-  const maxHp = Math.max(1, Number(state.maxHp) || 100);
+  const maxHp = Math.max(1, Number.isFinite(Number(state.maxHp)) ? Number(state.maxHp) : 100);
   const total = spec.tribulation.reduce((a, s) => a + s.n, 0);
   let idx = 0;
   let totalDmg = 0;
   (spec.items || []).forEach((id) => {
-    const at = (state.inventory || []).indexOf(id);
+    if (!Array.isArray(state.inventory)) return;
+    const at = state.inventory.indexOf(id);
     if (at >= 0) state.inventory.splice(at, 1);
   });
   if ((spec.items || []).length) say(`[Kim Đan] Dùng hết ${spec.items.map(kdItemName).join(", ")} để hộ đan.`);
   spec.tribulation.forEach((step) => {
     for (let i = 0; i < step.n; i++) {
       idx += 1;
-      const pct = step.pct != null ? step.pct : step.min + Math.floor(Math.random() * (step.max - step.min + 1));
+      const rawPct=step.pct!=null?step.pct:step.min+Math.floor(Math.random()*(step.max-step.min+1)),pct=Number.isFinite(Number(rawPct))?Math.max(0,Number(rawPct)):0;
       const dmg = Math.max(1, Math.round(maxHp * pct / 100));
-      const beforeHp = Number(state.hp) || 0;
-      state.hp = KIM_DAN_KIEP_CAN_KILL ? beforeHp - dmg : Math.max(1, beforeHp - dmg);
+      const beforeHp = Number.isFinite(Number(state.hp)) ? Math.max(0, Number(state.hp)) : maxHp;
+      state.hp = KIM_DAN_KIEP_CAN_KILL ? Math.max(0, beforeHp - dmg) : Math.max(1, beforeHp - dmg);
       totalDmg += Math.max(0, beforeHp - state.hp);
       say(`[Kiếp ${idx}/${total}] ${step.label} giáng xuống, mất ${pct}% khí huyết (-${dmg}).`);
     }
@@ -178,10 +179,10 @@ function getKimDanWeatherDropMult(itemId, weatherId) {
 
 // Gọi từ rollLootFromFoe: mỗi vật phẩm một lần tung độc lập, có cộng hưởng Thời Tiết (v1.8.21).
 function rollKimDanMaterials(foe, state, logFn) {
-  if (!foe || !state || state.branchId !== "luyen-khi" || state.kimDanGrade != null) return [];
+  if (!foe || !state || state.isDead || Number(state.hp) <= 0 || state.branchId !== "luyen-khi" || state.kimDanGrade != null) return [];
   if (!Array.isArray(state.inventory)) state.inventory = [];
 
-  const weather = typeof WEATHER_SYSTEM !== "undefined" ? WEATHER_SYSTEM.getCurrent(state) : null;
+  const weather = typeof WEATHER_SYSTEM !== "undefined" ? WEATHER_SYSTEM.getCurrent?.(state) : null;
   const weatherId = weather ? weather.id : "am-tram";
   const got = [];
 
@@ -200,7 +201,7 @@ function rollKimDanMaterials(foe, state, logFn) {
   };
 
   // 1. Nguồn rơi thường theo quái (có cộng hưởng thời tiết)
-  const table = KIM_DAN_MATERIAL_DROPS[foe.id];
+  const table = Object.prototype.hasOwnProperty.call(KIM_DAN_MATERIAL_DROPS, foe.id) ? KIM_DAN_MATERIAL_DROPS[foe.id] : null;
   if (table) {
     table.forEach((d) => {
       if (kdCountItem(state, d.id) >= 1) return;
@@ -214,7 +215,7 @@ function rollKimDanMaterials(foe, state, logFn) {
 
   // 2. Thiên Lôi Dịch: CHỈ ngưng tụ/rơi khi đang có thời tiết Lôi Vũ (v1.8.21)
   if (weatherId === "loi-vu" && kdCountItem(state, "mat-thien-loi-dich") < 1) {
-    const realmFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+    const realmFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm()?.floor || 1) : 1;
     let loiBase = 0;
     if (foe.id === "hach-tam-hu-ve") {
       loiBase = 0.22; // Hạch Tâm Hư Vệ giữa Lôi Vũ: 22%
@@ -231,7 +232,7 @@ function rollKimDanMaterials(foe, state, logFn) {
 
   // 3. Mê Võng Tinh: kết tụ thêm khi Hư Không Tĩnh Mịch ở tầng 2-3 (song song chế tạo)
   if (weatherId === "hu-khong" && kdCountItem(state, "mat-me-vong-tinh") < 1) {
-    const realmFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+    const realmFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm()?.floor || 1) : 1;
     if (realmFloor >= 2 && realmFloor <= 3) {
       const chance = typeof getLuckAdjustedDropChance === "function" ? getLuckAdjustedDropChance(0.05, state, 1) : 0.05;
       if (Math.random() < chance) {
