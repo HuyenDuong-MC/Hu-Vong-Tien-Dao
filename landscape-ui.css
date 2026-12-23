@@ -116,69 +116,131 @@ body {
 }
 
 .hv-topbar-right {
+  grid-area: audio;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 /* Thu gọn Hộp Bát Thanh & Âm thanh trên topbar */
 .hv-topbar .feedback-controls {
-  min-height: 26px;
+  min-height: 34px;
   padding: 0;
   gap: 5px;
   font-size: 0.72rem;
+  flex-shrink: 0;
 }
 
 .hv-topbar .sound-toggle {
-  min-height: 26px;
+  min-height: 34px;
   gap: 5px;
 }
 
 .hv-topbar .music-player {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
   padding: 3px 7px;
-  gap: 4px;
+  gap: 6px;
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.78);
   position: relative;
+  min-width: 0;
 }
 
 .hv-topbar .music-player-heading {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .hv-topbar .music-player-info {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.7rem;
 }
 
+.hv-topbar .music-player-info strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .hv-topbar .music-track-label {
-  max-width: 110px;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hv-topbar .music-player-quick {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .hv-topbar .music-player-button {
-  min-height: 24px;
-  padding: 2px 7px;
-  font-size: 0.68rem;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 0.7rem;
 }
 
 .hv-topbar .music-player-controls {
   position: fixed;
-  top: max(48px, calc(env(safe-area-inset-top) + 42px));
+  top: max(54px, calc(env(safe-area-inset-top) + 48px));
   right: max(8px, env(safe-area-inset-right));
   left: auto;
-  z-index: 60;
-  width: min(310px, calc(100vw - 20px));
-  padding: 9px;
+  z-index: 80;
+  width: min(320px, calc(100vw - 20px));
+  padding: 10px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  border: 1px solid rgba(148, 163, 184, 0.34);
   background: rgba(11, 15, 24, 0.98);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
+}
+
+@media (min-width: 1024px) {
+  .hv-topbar {
+    display: grid;
+    grid-template-areas: "brand center audio";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .hv-topbar-brand {
+    grid-area: brand;
+  }
+
+  .hv-topbar-center {
+    grid-area: center;
+    justify-content: center;
+  }
+
+  .hv-topbar-right {
+    grid-area: audio;
+    justify-self: end;
+    flex-wrap: nowrap;
+  }
+
+  .hv-topbar .music-track-label {
+    max-width: 150px;
+  }
 }
 
 @media (max-width: 600px) {
+  .hv-topbar-right {
+    flex-wrap: wrap;
+  }
+
   .hv-topbar .music-player-controls {
     left: 50%;
     right: auto;

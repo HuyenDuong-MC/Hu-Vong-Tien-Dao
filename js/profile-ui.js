@@ -164,41 +164,85 @@ function renderProfileStatsBox(state) {
           mayMan: "May Mắn"
         };
 
+  const attrSteps = typeof ATTR_ALLOC_STEPS !== "undefined" ? ATTR_ALLOC_STEPS : [1, 10, 100, "MAX"];
+  const activeStep = typeof getAttrAllocStep === "function" ? getAttrAllocStep() : 1;
+  const softStart =
+    (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.softCapStart)) ||
+    (typeof ATTR_SOFT_CAP_START !== "undefined" ? ATTR_SOFT_CAP_START : 550);
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+  const freePts = Math.max(0, Math.floor(Number(state.freeAttrPoints || 0)));
+
   const rows = Object.keys(attrLabels).map((key) => {
     const baseVal = Number((state.attrs && state.attrs[key]) || 0);
     const totalVal = typeof getEffectiveAttr === "function" ? getEffectiveAttr(key, state) : baseVal;
     const bonus = Math.max(0, totalVal - baseVal);
     const bonusText = bonus > 0 ? ` <small class="stat-bonus">(+${bonus})</small>` : "";
-    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
-    const canSpend = !state.isDead && Number(state.freeAttrPoints || 0) > 0 && totalVal < attrCap;
+    const preview = typeof computeAttrAllocPreview === "function"
+      ? computeAttrAllocPreview(key, state, activeStep)
+      : {
+          pointsToSpend: Math.min(activeStep === "MAX" ? freePts : Number(activeStep) || 1, freePts, Math.max(0, attrCap - totalVal)),
+          statDelta: Math.min(activeStep === "MAX" ? freePts : Number(activeStep) || 1, freePts, Math.max(0, attrCap - totalVal)),
+          isSoftCapped: totalVal > softStart
+        };
+    const canSpend = !state.isDead && freePts > 0 && totalVal < attrCap && preview.pointsToSpend > 0;
+    const isSoftCapped = totalVal > softStart;
+    const softTag = isSoftCapped
+      ? ` <span class="hv-softcap-tag" title="Vượt mốc mềm ${softStart} (phần vượt hiệu suất 40%)">550+</span>`
+      : "";
+    const btnText = !canSpend || activeStep === 1
+      ? "+"
+      : (activeStep === "MAX" ? `+${preview.pointsToSpend}` : `+${preview.pointsToSpend}`);
+    const tipText = canSpend
+      ? `Tăng ${attrLabels[key]} +${preview.statDelta} (tốn ${preview.pointsToSpend} điểm)`
+      : (totalVal >= attrCap ? `${attrLabels[key]} đã đạt trần ${attrCap}` : "Hết điểm thuộc tính");
     return `
-      <div class="profile-stat-row profile-attr-row">
-        <span>${attrLabels[key]}</span>
+      <div class="profile-stat-row profile-attr-row${isSoftCapped ? " is-softcapped" : ""}">
+        <span>${attrLabels[key]}${softTag}</span>
         <strong>${totalVal}${bonusText}</strong>
-        <button type="button" class="choice-chip profile-attr-add" data-profile-attr="${key}" aria-label="Tăng ${attrLabels[key]}" title="Tăng ${attrLabels[key]}" ${canSpend ? "" : "disabled"}>+</button>
+        <button type="button" class="choice-chip profile-attr-add" data-profile-attr="${key}" aria-label="${tipText}" title="${tipText}" ${canSpend ? "" : "disabled"}>${btnText}</button>
       </div>
     `;
   });
   const branchResource = typeof getBranchResourceSnapshot === "function"
     ? getBranchResourceSnapshot(state)
     : null;
+  const stepBtns = attrSteps.map((st) => {
+    const label = st === "MAX" ? "Max" : `x${st}`;
+    const active = String(activeStep) === String(st);
+    return `<button type="button" class="choice-chip hv-attr-step-chip${active ? " is-active" : ""}" data-attr-step="${st}" aria-pressed="${active ? "true" : "false"}">${label}</button>`;
+  }).join("");
 
   box.innerHTML = `
     <div class="section-label">Chỉ Số Thuộc Tính</div>
-    <div class="profile-attr-points">Điểm thuộc tính: <strong>${Number(state.freeAttrPoints || 0)}</strong></div>
+    <div class="profile-attr-toolbar">
+      <div class="profile-attr-points">Điểm thuộc tính: <strong>${freePts}</strong></div>
+      <div class="hv-attr-step-bar" role="group" aria-label="Bước cộng thuộc tính">${stepBtns}</div>
+    </div>
     <div class="profile-stat-grid">${rows.join("")}</div>
     ${branchResource?.unlocked ? `<div class="branch-resource-profile"><div class="stat-row"><span>${branchResource.label}</span><strong>${branchResource.value} / ${branchResource.max}</strong></div><div class="bar branch-resource-bar"><div class="fill branch-resource" style="width:${branchResource.percent}%;background-color:${branchResource.color}"></div></div></div>` : ""}
   `;
 
-  box.querySelectorAll("button[data-profile-attr]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (typeof adjustFreeAttr === "function") {
-        adjustFreeAttr(button.dataset.profileAttr, 1);
+  if (!box.dataset.attrDelegated) {
+    box.dataset.attrDelegated = "1";
+    box.addEventListener("click", (event) => {
+      const stepBtn = event.target?.closest?.("button[data-attr-step]");
+      if (stepBtn) {
+        if (typeof setAttrAllocStep === "function") setAttrAllocStep(stepBtn.dataset.attrStep);
+        if (typeof render === "function") render();
+        else renderProfileTab();
+        return;
       }
-      if (typeof render === "function") render();
-      else renderProfileTab();
+      const addBtn = event.target?.closest?.("button[data-profile-attr]");
+      if (addBtn && !addBtn.disabled) {
+        const curStep = typeof getAttrAllocStep === "function" ? getAttrAllocStep() : 1;
+        if (typeof adjustFreeAttr === "function") {
+          adjustFreeAttr(addBtn.dataset.profileAttr, curStep);
+        }
+        if (typeof render === "function") render();
+        else renderProfileTab();
+      }
     });
-  });
+  }
 }
 
 function renderProfileEquipmentBox(state) {

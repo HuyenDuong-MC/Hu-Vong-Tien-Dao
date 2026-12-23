@@ -1,6 +1,9 @@
 const ATTR_MAX_CAP = 1500;
 const ATTR_SOFT_CAP_START = 550;
 const ATTR_SOFT_CAP_SLOPE = 0.4;
+const ATTR_ALLOC_STEPS = Object.freeze([1, 10, 100, "MAX"]);
+const ATTR_ALLOC_STEP_STORAGE_KEY = "hvtd-attr-alloc-step-v1";
+let _uiAttrAllocStepCache = null;
 
 function getAttrMaxCap() {
   if (typeof ATTR_SYSTEM !== "undefined" && ATTR_SYSTEM?.config?.maxAttrCap) {
@@ -19,6 +22,65 @@ function getSoftScaledAttr(v) {
       ? Number(ATTR_SYSTEM.config.softCapSlope)
       : ATTR_SOFT_CAP_SLOPE;
   return n <= start ? n : start + (n - start) * slope;
+}
+
+function normalizeAttrAllocStep(raw) {
+  if (raw === "MAX" || String(raw || "").toUpperCase() === "MAX") return "MAX";
+  const num = Math.floor(Number(raw));
+  return ATTR_ALLOC_STEPS.includes(num) ? num : 1;
+}
+
+function getAttrAllocStep() {
+  if (_uiAttrAllocStepCache != null) return _uiAttrAllocStepCache;
+  let stored = 1;
+  if (typeof localStorage !== "undefined") {
+    try {
+      const raw = localStorage.getItem(ATTR_ALLOC_STEP_STORAGE_KEY);
+      if (raw != null && raw !== "") stored = normalizeAttrAllocStep(raw);
+    } catch (_) {}
+  }
+  _uiAttrAllocStepCache = stored;
+  return _uiAttrAllocStepCache;
+}
+
+function setAttrAllocStep(step) {
+  const normalized = normalizeAttrAllocStep(step);
+  _uiAttrAllocStepCache = normalized;
+  if (typeof localStorage !== "undefined") {
+    try {
+      localStorage.setItem(ATTR_ALLOC_STEP_STORAGE_KEY, String(normalized));
+    } catch (_) {}
+  }
+  return normalized;
+}
+
+function computeAttrAllocPreview(key, state, requestedStep) {
+  const cap = getAttrMaxCap();
+  const softStart =
+    (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.softCapStart)) ||
+    ATTR_SOFT_CAP_START;
+  const currentVal = Math.max(0, Number(state?.attrs?.[key] || 0));
+  const freePoints = Math.max(0, Math.floor(Number(state?.freeAttrPoints || 0)));
+  const stepVal =
+    typeof getAttrStepValue === "function"
+      ? getAttrStepValue(key)
+      : (key === "khiHuyet" ? 10 : key === "minhTam" ? 5 : 1);
+  const remainingStat = Math.max(0, cap - currentVal);
+  const maxPointsByCap = stepVal > 0 ? Math.ceil(remainingStat / stepVal) : 0;
+  const isMax = requestedStep === "MAX" || String(requestedStep || "").toUpperCase() === "MAX";
+  const reqPts = isMax ? freePoints : Math.max(0, Math.floor(Number(requestedStep) || 0));
+  const pointsToSpend = Math.max(0, Math.min(reqPts, freePoints, maxPointsByCap));
+  const nextVal = Math.min(cap, currentVal + pointsToSpend * stepVal);
+  const statDelta = Math.max(0, nextVal - currentVal);
+  return {
+    pointsToSpend,
+    statDelta,
+    nextVal,
+    currentVal,
+    cap,
+    stepVal,
+    isSoftCapped: currentVal > softStart
+  };
 }
 
 const DAOGUI_CONFIG = {

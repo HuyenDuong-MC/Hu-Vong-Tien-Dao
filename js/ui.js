@@ -579,29 +579,81 @@ function renderInitModal() {
   const attrList = document.getElementById("attr-list");
   attrList.className = "option-list nv-grid-2col attr-grid";
   attrList.setAttribute("data-attr-grid", "1");
-  attrList.innerHTML = "";
 
+  const attrSteps = typeof ATTR_ALLOC_STEPS !== "undefined" ? ATTR_ALLOC_STEPS : [1, 10, 100, "MAX"];
+  const activeStep = typeof getAttrAllocStep === "function" ? getAttrAllocStep() : 1;
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+  const softStart =
+    (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.softCapStart)) ||
+    (typeof ATTR_SOFT_CAP_START !== "undefined" ? ATTR_SOFT_CAP_START : 550);
+  const freePts = Math.max(0, Math.floor(Number(gameState.freeAttrPoints || 0)));
+
+  let stepBar = document.getElementById("setup-attr-step-bar");
+  if (!stepBar && attrList.parentNode) {
+    stepBar = document.createElement("div");
+    stepBar.id = "setup-attr-step-bar";
+    stepBar.className = "hv-attr-step-bar is-setup";
+    stepBar.setAttribute("role", "group");
+    stepBar.setAttribute("aria-label", "Bước cộng thuộc tính");
+    attrList.parentNode.insertBefore(stepBar, attrList);
+    stepBar.addEventListener("click", (event) => {
+      const btn = event.target?.closest?.("button[data-attr-step]");
+      if (!btn) return;
+      if (typeof setAttrAllocStep === "function") setAttrAllocStep(btn.dataset.attrStep);
+      render();
+    });
+  }
+  if (stepBar) {
+    stepBar.innerHTML = attrSteps.map((st) => {
+      const label = st === "MAX" ? "Max" : `x${st}`;
+      const active = String(activeStep) === String(st);
+      return `<button type="button" class="choice-chip hv-attr-step-chip${active ? " is-active" : ""}" data-attr-step="${st}" aria-pressed="${active ? "true" : "false"}">${label}</button>`;
+    }).join("");
+  }
+
+  attrList.innerHTML = "";
   Object.keys(GAME_DATA.attrLabels).forEach((key) => {
     const row = document.createElement("div");
-    row.className = "stat-row nv-attr-cell";
-    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
-    const canSpend = Number(gameState.freeAttrPoints || 0) > 0 && Number(gameState.attrs[key] || 0) < attrCap;
+    const curVal = Number(gameState.attrs[key] || 0);
+    const isSoftCapped = curVal > softStart;
+    row.className = `stat-row nv-attr-cell${isSoftCapped ? " is-softcapped" : ""}`;
+    const preview = typeof computeAttrAllocPreview === "function"
+      ? computeAttrAllocPreview(key, gameState, activeStep)
+      : {
+          pointsToSpend: Math.min(activeStep === "MAX" ? freePts : Number(activeStep) || 1, freePts, Math.max(0, attrCap - curVal)),
+          statDelta: Math.min(activeStep === "MAX" ? freePts : Number(activeStep) || 1, freePts, Math.max(0, attrCap - curVal))
+        };
+    const canSpend = freePts > 0 && curVal < attrCap && preview.pointsToSpend > 0;
+    const allocCount = Math.max(0, Math.floor(Number(gameState.allocatedAttrs?.[key] || 0)));
+    const softTag = isSoftCapped
+      ? ` <span class="hv-softcap-tag" title="Vượt mốc mềm ${softStart} (phần vượt hiệu suất 40%)">550+</span>`
+      : "";
+    const addLabel = !canSpend || activeStep === 1 ? "+" : `+${preview.pointsToSpend}`;
+    const addTip = canSpend
+      ? `Cộng +${preview.statDelta} ${GAME_DATA.attrLabels[key]} (tốn ${preview.pointsToSpend} điểm)`
+      : (curVal >= attrCap ? `Đã chạm trần ${attrCap}` : "Hết điểm thuộc tính");
+    const subArg = activeStep === "MAX" ? "-MAX" : String(-Number(activeStep || 1));
     row.innerHTML = `
-      <span>${GAME_DATA.attrLabels[key]}: <strong>${gameState.attrs[key]}</strong></span>
+      <span>${GAME_DATA.attrLabels[key]}: <strong>${curVal}</strong>${softTag}</span>
       <span>
-        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="-1">-</button>
-        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="1" ${canSpend ? "" : "disabled"}>+</button>
+        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="${subArg}" title="Hoàn điểm ${GAME_DATA.attrLabels[key]}" ${allocCount > 0 ? "" : "disabled"}>-</button>
+        <button type="button" class="choice-chip attr-step-btn" data-attr="${key}" data-d="${activeStep}" title="${addTip}" ${canSpend ? "" : "disabled"}>${addLabel}</button>
       </span>
     `;
     attrList.appendChild(row);
   });
 
-  attrList.querySelectorAll("button[data-attr]").forEach((b) => {
-    b.addEventListener("click", () => {
-      adjustFreeAttr(b.dataset.attr, Number(b.dataset.d));
+  if (!attrList.dataset.attrDelegated) {
+    attrList.dataset.attrDelegated = "1";
+    attrList.addEventListener("click", (event) => {
+      const b = event.target?.closest?.("button[data-attr]");
+      if (!b || b.disabled) return;
+      const rawDelta = b.dataset.d;
+      const arg = rawDelta === "MAX" || rawDelta === "-MAX" ? rawDelta : Number(rawDelta);
+      adjustFreeAttr(b.dataset.attr, arg);
       render();
     });
-  });
+  }
 }
 
 function renderWorldMap() {

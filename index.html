@@ -12,9 +12,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Serif:wght@600;700;800&display=swap" />
-  <link rel="stylesheet" href="style.css?v=3.1.3" />
+  <link rel="stylesheet" href="style.css?v=3.1.4" />
   <link rel="stylesheet" href="profile-2col-layout.css?v=1.9.2" />
-  <link rel="stylesheet" href="landscape-ui.css?v=1.9.4.1" />
+  <link rel="stylesheet" href="landscape-ui.css?v=3.1.4" />
   <link rel="stylesheet" href="cloud-ui.css?v=1.0.2" />
   <link rel="stylesheet" href="theme-xianxia.css?v=2.7.0" />
   <link rel="stylesheet" href="combat-stage.css?v=2.5.0" />
@@ -44,19 +44,27 @@
           <div class="music-player-heading">
             <div class="music-player-info">
               <strong>Hộp Bát Thanh</strong>
-              <span id="music-track-label" class="music-track-label">1/5 · Hộp Bát Âm</span>
+              <span id="music-track-label" class="music-track-label" title="1/5 · Hộp Bát Âm">1/5 · Hộp Bát Âm</span>
             </div>
-            <button id="music-panel-toggle" class="music-player-button" type="button" aria-controls="music-player-controls" aria-expanded="false" aria-label="Mở Hộp Bát Thanh">Mở rộng</button>
+            <div class="music-player-quick">
+              <button id="music-play-toggle" class="music-player-button is-play" type="button" aria-pressed="false" aria-label="Phát nhạc" title="Phát / Tạm dừng">▶</button>
+              <button id="music-panel-toggle" class="music-player-button is-more" type="button" aria-controls="music-player-controls" aria-expanded="false" aria-label="Mở Hộp Bát Thanh" title="Mở điều khiển Hộp Bát Thanh">▾</button>
+            </div>
           </div>
           <div id="music-player-controls" class="music-player-controls" hidden>
-            <label class="music-track-picker-label" for="music-track-picker">Chọn bài</label>
-            <select id="music-track-picker" class="music-track-picker"></select>
-            <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+            <div class="music-popover-head">
+              <strong id="music-popover-track" class="music-popover-track">1/5 · Hộp Bát Âm</strong>
+              <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+            </div>
+            <div class="music-picker-row">
+              <label class="music-track-picker-label" for="music-track-picker">Chọn bài</label>
+              <select id="music-track-picker" class="music-track-picker"></select>
+            </div>
             <div class="music-player-actions">
-              <button id="music-play-toggle" class="music-player-button" type="button" aria-pressed="false">Phát</button>
-              <button id="music-next-track" class="music-player-button" type="button">Đổi nhạc</button>
-              <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false">Ngẫu nhiên</button>
-              <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false">Tắt tiếng</button>
+              <button id="music-prev-track" class="music-player-button" type="button" aria-label="Bài trước" title="Bài trước">⏮ Trước</button>
+              <button id="music-next-track" class="music-player-button" type="button" aria-label="Bài sau" title="Bài sau">⏭ Sau</button>
+              <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Ngẫu nhiên" title="Phát ngẫu nhiên">🔀 Ngẫu</button>
+              <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Tắt tiếng" title="Tắt / Bật tiếng">🔇 Tắt</button>
             </div>
           </div>
         </section>
@@ -390,7 +398,7 @@
     </div>
   </div>
 
-  <script src="js/data.js?v=1.8.20"></script>
+  <script src="js/data.js?v=3.1.4"></script>
   <script src="js/tier-config.js?v=2.9.0"></script>
   <script src="js/asset-manifest.js?v=3.1.0"></script>
   <script src="js/flames-data.js?v=3.1.0"></script>
@@ -410,7 +418,7 @@
   <script src="js/audio-sync.js?v=1.8.20"></script>
   <script src="js/feedback.js?v=1.8.20"></script>
   <script src="js/combat-sfx.js?v=2.5.1"></script>
-  <script src="js/music-player.js?v=1.8.20"></script>
+  <script src="js/music-player.js?v=3.1.4"></script>
   <script src="js/cultivation.js?v=1.9.6"></script>
   <script src="js/monsters.js?v=1.8.20"></script>
   <script src="js/events.js?v=1.8.20"></script>
@@ -440,8 +448,8 @@
   <script src="js/weather-minigame.js?v=1.9.1"></script>
   <script src="js/equipment-system.js?v=3.1.1"></script>
   <script src="js/kim-dan-pham.js?v=1.9.6"></script>
-  <script src="js/engine.js?v=3.1.3"></script>
-  <script src="js/profile-ui.js?v=2.9.0"></script>
+  <script src="js/engine.js?v=3.1.4"></script>
+  <script src="js/profile-ui.js?v=3.1.4"></script>
   <script src="js/alchemy-ui.js?v=3.1.3"></script>
   <script src="js/garden-ui.js?v=2.11.0"></script>
   <script src="js/mind-methods-ui.js?v=3.1.1"></script>
@@ -449,7 +457,7 @@
   <script src="js/ui-layout-v2.js?v=2.7.0"></script>
   <script src="js/ui-rework-v3.js?v=3.0.0"></script>
   <script src="js/combat-stage.js?v=2.8.0"></script>
-  <script src="js/ui.js?v=3.1.3"></script>
+  <script src="js/ui.js?v=3.1.4"></script>
   <script src="js/ui-name-unified.js?v=1.8.20"></script>
   <script src="js/profile-2col-layout.js?v=1.9.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>

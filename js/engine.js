@@ -634,35 +634,50 @@ function rollInnateTraitOnce() {
 }
 
 function adjustFreeAttr(key, delta) {
-  if (key === "ghostTaint" || key === "mutTaint") return;
-  if (!gameState.attrs || !(key in gameState.attrs)) return;
+  if (key === "ghostTaint" || key === "mutTaint") return 0;
+  if (!gameState.attrs || !(key in gameState.attrs)) return 0;
 
   if (!gameState.allocatedAttrs || typeof gameState.allocatedAttrs !== "object") {
     gameState.allocatedAttrs = {};
   }
   const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
-  const currentAlloc = Number(gameState.allocatedAttrs[key] || 0);
-  const currentValue = Number(gameState.attrs[key] || 0);
-  let changed = false;
+  const currentAlloc = Math.max(0, Math.floor(Number(gameState.allocatedAttrs[key] || 0)));
+  const currentValue = Math.max(0, Number(gameState.attrs[key] || 0));
+  const freePoints = Math.max(0, Math.floor(Number(gameState.freeAttrPoints || 0)));
+  const step = getAttrStepValue(key);
+  const isMaxAdd = delta === "MAX" || String(delta || "").toUpperCase() === "MAX";
+  const isMaxSub = String(delta || "").toUpperCase() === "-MAX";
+  const numericDelta = Number(delta);
 
-  if (delta > 0 && Number(gameState.freeAttrPoints) > 0 && currentValue < attrCap) {
-    gameState.allocatedAttrs[key] = currentAlloc + 1;
-    gameState.freeAttrPoints -= 1;
-    changed = true;
-  } else if (delta < 0 && currentAlloc > 0) {
-    gameState.allocatedAttrs[key] = currentAlloc - 1;
-    gameState.freeAttrPoints += 1;
-    changed = true;
+  let pointsDelta = 0;
+
+  if (isMaxAdd || (Number.isFinite(numericDelta) && numericDelta > 0)) {
+    const requestedPts = isMaxAdd ? freePoints : Math.floor(numericDelta);
+    const remainingStat = Math.max(0, attrCap - currentValue);
+    const maxPointsByCap = step > 0 ? Math.ceil(remainingStat / step) : 0;
+    const actualPts = Math.max(0, Math.min(requestedPts, freePoints, maxPointsByCap));
+    if (actualPts <= 0) return 0;
+    gameState.allocatedAttrs[key] = currentAlloc + actualPts;
+    gameState.freeAttrPoints = freePoints - actualPts;
+    pointsDelta = actualPts;
+  } else if (isMaxSub || (Number.isFinite(numericDelta) && numericDelta < 0)) {
+    const requestedRefund = isMaxSub ? currentAlloc : Math.floor(Math.abs(numericDelta));
+    const actualRefund = Math.max(0, Math.min(requestedRefund, currentAlloc));
+    if (actualRefund <= 0) return 0;
+    gameState.allocatedAttrs[key] = currentAlloc - actualRefund;
+    gameState.freeAttrPoints = freePoints + actualRefund;
+    pointsDelta = -actualRefund;
+  } else {
+    return 0;
   }
 
-  if (!changed) return;
+  // Tính lại chỉ số và lưu cục bộ ĐÚNG 1 LẦN duy nhất sau khi cộng xong
   if (typeof applyEquipmentStatsAndSync === "function") {
     applyEquipmentStatsAndSync(gameState, true);
   } else {
-    const step = getAttrStepValue(key);
-    const nextVal = clamp(currentValue + (delta > 0 ? step : -step), 0, attrCap);
+    const nextVal = clamp(currentValue + pointsDelta * step, 0, attrCap);
     const change = nextVal - currentValue;
-    gameState.attrs[key] += change;
+    gameState.attrs[key] = nextVal;
     if (key === "khiHuyet") {
       const prevScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(currentValue)) : currentValue;
       const nextScaled = typeof getSoftScaledAttr === "function" ? Math.round(getSoftScaledAttr(nextVal)) : nextVal;
@@ -674,6 +689,7 @@ function adjustFreeAttr(key, delta) {
   if (typeof saveGameState === "function") {
     saveGameState(gameState);
   }
+  return pointsDelta;
 }
 
 function startGame(customName) {
