@@ -124,19 +124,23 @@ const CRAFTING_RECIPES = [
 
 function isProtectedFromCrafting(itemId, state) {
   if (!itemId) return true;
-  if (itemId === DAOGUI_CONFIG.itemIds.shard || itemId === "mat-an-ky-vuc-chu") return true;
-  if (typeof KIM_DAN_MATERIAL_IDS !== "undefined" && KIM_DAN_MATERIAL_IDS.includes(itemId)) return true; // không bị lấy làm nguyên liệu chế
+  const id = String(itemId);
+  const dg = typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG?.itemIds ? DAOGUI_CONFIG.itemIds : null;
+  if (id === "mat-an-ky-vuc-chu") return true;
+  if (dg && (id === dg.shard || id === dg.mask)) return true;
+  if (typeof KIM_DAN_MATERIAL_IDS !== "undefined" && Array.isArray(KIM_DAN_MATERIAL_IDS) && KIM_DAN_MATERIAL_IDS.includes(id)) return true;
+  if (id.startsWith("sm-") || /(?:^|-)(?:dan|hoan|linh-lo)(?:-|$)/i.test(id)) return true;
   if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.smAndItems)) {
-    const itDef = ITEM_DATA.smAndItems.find((x) => x && x.id === itemId);
-    if (itDef && (itDef.isMaterial || itDef.isFurnace)) return true;
+    const it = ITEM_DATA.smAndItems.find((x) => x && x.id === id);
+    if (it) {
+      const pKind = ["pill", "dan", "furnace", "material", "herb", "quest"].includes(it.kind);
+      const pName = /(?:^|\s|\[)(?:đan|hoàn)(?:$|\s|\]|\)|:)/i.test(String(it.name || ""));
+      if (it.isMaterial || it.isFurnace || it.isPill || it.isDan || it.isHerb || it.isQuest || it.isUnique || it.protectFromCraft || pKind || pName) return true;
+    }
   }
-  if (state && state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId)) {
-    return true;
-  }
-  if (typeof getEquipmentById === "function" && getEquipmentById(itemId)) {
-    return true;
-  }
-  return false;
+  if (state?.equipped && typeof state.equipped === "object" && Object.values(state.equipped).includes(id)) return true;
+  if (state?.equippedFurnace === id) return true;
+  return typeof getEquipmentById === "function" && Boolean(getEquipmentById(id));
 }
 
 function getCraftableInventoryIndices(state) {
@@ -164,12 +168,14 @@ function craftItem(
   state = typeof gameState !== "undefined" ? gameState : null,
   logFn = typeof addLog === "function" ? addLog : null
 ) {
-  if (!state) return false;
+  if (!state || state.isDead || Number(state.hp) <= 0 || !Array.isArray(state.inventory)) return false;
   const recipe = CRAFTING_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return false;
+  const req = Number(recipe.requiresAnyCount);
+  if (!Number.isInteger(req) || req < 0 || !recipe.outputItemId) return false;
 
   const craftableIndices = getCraftableInventoryIndices(state);
-  if (craftableIndices.length < recipe.requiresAnyCount) {
+  if (craftableIndices.length < req) {
     if (logFn) {
       logFn(
         `Chưa đủ nguyên liệu thường để chế [${recipe.name}] (cần ${recipe.requiresAnyCount} món thường, trang bị được bảo vệ không bị tiêu hao).`
@@ -178,7 +184,8 @@ function craftItem(
     return false;
   }
 
-  const toRemove = craftableIndices.slice(0, recipe.requiresAnyCount).sort((a, b) => b - a);
+  const toRemove = craftableIndices.slice(0, req).sort((a, b) => b - a);
+  if (toRemove.length < req) return false;
   const consumed = [];
   for (const idx of toRemove) {
     const [removed] = state.inventory.splice(idx, 1);
@@ -186,8 +193,8 @@ function craftItem(
   }
   state.inventory.push(recipe.outputItemId);
 
-  if (typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.smAndItems)) {
-    const exists = ITEM_DATA.smAndItems.some((item) => item.id === recipe.outputItem.id);
+  if (recipe.outputItem && typeof ITEM_DATA !== "undefined" && Array.isArray(ITEM_DATA.smAndItems)) {
+    const exists = ITEM_DATA.smAndItems.some((item) => item && item.id === recipe.outputItem.id);
     if (!exists) {
       ITEM_DATA.smAndItems.push(recipe.outputItem);
     }

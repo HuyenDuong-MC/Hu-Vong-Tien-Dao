@@ -162,14 +162,14 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
       : branch.baseAttrs || {};
   const allocated = state.allocatedAttrs || {};
 
-  const prevMaxHp = Math.max(1, Number(state.maxHp || 100));
-  const prevMaxSanity = Math.max(1, Number(state.maxSanity || 100));
-  const hpRatio = clamp(Number(state.hp ?? prevMaxHp) / prevMaxHp, 0, 1);
-  const sanRatio = clamp(Number(state.sanity ?? prevMaxSanity) / prevMaxSanity, 0, 1);
+  const _toFin=(v,d)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d,prevMaxHp=Math.max(1,_toFin(state.maxHp,100));
+  const prevMaxSanity=Math.max(1,_toFin(state.maxSanity,100)),_pHp=_toFin(state.hp,prevMaxHp),_alive=!state.isDead&&_pHp>0;
+  const hpRatio=clamp(_pHp/prevMaxHp,0,1);
+  const sanRatio=clamp(_toFin(state.sanity,prevMaxSanity)/prevMaxSanity,0,1);
 
   const nextAttrs = { ...base };
   Object.keys(nextAttrs).forEach((key) => {
-    const extraPoints = Number(allocated[key] || 0);
+    const extraPoints=_toFin(allocated[key],0);
     const step =
       typeof getAttrStepValue === "function"
         ? getAttrStepValue(key)
@@ -178,26 +178,26 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
         : key === "minhTam"
         ? 5
         : 1;
-    nextAttrs[key] = Number(nextAttrs[key] || 0) + extraPoints * step;
+    nextAttrs[key]=_toFin(nextAttrs[key],0)+extraPoints*step;
   });
 
   if (state.hasRolledTrait && state.innateTrait) {
     const t = state.innateTrait;
-    if (t.id === "may-man") nextAttrs.mayMan += 2;
-    else if (t.id === "thong-minh") nextAttrs.triTue += 2;
+    if (t.id === "may-man") nextAttrs.mayMan=_toFin(nextAttrs.mayMan,0)+2;
+    else if (t.id === "thong-minh") nextAttrs.triTue=_toFin(nextAttrs.triTue,0)+2;
     else if (t.id === "cuong-trang") {
-      nextAttrs.canCot += 2;
-      nextAttrs.khiHuyet += 10;
-    } else if (t.id === "dan-linh") nextAttrs.linhLuc += 2;
+      nextAttrs.canCot=_toFin(nextAttrs.canCot,0)+2;
+      nextAttrs.khiHuyet=_toFin(nextAttrs.khiHuyet,0)+10;
+    } else if (t.id === "dan-linh") nextAttrs.linhLuc=_toFin(nextAttrs.linhLuc,0)+2;
   }
 
   const eq = getEquippedItems(state);
   [eq.weapon, eq.artifact].forEach((item) => {
     if (!item || !item.statBonus) return;
-    const requirementMult = getEquipmentRequirementMultiplier(item, state);
+    const requirementMult=_toFin(getEquipmentRequirementMultiplier(item,state),1);
     Object.keys(item.statBonus).forEach((k) => {
       if (k in nextAttrs) {
-        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(item.statBonus[k] || 0) * requirementMult;
+        nextAttrs[k] = _toFin(nextAttrs[k],0)+_toFin(item.statBonus[k],0)*requirementMult;
       }
     });
   });
@@ -206,7 +206,7 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     const manualBonus = MANUALS_SYSTEM.getActiveBonuses(state).statBonus || {};
     Object.keys(manualBonus).forEach((k) => {
       if (k in nextAttrs) {
-        nextAttrs[k] = Number(nextAttrs[k] || 0) + Number(manualBonus[k] || 0);
+        nextAttrs[k] = _toFin(nextAttrs[k],0)+_toFin(manualBonus[k],0);
       }
     });
   }
@@ -216,47 +216,47 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
     nextAttrs[key] = clamp(Number(nextAttrs[key] || 0), 0, attrCap);
   });
 
-  const btHp = Math.max(0, Math.min(240, Number(state.breakthroughBonusHp || 0)));
-  const btCore = Math.max(0, Math.min(180, Number(state.breakthroughBonusCore || 0)));
-  const baseCore = Math.max(10, Number((branch && branch.maxCore) || state.branchMaxCore || 80));
+  const btHp = Math.max(0, Math.min(240, _toFin(state.breakthroughBonusHp,0)));
+  const btCore = Math.max(0, Math.min(180, _toFin(state.breakthroughBonusCore,0)));
+  const baseCore=Math.max(10,_toFin((branch&&branch.maxCore)||state.branchMaxCore,80)),_nMC=Math.max(1,baseCore+btCore),_cC=_toFin(state.branchCore,_nMC);
 
   const scaledHpAttr = typeof getSoftScaledAttr === "function"
-    ? Math.round(getSoftScaledAttr(nextAttrs.khiHuyet || 100))
-    : Number(nextAttrs.khiHuyet || 100);
+    ? Math.round(_toFin(getSoftScaledAttr(_toFin(nextAttrs.khiHuyet,100)),100))
+    : _toFin(nextAttrs.khiHuyet,100);
   const baseComputedMaxHp = Math.max(50, scaledHpAttr + btHp);
   const coreRatio = Math.max(
     0,
-    Math.min(1, Number(state.branchCore || 0) / Math.max(1, Number(state.branchMaxCore || 0)))
+    Math.min(1, _cC/_nMC)
   );
   const kiemTuCoreHpBonus = state.branchId === "kiem-tu"
-    ? Math.round(baseComputedMaxHp * KIEM_TU_CORE_HP_PCT * coreRatio)
+    ? Math.round(baseComputedMaxHp*(typeof KIEM_TU_CORE_HP_PCT!=="undefined"?_toFin(KIEM_TU_CORE_HP_PCT,0):0)*coreRatio)
     : 0;
   const mindHpPctBonus =
     typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.getActiveBonuses === "function"
-      ? Number(MIND_METHODS_SYSTEM.getActiveBonuses(state).stats.hpPct || 0) / 100
+      ? _toFin(MIND_METHODS_SYSTEM.getActiveBonuses(state)?.stats?.hpPct,0) / 100
       : 0;
   const maxHpPctBonus = [eq.weapon, eq.artifact].reduce(
-    (sum, item) => sum + Number(item?.maxHpPctBonus || 0) * getEquipmentRequirementMultiplier(item, state),
+    (sum, item) => sum + _toFin(item?.maxHpPctBonus,0)*_toFin(getEquipmentRequirementMultiplier(item,state),1),
     0
   ) + mindHpPctBonus;
-  const hpPenalty = clamp(Number(state.xuongSongPenalty?.hpPct || 0), 0, 1);
-  const computedMaxHp = Math.max(1, Math.round((baseComputedMaxHp + kiemTuCoreHpBonus) * (1 + maxHpPctBonus) * (1 - hpPenalty)));
+  const hpPenalty=clamp(_toFin(state.xuongSongPenalty?.hpPct,0),0,1);
+  const _rMH=Math.round((baseComputedMaxHp+kiemTuCoreHpBonus)*(1+maxHpPctBonus)*(1-hpPenalty)),computedMaxHp=Math.max(1,Number.isFinite(_rMH)?_rMH:prevMaxHp);
   const safeFloorHp = keepHpRatio ? Math.min(prevMaxHp, computedMaxHp) : computedMaxHp;
   const maxSanityPctBonus = [eq.weapon, eq.artifact].reduce(
-    (sum, item) => sum + Number(item?.maxSanityPctBonus || 0) * getEquipmentRequirementMultiplier(item, state),
+    (sum, item) => sum + _toFin(item?.maxSanityPctBonus,0)*_toFin(getEquipmentRequirementMultiplier(item,state),1),
     0
   );
-  const sanityPenalty = clamp(Number(state.xuongSongPenalty?.msPct || 0), 0, 1);
-  const computedMaxSanity = Math.max(1, Math.round(Number(nextAttrs.minhTam || 100) * (1 + maxSanityPctBonus) * (1 - sanityPenalty)));
+  const sanityPenalty=clamp(_toFin(state.xuongSongPenalty?.msPct,0),0,1);
+  const _rMS=Math.round(_toFin(nextAttrs.minhTam,100)*(1+maxSanityPctBonus)*(1-sanityPenalty)),computedMaxSanity=Math.max(1,Number.isFinite(_rMS)?_rMS:prevMaxSanity);
 
   state.attrs = nextAttrs;
   state.maxHp = Math.max(computedMaxHp, safeFloorHp);
   state.maxSanity = computedMaxSanity;
-  state.branchMaxCore = baseCore + btCore;
-  state.branchCore = clamp(Number(state.branchCore ?? state.branchMaxCore), 0, state.branchMaxCore);
+  state.branchMaxCore=_nMC;
+  state.branchCore=clamp(_cC,0,_nMC);
 
   if (keepHpRatio) {
-    state.hp = clamp(Math.round(hpRatio * state.maxHp), 0, state.maxHp);
+    state.hp = clamp(Math.round(hpRatio*state.maxHp),_alive?1:0,state.maxHp);
     state.sanity = clamp(Math.round(sanRatio * state.maxSanity), 0, state.maxSanity);
   } else {
     state.hp = state.maxHp;
@@ -265,7 +265,7 @@ function applyEquipmentStatsAndSync(state = gameState, keepHpRatio = true) {
 }
 
 function equipItem(itemId, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || state.isDead || typeof getEquipmentById !== "function") return false;
+  if (!state || state.isDead || Number(state.hp) <= 0 || typeof getEquipmentById !== "function") return false;
   const item = getEquipmentById(itemId);
   if (!item) return false;
 
@@ -291,7 +291,7 @@ function equipItem(itemId, state = gameState, logFn = typeof addLog === "functio
     state.inventory.push(oldEquippedId);
   }
   state.equipped[slot] = item.id;
-  if (item.id === DAOGUI_CONFIG.itemIds.mask) state.maskTickAt = Date.now();
+  const _mId=typeof DAOGUI_CONFIG!=="undefined"&&DAOGUI_CONFIG?.itemIds?DAOGUI_CONFIG.itemIds.mask:null;if(_mId){if(item.id===_mId&&oldEquippedId!==_mId&&!(Number(state.maskTickAt)>0))state.maskTickAt=Date.now();else if(oldEquippedId===_mId&&item.id!==_mId)state.maskTickAt=0;}
 
   applyEquipmentStatsAndSync(state, true);
   const synNote = item.favoredBranch === state.branchId ? " (Cộng hưởng nhánh chủ tu!)" : "";
@@ -308,7 +308,7 @@ const equipItemFromInventory = equipItem;
 function unequipSlot(slot, state = gameState, logFn = typeof addLog === "function" ? addLog : null) {
   const validState = state && typeof state === "object" && state.equipped ? state : gameState;
   const validLogFn = typeof logFn === "function" ? logFn : (typeof addLog === "function" ? addLog : null);
-  if (!validState || validState.isDead || !validState.equipped) return false;
+  if (!validState || validState.isDead || Number(validState.hp) <= 0 || !validState.equipped) return false;
 
   const key = slot === "artifact" ? "artifact" : "weapon";
   const equippedId = validState.equipped[key];
@@ -318,7 +318,7 @@ function unequipSlot(slot, state = gameState, logFn = typeof addLog === "functio
   validState.equipped[key] = null;
   if (!Array.isArray(validState.inventory)) validState.inventory = [];
   validState.inventory.push(equippedId);
-  if (equippedId === DAOGUI_CONFIG.itemIds.mask) validState.maskTickAt = 0;
+  const _dgMask=typeof DAOGUI_CONFIG!=="undefined"&&DAOGUI_CONFIG?.itemIds?.mask;if(_dgMask&&equippedId===_dgMask) validState.maskTickAt = 0;
 
   applyEquipmentStatsAndSync(validState, true);
   const rarityNote = item && item.rarity ? ` • ${item.rarity}` : "";
@@ -345,7 +345,7 @@ if (typeof window !== "undefined") {
 
 if (typeof document !== "undefined") {
   const startMaskRegenClock = () => {
-    if (isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask) && gameState) {
+    if (typeof DAOGUI_CONFIG!=="undefined"&&DAOGUI_CONFIG?.itemIds?.mask&&gameState&&isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) {
       gameState.maskTickAt = Date.now();
     }
   };
@@ -355,12 +355,12 @@ if (typeof document !== "undefined") {
     if (document.visibilityState === "visible") startMaskRegenClock();
   });
   window.setInterval(() => {
-    if (document.visibilityState !== "visible" || !gameState || gameState.isDead) return;
-    if (!isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) return;
+    if (document.visibilityState !== "visible" || !gameState || gameState.isDead || Number(gameState.hp) <= 0) return;
+    if (typeof DAOGUI_CONFIG==="undefined"||!DAOGUI_CONFIG?.itemIds?.mask||!isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) return;
     const now = Date.now();
     if (!Number(gameState.maskTickAt || 0)) gameState.maskTickAt = now;
-    if (now - Number(gameState.maskTickAt) < DAOGUI_CONFIG.mask.sanityRegenIntervalMs) return;
-    gameState.sanity = clamp(Number(gameState.sanity || 0) + DAOGUI_CONFIG.mask.sanityPerTick, 0, Number(gameState.maxSanity || 100));
+    if (!Number.isFinite(Number(DAOGUI_CONFIG.mask?.sanityRegenIntervalMs))||now-Number(gameState.maskTickAt)<Number(DAOGUI_CONFIG.mask.sanityRegenIntervalMs)) return;
+    gameState.sanity = clamp((Number(gameState.sanity)||0)+(Number(DAOGUI_CONFIG.mask?.sanityPerTick)||0),0,Math.max(1,Number(gameState.maxSanity)||100));
     gameState.maskTickAt = now;
     if (typeof saveGameState === "function") saveGameState(gameState);
     if (typeof render === "function") render();

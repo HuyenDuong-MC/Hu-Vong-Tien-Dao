@@ -48,42 +48,64 @@
     return `Tầng ${floor}`;
   }
 
+  function toFinite(val, fallback) {
+    if (val === null || val === undefined || val === "") return fallback;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function takeSnapshot(state) {
+    const extraCombat = {};
+    Object.keys(state || {}).forEach((k) => {
+      if (k === "burnTicks" || k.startsWith("dmgReduce")) extraCombat[k] = state[k];
+    });
     return {
-      hp: Number(state.hp || 1),
-      maxHp: Number(state.maxHp || 100),
-      sanity: Number(state.sanity || 0),
-      maxSanity: Number(state.maxSanity || 100),
-      tempShield: Number(state.tempShield || 0),
-      dangGiaiShield: Number(state.dangGiaiShield || 0),
-      ghostTaint: Number(state.ghostTaint || 0),
-      mutTaint: Number(state.mutTaint || 0),
-      nextAtkBonus: Number(state.nextAtkBonus || 0),
-      branchCore: Number(state.branchCore || 0),
-      kiemKhi: Number(state.kiemKhi || 0),
-      chanKhi: Number(state.chanKhi || 0),
-      minhHon: Number(state.minhHon || 0),
-      huyetKhi: Number(state.huyetKhi || 0),
-      exposedToSpiritOrGhost: Boolean(state.exposedToSpiritOrGhost)
+      hp: toFinite(state.hp, 1),
+      maxHp: Math.max(1, toFinite(state.maxHp, 100)),
+      sanity: Math.max(0, toFinite(state.sanity, 0)),
+      maxSanity: Math.max(1, toFinite(state.maxSanity, 100)),
+      tempShield: Math.max(0, toFinite(state.tempShield, 0)),
+      dangGiaiShield: Math.max(0, toFinite(state.dangGiaiShield, 0)),
+      ghostTaint: clampNum(toFinite(state.ghostTaint, 0), 0, 100),
+      mutTaint: clampNum(toFinite(state.mutTaint, 0), 0, 100),
+      nextAtkBonus: Math.max(0, toFinite(state.nextAtkBonus, 0)),
+      branchCore: Math.max(0, toFinite(state.branchCore, 0)),
+      branchMaxCore: Math.max(0, toFinite(state.branchMaxCore, 0)),
+      kiemKhi: Math.max(0, toFinite(state.kiemKhi, 0)),
+      chanKhi: Math.max(0, toFinite(state.chanKhi, 0)),
+      minhHon: Math.max(0, toFinite(state.minhHon, 0)),
+      huyetKhi: Math.max(0, toFinite(state.huyetKhi, 0)),
+      exposedToSpiritOrGhost: Boolean(state.exposedToSpiritOrGhost),
+      extraCombat
     };
   }
 
   function restoreSnapshot(state) {
-    const snap = state?.sparringSnapshot;
-    if (!snap) return;
-    state.hp = clampNum(snap.hp, 1, Math.max(1, Number(state.maxHp || snap.maxHp || 100)));
-    state.sanity = clampNum(snap.sanity, 0, Math.max(1, Number(state.maxSanity || snap.maxSanity || 100)));
-    state.tempShield = Math.max(0, Number(snap.tempShield || 0));
-    state.dangGiaiShield = Math.max(0, Number(snap.dangGiaiShield || 0));
-    state.ghostTaint = clampNum(snap.ghostTaint, 0, 100);
-    state.mutTaint = clampNum(snap.mutTaint, 0, 100);
-    state.nextAtkBonus = Number(snap.nextAtkBonus || 0);
-    state.branchCore = Number(snap.branchCore || 0);
-    state.kiemKhi = Number(snap.kiemKhi || 0);
-    state.chanKhi = Number(snap.chanKhi || 0);
-    state.minhHon = Number(snap.minhHon || 0);
-    state.huyetKhi = Number(snap.huyetKhi || 0);
-    state.exposedToSpiritOrGhost = Boolean(snap.exposedToSpiritOrGhost);
+    const s = state?.sparringSnapshot;
+    if (!s) return;
+    const mHp = Math.max(1, toFinite(state.maxHp, toFinite(s.maxHp, 100)));
+    const mSan = Math.max(1, toFinite(state.maxSanity, toFinite(s.maxSanity, 100)));
+    const mCore = Math.max(0, toFinite(state.branchMaxCore, toFinite(s.branchMaxCore, 0)));
+    state.hp = clampNum(toFinite(s.hp, 1), 1, mHp);
+    state.isDead = false;
+    state.sanity = clampNum(toFinite(s.sanity, 0), 0, mSan);
+    state.tempShield = Math.max(0, toFinite(s.tempShield, 0));
+    state.dangGiaiShield = Math.max(0, toFinite(s.dangGiaiShield, 0));
+    state.ghostTaint = clampNum(toFinite(s.ghostTaint, 0), 0, 100);
+    state.mutTaint = clampNum(toFinite(s.mutTaint, 0), 0, 100);
+    state.nextAtkBonus = Math.max(0, toFinite(s.nextAtkBonus, 0));
+    const core = Math.max(0, toFinite(s.branchCore, 0));
+    state.branchCore = mCore > 0 ? clampNum(core, 0, mCore) : core;
+    state.kiemKhi = Math.max(0, toFinite(s.kiemKhi, 0));
+    state.chanKhi = Math.max(0, toFinite(s.chanKhi, 0));
+    state.minhHon = Math.max(0, toFinite(s.minhHon, 0));
+    state.huyetKhi = Math.max(0, toFinite(s.huyetKhi, 0));
+    state.exposedToSpiritOrGhost = Boolean(s.exposedToSpiritOrGhost);
+    const ex = s.extraCombat && typeof s.extraCombat === "object" ? s.extraCombat : {};
+    Object.keys(state).forEach((k) => {
+      if ((k === "burnTicks" || k.startsWith("dmgReduce")) && !Object.prototype.hasOwnProperty.call(ex, k)) state[k] = 0;
+    });
+    Object.keys(ex).forEach((k) => { state[k] = ex[k]; });
     state.sparringSnapshot = null;
   }
 
@@ -97,7 +119,7 @@
     start(row, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
       if (!row || !state) return false;
-      if (!state.started || state.isDead) {
+      if (!state.started || state.isDead || Number(state.hp) <= 0) {
         log("Cần nhập đạo và đang còn sống mới có thể Luận Đạo Hư Ảnh.");
         return false;
       }
@@ -108,8 +130,8 @@
 
       const daoHao = String(row.dao_hao || "Vô Danh Đạo Nhân").trim();
       const branch = String(row.branch || "luyen-khi");
-      const power = Math.max(200, Number(row.combat_power || 1000));
-      const floor = Math.max(1, Math.floor((Number(row.realm_score || 101)) / 100));
+      const power = Math.max(200, toFinite(row.combat_power, 1000));
+      const floor = Math.max(1, Math.floor(toFinite(row.realm_score, 101) / 100));
 
       // Đặc trưng nhẹ theo nhánh của Hư Ảnh
       const hpBranchMult = branch === "luyen-the" ? 1.18 : (branch === "kiem-tu" ? 0.90 : 1.0);
@@ -126,6 +148,7 @@
         SPARRING_CONFIG.maxAtk
       );
 
+      if (state.sparringSnapshot) restoreSnapshot(state);
       state.sparringSnapshot = takeSnapshot(state);
       state.hienTeStance = 0;
       state.currentFoe = {
@@ -155,7 +178,7 @@
 
     finish(outcome, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state) return false;
+      if (!state || !this.isActive(state)) return false;
       const foe = state.currentFoe;
       const targetName = foe?.sparringDaoHao || foe?.name || "Hư Ảnh";
 
@@ -164,10 +187,10 @@
       state.hienTeStance = 0;
       state.isDead = false;
 
-      const maxSan = Math.max(1, Number(state.maxSanity || 100));
+      const maxSan = Math.max(1, toFinite(state.maxSanity, 100));
       if (outcome === "win") {
         const gain = SPARRING_CONFIG.winSanityGain;
-        state.sanity = clampNum(Number(state.sanity || 0) + gain, 0, maxSan);
+        state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
         log(`[Luận Đạo Hư Ảnh] Chiến thắng Hư Ảnh của ${targetName}! Khôi phục nguyên trạng & đạo tâm sáng tỏ (+${gain} Minh Tâm).`);
         if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("victory");
         if (typeof global.UI_FX !== "undefined" && typeof global.UI_FX.onFoeDefeated === "function") {
@@ -175,7 +198,7 @@
         }
       } else if (outcome === "lose") {
         const gain = SPARRING_CONFIG.loseSanityGain;
-        state.sanity = clampNum(Number(state.sanity || 0) + gain, 0, maxSan);
+        state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
         log(`[Luận Đạo Hư Ảnh] Thất bại trước Hư Ảnh của ${targetName} — không tổn thương chân thân, khôi phục nguyên trạng & lĩnh ngộ thêm +${gain} Minh Tâm.`);
         if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("hurt");
         if (typeof global.COMBAT_STAGE !== "undefined" && typeof global.COMBAT_STAGE.onFleeSuccess === "function") {

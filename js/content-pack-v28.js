@@ -395,28 +395,26 @@
     const maxHp = Math.max(1, Number(state.maxHp || 100));
     const maxSan = Math.max(1, Number(state.maxSanity || 100));
     const luck = typeof getEffectiveAttr === "function" ? getEffectiveAttr("mayMan", state) : Number(state.attrs?.mayMan || 0);
-    const canCot = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state.attrs?.canCot || 0);
+    if(!Array.isArray(state.inventory))state.inventory=[];const _num=(v,x)=>Number.isFinite(Number(v))?Number(v):x,sSan=_num(state.sanity,0),sMax=_num(maxSan,0)>0?Number(maxSan):Math.max(100,sSan),canCot=_num(typeof getEffectiveAttr==="function"?getEffectiveAttr("canCot",state):state.attrs?.canCot,0);
     const id = scenario && scenario.id;
 
     if (id === "de28-do-hoang-tuyen") {
       if (act === "pay-item") {
         if (consumeCommonItems(state, 1)) {
           const mat = pickOne(HIGH_MATS);
-          const xp = scaledXp(state, 1.1);
-          state.inventory.push(mat);
-          state.xp += xp;
+          const xp = _num(scaledXp(state, 1.1), 0); if (mat) state.inventory.push(mat); state.xp = _num(state.xp, 0) + xp;
           log(`[Đò Hoàng Tuyền] Nộp 1 món thường qua sông: nhận [${mat}] & +${xp} Tu Vi.`);
         } else {
-          state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 6);
+          state.sanity = Math.min(sMax, sSan + 6);
           log("[Đò Hoàng Tuyền] Không có món thường để nộp, ngươi đành quay lại (+6 Minh Tâm).");
         }
       } else if (act === "pay-ghost") {
         addTaintSafe(state, 10, 0);
         const mat = pickOne(HIGH_MATS);
-        state.inventory.push(mat);
+        if (mat) state.inventory.push(mat);
         log(`[Đò Hoàng Tuyền] Mượn âm khí qua sông (+10 Quỷ Hóa), nhận [${mat}].`);
       } else {
-        state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 10);
+        state.sanity = Math.min(sMax, sSan + 10);
         log("[Đò Hoàng Tuyền] Giữ tâm bất động, lùi khỏi bến đò (+10 Minh Tâm).");
       }
     } else if (id === "de28-bia-cong-duc") {
@@ -469,7 +467,7 @@
         state.nextAtkBonus = Number(state.nextAtkBonus || 0) + 0.30;
         log(`[Lò Đúc Tàn Tích] Dẫn dư hỏa vào binh khí: +30% sát thương đòn kế & +${xp} Tu Vi.`);
       } else {
-        state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 8);
+        state.sanity = Math.min(sMax, sSan + 8);
         log("[Lò Đúc Tàn Tích] Rời khỏi phế tích an toàn (+8 Minh Tâm).");
       }
     } else if (id === "de28-huyet-hai-tram-luan") {
@@ -488,7 +486,7 @@
       } else {
         const xp = scaledXp(state, 0.85);
         state.xp += xp;
-        state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 10);
+        state.sanity = Math.min(sMax, sSan + 10);
         log(`[Huyết Hải Trầm Luân] Tĩnh tọa bên bờ: +${xp} Tu Vi, +10 Minh Tâm.`);
       }
     } else if (id === "de28-than-mieu-khong-tuong") {
@@ -539,22 +537,21 @@
           log("[Thương Nhân Hư Võng] Không đủ 2 món thường trong kho.");
         }
       } else if (act === "trade-marks") {
-        let removed = 0;
-        for (let i = state.inventory.length - 1; i >= 0 && removed < 3; i--) {
-          if (state.inventory[i] === MARK_ITEM_ID) {
-            state.inventory.splice(i, 1);
-            removed++;
+        if (!Array.isArray(state.inventory)) state.inventory = [];
+        const markCnt = state.inventory.filter((x) => x === MARK_ITEM_ID).length;
+        if (markCnt >= 3) {
+          let removed = 0;
+          for (let i = state.inventory.length - 1; i >= 0 && removed < 3; i--) {
+            if (state.inventory[i] === MARK_ITEM_ID) { state.inventory.splice(i, 1); removed++; }
           }
-        }
-        if (removed >= 3) {
           state.inventory.push("vp-cuu-chuyen-ho-dao-dan", "vp-tinh-the-linh-lo");
-          state.freeAttrPoints = Number(state.freeAttrPoints || 0) + 1;
+          state.freeAttrPoints = (Number.isFinite(Number(state.freeAttrPoints)) ? Number(state.freeAttrPoints) : 0) + 1;
           log("[Thương Nhân Hư Võng] ★ Giao dịch Ấn Ký Vực Chủ thành công: nhận [Cửu Chuyển Hộ Đạo Đan], [Tịnh Thế Linh Lộ] & +1 Điểm Thuộc Tính!");
         } else {
           log("[Thương Nhân Hư Võng] Cần đủ 3 Mảnh Ấn Ký Vực Chủ để đổi thưởng ẩn.");
         }
       } else {
-        state.sanity = Math.min(maxSan, Number(state.sanity || 0) + 8);
+        state.sanity = Math.min(sMax, sSan + 8);
         log("[Thương Nhân Hư Võng] Bỏ qua sạp hàng bí ẩn (+8 Minh Tâm).");
       }
     }
