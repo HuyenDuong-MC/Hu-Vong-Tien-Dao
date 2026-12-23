@@ -95,7 +95,7 @@ const EVENT_DATA = {
 
   daoguiAltar: {
     id: "te-dan-huyet-nhuc",
-    step: DAOGUI_CONFIG.altar.step,
+    step: typeof DAOGUI_CONFIG !== "undefined" && DAOGUI_CONFIG?.altar ? DAOGUI_CONFIG.altar.step : undefined,
     title: "Tế Đàn Huyết Nhục",
     desc: "Một tà điển cổ nằm giữa tế đàn, trang giấy thấm máu vẫn còn hơi ấm. Ngươi có thể nhặt lấy hoặc bỏ qua.",
     options: [
@@ -106,6 +106,7 @@ const EVENT_DATA = {
 };
 
 function createDaoguiAltarScenario() {
+  if (typeof EVENT_DATA === "undefined" || !EVENT_DATA.daoguiAltar) return null;
   const event = EVENT_DATA.daoguiAltar;
   return {
     id: event.id,
@@ -113,6 +114,6 @@ function createDaoguiAltarScenario() {
     step: event.step,
     title: event.title,
     desc: event.desc,
-    options: event.options.map((option) => ({ ...option }))
+    options: (event.options || []).map((option) => ({ ...option }))
   };
 }

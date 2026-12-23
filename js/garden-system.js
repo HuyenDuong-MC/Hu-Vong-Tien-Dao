@@ -20,13 +20,12 @@
     { level: 5, name: "Hỗn Độn Thổ", cost: 22000, extraTickChance: 0.50, guaranteedExtraTick: 1, mutBonus: 0.26, extraYieldChance: 0.55 }
   ]);
 
-  function clampNum(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
+  function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):lo;}
+  const _pPlot=v=>v==null||v===""||typeof v==="boolean"||!Number.isInteger(Number(v))?-1:Number(v);
 
   function getFloor(state) {
     if (typeof global.getCurrentRealm === "function") {
-      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm().floor || 1))));
+      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm()?.floor || 1))));
     }
     return Math.max(1, Math.min(9, Math.floor(Number(state?.realmIndex || 0) / 9) + 1));
   }
@@ -137,15 +136,15 @@
   }
 
   function getNurtureCost(seed) {
-    const idx = Number(seed?.tierIndex || 0);
+    const idx = Math.max(0, Number.isFinite(Number(seed?.tierIndex)) ? Number(seed.tierIndex) : 0);
     return 15 + idx * 20;
   }
 
   function plantSeed(plotIdx, seedId, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead || typeof global.HERB_DATA === "undefined") return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0) || typeof global.HERB_DATA === "undefined") return false;
     normalizeState(state);
-    const idx = Math.floor(Number(plotIdx));
+    const idx = _pPlot(plotIdx);
     if (idx < 0 || idx >= state.garden.unlockedPlots) return false;
     if (state.garden.plots[idx]) {
       log(`[Dược Viên] Ô đất số ${idx + 1} đang trồng linh dược rồi.`);
@@ -153,7 +152,7 @@
     }
     const seed = global.HERB_DATA.getSeedById(seedId);
     if (!seed) return false;
-    const invIdx = (state.inventory || []).indexOf(seedId);
+    if(!Array.isArray(state.inventory))return false;const invIdx=state.inventory.indexOf(seedId);
     if (invIdx < 0) {
       log(`[Dược Viên] Không có [${seed.name}] trong Kho Đồ.`);
       return false;
@@ -173,9 +172,10 @@
 
   function nurturePlot(plotIdx, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead || typeof global.HERB_DATA === "undefined") return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0) || typeof global.HERB_DATA === "undefined") return false;
     normalizeState(state);
-    const idx = Math.floor(Number(plotIdx));
+    const idx = _pPlot(plotIdx);
+    if(idx<0||idx>=state.garden.unlockedPlots)return false;
     const plot = state.garden.plots[idx];
     if (!plot) return false;
     if (plot.progress >= plot.maxTurns) {
@@ -189,13 +189,11 @@
     const seed = global.HERB_DATA.getSeedById(plot.seedId);
     const cost = getNurtureCost(seed);
     const curLt = typeof global.ECONOMY_HELPERS !== "undefined" ? global.ECONOMY_HELPERS.getLinhThach(state) : Number(state.linhThach || 0);
-    if (curLt < cost) {
+    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(curLt) || curLt < cost) {
       log(`[Dược Viên] Cần ${fmtLt(cost)} để tưới Linh Thủy thúc lớn Ô ${idx + 1}.`);
       return false;
     }
-    if (typeof global.ECONOMY_HELPERS !== "undefined") {
-      global.ECONOMY_HELPERS.addLinhThach(state, -cost);
-    }
+    if(typeof global.ECONOMY_HELPERS!=="undefined")global.ECONOMY_HELPERS.addLinhThach(state,-cost);else state.linhThach=Math.max(0,curLt-cost);
     plot.nurtured = true;
     plot.progress = Math.min(plot.maxTurns, plot.progress + 2);
     log(`[Dược Viên] Tưới Linh Thủy Ô ${idx + 1} (-${fmtLt(cost)}): +2 tiến độ sinh trưởng (${plot.progress}/${plot.maxTurns}) & +12% tỷ lệ Đột Biến!`);
@@ -204,7 +202,7 @@
   }
 
   function onWorldTurnTick(state, logFn) {
-    if (!state || state.isDead || !state.started) return 0;
+    if (!state || (state.isDead || Number(state.hp) <= 0) || !state.started) return 0;
     normalizeState(state);
     const soil = getSoilDef(state.garden.soilLevel);
     const weather = getWeatherGardenBonus(state);
@@ -227,9 +225,10 @@
 
   function harvestPlot(plotIdx, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead || typeof global.HERB_DATA === "undefined") return null;
+    if (!state || (state.isDead || Number(state.hp) <= 0) || typeof global.HERB_DATA === "undefined") return null;
     normalizeState(state);
-    const idx = Math.floor(Number(plotIdx));
+    const idx = _pPlot(plotIdx);
+    if(idx<0||idx>=state.garden.unlockedPlots)return null;
     const plot = state.garden.plots[idx];
     if (!plot || plot.progress < plot.maxTurns) return null;
 
@@ -251,7 +250,7 @@
     );
     const didMutate = seed.tierIndex < global.HERB_DATA.herbs.length - 1 && Math.random() < mutChance;
     const finalTierIdx = didMutate ? seed.tierIndex + 1 : seed.tierIndex;
-    const outHerb = global.HERB_DATA.getHerbByTierIndex(finalTierIdx);
+    const outHerb = global.HERB_DATA.getHerbByTierIndex(finalTierIdx); if (!outHerb) return null;
     const outSeed = global.HERB_DATA.getSeedByTierIndex(finalTierIdx);
 
     const extraYieldChance = clampNum(0.15 + soil.extraYieldChance + rootAff.extraYieldBonus + luckBonus * 0.4, 0.1, 0.9);
@@ -277,7 +276,7 @@
   }
 
   function harvestAll(state, logFn) {
-    if (!state || state.isDead) return 0;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return 0;
     normalizeState(state);
     let count = 0;
     for (let i = 0; i < state.garden.unlockedPlots; i++) {
@@ -291,17 +290,17 @@
 
   function unlockNextPlot(state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return false;
     normalizeState(state);
     const cur = state.garden.unlockedPlots;
     if (cur >= MAX_PLOTS) return false;
     const cost = PLOT_UNLOCK_COSTS[cur] || 500;
     const curLt = typeof global.ECONOMY_HELPERS !== "undefined" ? global.ECONOMY_HELPERS.getLinhThach(state) : Number(state.linhThach || 0);
-    if (curLt < cost) {
+    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(curLt) || curLt < cost) {
       log(`[Dược Viên] Cần ${fmtLt(cost)} để khai khẩn Ô Linh Điền số ${cur + 1}.`);
       return false;
     }
-    if (typeof global.ECONOMY_HELPERS !== "undefined") global.ECONOMY_HELPERS.addLinhThach(state, -cost);
+    if(typeof global.ECONOMY_HELPERS!=="undefined")global.ECONOMY_HELPERS.addLinhThach(state,-cost);else state.linhThach=Math.max(0,curLt-cost);
     state.garden.unlockedPlots = cur + 1;
     log(`[Dược Viên] Khai khẩn thành công Ô Linh Điền số ${cur + 1} (-${fmtLt(cost)})!`);
     if (typeof global.saveGameState === "function") global.saveGameState(state);
@@ -310,17 +309,17 @@
 
   function upgradeSoil(state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return false;
     normalizeState(state);
     const nextIdx = state.garden.soilLevel; // level is 1-based -> index of next tier
     const nextSoil = SOIL_TIERS[nextIdx];
     if (!nextSoil) return false;
     const curLt = typeof global.ECONOMY_HELPERS !== "undefined" ? global.ECONOMY_HELPERS.getLinhThach(state) : Number(state.linhThach || 0);
-    if (curLt < nextSoil.cost) {
+    if(!Number.isFinite(Number(nextSoil.cost))||Number(nextSoil.cost)<0||!Number.isFinite(curLt)||curLt<Number(nextSoil.cost)){
       log(`[Dược Viên] Cần ${fmtLt(nextSoil.cost)} để nâng cấp đất lên [${nextSoil.name}].`);
       return false;
     }
-    if (typeof global.ECONOMY_HELPERS !== "undefined") global.ECONOMY_HELPERS.addLinhThach(state, -nextSoil.cost);
+    if(typeof global.ECONOMY_HELPERS!=="undefined")global.ECONOMY_HELPERS.addLinhThach(state,-nextSoil.cost);else state.linhThach=Math.max(0,curLt-Number(nextSoil.cost));
     state.garden.soilLevel = nextSoil.level;
     log(`★ [Dược Viên] Nâng cấp Linh Điền thành [${nextSoil.name}] (-${fmtLt(nextSoil.cost)}) — tăng tốc sinh trưởng, sản lượng & đột biến!`);
     if (typeof global.saveGameState === "function") global.saveGameState(state);
@@ -342,7 +341,7 @@
   }
 
   function rollHerbOrSeedDropFromFoe(foe, state, logFn) {
-    if (!foe || !state || state.isDead || typeof global.HERB_DATA === "undefined") return null;
+    if (!foe || !state || (state.isDead || Number(state.hp) <= 0) || typeof global.HERB_DATA === "undefined") return null;
     normalizeState(state);
 
     const floor = getFloor(state);
@@ -360,7 +359,7 @@
     const cap = typeof global.TIER_CONFIG !== "undefined"
       ? global.TIER_CONFIG.getFloorDropCap(floor, "herb", kind)
       : { index: Math.min(9, floor) };
-    let maxIdx = Math.min(9, cap.index);
+    let maxIdx = Math.max(0, Math.min(9, Number.isFinite(Number(cap?.index)) ? Number(cap.index) : Math.min(9, floor)));
 
     // Ngoại lệ Boss ẩn / Vượt Cấp T9 có cơ hội nhỏ rơi hạt/thảo Đế → Trường Sinh (idx 10..12)
     if (floor >= 9 && (isOver || foe.isHiddenBoss) && Math.random() < 0.14) {

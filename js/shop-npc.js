@@ -5,8 +5,9 @@
 (function (global) {
   "use strict";
 
+  const _pIdx=v=>v==null||v===""||typeof v==="boolean"||!Number.isInteger(Number(v))?-1:Number(v);
   function getFloor() {
-    return typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm().floor || 1)) : 1;
+    return typeof global.getCurrentRealm === "function" ? Math.max(1, Number(global.getCurrentRealm()?.floor || 1)) : 1;
   }
 
   function getRarityIndex(r) {
@@ -60,7 +61,7 @@
 
   function rollBlackMarketItem() {
     const pool = ECONOMY_CONFIG.blackMarketPool;
-    return pool[Math.floor(Math.random() * pool.length)];
+    return Array.isArray(pool)&&pool.length?pool[Math.floor(Math.random()*pool.length)]:{id:null,price:300};
   }
 
   function fmtLt(amount) {
@@ -100,7 +101,7 @@
 
   function ensureShopState(state) {
     if (!state) return null;
-    if (!state.npcShopState || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
+    if (!state.npcShopState || typeof state.npcShopState!=="object" || !Array.isArray(state.npcShopState.rotatingIds) || state.npcShopState.rotatingIds.length === 0) {
       const bm = rollBlackMarketItem();
       state.npcShopState = {
         turnsUntilRefresh: ECONOMY_CONFIG.npcRotateInterval,
@@ -114,8 +115,8 @@
         boughtFurnaceIdx: [],
         rotatingSeedIds: pickSeedPool(state),
         boughtSeedIdx: [],
-        blackMarketId: bm.id,
-        blackMarketPrice: bm.price,
+        blackMarketId: bm?.id||null,
+        blackMarketPrice: Number(bm?.price)>0?Number(bm.price):300,
         blackMarketBought: false
       };
     } else {
@@ -136,6 +137,7 @@
         state.npcShopState.boughtSeedIdx = [];
       }
     }
+    ["boughtRotatingIdx","boughtManualIdx","boughtMindMethodIdx","boughtFurnaceIdx","boughtSeedIdx"].forEach(k=>{if(!Array.isArray(state.npcShopState[k]))state.npcShopState[k]=[];});
     return state.npcShopState;
   }
 
@@ -153,8 +155,8 @@
       boughtFurnaceIdx: [],
       rotatingSeedIds: pickSeedPool(state),
       boughtSeedIdx: [],
-      blackMarketId: bm.id,
-      blackMarketPrice: bm.price,
+      blackMarketId: bm?.id||null,
+      blackMarketPrice: Number(bm?.price)>0?Number(bm.price):300,
       blackMarketBought: false
     };
     return state.npcShopState;
@@ -169,7 +171,7 @@
     },
 
     onExploreTick(state, logFn) {
-      if (!state || state.isDead || !state.started) return;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return;
       if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
         GARDEN_SYSTEM.onWorldTurnTick(state, logFn);
       }
@@ -188,10 +190,10 @@
 
     manualRefresh(state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return false;
       const cost = this.getRefreshCost();
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < cost) {
+      if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(cur) || cur < cost) {
         log(`[Thương Hội] Cần ${fmtLt(cost)} để làm mới quầy (hiện có ${fmtLt(cur)}).`);
         return false;
       }
@@ -204,11 +206,11 @@
 
     buyFixed(itemId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return false;
       const entry = ECONOMY_CONFIG.fixedNpcShop.find((x) => x.id === itemId);
       if (!entry) return false;
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < entry.price) {
+      if (!Number.isFinite(Number(entry.price)) || Number(entry.price) <= 0 || !Number.isFinite(cur) || cur < Number(entry.price)) {
         log(`[Thương Hội] Không đủ ${fmtLt(entry.price)} để mua.`);
         return false;
       }
@@ -224,9 +226,9 @@
 
     buyRotating(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return false;
       const shop = ensureShopState(state);
-      const idx = Number(slotIdx);
+      const idx = _pIdx(slotIdx); if (idx < 0) return false;
       const itemId = shop.rotatingIds[idx];
       if (!itemId) return false;
       if ((shop.boughtRotatingIdx || []).includes(idx)) {
@@ -235,7 +237,7 @@
       }
       const val = ECONOMY_HELPERS.getItemValuation(itemId);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < val.basePrice) {
+      if (!Number.isFinite(Number(val?.basePrice)) || Number(val.basePrice) <= 0 || !Number.isFinite(cur) || cur < Number(val.basePrice)) {
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${val.name}].`);
         return false;
       }
@@ -251,9 +253,9 @@
 
     buyManual(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started || typeof MANUALS_SYSTEM === "undefined") return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started || typeof MANUALS_SYSTEM === "undefined") return false;
       const shop = ensureShopState(state);
-      const idx = Number(slotIdx);
+      const idx = _pIdx(slotIdx); if (idx < 0) return false;
       const manualId = (shop.rotatingManualIds || [])[idx];
       if (!manualId) return false;
       if ((shop.boughtManualIdx || []).includes(idx)) {
@@ -269,13 +271,12 @@
       }
       const price = MANUALS_SYSTEM.getManualPrice(manualId);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < price) {
+      if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(cur) || cur < Number(price)) {
         log(`[Thương Hội] Cần ${fmtLt(price)} để mua bí tịch [${manual.name}].`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -price);
-      shop.boughtManualIdx = [...(shop.boughtManualIdx || []), idx];
-      MANUALS_SYSTEM.learnManual(manualId, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
+      if(MANUALS_SYSTEM.learnManual(manualId,state,log,`Thương Hội NPC (-${fmtLt(price)})`)===false){ECONOMY_HELPERS.addLinhThach(state,price);return false;}shop.boughtManualIdx=[...(shop.boughtManualIdx||[]),idx];
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -283,11 +284,11 @@
 
     buyMindMethod(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started || typeof MIND_METHODS_SYSTEM === "undefined" || typeof MIND_METHODS_CATALOG === "undefined") {
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started || typeof MIND_METHODS_SYSTEM === "undefined" || typeof MIND_METHODS_CATALOG === "undefined") {
         return false;
       }
       const shop = ensureShopState(state);
-      const idx = Number(slotIdx);
+      const idx = _pIdx(slotIdx); if (idx < 0) return false;
       const methodId = (shop.rotatingMindMethodIds || [])[idx];
       if (!methodId) return false;
       if ((shop.boughtMindMethodIdx || []).includes(idx)) {
@@ -296,20 +297,19 @@
       }
       const method = MIND_METHODS_CATALOG.getById(methodId);
       if (!method) return false;
-      if (method.gradeRank > MIND_METHODS_SYSTEM.MIND_SHOP_RULES.maxNpcGradeRank) {
+      if (MIND_METHODS_SYSTEM.MIND_SHOP_RULES && method.gradeRank > MIND_METHODS_SYSTEM.MIND_SHOP_RULES.maxNpcGradeRank) {
         log("[Thương Hội] Tâm Pháp bậc Huyền → Thánh không bán tại Shop NPC.");
         return false;
       }
       const price = MIND_METHODS_SYSTEM.getMindMethodShopPrice(methodId, { isStarterSlot: idx === 0 && method.gradeRank === 1 });
       if (price == null) return false;
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < price) {
+      if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(cur) || cur < Number(price)) {
         log(`[Thương Hội] Cần ${fmtLt(price)} để mua Bí Kíp [${method.name} • ${method.gradeName}].`);
         return false;
       }
       ECONOMY_HELPERS.addLinhThach(state, -price);
-      shop.boughtMindMethodIdx = [...(shop.boughtMindMethodIdx || []), idx];
-      MIND_METHODS_SYSTEM.addMindMethodItem(methodId, 1, state, log, `Thương Hội NPC (-${fmtLt(price)})`);
+      if(MIND_METHODS_SYSTEM.addMindMethodItem(methodId,1,state,log,`Thương Hội NPC (-${fmtLt(price)})`)===false){ECONOMY_HELPERS.addLinhThach(state,price);return false;}shop.boughtMindMethodIdx=[...(shop.boughtMindMethodIdx||[]),idx];
       if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("heal");
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -317,9 +317,9 @@
 
     buyFurnace(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
       const shop = ensureShopState(state);
-      const idx = Number(slotIdx);
+      const idx = _pIdx(slotIdx); if (idx < 0) return false;
       const furnaceId = (shop.rotatingFurnaceIds || [])[idx];
       if (!furnaceId) return false;
       if ((shop.boughtFurnaceIdx || []).includes(idx)) {
@@ -330,7 +330,7 @@
       if (!furnace) return false;
       const val = ECONOMY_HELPERS.getItemValuation(furnaceId);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < val.basePrice) {
+      if (!Number.isFinite(Number(val?.basePrice)) || Number(val.basePrice) <= 0 || !Number.isFinite(cur) || cur < Number(val.basePrice)) {
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${furnace.name}].`);
         return false;
       }
@@ -347,17 +347,17 @@
     // v3.1.2: Shop NPC chỉ bán nguyên liệu Đúc Lò nhóm Sơ cấp (basic); cấm bán nhóm Hiếm / Lõi Lò cao cấp
     buyFurnaceMaterial(matId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started || typeof ALCHEMY_DATA === "undefined") return false;
       const info = typeof ALCHEMY_DATA.getFurnaceMaterialInfo === "function"
         ? ALCHEMY_DATA.getFurnaceMaterialInfo(matId)
         : null;
-      if (!info || info.group !== "basic" || !info.shopAvailable || !Number(info.shopPrice)) {
+      if (!info || info.group !== "basic" || !info.shopAvailable || !(Number(info.shopPrice)>0)) {
         log("[Thương Hội] Nguyên liệu Lò bậc trung/hiếm không bán tại Shop NPC — hãy săn Tinh Anh hoặc Boss!");
         return false;
       }
       const price = Math.max(1, Math.floor(Number(info.shopPrice)));
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < price) {
+      if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(cur) || cur < Number(price)) {
         log(`[Thương Hội] Cần ${fmtLt(price)} để mua nguyên liệu chế Lò.`);
         return false;
       }
@@ -373,9 +373,9 @@
 
     buySeed(slotIdx, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started || typeof HERB_DATA === "undefined") return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started || typeof HERB_DATA === "undefined") return false;
       const shop = ensureShopState(state);
-      const idx = Number(slotIdx);
+      const idx = _pIdx(slotIdx); if (idx < 0) return false;
       const seedId = (shop.rotatingSeedIds || [])[idx];
       if (!seedId) return false;
       if ((shop.boughtSeedIdx || []).includes(idx)) {
@@ -386,7 +386,7 @@
       if (!seed) return false;
       const val = ECONOMY_HELPERS.getItemValuation(seedId);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < val.basePrice) {
+      if (!Number.isFinite(Number(val?.basePrice)) || Number(val.basePrice) <= 0 || !Number.isFinite(cur) || cur < Number(val.basePrice)) {
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${seed.name}].`);
         return false;
       }
@@ -402,7 +402,7 @@
 
     buyBlackMarket(state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return false;
       if (!isBlackMarketOpen(state)) {
         log("[Quầy Cấm] Chỉ mở khi Suy Tàn Thế Giới ≥ 30% hoặc trong thời tiết đặc biệt.");
         return false;
@@ -412,9 +412,9 @@
         log("[Quầy Cấm] Hàng cấm đợt này đã bán hết.");
         return false;
       }
-      const price = Number(shop.blackMarketPrice || 300);
+      const _bmDef=(ECONOMY_CONFIG.blackMarketPool||[]).find(x=>x&&x.id===shop.blackMarketId),price=Number(_bmDef?.price)>0?Number(_bmDef.price):(Number(shop.blackMarketPrice)>0?Number(shop.blackMarketPrice):300);
       const cur = ECONOMY_HELPERS.getLinhThach(state);
-      if (cur < price) {
+      if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(cur) || cur < Number(price)) {
         log(`[Quầy Cấm] Không đủ ${fmtLt(price)}.`);
         return false;
       }
@@ -429,8 +429,8 @@
       const mAdd = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
         ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, ECONOMY_CONFIG.blackMarketTaintCost.mut)
         : ECONOMY_CONFIG.blackMarketTaintCost.mut;
-      state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + gAdd);
-      state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mAdd);
+      state.ghostTaint=Math.max(0,Math.min(100,(Number(state.ghostTaint)||0)+(Number(gAdd)||0)));
+      state.mutTaint=Math.max(0,Math.min(100,(Number(state.mutTaint)||0)+(Number(mAdd)||0)));
 
       const val = ECONOMY_HELPERS.getItemValuation(shop.blackMarketId);
       log(`[Quầy Cấm Hắc Triều] Mua [${val.name}] giá ${fmtLt(price)} (+${gAdd} Quỷ Hóa, +${mAdd} Dị Hóa)!`);
@@ -441,16 +441,14 @@
 
     sellItem(itemId, state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return false;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return false;
       if (!ECONOMY_HELPERS.isTradeable(itemId, state)) {
         log("[Thương Hội] Vật phẩm này đang đeo hoặc bị khóa linh hồn, không thể thanh lý.");
         return false;
       }
-      const invIdx = (state.inventory || []).indexOf(itemId);
+      if(!itemId||typeof itemId!=="string"||!Array.isArray(state.inventory))return false;const invIdx=state.inventory.indexOf(itemId);
       if (invIdx < 0) return false;
-      const val = ECONOMY_HELPERS.getItemValuation(itemId);
-      state.inventory.splice(invIdx, 1);
-      ECONOMY_HELPERS.addLinhThach(state, val.sellPrice);
+      const val=ECONOMY_HELPERS.getItemValuation(itemId),_sp=Number(val?.sellPrice);if(!Number.isFinite(_sp)||_sp<0)return false;state.inventory.splice(invIdx,1);ECONOMY_HELPERS.addLinhThach(state,_sp);
       log(`[Thương Hội] Thanh lý [${val.name}] thu về +${fmtLt(val.sellPrice)}.`);
       if (typeof global.saveGameState === "function") global.saveGameState(state);
       return true;
@@ -458,7 +456,7 @@
 
     sellJunkBatch(state, logFn) {
       const log = typeof logFn === "function" ? logFn : () => {};
-      if (!state || state.isDead || !state.started) return 0;
+      if (!state || state.isDead || Number(state.hp) <= 0 || !state.started) return 0;
       const inv = Array.isArray(state.inventory) ? state.inventory : [];
       const kept = [];
       let count = 0;
@@ -468,12 +466,10 @@
         const meta = ECONOMY_HELPERS.findItemMeta(id);
         const canJunk =
           meta &&
-          !meta.isMaterial &&
+          !meta.isMaterial && !meta.isFurnace && !meta.isQuest && !String(id).startsWith("sm-") && id!=="mat-an-ky-vuc-chu" &&
           ECONOMY_CONFIG.junkRarities.includes(meta.rarity) &&
           ECONOMY_HELPERS.isTradeable(id, state);
-        if (canJunk) {
-          count += 1;
-          totalGain += ECONOMY_HELPERS.getItemValuation(id).sellPrice;
+        const _jp=canJunk?Number(ECONOMY_HELPERS.getItemValuation(id)?.sellPrice):NaN;if(canJunk&&Number.isFinite(_jp)&&_jp>=0){count+=1;totalGain+=_jp;
         } else {
           kept.push(id);
         }

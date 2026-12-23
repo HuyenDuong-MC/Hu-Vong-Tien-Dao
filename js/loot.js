@@ -105,14 +105,14 @@ function getItemNameById(itemId) {
 
 function formatLootItemMetadata(item) {
   if (!item) return "";
-  const rarity = String(item.rarity || "").trim();
+  const _esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])),rarity=String(item.rarity||"").trim();
   const rarityClass = typeof getItemRarityBandClass === "function"
     ? getItemRarityBandClass(rarity)
     : "nv-rarity-band-ground";
   const rarityBadge = rarity
-    ? `<span class="loot-rarity-badge ${rarityClass}">${rarity}</span>`
+    ? `<span class="loot-rarity-badge ${rarityClass}">${_esc(rarity)}</span>`
     : "";
-  const originTag = item.origin ? `<span class="item-origin-tag">Nguồn: ${item.origin}</span>` : "";
+  const originTag = item.origin ? `<span class="item-origin-tag">Nguồn: ${_esc(item.origin)}</span>` : "";
   const capNotice = rarity === "Siêu Thoát"
     ? `<strong class="rarity-cap-notice">Đã đạt phẩm chất cao nhất.</strong>`
     : "";
@@ -122,7 +122,7 @@ function formatLootItemMetadata(item) {
 function isItemAlreadyOwned(itemId, state) {
   if (!itemId || !state) return false;
   if (Array.isArray(state.inventory) && state.inventory.includes(itemId)) return true;
-  if (state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId)) return true;
+  if (state.equipped && typeof state.equipped==="object" && Object.values(state.equipped).includes(itemId)) return true;
   return false;
 }
 
@@ -136,7 +136,7 @@ function getLuckDropBonus(state) {
   const rawLuck = typeof getEffectiveAttr === "function"
     ? getEffectiveAttr("mayMan", state)
     : Number(state.attrs && state.attrs.mayMan) || 0;
-  const normCap = (typeof ATTR_SYSTEM !== "undefined" && Number(ATTR_SYSTEM?.config?.luckNormCap)) || 550;
+  const normCap=Math.max(1,(typeof ATTR_SYSTEM!=="undefined"&&Number(ATTR_SYSTEM?.config?.luckNormCap))||550);
   const luck = Math.max(0, Math.min(normCap, Number(rawLuck) || 0));
   return Math.min(0.25, (luck / normCap) * 0.25);
 }
@@ -152,7 +152,7 @@ function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
   const pools = cfg.equipPools || {};
   const kind = String((foe && foe.kind) || "");
   const realm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 1 };
-  const floor = Number(realm.floor || 1);
+  const floor = Number(realm?.floor) || 1;
   const isSpecialFoe = Boolean(foe?.isHiddenBoss) || kind.includes("Vượt Cấp") || kind.includes("Boss Ẩn") || kind === "Boss";
   const baseRarityIndex = Math.max(0, Math.min(LOOT_RARITY_KEYS.length - 1, Math.floor(floor) - 1 + (isSpecialFoe ? 1 : 0)));
 
@@ -181,7 +181,7 @@ function rollEquipmentDropId(foe, state, luckBonus = getLuckDropBonus(state)) {
 }
 
 function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || !foe) return null;
+  if (!state || !foe || state.isDead || Number(state.hp) <= 0) return null;
   if (!Array.isArray(state.inventory)) state.inventory = [];
 
   if (typeof rollKimDanMaterials === "function") rollKimDanMaterials(foe, state, logFn); // vật phẩm thăng phẩm Kim Đan (kim-dan-pham.js)
@@ -218,11 +218,11 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   }
 
   if (
-    foe.id === DAOGUI_CONFIG.itemIds.monster &&
+    typeof DAOGUI_CONFIG!=="undefined"&&DAOGUI_CONFIG?.itemIds&&DAOGUI_CONFIG?.shards&&foe.id===DAOGUI_CONFIG.itemIds.monster&&
     !isItemAlreadyOwned(DAOGUI_CONFIG.itemIds.mask, state) &&
     Math.random() < DAOGUI_CONFIG.shards.dropChance
   ) {
-    state.maskShards = Math.min(DAOGUI_CONFIG.shards.required, Number(state.maskShards || 0) + 1);
+    state.maskShards = Math.min(DAOGUI_CONFIG.shards.required, (Number.isFinite(Number(state.maskShards))?Number(state.maskShards):0)+1);
     if (state.maskShards >= DAOGUI_CONFIG.shards.required) {
       state.maskShards = 0;
       state.inventory = state.inventory.filter((id) => id !== DAOGUI_CONFIG.itemIds.shard);
@@ -245,7 +245,7 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
   const zoneTrait = typeof getZoneTrait === "function" ? getZoneTrait(state.zoneIndex, state) : null;
   const zoneLootMultiplier = Math.max(1, Number(zoneTrait?.lootChanceMult) || 1);
   const scoutLootBonus = Math.max(0, Number(state.leylineScoutBuff?.lootMultBonus) || 0);
-  const weatherLootBonus = typeof WEATHER_SYSTEM !== "undefined" ? Math.max(0, Number(WEATHER_SYSTEM.getEffects(state).lootMult || 1) - 1) : 0;
+  const weatherLootBonus = typeof WEATHER_SYSTEM !== "undefined" ? Math.max(0, Number(WEATHER_SYSTEM.getEffects?.(state)?.lootMult || 1) - 1) : 0;
   const lootMultiplier = zoneLootMultiplier + scoutLootBonus + weatherLootBonus;
   const equipDropChance = getLuckAdjustedDropChance(isSpecialFoe ? 0.55 : 0.22, state, lootMultiplier);
   const luckBonus = getLuckDropBonus(state);
@@ -257,7 +257,7 @@ function rollLootFromFoe(foe, state = typeof gameState !== "undefined" ? gameSta
     const eqId = rollEquipmentDropId(foe, state, luckBonus);
     if (eqId) {
       state.inventory.push(eqId);
-      const equipment = getEquipmentById(eqId);
+      const equipment = typeof getEquipmentById === "function" ? getEquipmentById(eqId) : null;
       const eqName = getItemNameById(eqId);
       if (logFn) {
         logFn(`Chiến lợi phẩm [${foe.name}]${leylineLootLog}: nhặt được trang bị [${eqName}]${formatLootItemMetadata(equipment)} vào Kho Đồ!`);
