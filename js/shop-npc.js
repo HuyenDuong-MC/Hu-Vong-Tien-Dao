@@ -212,6 +212,7 @@
         log(`[Thương Hội] Không đủ ${fmtLt(entry.price)} để mua.`);
         return false;
       }
+      if (!Array.isArray(state.inventory)) state.inventory = [];
       ECONOMY_HELPERS.addLinhThach(state, -entry.price);
       state.inventory.push(entry.id);
       const val = ECONOMY_HELPERS.getItemValuation(entry.id);
@@ -238,6 +239,7 @@
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${val.name}].`);
         return false;
       }
+      if (!Array.isArray(state.inventory)) state.inventory = [];
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(itemId);
       shop.boughtRotatingIdx = [...(shop.boughtRotatingIdx || []), idx];
@@ -298,7 +300,7 @@
         log("[Thương Hội] Tâm Pháp bậc Huyền → Thánh không bán tại Shop NPC.");
         return false;
       }
-      const price = MIND_METHODS_SYSTEM.getMindMethodShopPrice(methodId, { isStarterSlot: idx === 0 });
+      const price = MIND_METHODS_SYSTEM.getMindMethodShopPrice(methodId, { isStarterSlot: idx === 0 && method.gradeRank === 1 });
       if (price == null) return false;
       const cur = ECONOMY_HELPERS.getLinhThach(state);
       if (cur < price) {
@@ -332,6 +334,7 @@
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${furnace.name}].`);
         return false;
       }
+      if (!Array.isArray(state.inventory)) state.inventory = [];
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(furnaceId);
       shop.boughtFurnaceIdx = [...(shop.boughtFurnaceIdx || []), idx];
@@ -358,8 +361,8 @@
         log(`[Thương Hội] Cần ${fmtLt(price)} để mua nguyên liệu chế Lò.`);
         return false;
       }
-      ECONOMY_HELPERS.addLinhThach(state, -price);
       if (!Array.isArray(state.inventory)) state.inventory = [];
+      ECONOMY_HELPERS.addLinhThach(state, -price);
       state.inventory.push(matId);
       const val = ECONOMY_HELPERS.getItemValuation(matId);
       log(`[Thương Hội] Mua [${val.name}] (Nguyên liệu Đúc Lò Sơ cấp) giá ${fmtLt(price)} vào Kho Đồ!`);
@@ -387,6 +390,7 @@
         log(`[Thương Hội] Cần ${fmtLt(val.basePrice)} để mua [${seed.name}].`);
         return false;
       }
+      if (!Array.isArray(state.inventory)) state.inventory = [];
       ECONOMY_HELPERS.addLinhThach(state, -val.basePrice);
       state.inventory.push(seedId);
       shop.boughtSeedIdx = [...(shop.boughtSeedIdx || []), idx];
@@ -414,6 +418,7 @@
         log(`[Quầy Cấm] Không đủ ${fmtLt(price)}.`);
         return false;
       }
+      if (!Array.isArray(state.inventory)) state.inventory = [];
       ECONOMY_HELPERS.addLinhThach(state, -price);
       state.inventory.push(shop.blackMarketId);
       shop.blackMarketBought = true;

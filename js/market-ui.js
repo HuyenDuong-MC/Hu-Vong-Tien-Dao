@@ -385,6 +385,7 @@
       const ov = MARKET_SERVICE._overview;
       const myUid = CLOUD_SERVICE._session?.user?.id || "";
       const busy = MARKET_SERVICE._busy;
+      const canAct = Boolean(state?.started && !state?.isDead);
       const errHtml = MARKET_SERVICE._lastError ? `<div class="cloud-error" style="margin-bottom:8px">${this._esc(MARKET_SERVICE._lastError)}</div>` : "";
 
       const sellOpts = this._getTradeableInventoryOptions(state);
@@ -407,7 +408,7 @@
                   </div>
                   ${isMine
                     ? `<button type="button" class="cloud-btn is-sm is-warn" data-mkt-cancel="${this._esc(row.id)}" ${busy ? "disabled" : ""}>Hủy (💠 ${row.price})</button>`
-                    : `<button type="button" class="cloud-btn is-sm is-primary" data-mkt-buy="${this._esc(row.id)}" ${busy || state.isDead ? "disabled" : ""}>Mua 💠 ${row.price}</button>`}
+                    : `<button type="button" class="cloud-btn is-sm is-primary" data-mkt-buy="${this._esc(row.id)}" ${busy || !canAct ? "disabled" : ""}>Mua 💠 ${row.price}</button>`}
                 </div>
               `;
             }).join("");
@@ -456,8 +457,8 @@
                 ${sellOpts.map((it) => `<option value="${this._esc(it.id)}" ${it.id === this._selectedSellItemId ? "selected" : ""}>[${this._esc(it.rarity)}] ${this._esc(it.name)} (×${it.count})</option>`).join("")}
               </select>
               <div class="hv-mkt-row">
-                <input type="number" id="mkt-sell-price" class="hv-mkt-input" min="${selVal.minMarket}" max="${selVal.maxMarket}" value="${selVal.basePrice}" placeholder="Giá Linh Thạch" />
-                <button type="button" class="cloud-btn is-primary" data-mkt-list-submit="1" ${busy || state.isDead ? "disabled" : ""}>Đăng Bán</button>
+                <input type="number" id="mkt-sell-price" class="hv-mkt-input" step="1" min="${selVal.minMarket}" max="${selVal.maxMarket}" value="${selVal.basePrice}" placeholder="Giá Linh Thạch" />
+                <button type="button" class="cloud-btn is-primary" data-mkt-list-submit="1" ${busy || !canAct ? "disabled" : ""}>Đăng Bán</button>
               </div>
               <div class="cloud-muted">Khung giá cho phép: <b>${selVal.minMarket} – ${selVal.maxMarket}</b> Linh Thạch (gợi ý ${selVal.basePrice}).</div>
             </div>
@@ -478,9 +479,10 @@
 
       const ov = MARKET_SERVICE._overview;
       const busy = MARKET_SERVICE._busy;
+      const canAct = Boolean(state?.started && !state?.isDead);
       const errHtml = MARKET_SERVICE._lastError ? `<div class="cloud-error" style="margin-bottom:8px">${this._esc(MARKET_SERVICE._lastError)}</div>` : "";
       const floor = typeof global.getCurrentRealm === "function" ? Number(global.getCurrentRealm().floor || 1) : 1;
-      const canP2p = floor >= ECONOMY_CONFIG.minOnlineFloor && !state.isDead && state.started;
+      const canP2p = floor >= ECONOMY_CONFIG.minOnlineFloor && canAct;
 
       const mailHtml = ov.mail.length
         ? ov.mail.map((m) => {
@@ -538,7 +540,7 @@
             <div class="section-label" style="margin-bottom:0;">✉ Hòm Thư Ký Gửi (${ov.mail.length})</div>
             <div class="hv-mkt-row">
               <button type="button" class="cloud-btn is-sm" data-mkt-reload="1" ${busy ? "disabled" : ""}>↻</button>
-              <button type="button" class="cloud-btn is-sm is-primary" data-mail-claim="1" ${busy || !ov.mail.length || state.isDead ? "disabled" : ""}>Nhận Tất Cả</button>
+              <button type="button" class="cloud-btn is-sm is-primary" data-mail-claim="1" ${busy || !ov.mail.length || !canAct ? "disabled" : ""}>Nhận Tất Cả</button>
             </div>
           </div>
           <div class="hv-shop-list" style="margin-top:8px;max-height:210px;overflow-y:auto">${mailHtml}</div>
@@ -547,8 +549,8 @@
         <section class="event-panel cloud-card">
           <div class="section-label">🎁 Nhập Giftcode / Mã Linh Thạch Nhanh</div>
           <div class="hv-mkt-row" style="margin-top:6px">
-            <input type="text" id="mkt-gc-input" class="hv-mkt-input" maxlength="32" placeholder="Nhập mã (vd: THUONGHOI)" style="text-transform:uppercase" ${this._gcBusy || state.isDead || !state.started ? "disabled" : ""} />
-            <button type="button" class="cloud-btn is-primary" data-mkt-gc-redeem="1" ${this._gcBusy || state.isDead || !state.started ? "disabled" : ""}>${this._gcBusy ? "..." : "Nhận Quà"}</button>
+            <input type="text" id="mkt-gc-input" class="hv-mkt-input" maxlength="32" placeholder="Nhập mã (vd: THUONGHOI)" style="text-transform:uppercase" ${this._gcBusy || !canAct ? "disabled" : ""} />
+            <button type="button" class="cloud-btn is-primary" data-mkt-gc-redeem="1" ${this._gcBusy || !canAct ? "disabled" : ""}>${this._gcBusy ? "..." : "Nhận Quà"}</button>
           </div>
           ${this._gcMsg ? `<div class="cloud-muted" style="margin-top:6px">${this._esc(this._gcMsg)}</div>` : ""}
         </section>
@@ -567,7 +569,7 @@
                 ${sellOpts.map((it) => `<option value="${this._esc(it.id)}" ${it.id === this._selectedP2pItemId ? "selected" : ""}>[${this._esc(it.rarity)}] ${this._esc(it.name)} (×${it.count})</option>`).join("")}
               </select>
               <div class="hv-mkt-row">
-                <input type="number" id="p2p-price" class="hv-mkt-input" min="0" max="50000000" value="0" placeholder="Giá Linh Thạch (0 = tặng)" />
+                <input type="number" id="p2p-price" class="hv-mkt-input" step="1" min="0" max="50000000" value="0" placeholder="Giá Linh Thạch (0 = tặng)" />
                 <input type="text" id="p2p-note" class="hv-mkt-input" maxlength="80" placeholder="Lời nhắn ngắn..." />
               </div>
               <button type="button" class="cloud-btn is-primary" data-p2p-send="1" ${busy ? "disabled" : ""}>✦ Gửi Phiếu Giao Dịch</button>
@@ -583,21 +585,22 @@
     },
 
     async _handleQuickGiftcode(root) {
-      if (this._gcBusy || typeof CLOUD_SERVICE === "undefined" || typeof CLOUD_SERVICE.redeemGiftcode !== "function") return;
+      if (this._gcBusy || typeof CLOUD_SERVICE === "undefined" || typeof CLOUD_SERVICE.redeemGiftcode !== "function" || CLOUD_SERVICE._redeeming) return;
       const inp = root.querySelector("#mkt-gc-input");
       const code = (inp?.value || "").trim();
       if (!code) {
         this._gcMsg = "Hãy nhập mã Giftcode trước.";
-        this.render();
+        this.render(true);
         return;
       }
       this._gcBusy = true;
       this._gcMsg = "Đang kiểm tra mã...";
-      this.render();
+      this.render(true);
       try {
         const res = await CLOUD_SERVICE.redeemGiftcode(code);
         if (res && res.ok) {
-          this._gcMsg = `Đã nhận [${res.data.code}]: ${(res.summary || []).join(", ") || res.data.title}.`;
+          const baseMsg = `Đã nhận [${res.data.code}]: ${(res.summary || []).join(", ") || res.data.title}.`;
+          this._gcMsg = res.syncWarning ? `${baseMsg} ${res.syncWarning}` : baseMsg;
         } else {
           this._gcMsg = res?.error || "Mã không hợp lệ hoặc đã hết lượt.";
         }
@@ -605,7 +608,7 @@
         this._gcMsg = err?.message || "Lỗi đổi Giftcode.";
       } finally {
         this._gcBusy = false;
-        this.render();
+        this.render(true);
       }
     },
 
@@ -623,13 +626,13 @@
       root.addEventListener("change", (ev) => {
         if (ev.target.id === "mkt-filter-cat") {
           this._catFilter = ev.target.value || "all";
-          MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true }).then(() => this.render());
+          MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true }).then(() => this.render(true));
         } else if (ev.target.id === "mkt-filter-sort") {
           this._sortBy = ev.target.value || "newest";
-          MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true }).then(() => this.render());
+          MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true }).then(() => this.render(true));
         } else if (ev.target.id === "mkt-sell-item") {
           this._selectedSellItemId = ev.target.value || "";
-          this.render();
+          this.render(true);
         } else if (ev.target.id === "p2p-item") {
           this._selectedP2pItemId = ev.target.value || "";
         }
@@ -640,7 +643,7 @@
         const tabBtn = ev.target.closest("[data-mkt-tab]");
         if (tabBtn) {
           this._subTab = tabBtn.dataset.mktTab || "npc";
-          this.render();
+          this.render(true);
           if (this._subTab !== "npc" && MARKET_SERVICE.isReady()) {
             await MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: false });
             this.render();
@@ -665,7 +668,7 @@
         const npcSecBtn = ev.target.closest("[data-npc-sec]");
         if (npcSecBtn) {
           this._npcSection = npcSecBtn.dataset.npcSec || "all";
-          this.render();
+          this.render(true);
           return;
         }
 
@@ -734,40 +737,69 @@
 
         const reloadBtn = ev.target.closest("[data-mkt-reload]");
         if (reloadBtn && !reloadBtn.disabled) {
-          await MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true });
-          this.render();
+          reloadBtn.disabled = true;
+          try {
+            await MARKET_SERVICE.loadOverview({ category: this._catFilter, rarity: this._rarityFilter, sort: this._sortBy, force: true });
+          } finally {
+            reloadBtn.disabled = false;
+            this.render(true);
+          }
           return;
         }
 
         const listSubmit = ev.target.closest("[data-mkt-list-submit]");
         if (listSubmit && !listSubmit.disabled) {
           const itemId = root.querySelector("#mkt-sell-item")?.value;
-          const price = Number(root.querySelector("#mkt-sell-price")?.value || 0);
-          if (!itemId || price <= 0) return;
-          this.render();
-          await MARKET_SERVICE.listItem(itemId, price, logFn);
-          if (typeof render === "function") render();
+          const priceEl = root.querySelector("#mkt-sell-price");
+          const rawPrice = priceEl?.validity?.badInput ? NaN : priceEl?.value;
+          if (!itemId) return;
+          listSubmit.disabled = true;
+          try {
+            await MARKET_SERVICE.listItem(itemId, rawPrice, logFn);
+          } finally {
+            listSubmit.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
           return;
         }
 
         const buyBtn = ev.target.closest("[data-mkt-buy]");
         if (buyBtn && !buyBtn.disabled) {
-          await MARKET_SERVICE.buyListing(buyBtn.dataset.mktBuy, logFn);
-          if (typeof render === "function") render();
+          buyBtn.disabled = true;
+          try {
+            await MARKET_SERVICE.buyListing(buyBtn.dataset.mktBuy, logFn);
+          } finally {
+            buyBtn.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
           return;
         }
 
         const cancelBtn = ev.target.closest("[data-mkt-cancel]");
         if (cancelBtn && !cancelBtn.disabled) {
-          await MARKET_SERVICE.cancelListing(cancelBtn.dataset.mktCancel, logFn);
-          if (typeof render === "function") render();
+          cancelBtn.disabled = true;
+          try {
+            await MARKET_SERVICE.cancelListing(cancelBtn.dataset.mktCancel, logFn);
+          } finally {
+            cancelBtn.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
           return;
         }
 
         const mailBtn = ev.target.closest("[data-mail-claim]");
         if (mailBtn && !mailBtn.disabled) {
-          await MARKET_SERVICE.claimAllMail(logFn);
-          if (typeof render === "function") render();
+          mailBtn.disabled = true;
+          try {
+            await MARKET_SERVICE.claimAllMail(logFn);
+          } finally {
+            mailBtn.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
           return;
         }
 
@@ -775,34 +807,58 @@
         if (p2pSend && !p2pSend.disabled) {
           const recipientDaoHao = root.querySelector("#p2p-recipient")?.value || "";
           const itemId = root.querySelector("#p2p-item")?.value || "";
-          const askingPrice = Number(root.querySelector("#p2p-price")?.value || 0);
+          const priceEl = root.querySelector("#p2p-price");
+          const askingPrice = priceEl?.validity?.badInput ? NaN : priceEl?.value;
           const note = root.querySelector("#p2p-note")?.value || "";
           if (!recipientDaoHao.trim() || !itemId) return;
-          await MARKET_SERVICE.createOffer({ recipientDaoHao, itemId, askingPrice, note }, logFn);
-          if (typeof render === "function") render();
+          p2pSend.disabled = true;
+          try {
+            await MARKET_SERVICE.createOffer({ recipientDaoHao, itemId, askingPrice, note }, logFn);
+          } finally {
+            p2pSend.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
           return;
         }
 
         const gcBtn = ev.target.closest("[data-mkt-gc-redeem]");
         if (gcBtn && !gcBtn.disabled) {
-          await this._handleQuickGiftcode(root);
+          gcBtn.disabled = true;
+          try {
+            await this._handleQuickGiftcode(root);
+          } finally {
+            gcBtn.disabled = false;
+          }
           return;
         }
 
         const p2pAct = ev.target.closest("[data-p2p-act]");
         if (p2pAct && !p2pAct.disabled) {
-          await MARKET_SERVICE.respondOffer(p2pAct.dataset.p2pId, p2pAct.dataset.p2pAct, logFn);
-          if (typeof render === "function") render();
+          p2pAct.disabled = true;
+          try {
+            await MARKET_SERVICE.respondOffer(p2pAct.dataset.p2pId, p2pAct.dataset.p2pAct, logFn);
+          } finally {
+            p2pAct.disabled = false;
+            if (typeof render === "function") render();
+            else this.render(true);
+          }
         }
       });
     },
 
-    render() {
+    render(force = false) {
       const pane = document.getElementById("pane-market");
       const root = document.getElementById("market-tab-root");
       if (!root || typeof gameState === "undefined") return;
       this._bindDelegatedEvents(root);
       if (pane && !pane.classList.contains("is-open")) return;
+
+      const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+      const activeTag = activeEl && activeEl.tagName ? activeEl.tagName.toUpperCase() : "";
+      if (!force && activeEl && root.contains(activeEl) && (activeTag === "INPUT" || activeTag === "TEXTAREA")) {
+        return;
+      }
 
       let body = "";
       if (this._subTab === "npc") body = this._renderNpcPane(gameState);

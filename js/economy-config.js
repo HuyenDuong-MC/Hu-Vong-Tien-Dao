@@ -192,8 +192,9 @@
   }
 
   function isEquipped(itemId, state) {
-    if (!itemId || !state || !state.equipped) return false;
-    return state.equipped.weapon === itemId || state.equipped.artifact === itemId;
+    if (!itemId || !state) return false;
+    if (state.equippedFurnace === itemId) return true;
+    return Boolean(state.equipped && (state.equipped.weapon === itemId || state.equipped.artifact === itemId));
   }
 
   function isTradeable(itemId, state) {
@@ -232,7 +233,8 @@
   }
 
   function splitLinhThach(totalHa) {
-    const total = Math.max(0, Math.floor(Number(totalHa || 0)));
+    const raw = Number(totalHa);
+    const total = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
     const THUONG = ECONOMY_CONFIG.linhThachTiers.THUONG;
     const TRUNG = ECONOMY_CONFIG.linhThachTiers.TRUNG;
     const thuong = Math.floor(total / THUONG);
@@ -337,12 +339,19 @@
   }
 
   function getLinhThach(state) {
-    return Math.max(0, Math.floor(Number(state?.linhThach || 0)));
+    const raw = Number(state?.linhThach);
+    return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
   }
 
   function addLinhThach(state, delta) {
     if (!state) return 0;
-    const next = Math.max(0, getLinhThach(state) + Math.round(Number(delta || 0)));
+    const cur = getLinhThach(state);
+    const parsedDelta = Number(delta);
+    if (!Number.isFinite(parsedDelta)) {
+      state.linhThach = cur;
+      return cur;
+    }
+    const next = Math.max(0, cur + Math.round(parsedDelta));
     state.linhThach = next;
     return next;
   }

@@ -9,6 +9,12 @@ const CLOUD_UI = {
   _fallen: [],
   _loadingFallen: false,
   _fallenError: "",
+  _authMsg: "",
+  _nameMsg: "",
+  _giftcodeMsg: "",
+  _redeemingGiftcode: false,
+  _lbReqId: 0,
+  _fallenReqId: 0,
   _unsub: null,
   _initialized: false,
 
@@ -56,6 +62,25 @@ const CLOUD_UI = {
       .replace(/'/g, "&#39;");
   },
 
+  _sanitizeCssColor(val, fallback, allowGradient = false) {
+    const s = String(val ?? "").trim();
+    if (!s || s.length > 160) return fallback;
+    if (/[;{}<>"'\\]|\/\*|url\s*\(|expression\s*\(|javascript\s*:|@import/i.test(s)) {
+      return fallback;
+    }
+    const singleColorRe = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}%?\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)|hsla?\(\s*\d{1,3}(?:deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)|[a-z]{3,24})$/i;
+    if (singleColorRe.test(s)) return s;
+    if (allowGradient && /^(?:linear|radial)-gradient\(\s*[0-9a-zA-Z#%.,()\s-]+\)$/i.test(s)) {
+      const inner = s.slice(s.indexOf("(") + 1, -1);
+      const fnMatches = inner.match(/[a-z-]+\s*\(/gi) || [];
+      const allowedFns = new Set(["rgb(", "rgba(", "hsl(", "hsla("]);
+      if (fnMatches.every((m) => allowedFns.has(m.replace(/\s+/g, "").toLowerCase()))) {
+        return s;
+      }
+    }
+    return fallback;
+  },
+
   _branchName(branchId) {
     const found = typeof GAME_DATA !== "undefined" && Array.isArray(GAME_DATA.branches)
       ? GAME_DATA.branches.find((b) => b.id === branchId)
@@ -89,6 +114,7 @@ const CLOUD_UI = {
 
   async refreshLeaderboard(force = false) {
     if (typeof CLOUD_SERVICE === "undefined" || !CLOUD_SERVICE.isConfigured()) return;
+    const reqId = ++this._lbReqId;
     this._loadingLb = true;
     this._lbError = "";
     this.render();
@@ -102,13 +128,17 @@ const CLOUD_UI = {
         }),
         CLOUD_SERVICE.getServerFirsts(force)
       ]);
+      if (reqId !== this._lbReqId) return;
       this._lbData = lb || { top: [], me: null };
       this._firsts = Array.isArray(firsts) ? firsts : [];
     } catch (err) {
+      if (reqId !== this._lbReqId) return;
       this._lbError = err?.message || "Không tải được Bảng Xếp Hạng";
     } finally {
-      this._loadingLb = false;
-      this.render();
+      if (reqId === this._lbReqId) {
+        this._loadingLb = false;
+        this.render();
+      }
     }
   },
 
@@ -127,17 +157,22 @@ const CLOUD_UI = {
 
   async refreshFallen(force = false) {
     if (typeof CLOUD_SERVICE === "undefined" || !CLOUD_SERVICE.isConfigured()) return;
+    const reqId = ++this._fallenReqId;
     this._loadingFallen = true;
     this._fallenError = "";
     this.render();
     try {
       const rows = await CLOUD_SERVICE.getFallenLeaderboard(force, 40);
+      if (reqId !== this._fallenReqId) return;
       this._fallen = Array.isArray(rows) ? rows : [];
     } catch (err) {
+      if (reqId !== this._fallenReqId) return;
       this._fallenError = err?.message || "Không tải được Bia Mộ Thiên Bảng";
     } finally {
-      this._loadingFallen = false;
-      this.render();
+      if (reqId === this._fallenReqId) {
+        this._loadingFallen = false;
+        this.render();
+      }
     }
   },
 
@@ -145,7 +180,11 @@ const CLOUD_UI = {
     if (!titleId || typeof TITLES_CONFIG === "undefined") return "";
     const def = TITLES_CONFIG.getById(titleId);
     if (!def) return "";
-    return `<span class="hv-title-badge is-${this._esc(def.rarity)}${compact ? " is-compact" : ""}" style="color:${this._esc(def.color)};background:${this._esc(def.bg)};border-color:${this._esc(def.border)};" title="${this._esc(def.desc)}">[${this._esc(def.name)}]</span>`;
+    const rarityCls = /^[a-z0-9_-]+$/i.test(String(def.rarity || "")) ? def.rarity : "common";
+    const safeColor = this._sanitizeCssColor(def.color, "#fcd34d", false);
+    const safeBg = this._sanitizeCssColor(def.bg, "rgba(245, 158, 11, 0.18)", true);
+    const safeBorder = this._sanitizeCssColor(def.border, "rgba(251, 191, 36, 0.55)", false);
+    return `<span class="hv-title-badge is-${this._esc(rarityCls)}${compact ? " is-compact" : ""}" style="color:${this._esc(safeColor)};background:${this._esc(safeBg)};border-color:${this._esc(safeBorder)};" title="${this._esc(def.desc)}">[${this._esc(def.name)}]</span>`;
   },
 
   render() {
@@ -333,6 +372,7 @@ const CLOUD_UI = {
       ? (typeof TITLES_CONFIG.getVisibleList === "function" ? TITLES_CONFIG.getVisibleList(snap.unlockedTitles) : TITLES_CONFIG.list)
       : [];
     const unlockedSet = new Set(snap.unlockedTitles || []);
+    const equipLocked = Boolean(snap.pendingConflict || snap.syncing);
 
     const cards = allTitles.map((t) => {
       const owned = unlockedSet.has(t.id);
@@ -343,8 +383,8 @@ const CLOUD_UI = {
         : !owned
           ? `<span class="cloud-muted">Chưa mở khóa</span>`
           : equipped
-            ? `<button type="button" class="cloud-btn is-sm" data-cloud-equip="">Tháo</button>`
-            : `<button type="button" class="cloud-btn is-sm is-primary" data-cloud-equip="${this._esc(t.id)}">Trang bị</button>`;
+            ? `<button type="button" class="cloud-btn is-sm" data-cloud-equip="" ${equipLocked ? "disabled" : ""}>Tháo</button>`
+            : `<button type="button" class="cloud-btn is-sm is-primary" data-cloud-equip="${this._esc(t.id)}" ${equipLocked ? "disabled" : ""}>Trang bị</button>`;
 
       return `
         <div class="cloud-title-card ${owned ? "is-owned" : "is-locked"} ${equipped ? "is-equipped" : ""}">
@@ -362,7 +402,7 @@ const CLOUD_UI = {
       <section class="event-panel cloud-card">
         <div class="collapsible-header-row">
           <div class="section-label" style="margin-bottom:0;">Kho Danh Hiệu Trang Trí</div>
-          ${snap.equippedTitle ? `<button type="button" class="cloud-btn is-sm" data-cloud-equip="">Tháo đang đeo</button>` : ""}
+          ${snap.equippedTitle ? `<button type="button" class="cloud-btn is-sm" data-cloud-equip="" ${equipLocked ? "disabled" : ""}>Tháo đang đeo</button>` : ""}
         </div>
         <p class="cloud-muted" style="margin:6px 0 10px;">Danh hiệu gắn vĩnh viễn theo tài khoản (tử vong làm lại không mất) và xét tự động phía server mỗi lần đồng bộ.</p>
         <div class="cloud-titles-grid">${cards}</div>
@@ -383,7 +423,7 @@ const CLOUD_UI = {
               <button type="button" class="cloud-btn is-primary" data-cloud-auth="signin">Đăng Nhập</button>
               <button type="button" class="cloud-btn" data-cloud-auth="signup">Đăng Ký Mới</button>
             </div>
-            <div id="cloud-auth-msg" class="cloud-muted">${this._esc(snap.error || snap.statusMsg)}</div>
+            <div id="cloud-auth-msg" class="cloud-muted">${this._esc(this._authMsg || snap.error || snap.statusMsg)}</div>
           </div>
         </section>
       `;
@@ -392,6 +432,7 @@ const CLOUD_UI = {
     const power = CLOUD_SERVICE.computeCombatPower(gameState);
     const rScore = CLOUD_SERVICE.computeRealmScore(gameState);
     const canSyncNow = Boolean(gameState?.started && !gameState?.isDead);
+    const redeemDisabled = !canSyncNow || Boolean(snap.pendingConflict) || this._redeemingGiftcode || Boolean(CLOUD_SERVICE._redeeming);
 
     return `
       <section class="event-panel cloud-card">
@@ -417,16 +458,16 @@ const CLOUD_UI = {
           <input id="cloud-input-daohao" type="text" maxlength="28" class="cloud-input" value="${this._esc(snap.daoHao || gameState.characterName || "")}" placeholder="Nhập đạo hiệu duy nhất toàn server" style="flex:1;" />
           <button type="button" class="cloud-btn is-primary" data-cloud-save-name="1">Lưu Tên</button>
         </div>
-        <div id="cloud-name-msg" class="cloud-muted" style="margin-top:6px;"></div>
+        <div id="cloud-name-msg" class="cloud-muted" style="margin-top:6px;">${this._esc(this._nameMsg)}</div>
       </section>
 
       <section class="event-panel cloud-card">
         <div class="section-label">Nhập Giftcode / Thư Đền Bù</div>
         <div class="cloud-btn-row">
-          <input id="cloud-input-giftcode" type="text" maxlength="32" class="cloud-input" placeholder="Nhập mã (vd: HUVONGBETA)" style="flex:1;text-transform:uppercase;" />
-          <button type="button" class="cloud-btn is-primary" data-cloud-redeem="1" ${!canSyncNow ? "disabled" : ""}>Nhận Quà</button>
+          <input id="cloud-input-giftcode" type="text" maxlength="32" class="cloud-input" placeholder="Nhập mã (vd: HUVONGBETA)" style="flex:1;text-transform:uppercase;" ${redeemDisabled ? "disabled" : ""} />
+          <button type="button" class="cloud-btn is-primary" data-cloud-redeem="1" ${redeemDisabled ? "disabled" : ""}>${this._redeemingGiftcode || CLOUD_SERVICE._redeeming ? "Đang nhận..." : "Nhận Quà"}</button>
         </div>
-        <div id="cloud-giftcode-msg" class="cloud-muted" style="margin-top:6px;"></div>
+        <div id="cloud-giftcode-msg" class="cloud-muted" style="margin-top:6px;">${this._esc(this._giftcodeMsg)}</div>
       </section>
     `;
   },
@@ -480,9 +521,14 @@ const CLOUD_UI = {
 
     root.querySelectorAll("[data-cloud-equip]").forEach((btn) => {
       btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
         const tid = btn.dataset.cloudEquip || null;
         btn.disabled = true;
-        await CLOUD_SERVICE.equipTitle(tid);
+        try {
+          await CLOUD_SERVICE.equipTitle(tid);
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
 
@@ -492,17 +538,24 @@ const CLOUD_UI = {
         const pass = root.querySelector("#cloud-input-pass")?.value || "";
         const msgEl = root.querySelector("#cloud-auth-msg");
         if (!email || pass.length < 6) {
-          if (msgEl) msgEl.textContent = "Nhập đúng email và mật khẩu tối thiểu 6 ký tự.";
+          this._authMsg = "Nhập đúng email và mật khẩu tối thiểu 6 ký tự.";
+          if (msgEl) msgEl.textContent = this._authMsg;
           return;
         }
         btn.disabled = true;
-        if (msgEl) msgEl.textContent = "Đang xử lý...";
-        const mode = btn.dataset.cloudAuth;
-        const res = mode === "signup"
-          ? await CLOUD_SERVICE.signUp(email, pass)
-          : await CLOUD_SERVICE.signIn(email, pass);
-        if (msgEl) msgEl.textContent = res.message || "";
-        btn.disabled = false;
+        this._authMsg = "Đang xử lý...";
+        if (msgEl) msgEl.textContent = this._authMsg;
+        try {
+          const mode = btn.dataset.cloudAuth;
+          const res = mode === "signup"
+            ? await CLOUD_SERVICE.signUp(email, pass)
+            : await CLOUD_SERVICE.signIn(email, pass);
+          this._authMsg = res.message || "";
+          const liveMsgEl = document.getElementById("cloud-auth-msg");
+          if (liveMsgEl) liveMsgEl.textContent = this._authMsg;
+        } finally {
+          btn.disabled = false;
+        }
       });
     });
 
@@ -511,44 +564,71 @@ const CLOUD_UI = {
     });
 
     root.querySelector("[data-cloud-signout]")?.addEventListener("click", async () => {
+      this._authMsg = "";
+      this._nameMsg = "";
+      this._giftcodeMsg = "";
       await CLOUD_SERVICE.signOut();
     });
 
     root.querySelector("[data-cloud-save-name]")?.addEventListener("click", async (ev) => {
       const inp = root.querySelector("#cloud-input-daohao");
-      const msgEl = root.querySelector("#cloud-name-msg");
       const btn = ev.currentTarget;
+      if (btn.disabled) return;
       btn.disabled = true;
-      const res = await CLOUD_SERVICE.setDaoHao(inp?.value || "");
-      const mapMsg = {
-        OK: "Đã cập nhật Đạo Hiệu toàn server!",
-        INVALID_LENGTH: "Tên phải từ 2 đến 28 ký tự.",
-        INVALID_CHARS: "Tên không được chứa ký tự đặc biệt < > \" ' ` ;",
-        NAME_TAKEN: "Đạo hiệu này đã có người dùng."
-      };
-      if (msgEl) msgEl.textContent = mapMsg[res.status] || res.message || "Không đổi được tên.";
-      btn.disabled = false;
+      this._nameMsg = "Đang cập nhật...";
+      const msgEl = root.querySelector("#cloud-name-msg");
+      if (msgEl) msgEl.textContent = this._nameMsg;
+      try {
+        const res = await CLOUD_SERVICE.setDaoHao(inp?.value || "");
+        const mapMsg = {
+          OK: "Đã cập nhật Đạo Hiệu toàn server!",
+          INVALID_LENGTH: "Tên phải từ 2 đến 28 ký tự.",
+          INVALID_CHARS: "Tên không được chứa ký tự đặc biệt < > \" ' ` ;",
+          NAME_TAKEN: "Đạo hiệu này đã có người dùng."
+        };
+        this._nameMsg = mapMsg[res.status] || res.message || "Không đổi được tên.";
+      } finally {
+        btn.disabled = false;
+        this.render();
+      }
     });
 
     const handleRedeem = async () => {
+      if (this._redeemingGiftcode || CLOUD_SERVICE._redeeming) return;
       const inp = root.querySelector("#cloud-input-giftcode");
-      const msgEl = root.querySelector("#cloud-giftcode-msg");
       const btn = root.querySelector("[data-cloud-redeem]");
-      if (!inp || !btn) return;
-      btn.disabled = true;
-      if (msgEl) msgEl.textContent = "Đang kiểm tra mã...";
-      const res = await CLOUD_SERVICE.redeemGiftcode(inp.value);
-      if (res.ok) {
-        inp.value = "";
-        if (msgEl) msgEl.textContent = `Đã nhận [${res.data.code}]: ${res.summary.join(", ") || res.data.title}.`;
-      } else {
-        if (msgEl) msgEl.textContent = res.error || "Không thể nhận mã.";
+      if (!inp || !btn || btn.disabled) return;
+      if (CLOUD_SERVICE._pendingConflict) {
+        this._giftcodeMsg = "Đang có xung đột Save — hãy xử lý xung đột trước khi nhận Giftcode.";
+        this.render();
+        return;
       }
-      btn.disabled = false;
+      const code = inp.value;
+      this._redeemingGiftcode = true;
+      btn.disabled = true;
+      this._giftcodeMsg = "Đang kiểm tra mã...";
+      const msgEl = root.querySelector("#cloud-giftcode-msg");
+      if (msgEl) msgEl.textContent = this._giftcodeMsg;
+      try {
+        const res = await CLOUD_SERVICE.redeemGiftcode(code);
+        if (res.ok) {
+          inp.value = "";
+          const baseMsg = `Đã nhận [${res.data.code}]: ${res.summary.join(", ") || res.data.title}.`;
+          this._giftcodeMsg = res.syncWarning ? `${baseMsg} ${res.syncWarning}` : baseMsg;
+        } else {
+          this._giftcodeMsg = res.error || "Không thể nhận mã.";
+        }
+      } finally {
+        this._redeemingGiftcode = false;
+        this.render();
+      }
     };
     root.querySelector("[data-cloud-redeem]")?.addEventListener("click", handleRedeem);
     root.querySelector("#cloud-input-giftcode")?.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") handleRedeem();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        handleRedeem();
+      }
     });
   }
 };

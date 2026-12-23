@@ -29,24 +29,69 @@
       return Array.isArray(this._overview.offers_in) ? this._overview.offers_in.length : 0;
     },
 
+    _getLiveState() {
+      if (typeof gameState !== "undefined" && gameState) return gameState;
+      return global.gameState || null;
+    },
+
+    _parseIntegerPrice(raw) {
+      if (typeof raw === "boolean" || raw === null || raw === undefined) return NaN;
+      if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        if (!trimmed) return NaN;
+        const n = Number(trimmed);
+        return Number.isInteger(n) ? n : NaN;
+      }
+      const n = Number(raw);
+      return Number.isInteger(n) ? n : NaN;
+    },
+
+    _assertRpcOk(data, fallbackMsg) {
+      if (!data || data.ok === false) {
+        throw new Error(data?.error || data?.message || fallbackMsg);
+      }
+    },
+
     async _ensureSyncedBeforeEscrow() {
       if (!this.isReady()) throw new Error("Hãy đăng nhập tài khoản Cloud trước.");
+      const st = this._getLiveState();
+      if (!st || !st.started) {
+        throw new Error("Hãy Nhập Đạo trước khi giao dịch Vạn Bảo Lâu.");
+      }
+      if (st.isDead) {
+        throw new Error("Nhân vật đã tọa hóa — không thể giao dịch ký gửi.");
+      }
       if (CLOUD_SERVICE._pendingConflict) {
         throw new Error("Đang có xung đột Save — hãy vào mục Thiên Bảng → Tài Khoản xử lý trước.");
       }
       const syncRes = await CLOUD_SERVICE.syncNow({ reason: "market_escrow", force: true });
-      if (syncRes && (syncRes.status === "CONFLICT" || syncRes.status === "ERROR")) {
-        throw new Error(syncRes.message || "Không thể chốt bản lưu Cloud trước khi giao dịch.");
+      const okSynced = Boolean(syncRes && syncRes.status === "OK");
+      const serverRev = Number(CLOUD_SERVICE._serverRevision);
+      const hasCloudBaseline =
+        Number.isFinite(serverRev) &&
+        serverRev >= 0 &&
+        (serverRev > 0 || Number(CLOUD_SERVICE._lastSyncedAt) > 0);
+      const okSkipped = Boolean(
+        syncRes &&
+        syncRes.status === "SKIPPED" &&
+        !CLOUD_SERVICE._dirty &&
+        !CLOUD_SERVICE._pendingConflict &&
+        hasCloudBaseline
+      );
+      if (!okSynced && !okSkipped) {
+        throw new Error(syncRes?.message || `Không thể chốt bản lưu Cloud trước khi giao dịch (${syncRes?.status || "ERROR"}).`);
       }
     },
 
     _applyServerSave(res) {
-      if (res && res.save_data && typeof res.revision === "number" && typeof CLOUD_SERVICE !== "undefined") {
-        CLOUD_SERVICE._serverRevision = res.revision;
+      if (!res || !res.save_data || res.revision === null || res.revision === undefined || res.revision === "") return;
+      const rev = Number(res?.revision);
+      if (Number.isFinite(rev) && rev >= 0 && typeof CLOUD_SERVICE !== "undefined") {
+        CLOUD_SERVICE._serverRevision = rev;
         CLOUD_SERVICE._dirty = false;
         CLOUD_SERVICE.applyCloudSave({
           save_data: res.save_data,
-          revision: res.revision,
+          revision: rev,
           last_sync_at: new Date().toISOString()
         });
       }
@@ -65,12 +110,13 @@
           p_limit: 40
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Không tải được dữ liệu Vạn Bảo Lâu.");
         this._overview = {
-          listings: Array.isArray(data?.listings) ? data.listings : [],
-          my_listings: Array.isArray(data?.my_listings) ? data.my_listings : [],
-          offers_in: Array.isArray(data?.offers_in) ? data.offers_in : [],
-          offers_out: Array.isArray(data?.offers_out) ? data.offers_out : [],
-          mail: Array.isArray(data?.mail) ? data.mail : []
+          listings: Array.isArray(data.listings) ? data.listings : [],
+          my_listings: Array.isArray(data.my_listings) ? data.my_listings : [],
+          offers_in: Array.isArray(data.offers_in) ? data.offers_in : [],
+          offers_out: Array.isArray(data.offers_out) ? data.offers_out : [],
+          mail: Array.isArray(data.mail) ? data.mail : []
         };
         this._lastLoadedAt = Date.now();
       } catch (err) {
@@ -87,20 +133,33 @@
       this._busy = true;
       this._lastError = "";
       try {
-        await this._ensureSyncedBeforeEscrow();
+        const st = this._getLiveState();
+        if (!itemId || !ECONOMY_HELPERS.isTradeable(itemId, st)) {
+          throw new Error("Vật phẩm này đang trang bị hoặc không được phép giao dịch.");
+        }
         const val = ECONOMY_HELPERS.getItemValuation(itemId);
+        const parsedPrice = this._parseIntegerPrice(price);
+        if (!Number.isInteger(parsedPrice) || parsedPrice < val.minMarket || parsedPrice > val.maxMarket) {
+          throw new Error(`Giá đăng bán phải là số nguyên trong khung ${val.minMarket} – ${val.maxMarket} Linh Thạch.`);
+        }
+        await this._ensureSyncedBeforeEscrow();
+        const liveState = this._getLiveState();
+        if (!ECONOMY_HELPERS.isTradeable(itemId, liveState)) {
+          throw new Error("Vật phẩm này đang trang bị hoặc không được phép giao dịch.");
+        }
         const { data, error } = await CLOUD_SERVICE._client.rpc("market_list_item", {
           p_item_id: itemId,
           p_item_name: val.name,
           p_item_category: val.category,
           p_item_rarity: val.rarity,
-          p_price: Math.floor(Number(price) || 0),
+          p_price: parsedPrice,
           p_min_price: val.minMarket,
           p_max_price: val.maxMarket
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Đăng bán thất bại.");
         this._applyServerSave(data);
-        log(`[Vạn Bảo Lâu] Đã đăng bán [${val.name}] giá ${price} Linh Thạch (phí sàn ${data.fee_paid} Linh Thạch).`);
+        log(`[Vạn Bảo Lâu] Đã đăng bán [${val.name}] giá ${parsedPrice} Linh Thạch (phí sàn ${data.fee_paid} Linh Thạch).`);
         await this.loadOverview({ force: true });
         return true;
       } catch (err) {
@@ -123,6 +182,7 @@
           p_listing_id: listingId
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Mua hàng thất bại.");
         this._applyServerSave(data);
         log(`[Vạn Bảo Lâu] Mua thành công [${data.item_name}] giá ${data.price} Linh Thạch — vật phẩm đã chuyển vào Hòm Thư!`);
         if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("victory");
@@ -147,6 +207,7 @@
           p_listing_id: listingId
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Hủy đăng thất bại.");
         log(`[Vạn Bảo Lâu] Đã hủy đăng [${data.item_name}] — vật phẩm đã hoàn về Hòm Thư.`);
         await this.loadOverview({ force: true });
         return true;
@@ -165,19 +226,36 @@
       this._busy = true;
       this._lastError = "";
       try {
+        const cleanRecipient = String(recipientDaoHao || "").trim();
+        if (!cleanRecipient) {
+          throw new Error("Vui lòng nhập chính xác Đạo Hiệu người nhận.");
+        }
+        const st = this._getLiveState();
+        if (!itemId || !ECONOMY_HELPERS.isTradeable(itemId, st)) {
+          throw new Error("Vật phẩm này đang trang bị hoặc không được phép giao dịch.");
+        }
+        const parsedPrice = this._parseIntegerPrice(askingPrice);
+        if (!Number.isInteger(parsedPrice) || parsedPrice < 0 || parsedPrice > 50000000) {
+          throw new Error("Giá yêu cầu phải là số nguyên từ 0 đến 50.000.000 Linh Thạch.");
+        }
         await this._ensureSyncedBeforeEscrow();
+        const liveState = this._getLiveState();
+        if (!ECONOMY_HELPERS.isTradeable(itemId, liveState)) {
+          throw new Error("Vật phẩm này đang trang bị hoặc không được phép giao dịch.");
+        }
         const val = ECONOMY_HELPERS.getItemValuation(itemId);
         const { data, error } = await CLOUD_SERVICE._client.rpc("trade_create_offer", {
-          p_recipient_dao_hao: String(recipientDaoHao || "").trim(),
+          p_recipient_dao_hao: cleanRecipient,
           p_item_id: itemId,
           p_item_name: val.name,
           p_item_rarity: val.rarity,
-          p_asking_price: Math.max(0, Math.floor(Number(askingPrice) || 0)),
+          p_asking_price: parsedPrice,
           p_note: String(note || "").trim()
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Gửi phiếu giao dịch thất bại.");
         this._applyServerSave(data);
-        log(`[Giao Dịch P2P] Đã gửi phiếu [${val.name}] tới ${data.recipient_dao_hao} (giá ${askingPrice || 0} Linh Thạch).`);
+        log(`[Giao Dịch P2P] Đã gửi phiếu [${val.name}] tới ${data.recipient_dao_hao} (giá ${parsedPrice} Linh Thạch).`);
         await this.loadOverview({ force: true });
         return true;
       } catch (err) {
@@ -201,6 +279,7 @@
           p_action: action
         });
         if (error) throw error;
+        this._assertRpcOk(data, "Xử lý phiếu thất bại.");
         if (data?.save_data) this._applyServerSave(data);
         const msgMap = {
           accepted: "Đã chấp nhận phiếu — vật phẩm đã chuyển vào Hòm Thư!",
@@ -228,6 +307,7 @@
         await this._ensureSyncedBeforeEscrow();
         const { data, error } = await CLOUD_SERVICE._client.rpc("mail_claim_all");
         if (error) throw error;
+        this._assertRpcOk(data, "Nhận Hòm Thư thất bại.");
         if (data?.save_data) this._applyServerSave(data);
         if (Number(data?.claimed_count || 0) > 0) {
           log(`[Hòm Thư] Đã nhận ${data.claimed_count} thư: +${data.total_linh_thach} Linh Thạch & +${data.total_items} vật phẩm!`);

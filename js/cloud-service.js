@@ -14,7 +14,10 @@ const CLOUD_SERVICE = {
   _pendingConflict: null,
 
   _dirty: false,
+  _dirtyVersion: 0,
   _syncing: false,
+  _hydrating: false,
+  _hydratedUid: null,
   _suppressSaveHook: false,
   _lastSyncAttemptAt: 0,
   _lastSyncedAt: 0,
@@ -25,6 +28,8 @@ const CLOUD_SERVICE = {
   _lastDaoGui: false,
   _lastDead: false,
   _deathSynced: false,
+  _deathSyncing: false,
+  _redeeming: false,
 
   _lbCache: new Map(),
   _firstsCache: { at: 0, data: [] },
@@ -75,26 +80,44 @@ const CLOUD_SERVICE = {
       }
     });
 
-    const { data } = this._client.auth.onAuthStateChange((_event, session) => {
+    const { data } = this._client.auth.onAuthStateChange((event, session) => {
       this._session = session || null;
-      window.setTimeout(() => {
-        if (this._session) {
-          this.hydrateAccount().catch((err) => this._setError(err));
-        } else {
-          this._clearSessionCache();
-          this._lastStatusMsg = "Chưa đăng nhập";
-          this._emit();
+      if (event === "TOKEN_REFRESHED") {
+        return;
+      }
+      if (!this._session) {
+        this._hydratedUid = null;
+        window.setTimeout(() => {
+          if (!this._session) {
+            this._clearSessionCache();
+            this._lastStatusMsg = "Chưa đăng nhập";
+            this._emit();
+          }
+        }, 0);
+        return;
+      }
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+        const nextUid = this._session.user?.id || null;
+        if (nextUid && nextUid !== this._hydratedUid) {
+          window.setTimeout(() => {
+            if (this._session?.user?.id === nextUid && this._hydratedUid !== nextUid) {
+              this.hydrateAccount().catch((err) => this._setError(err));
+            }
+          }, 0);
         }
-      }, 0);
+      }
     });
     this._authSub = data?.subscription || null;
 
     this.loadTitleCatalog(false).catch(() => {});
 
     this._client.auth.getSession().then(({ data: sData }) => {
-      if (sData?.session && !this._session) {
+      const nextUid = sData?.session?.user?.id || null;
+      if (sData?.session && nextUid && !this._session) {
         this._session = sData.session;
-        this.hydrateAccount().catch((err) => this._setError(err));
+        if (this._hydratedUid !== nextUid) {
+          this.hydrateAccount().catch((err) => this._setError(err));
+        }
       }
     }).catch((err) => this._setError(err));
 
@@ -104,7 +127,7 @@ const CLOUD_SERVICE = {
       if (!this._session || this._syncing) return;
       if (document.visibilityState !== "visible") return;
       if (typeof gameState !== "undefined" && gameState?.isDead) {
-        if (!this._deathSynced) {
+        if (!this._deathSynced && !this._deathSyncing) {
           this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
         }
         return;
@@ -175,11 +198,35 @@ const CLOUD_SERVICE = {
   },
 
   _clearSessionCache() {
+    if (this._debounceTimer) {
+      if (typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+        window.clearTimeout(this._debounceTimer);
+      } else {
+        clearTimeout(this._debounceTimer);
+      }
+      this._debounceTimer = null;
+    }
     this._profile = null;
+    this._hydratedUid = null;
+    this._serverRevision = 0;
+    this._lastSyncedAt = 0;
+    this._unlockedTitles = [];
+    this._equippedTitle = null;
     this._pendingConflict = null;
     this._dirty = false;
+    this._dirtyVersion += 1;
     this._deathSynced = false;
+    this._deathSyncing = false;
+    this._redeeming = false;
     this._lastError = "";
+    this._lbCache.clear();
+    this._firstsCache = { at: 0, data: [] };
+    this._fallenCache = { at: 0, data: [] };
+    if (typeof MARKET_SERVICE !== "undefined" && MARKET_SERVICE) {
+      MARKET_SERVICE._overview = { listings: [], my_listings: [], offers_in: [], offers_out: [], mail: [] };
+      MARKET_SERVICE._lastLoadedAt = 0;
+      MARKET_SERVICE._lastError = "";
+    }
   },
 
   getSnapshot() {
@@ -295,7 +342,8 @@ const CLOUD_SERVICE = {
   },
 
   async notifyDeathToCloud(reason = "Tọa hóa") {
-    if (!this._client || !this._session?.user || this._deathSynced) return;
+    if (!this._client || !this._session?.user || this._deathSynced || this._deathSyncing) return;
+    this._deathSyncing = true;
     try {
       const { data, error } = await this._client.rpc("mark_player_dead_leaderboard", {
         p_reason: String(reason || "Tọa hóa")
@@ -310,7 +358,11 @@ const CLOUD_SERVICE = {
       this._persistMetaToLocal();
       this._lastStatusMsg = "Đã tọa hóa — rời Thiên Bảng";
       this._emit();
-    } catch (_) {}
+    } catch (err) {
+      this._setError(err);
+    } finally {
+      this._deathSyncing = false;
+    }
   },
 
   onLocalSave(savedState) {
@@ -341,6 +393,7 @@ const CLOUD_SERVICE = {
 
     if (this._canSyncCurrentState(savedState)) {
       this._dirty = true;
+      this._dirtyVersion += 1;
       if (this._session && (justStartedNewRun || brokeMajorRealm || gainedDaoGui)) {
         this._scheduleSyncSoon(justStartedNewRun ? 1500 : 2500);
       }
@@ -359,13 +412,15 @@ const CLOUD_SERVICE = {
 
   _persistMetaToLocal() {
     if (typeof gameState === "undefined" || !gameState) return;
+    const prevMeta = gameState.cloudMeta && typeof gameState.cloudMeta === "object" ? gameState.cloudMeta : {};
     gameState.equippedTitle = this._equippedTitle || null;
     gameState.unlockedTitles = [...this._unlockedTitles];
     gameState.cloudMeta = {
+      ...prevMeta,
       revision: this._serverRevision,
       lastSyncAt: this._lastSyncedAt,
       userId: this._session?.user?.id || null,
-      daoHao: this._profile?.dao_hao || gameState.cloudMeta?.daoHao || ""
+      daoHao: this._profile?.dao_hao || prevMeta.daoHao || ""
     };
     this._suppressSaveHook = true;
     try {
@@ -404,6 +459,7 @@ const CLOUD_SERVICE = {
   async signOut() {
     if (!this._client) return;
     await this._client.auth.signOut();
+    this._session = null;
     this._clearSessionCache();
     this._lastStatusMsg = "Đã đăng xuất";
     this._emit();
@@ -411,144 +467,178 @@ const CLOUD_SERVICE = {
 
   async hydrateAccount() {
     if (!this._client || !this._session?.user) return;
+    if (this._hydrating) return;
     const uid = this._session.user.id;
+    if (!uid) return;
+    this._hydrating = true;
     this._lastStatusMsg = "Đang tải dữ liệu Cloud...";
     this._lastError = "";
     this._emit();
 
-    this.loadTitleCatalog(false).catch(() => {});
+    try {
+      this.loadTitleCatalog(false).catch(() => {});
 
-    const [profileRes, titlesRes, saveRes] = await Promise.all([
-      this._client.from("profiles").select("dao_hao, is_banned").eq("id", uid).maybeSingle(),
-      this._client.from("user_titles").select("title_id").eq("user_id", uid),
-      this._client.from("player_saves").select("save_data, save_version, revision, last_sync_at").eq("user_id", uid).maybeSingle()
-    ]);
+      const [profileRes, titlesRes, saveRes] = await Promise.all([
+        this._client.from("profiles").select("dao_hao, is_banned").eq("id", uid).maybeSingle(),
+        this._client.from("user_titles").select("title_id").eq("user_id", uid),
+        this._client.from("player_saves").select("save_data, save_version, revision, last_sync_at").eq("user_id", uid).maybeSingle()
+      ]);
 
-    if (profileRes.error) throw profileRes.error;
-    if (titlesRes.error) throw titlesRes.error;
-    if (saveRes.error) throw saveRes.error;
+      if (this._session?.user?.id !== uid) return;
 
-    this._profile = profileRes.data || { dao_hao: "", is_banned: false };
-    this._unlockedTitles = Array.isArray(titlesRes.data) ? titlesRes.data.map((r) => r.title_id) : [];
+      if (profileRes.error) throw profileRes.error;
+      if (titlesRes.error) throw titlesRes.error;
+      if (saveRes.error) throw saveRes.error;
 
-    const cloudSave = saveRes.data || null;
-    if (cloudSave) {
-      this._serverRevision = Math.max(0, Number(cloudSave.revision) || 0);
-      this._lastSyncedAt = cloudSave.last_sync_at ? Date.parse(cloudSave.last_sync_at) || 0 : 0;
-      const cloudEq = cloudSave.save_data?.equippedTitle || null;
-      this._equippedTitle = cloudEq && this._unlockedTitles.includes(cloudEq) ? cloudEq : null;
-      if (cloudSave.save_data?.worldDecay && typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.mergeMeta === "function") {
-        WORLD_DECAY.mergeMeta(cloudSave.save_data.worldDecay);
-      }
-    } else {
-      this._serverRevision = 0;
-      this._equippedTitle = null;
-    }
+      this._profile = profileRes.data || { dao_hao: "", is_banned: false };
+      this._unlockedTitles = Array.isArray(titlesRes.data) ? titlesRes.data.map((r) => r.title_id) : [];
 
-    const localHasRun = this._canSyncCurrentState(gameState);
-    const localIsDead = Boolean(gameState?.isDead);
-    const cloudIsDead = Boolean(cloudSave?.save_data?.isDead);
-    const localRev = Math.max(0, Number(gameState?.cloudMeta?.revision) || 0);
-    const sameUser = gameState?.cloudMeta?.userId === uid;
+      const cloudSave = saveRes.data || null;
+      const cloudRev = cloudSave ? Math.max(0, Number(cloudSave.revision) || 0) : 0;
+      const cloudSyncAt = cloudSave?.last_sync_at ? Date.parse(cloudSave.last_sync_at) || 0 : 0;
+      const cloudEq = cloudSave?.save_data?.equippedTitle || null;
+      const nextEqTitle = cloudSave && cloudEq && this._unlockedTitles.includes(cloudEq) ? cloudEq : null;
 
-    if (!cloudSave) {
-      if (localIsDead) {
-        this._persistMetaToLocal();
-        this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
-      } else if (localHasRun) {
-        const check = this.validateLocalOverwriteAllowed(gameState, null);
-        if (!check.ok) {
-          if (check.code === "REALM_JUMP_BLOCKED") {
-            this._blockPushWithoutWipe(check.reason);
-          } else {
-            this._handleBlockedLocalOverwrite(check.reason, null, false);
-          }
-        } else {
-          this._persistMetaToLocal();
-          await this.syncNow({ reason: "initial", force: true });
+      const adoptCloudMeta = () => {
+        this._serverRevision = cloudRev;
+        this._lastSyncedAt = cloudSyncAt;
+        this._equippedTitle = nextEqTitle;
+        if (cloudSave?.save_data?.worldDecay && typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.mergeMeta === "function") {
+          WORLD_DECAY.mergeMeta(cloudSave.save_data.worldDecay);
         }
-      } else {
-        this._persistMetaToLocal();
-        this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
-      }
-    } else if (localIsDead) {
-      if (!cloudIsDead && sameUser && this._serverRevision > localRev) {
-        this.applyCloudSave(cloudSave);
-        this._lastStatusMsg = "Đã khôi phục nhân vật từ Cloud";
-      } else {
-        this._persistMetaToLocal();
-        if (!cloudIsDead) {
+      };
+
+      const localHasRun = this._canSyncCurrentState(gameState);
+      const localIsDead = Boolean(gameState?.isDead);
+      const cloudIsDead = Boolean(cloudSave?.save_data?.isDead);
+      const localRev = Math.max(0, Number(gameState?.cloudMeta?.revision) || 0);
+      const sameUser = gameState?.cloudMeta?.userId === uid;
+
+      if (!cloudSave) {
+        this._serverRevision = 0;
+        this._lastSyncedAt = 0;
+        this._equippedTitle = null;
+        this._pendingConflict = null;
+        if (localIsDead) {
+          this._persistMetaToLocal();
           this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
+        } else if (localHasRun) {
+          const check = this.validateLocalOverwriteAllowed(gameState, null, 0);
+          if (!check.ok) {
+            if (check.code === "REALM_JUMP_BLOCKED") {
+              this._blockPushWithoutWipe(check.reason);
+            } else {
+              this._handleBlockedLocalOverwrite(check.reason, null, false);
+            }
+          } else {
+            this._persistMetaToLocal();
+            await this.syncNow({ reason: "initial", force: true });
+            if (this._session?.user?.id !== uid) return;
+          }
         } else {
-          this._deathSynced = true;
-          this._lastStatusMsg = "Đã tọa hóa — rời Thiên Bảng";
+          this._persistMetaToLocal();
+          this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
         }
-      }
-    } else if (cloudIsDead) {
-      if (localHasRun) {
-        const check = this.validateLocalOverwriteAllowed(gameState, null);
+      } else if (localIsDead) {
+        if (!cloudIsDead && sameUser && cloudRev > localRev) {
+          this.applyCloudSave(cloudSave);
+          this._lastStatusMsg = "Đã khôi phục nhân vật từ Cloud";
+        } else {
+          adoptCloudMeta();
+          this._pendingConflict = null;
+          this._persistMetaToLocal();
+          if (!cloudIsDead) {
+            this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
+          } else {
+            this._deathSynced = true;
+            this._lastStatusMsg = "Đã tọa hóa — rời Thiên Bảng";
+          }
+        }
+      } else if (cloudIsDead) {
+        adoptCloudMeta();
+        this._pendingConflict = null;
+        if (localHasRun) {
+          const check = this.validateLocalOverwriteAllowed(gameState, null, 0);
+          if (!check.ok) {
+            if (check.code === "REALM_JUMP_BLOCKED") {
+              this._blockPushWithoutWipe(check.reason);
+            } else {
+              this._handleBlockedLocalOverwrite(check.reason, null, false);
+            }
+          } else {
+            this._persistMetaToLocal();
+            await this.syncNow({ reason: "new_run", force: true });
+            if (this._session?.user?.id !== uid) return;
+          }
+        } else {
+          this._persistMetaToLocal();
+          this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
+        }
+      } else if (!localHasRun) {
+        this.applyCloudSave(cloudSave);
+        this._lastStatusMsg = "Đã tải nhân vật từ Cloud";
+      } else if (sameUser && localRev === cloudRev) {
+        adoptCloudMeta();
+        this._pendingConflict = null;
+        const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data, cloudRev);
         if (!check.ok) {
           if (check.code === "REALM_JUMP_BLOCKED") {
             this._blockPushWithoutWipe(check.reason);
           } else {
-            this._handleBlockedLocalOverwrite(check.reason, null, false);
+            this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
           }
         } else {
           this._persistMetaToLocal();
-          await this.syncNow({ reason: "new_run", force: true });
+          this._lastStatusMsg = "Đã đồng bộ với Cloud";
+          if (this._dirty) this.syncNow({ reason: "login_dirty" });
         }
       } else {
-        this._persistMetaToLocal();
-        this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
-      }
-    } else if (!localHasRun) {
-      this.applyCloudSave(cloudSave);
-      this._lastStatusMsg = "Đã tải nhân vật từ Cloud";
-    } else if (sameUser && localRev === this._serverRevision) {
-      const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
-      if (!check.ok) {
-        if (check.code === "REALM_JUMP_BLOCKED") {
-          this._blockPushWithoutWipe(check.reason);
+        const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data, cloudRev);
+        if (!check.ok) {
+          if (check.code === "REALM_JUMP_BLOCKED") {
+            this._pendingConflict = {
+              serverRevision: cloudRev,
+              serverSaveData: cloudSave.save_data,
+              lastSyncAt: cloudSave.last_sync_at,
+              canOverwriteLocal: false,
+              overwriteBlockedReason: check.reason
+            };
+            this._blockPushWithoutWipe(check.reason);
+          } else {
+            this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+          }
         } else {
-          this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
-        }
-      } else {
-        this._persistMetaToLocal();
-        this._lastStatusMsg = "Đã đồng bộ với Cloud";
-        if (this._dirty) this.syncNow({ reason: "login_dirty" });
-      }
-    } else {
-      const check = this.validateLocalOverwriteAllowed(gameState, cloudSave.save_data);
-      if (!check.ok) {
-        if (check.code === "REALM_JUMP_BLOCKED") {
           this._pendingConflict = {
-            serverRevision: this._serverRevision,
+            serverRevision: cloudRev,
             serverSaveData: cloudSave.save_data,
             lastSyncAt: cloudSave.last_sync_at,
-            canOverwriteLocal: false,
-            overwriteBlockedReason: check.reason
+            canOverwriteLocal: true,
+            overwriteBlockedReason: ""
           };
-          this._blockPushWithoutWipe(check.reason);
-        } else {
-          this._handleBlockedLocalOverwrite(check.reason, cloudSave, false);
+          this._lastStatusMsg = "Phát hiện xung đột save giữa máy này và Cloud";
         }
-      } else {
-        this._pendingConflict = {
-          serverRevision: this._serverRevision,
-          serverSaveData: cloudSave.save_data,
-          lastSyncAt: cloudSave.last_sync_at,
-          canOverwriteLocal: true,
-          overwriteBlockedReason: ""
-        };
-        this._persistMetaToLocal();
-        this._lastStatusMsg = "Phát hiện xung đột save giữa máy này và Cloud";
+      }
+
+      if (this._session?.user?.id === uid) {
+        this._hydratedUid = uid;
+        this._emit();
+      }
+    } finally {
+      this._hydrating = false;
+      const currentUid = this._session?.user?.id || null;
+      if (currentUid && currentUid !== uid && currentUid !== this._hydratedUid) {
+        if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+          window.setTimeout(() => {
+            if (this._session?.user?.id === currentUid && this._hydratedUid !== currentUid) {
+              this.hydrateAccount().catch((err) => this._setError(err));
+            }
+          }, 0);
+        }
       }
     }
-
-    this._emit();
   },
 
-  validateLocalOverwriteAllowed(state = gameState, cloudSaveData = null) {
+  validateLocalOverwriteAllowed(state = gameState, cloudSaveData = null, cloudRevision = this._serverRevision) {
     const expectedEpoch = typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : "";
     const stateEpoch = typeof state?.save_epoch === "string" ? state.save_epoch.trim() : "";
     const storedEpoch =
@@ -576,9 +666,10 @@ const CLOUD_SERVICE = {
     // (c) Chống nhảy cảnh giới bất thường so với Cloud đang trống / vừa reset
     const localRealmIdx = Math.max(0, Math.floor(Number(state?.realmIndex) || 0));
     const localFloor = this.getRealmFloor(state);
+    const effectiveCloudRev = Number.isFinite(Number(cloudRevision)) ? Number(cloudRevision) : this._serverRevision;
     const cloudEmptyOrReset =
       !cloudSaveData ||
-      this._serverRevision === 0 ||
+      effectiveCloudRev === 0 ||
       (!cloudSaveData.started && Math.floor(Number(cloudSaveData.realmIndex) || 0) === 0);
     if (cloudEmptyOrReset && (localRealmIdx > 2 || localFloor > 1)) {
       return {
@@ -645,7 +736,7 @@ const CLOUD_SERVICE = {
   },
 
   applyCloudSave(cloudRow) {
-    if (!cloudRow || !cloudRow.save_data || typeof localStorage === "undefined") return;
+    if (!cloudRow || !cloudRow.save_data) return;
     const raw = cloudRow.save_data;
     if (raw.worldDecay && typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.mergeMeta === "function") {
       WORLD_DECAY.mergeMeta(raw.worldDecay);
@@ -655,45 +746,77 @@ const CLOUD_SERVICE = {
       ? Date.parse(cloudRow.last_sync_at || cloudRow.lastSyncAt) || Date.now()
       : Date.now();
     const eqTitle = raw.equippedTitle && this._unlockedTitles.includes(raw.equippedTitle) ? raw.equippedTitle : null;
+    const prevCloudMeta =
+      typeof gameState !== "undefined" && gameState?.cloudMeta && typeof gameState.cloudMeta === "object"
+        ? gameState.cloudMeta
+        : {};
+    const rawCloudMeta = raw.cloudMeta && typeof raw.cloudMeta === "object" ? raw.cloudMeta : {};
+    const baseCloudMeta = {
+      ...prevCloudMeta,
+      ...rawCloudMeta,
+      revision: nextRev,
+      lastSyncAt: nextSyncAt,
+      userId: this._session?.user?.id || null,
+      daoHao: this._profile?.dao_hao || rawCloudMeta.daoHao || raw.characterName || ""
+    };
 
     const mergedRaw = {
       ...raw,
       save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (raw.save_epoch || ""),
       equippedTitle: eqTitle,
       unlockedTitles: [...this._unlockedTitles],
-      cloudMeta: {
-        revision: nextRev,
-        lastSyncAt: nextSyncAt,
-        userId: this._session?.user?.id || null,
-        daoHao: this._profile?.dao_hao || raw.characterName || ""
-      }
+      cloudMeta: baseCloudMeta
     };
 
+    let next = mergedRaw;
     this._suppressSaveHook = true;
     try {
-      if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
-        localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+      let wroteLocal = false;
+      if (typeof localStorage !== "undefined") {
+        try {
+          if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
+            localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+          }
+          if (typeof SAVE_STORAGE_KEY !== "undefined") {
+            localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(mergedRaw));
+            wroteLocal = true;
+          }
+        } catch (_) {}
       }
-      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(mergedRaw));
-      if (typeof loadGameState === "function") {
-        gameState = loadGameState();
+      const loaded = wroteLocal && typeof loadGameState === "function" ? loadGameState() : mergedRaw;
+      next = {
+        ...loaded,
+        cloudMeta: {
+          ...prevCloudMeta,
+          ...rawCloudMeta,
+          ...(loaded && typeof loaded.cloudMeta === "object" ? loaded.cloudMeta : {}),
+          revision: nextRev,
+          lastSyncAt: nextSyncAt,
+          userId: this._session?.user?.id || null,
+          daoHao: this._profile?.dao_hao || rawCloudMeta.daoHao || raw.characterName || ""
+        }
+      };
+      if (typeof gameState !== "undefined" && gameState && typeof gameState === "object") {
+        Object.keys(gameState).forEach((k) => delete gameState[k]);
+        Object.assign(gameState, next);
       }
     } finally {
       this._suppressSaveHook = false;
     }
 
+    const activeState = typeof gameState !== "undefined" && gameState ? gameState : next;
     this._serverRevision = nextRev;
     this._lastSyncedAt = nextSyncAt;
     this._equippedTitle = eqTitle;
     this._pendingConflict = null;
     this._dirty = false;
-    this._lastStarted = Boolean(gameState.started);
-    this._lastDead = Boolean(gameState.isDead);
+    this._lastStarted = Boolean(activeState.started);
+    this._lastDead = Boolean(activeState.isDead);
     this._deathSynced = false;
-    this._lastFloor = this.getRealmFloor(gameState);
-    this._lastDaoGui = this.detectIsDaoGui(gameState);
+    this._lastFloor = this.getRealmFloor(activeState);
+    this._lastDaoGui = this.detectIsDaoGui(activeState);
 
-    if (typeof syncCharNameInputs === "function") syncCharNameInputs(gameState.characterName || "");
+    if (typeof syncCharNameInputs === "function") syncCharNameInputs(activeState.characterName || "");
     if (typeof render === "function") render();
     this._emit();
   },
@@ -712,25 +835,37 @@ const CLOUD_SERVICE = {
       return;
     }
     if (choice === "local") {
-      const check = this.validateLocalOverwriteAllowed(gameState, this._pendingConflict.serverSaveData);
+      const conflict = this._pendingConflict;
+      const check = this.validateLocalOverwriteAllowed(gameState, conflict.serverSaveData, conflict.serverRevision);
       if (!check.ok) {
         if (check.code === "REALM_JUMP_BLOCKED") {
           this._blockPushWithoutWipe(check.reason);
           return { status: check.code, blocked: true, message: check.reason };
         }
-        const cloudRow = this._pendingConflict.serverSaveData
+        const cloudRow = conflict.serverSaveData
           ? {
-              save_data: this._pendingConflict.serverSaveData,
-              revision: this._pendingConflict.serverRevision,
-              last_sync_at: this._pendingConflict.lastSyncAt
+              save_data: conflict.serverSaveData,
+              revision: conflict.serverRevision,
+              last_sync_at: conflict.lastSyncAt
             }
           : null;
         this._handleBlockedLocalOverwrite(check.reason, cloudRow, false);
         return { status: check.code, blocked: true, message: check.reason };
       }
-      this._serverRevision = this._pendingConflict.serverRevision;
-      this._pendingConflict = null;
-      return await this.syncNow({ reason: "conflict_local", force: true });
+      const res = await this.syncNow({
+        reason: "conflict_local",
+        force: true,
+        allowConflictOverride: true,
+        expectedRevision: conflict.serverRevision
+      });
+      if (res && res.status === "OK") {
+        this._pendingConflict = null;
+        if (Number.isFinite(Number(res.revision))) {
+          this._serverRevision = Math.max(0, Number(res.revision));
+        }
+        this._emit();
+      }
+      return res;
     }
   },
 
@@ -743,11 +878,11 @@ const CLOUD_SERVICE = {
     this._emit();
   },
 
-  async syncNow({ reason = "manual", force = false } = {}) {
+  async syncNow({ reason = "manual", force = false, allowConflictOverride = false, expectedRevision = null } = {}) {
     if (!this._client || !this._session?.user) {
       return { status: "UNAUTHORIZED" };
     }
-    if (this._pendingConflict && !force) {
+    if (this._pendingConflict && !allowConflictOverride) {
       return { status: "CONFLICT" };
     }
     if (!this._canSyncCurrentState(gameState)) {
@@ -757,7 +892,8 @@ const CLOUD_SERVICE = {
     }
     const overwriteCheck = this.validateLocalOverwriteAllowed(
       gameState,
-      this._pendingConflict ? this._pendingConflict.serverSaveData : (this._serverRevision > 0 ? { started: true, realmIndex: 0, xp: 1 } : null)
+      this._pendingConflict ? this._pendingConflict.serverSaveData : (this._serverRevision > 0 ? { started: true, realmIndex: 0, xp: 1 } : null),
+      this._pendingConflict ? this._pendingConflict.serverRevision : this._serverRevision
     );
     if (!overwriteCheck.ok) {
       if (overwriteCheck.code === "REALM_JUMP_BLOCKED") {
@@ -792,12 +928,18 @@ const CLOUD_SERVICE = {
     this._lastStatusMsg = "Đang đồng bộ Cloud...";
     this._emit();
 
+    const syncDirtyVersion = this._dirtyVersion;
+    const reqExpectedRev =
+      allowConflictOverride && this._pendingConflict
+        ? Math.max(0, Number(expectedRevision ?? this._pendingConflict.serverRevision) || 0)
+        : this._serverRevision;
+
     try {
       const payload = this.buildSyncPayload(gameState);
       const { data, error } = await this._client.rpc("sync_player_save", {
         p_save_data: payload,
         p_save_version: Number(SUPABASE_CONFIG.saveVersion) || 1,
-        p_expected_revision: this._serverRevision
+        p_expected_revision: reqExpectedRev
       });
       if (error) throw error;
 
@@ -813,9 +955,14 @@ const CLOUD_SERVICE = {
         return res;
       }
       if (res.status === "OK") {
-        this._serverRevision = Math.max(0, Number(res.revision) || this._serverRevision + 1);
+        this._serverRevision = Math.max(0, Number(res.revision) || reqExpectedRev + 1);
+        if (allowConflictOverride) {
+          this._pendingConflict = null;
+        }
         this._lastSyncedAt = res.synced_at ? Date.parse(res.synced_at) || Date.now() : Date.now();
-        this._dirty = false;
+        if (this._dirtyVersion === syncDirtyVersion && !(typeof gameState !== "undefined" && gameState?.isDead)) {
+          this._dirty = false;
+        }
         this._lbCache.clear();
         this._firstsCache.at = 0;
 
@@ -835,7 +982,7 @@ const CLOUD_SERVICE = {
         this._persistMetaToLocal();
         this._lastStatusMsg = "Đồng bộ thành công";
       } else if (res.status === "CONFLICT") {
-        const conflictCheck = this.validateLocalOverwriteAllowed(gameState, res.server_save_data);
+        const conflictCheck = this.validateLocalOverwriteAllowed(gameState, res.server_save_data, res.server_revision);
         this._pendingConflict = {
           serverRevision: res.server_revision,
           serverSaveData: res.server_save_data,
@@ -881,6 +1028,15 @@ const CLOUD_SERVICE = {
   async equipTitle(titleId) {
     if (!this._client || !this._session?.user) {
       return { status: "UNAUTHORIZED", message: "Cần đăng nhập Cloud để đeo danh hiệu." };
+    }
+    if (this._pendingConflict || this._syncing) {
+      const msg = this._pendingConflict
+        ? "Đang có xung đột Save — hãy xử lý xung đột trước khi đổi danh hiệu."
+        : "Đang đồng bộ Cloud — vui lòng thử lại sau giây lát.";
+      this._lastStatusMsg = msg;
+      this._notifyToast("cloud", msg);
+      this._emit();
+      return { status: this._pendingConflict ? "CONFLICT" : "BUSY", message: msg };
     }
     const cleanId = titleId ? String(titleId) : null;
     try {
@@ -932,53 +1088,86 @@ const CLOUD_SERVICE = {
     if (!this._client || !this._session?.user) {
       return { ok: false, error: "Cần đăng nhập Cloud để nhận Giftcode." };
     }
+    if (this._redeeming) {
+      return { ok: false, error: "Đang xử lý mã Giftcode, vui lòng chờ..." };
+    }
+    if (this._pendingConflict) {
+      return { ok: false, error: "Đang có xung đột Save — hãy xử lý xung đột trước khi nhận Giftcode." };
+    }
     if (!this._canSyncCurrentState(gameState)) {
       return { ok: false, error: "Hãy Nhập Đạo (nhân vật đang sống) trước khi nhận quà." };
     }
     if (typeof HVTD_GIFTCODE === "undefined" || typeof HVTD_GIFTCODE.redeem !== "function") {
       return { ok: false, error: "Thiếu module js/giftcode-client.js." };
     }
-    const res = await HVTD_GIFTCODE.redeem(
-      this._client,
-      rawCode,
-      gameState,
-      typeof addLog === "function" ? addLog : null
-    );
-    if (!res.ok) return res;
 
-    const payload = res.data?.reward_payload || {};
-    if (!Array.isArray(res.summary)) res.summary = [];
+    this._redeeming = true;
+    try {
+      const res = await HVTD_GIFTCODE.redeem(
+        this._client,
+        rawCode,
+        gameState,
+        typeof addLog === "function" ? addLog : null
+      );
+      if (!res.ok) return res;
 
-    const ltGain = Math.max(0, Math.floor(Number(payload.linhThach ?? payload.linh_thach) || 0));
-    const alreadyHasLt = Boolean(res._linhThachApplied) || res.summary.some((s) => /linh thạch/i.test(String(s)));
-    if (ltGain > 0 && !alreadyHasLt) {
-      if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.addLinhThach === "function") {
-        ECONOMY_HELPERS.addLinhThach(gameState, ltGain);
-      } else {
-        gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0))) + ltGain;
+      const payload = res.data?.reward_payload || {};
+      if (!Array.isArray(res.summary)) res.summary = [];
+
+      const rawLt = Number(payload.linhThach ?? payload.linh_thach);
+      const ltGain = Number.isFinite(rawLt) && rawLt > 0 ? Math.floor(rawLt) : 0;
+      const alreadyHasLt = Boolean(res.linhThachApplied || res._linhThachApplied);
+      if (ltGain > 0 && !alreadyHasLt) {
+        if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.addLinhThach === "function") {
+          ECONOMY_HELPERS.addLinhThach(gameState, ltGain);
+        } else {
+          const curLt = Number(gameState.linhThach);
+          gameState.linhThach = (Number.isFinite(curLt) && curLt > 0 ? Math.floor(curLt) : 0) + ltGain;
+        }
+        res.linhThachApplied = true;
+        res._linhThachApplied = true;
+        res.summary.push(`+${ltGain.toLocaleString("vi-VN")} Linh Thạch`);
+        if (typeof addLog === "function") {
+          addLog(`[Giftcode ${res.data.code}] Nhận thêm +${ltGain.toLocaleString("vi-VN")} Linh Thạch!`);
+        }
+        if (typeof saveGameState === "function") saveGameState(gameState);
       }
-      res._linhThachApplied = true;
-      res.summary.push(`+${ltGain.toLocaleString("vi-VN")} Linh Thạch`);
-      if (typeof addLog === "function") {
-        addLog(`[Giftcode ${res.data.code}] Nhận thêm +${ltGain.toLocaleString("vi-VN")} Linh Thạch!`);
-      }
-      if (typeof saveGameState === "function") saveGameState(gameState);
-    }
 
-    const tid = payload.titleId;
-    if (typeof tid === "string" && tid.trim()) {
-      this._unlockedTitles = Array.from(new Set([...this._unlockedTitles, tid.trim()]));
-      this._persistMetaToLocal();
+      const tid = typeof payload.titleId === "string" ? payload.titleId.trim() : "";
+      if (tid) {
+        this._unlockedTitles = Array.from(new Set([...this._unlockedTitles, tid]));
+        this._persistMetaToLocal();
+      } else if (typeof saveGameState === "function") {
+        saveGameState(gameState);
+      }
+      this._dirty = true;
+      this._dirtyVersion += 1;
+      if (typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
+        COMBAT_SFX.play("victory");
+      }
+      this._notifyToast("loot", `Nhận Giftcode ${res.data.code}: ${res.summary.join(", ") || res.data.title}`);
+      this._emit();
+      if (typeof render === "function") render();
+      const syncRes = await this.syncNow({ reason: "giftcode", force: true });
+      if (syncRes && syncRes.status === "RATE_LIMITED") {
+        const waitSec = Math.max(1, Math.ceil(Number(syncRes.retry_after_sec) || 15));
+        const warnMsg = `Quà đã lưu trên máy — vui lòng chờ ~${waitSec}s để tự đồng bộ Cloud xong rồi hãy F5.`;
+        res.syncWarning = warnMsg;
+        this._lastStatusMsg = warnMsg;
+        this._notifyToast("cloud", warnMsg);
+        if (typeof addLog === "function") addLog(`[Cloud] ${warnMsg}`);
+        this._scheduleSyncSoon((waitSec + 1) * 1000);
+        this._emit();
+      } else if (syncRes && syncRes.status === "BUSY") {
+        const warnMsg = "Quà đã lưu trên máy — Cloud đang bận đồng bộ, vui lòng chờ đồng bộ xong rồi hãy F5.";
+        res.syncWarning = warnMsg;
+        this._notifyToast("cloud", warnMsg);
+        this._scheduleSyncSoon(1500);
+      }
+      return res;
+    } finally {
+      this._redeeming = false;
     }
-    this._dirty = true;
-    if (typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
-      COMBAT_SFX.play("victory");
-    }
-    this._notifyToast("loot", `Nhận Giftcode ${res.data.code}: ${res.summary.join(", ") || res.data.title}`);
-    this._emit();
-    if (typeof render === "function") render();
-    this._scheduleSyncSoon(800);
-    return res;
   },
 
   async getLeaderboard({ sortBy = "realm_score", branch = null, limit = 50, force = false } = {}) {
