@@ -42,9 +42,7 @@ function createInitialOrganDamage() {
   return o;
 }
 
-function organClamp(v) {
-  return Math.max(0, Math.min(100, Math.round(v)));
-}
+function organClamp(v){const n=Number(v);return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):0;}
 
 function sanitizeOrganDamage(raw) {
   const base = createInitialOrganDamage();
@@ -60,7 +58,8 @@ const ORGAN_SYSTEM = {
   config: ORGAN_CONFIG,
 
   ensure(state) {
-    if (!state.organDamage || typeof state.organDamage !== "object") {
+    if(!state||typeof state!=="object")return createInitialOrganDamage();
+    if(!state.organDamage||typeof state.organDamage!=="object"||Array.isArray(state.organDamage)){
       state.organDamage = createInitialOrganDamage();
     }
     return state.organDamage;
@@ -87,16 +86,18 @@ const ORGAN_SYSTEM = {
   },
 
   // Bất kỳ tạng nào đang ở trạng thái Suy Kiệt (>=100, chưa hồi dưới ngưỡng recoverBelow)?
-  hasActiveCollapse(state) {
-    const o = this.ensure(state);
+  hasActiveCollapse(state){
+    if(!state||typeof state!=="object")return false;
+    const o=this.ensure(state);
     return ORGAN_IDS.some((id) => organClamp(o[id]) >= ORGAN_CONFIG.recoverBelow && (state.organCollapsedFlags || {})[id]);
   },
 
   // Gọi sau mỗi lần cộng dồn tổn thương để cập nhật cờ "đang suy kiệt" (dùng hysteresis:
   // vào suy kiệt ở 100, chỉ thoát khi hạ xuống dưới recoverBelow).
-  syncCollapseFlags(state) {
-    const o = this.ensure(state);
-    if (!state.organCollapsedFlags || typeof state.organCollapsedFlags !== "object") {
+  syncCollapseFlags(state){
+    if(!state||typeof state!=="object")return;
+    const o=this.ensure(state);
+    if(!state.organCollapsedFlags||typeof state.organCollapsedFlags!=="object"||Array.isArray(state.organCollapsedFlags)){
       state.organCollapsedFlags = {};
     }
     ORGAN_IDS.forEach((id) => {
@@ -106,21 +107,22 @@ const ORGAN_SYSTEM = {
     });
   },
 
-  addDamage(state, costs, logFn) {
-    const o = this.ensure(state);
+  addDamage(state,costs,logFn){
+    if(!state||typeof state!=="object"||!costs||typeof costs!=="object")return;
+    const o=this.ensure(state);
     const changed = [];
     Object.keys(costs || {}).forEach((id) => {
       if (!ORGAN_IDS.includes(id)) return;
       const before = organClamp(o[id]);
-      const after = organClamp(before + Number(costs[id] || 0));
+      const _d=Number(costs[id]);if(!Number.isFinite(_d)||_d<=0)return;const after=organClamp(before+_d);
       o[id] = after;
       if (after !== before) changed.push(`${ORGAN_LABELS[id]} ${before}→${after}`);
     });
     this.syncCollapseFlags(state);
-    if (changed.length && logFn) {
+    if (changed.length && typeof logFn === "function") {
       logFn(`Ngũ Tạng hao tổn: ${changed.join(", ")}.`);
     }
-    if (ORGAN_IDS.some((id) => this.isCollapsed(state, id)) && logFn) {
+    if (ORGAN_IDS.some((id) => this.isCollapsed(state, id)) && typeof logFn === "function") {
       const collapsed = ORGAN_IDS.filter((id) => this.isCollapsed(state, id)).map((id) => ORGAN_LABELS[id]);
       logFn(`[${collapsed.join(", ")}] đã Suy Kiệt (100%) — toàn thân suy nhược cho tới khi dùng đan dược điều dưỡng.`);
     }
@@ -149,18 +151,20 @@ const ORGAN_SYSTEM = {
     return `${actionLabel} cần thân thể đã hao tổn trung bình ít nhất ${minAvg}% (hiện tại ${avg}%) mới đủ "tư cách" thi triển — hãy để ngũ tạng tổn thương thêm trước khi dùng.`;
   },
 
-  heal(state, amount, logFn, organIds = ORGAN_IDS) {
-    const o = this.ensure(state);
+  heal(state,amount,logFn,organIds=ORGAN_IDS){
+    if(!state||typeof state!=="object"||!Array.isArray(organIds))return;
+    const _amt=Number(amount);if(!Number.isFinite(_amt)||_amt<=0)return;
+    const o=this.ensure(state);
     const changed = [];
     organIds.forEach((id) => {
       if (!ORGAN_IDS.includes(id)) return;
       const before = organClamp(o[id]);
-      const after = organClamp(before - Math.abs(Number(amount) || 0));
+      const after=organClamp(before-_amt);
       o[id] = after;
       if (after !== before) changed.push(`${ORGAN_LABELS[id]} ${before}→${after}`);
     });
     this.syncCollapseFlags(state);
-    if (changed.length && logFn) {
+    if (changed.length && typeof logFn === "function") {
       logFn(`Đan dược điều dưỡng ngũ tạng: ${changed.join(", ")}.`);
     }
   },
@@ -168,7 +172,7 @@ const ORGAN_SYSTEM = {
   // Hệ số sát thương ra/vào do tạng Suy Kiệt gây ra (dùng trong scalePlayerDamage và
   // applyIncomingDamageWithDaoGuiShield).
   getCombatMultipliers(state) {
-    const collapsedCount = ORGAN_IDS.filter((id) => this.isCollapsed(state, id)).length;
+    const collapsedCount=!state?0:ORGAN_IDS.filter(id=>{const v=this.get(state,id);return v>=ORGAN_CONFIG.collapseAt||(v>=ORGAN_CONFIG.recoverBelow&&Boolean(state.organCollapsedFlags?.[id]));}).length;
     if (collapsedCount === 0) return { outgoing: 1, incoming: 1 };
     return {
       outgoing: Math.max(0.3, 1 - ORGAN_CONFIG.debuff.outgoingDmgPct * collapsedCount),
@@ -181,12 +185,13 @@ const ORGAN_SYSTEM = {
     // Ngũ Tạng Hư Tổn là cơ chế CHUNG cho mọi nhánh — luôn hiện, không gate theo trang bị
     // hay branchId. Đại Thiên Lục chỉ là MỘT nguồn gây hư tổn (độc quyền Đạo Quỷ) và dùng
     // tạng làm điều kiện kích hoạt cuối của riêng nó, không phải điều kiện của cả hệ thống.
-    const box = document.getElementById("organ-damage-panel");
+    if(!state||typeof state!=="object")return;
+    const box=document.getElementById("organ-damage-panel");
     if (!box) return;
     const o = this.getAll(state);
     box.innerHTML = ORGAN_IDS.map((id) => {
       const v = o[id];
-      const collapsed = this.isCollapsed(state, id);
+      const collapsed=this.isCollapsed(state,id)||(v>=ORGAN_CONFIG.recoverBelow&&Boolean(state.organCollapsedFlags?.[id]));
       return `
         <div class="organ-row${collapsed ? " organ-collapsed" : ""}">
           <span class="organ-name">${ORGAN_LABELS[id]}</span>

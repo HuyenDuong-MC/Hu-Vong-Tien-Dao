@@ -13,13 +13,12 @@
   const LIMITED_DROP_START_IDX = 6; // Thiên Phẩm trở lên
   const MAX_LIMITED_DROPS = (typeof global.TIER_CONFIG !== "undefined" && global.TIER_CONFIG.furnaceRules?.maxPersonalDropsPerFurnace) || 2;
 
-  function clampNum(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
+  const _alFin=(v,d)=>Number.isFinite(Number(v))?Number(v):d;
+  function clampNum(v,lo,hi){const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):lo;}
 
   function getFloor(state) {
     if (typeof global.getCurrentRealm === "function") {
-      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm().floor || 1))));
+      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm()?.floor || 1))));
     }
     return Math.max(1, Math.min(9, Math.floor(Number(state?.realmIndex || 0) / 9) + 1));
   }
@@ -181,7 +180,7 @@
 
   function equipFurnace(furnaceId, state, logFn) {
     lastEquipError = "";
-    if (!state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return false;
+    if (!state || state.isDead || Number(state.hp) <= 0 || typeof global.ALCHEMY_DATA === "undefined") return false;
     normalizeState(state);
     const furnace = global.ALCHEMY_DATA.getFurnaceById(furnaceId);
     if (!furnace) return false;
@@ -212,7 +211,7 @@
   }
 
   function unequipFurnace(state, logFn) {
-    if (!state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return false;
+    if (!state || state.isDead || Number(state.hp) <= 0 || typeof global.ALCHEMY_DATA === "undefined") return false;
     normalizeState(state);
     if (!state.equippedFurnace) return false;
     const prev = global.ALCHEMY_DATA.getFurnaceById(state.equippedFurnace);
@@ -244,7 +243,7 @@
     const maxCraftableTierIndex = furnace
       ? Math.min(13, furnace.maxPillTierIndex + Number(fireControl.alchemyTierBonus || 0))
       : -1;
-    const ready = Boolean(state && !state.isDead && fireControl.unlocked && furnace);
+    const ready=Boolean(state&&!state.isDead&&!(Number(state.hp)<=0)&&fireControl.unlocked&&furnace);
     return {
       ready,
       fireControl,
@@ -371,10 +370,10 @@
     const needsFireBeat = Boolean(idx >= 5 && typeof global.DIFFICULTY_SYSTEM !== "undefined");
 
     let blockReason = "";
-    if (!state || state.isDead) blockReason = "Nhân vật đã tử vong";
+    if (!state || state.isDead || Number(state.hp) <= 0) blockReason = "Nhân vật đã tử vong";
     else if (!r.fireControl.unlocked) blockReason = "Cần Hỏa Linh Căn hoặc Công Pháp Khống Hỏa";
     else if (!r.furnace) blockReason = "Chưa đặt Lò Luyện Đan lên Đan Đài";
-    else if (!withinCap) blockReason = `Vượt khả năng lò & Khống Hỏa (tối đa ${global.ALCHEMY_DATA.tiers[r.maxCraftableTierIndex]})`;
+    else if (!withinCap) blockReason = `Vượt khả năng lò & Khống Hỏa (tối đa ${global.ALCHEMY_DATA?.tiers?.[r.maxCraftableTierIndex]})`;
     else if (!hasMats) blockReason = `Thiếu nguyên liệu thường (${availMats}/${cost.matCount})`;
     else if (!hasLt) blockReason = `Cần ${fmtLt(cost.linhThach)} dẫn hỏa`;
 
@@ -403,7 +402,7 @@
 
   function brewPill(state, lineKey, targetTierIdx, logFn, selectedHerbId = null, beatResult = null) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return { ok: false, outcome: "blocked" };
+    if (!state || state.isDead || Number(state.hp) <= 0) return { ok: false, outcome: "blocked" };
     normalizeState(state);
 
     const prev = getBrewPreview(state, lineKey, targetTierIdx, selectedHerbId);
@@ -413,29 +412,22 @@
     }
 
     // Tiêu hao Linh Thảo dẫn dược (nếu chọn)
-    if (prev.herb) {
-      const hIdx = state.inventory.indexOf(prev.herb.id);
-      if (hIdx >= 0) state.inventory.splice(hIdx, 1);
-    }
-
-    // Tiêu hao nguyên liệu thường & Linh Thạch dẫn hỏa
-    if (prev.cost.matCount > 0) {
-      const craftIdxs = typeof global.getCraftableInventoryIndices === "function"
-        ? global.getCraftableInventoryIndices(state)
-        : [];
-      const toRemove = craftIdxs.slice(0, prev.cost.matCount).sort((a, b) => b - a);
-      for (const i of toRemove) state.inventory.splice(i, 1);
-    }
-
-    if (typeof global.ECONOMY_HELPERS !== "undefined") {
-      global.ECONOMY_HELPERS.addLinhThach(state, -prev.cost.linhThach);
-    }
+    if(!Array.isArray(state.inventory))state.inventory=[];
+    const hIdx=prev.herb?state.inventory.indexOf(prev.herb.id):-1;
+    if(prev.herb&&hIdx<0)return{ok:false,outcome:"blocked",reason:"Thiếu linh thảo"};
+    const _allC=typeof global.getCraftableInventoryIndices==="function"?global.getCraftableInventoryIndices(state):[];
+    const _cIdxs=_allC.filter(i=>i!==hIdx);
+    if(_cIdxs.length<prev.cost.matCount)return{ok:false,outcome:"blocked",reason:"Thiếu nguyên liệu thường"};
+    const _rm=_cIdxs.slice(0,prev.cost.matCount);if(hIdx>=0)_rm.push(hIdx);
+    _rm.sort((x,y)=>y-x).forEach(i=>state.inventory.splice(i,1));
+    if(typeof global.ECONOMY_HELPERS!=="undefined")global.ECONOMY_HELPERS.addLinhThach(state,-prev.cost.linhThach);
+    else state.linhThach=Math.max(0,_alFin(state.linhThach,0)-prev.cost.linhThach);
     state.alchemyStats.craftedCount += 1;
 
     const herbNote = prev.herb ? ` (phối [${prev.herb.name} • ${prev.herb.tier}])` : "";
     const flameNote = prev.activeFlame ? ` [🔥 ${prev.activeFlame.name}]` : "";
-    const effHighGrade = clampNum(prev.highGradeChance + Number(beatResult?.highGradeBonus || 0), 0.02, 0.92);
-    const effExplode = clampNum(prev.explodeChance + Number(beatResult?.explodeBonus || 0), 0.01, 0.72);
+    const effHighGrade = clampNum(prev.highGradeChance + _alFin(beatResult?.highGradeBonus,0), 0.02, 0.92);
+    const effExplode = clampNum(prev.explodeChance + _alFin(beatResult?.explodeBonus,0), 0.01, 0.72);
 
     // Roll kết quả
     const roll = Math.random();
@@ -450,9 +442,7 @@
       }
       state.inventory.push(outPill.id);
       state.alchemyStats.successCount += 1;
-      if (beatResult?.hit && typeof outPill === "object") {
-        outPill._beatToxicityMult = Number(beatResult.toxicityMult || 0.50);
-      }
+      if(beatResult?.hit&&outPill&&typeof outPill==="object"){const _tm=_alFin(beatResult.toxicityMult,0.5);outPill={...outPill,_beatToxicityMult:_tm>0?_tm:0.5};}
 
       // Ghi dấu taintCost từ Hỏa Chủng lên đan thành phẩm
       let flameMark = null;
@@ -463,14 +453,14 @@
       // Kiểm tra Đan Lôi (lực giật nhân theo tribulationMult của Hỏa Chủng)
       let danLoi = null;
       if (prev.danLoiChance > 0 && Math.random() < prev.danLoiChance) {
-        const maxHp = Math.max(50, Number(state.maxHp || 100));
+        const maxHp=Math.max(50,_alFin(state.maxHp,100));
         const canCot = typeof global.getEffectiveAttr === "function"
           ? global.getEffectiveAttr("canCot", state)
           : Number(state?.attrs?.canCot || 10);
-        const resist = Math.min(0.45, canCot * 0.0025);
-        const rawDmg = maxHp * (0.04 + Math.max(0, outPill.tierIndex - 4) * 0.009) * prev.tribulationMult;
+        const resist = Math.min(0.45, _alFin(canCot,0)*0.0025);
+        const rawDmg = maxHp * (0.04 + Math.max(0,_alFin(outPill.tierIndex,0)-4) * 0.009) * prev.tribulationMult;
         const dmg = Math.max(4, Math.round(rawDmg * (1 - resist)));
-        state.hp = Math.max(1, Number(state.hp || 1) - dmg);
+        state.hp=Math.max(1,_alFin(state.hp,1)-_alFin(dmg,0));
         const bonusExp = Math.round(6 * prev.tribulationMult);
         gainAlchemyExp(state, bonusExp, log);
         danLoi = { dmg, tribulationMult: prev.tribulationMult, bonusExp };
@@ -498,11 +488,11 @@
     const expRoll = Math.random();
     if (expRoll < effExplode) {
       state.alchemyStats.explodeCount += 1;
-      const maxHp = Math.max(50, Number(state.maxHp || 100));
+      const maxHp=Math.max(50,_alFin(state.maxHp,100));
       const dmg = Math.max(5, Math.round(maxHp * (0.06 + prev.targetTierIdx * 0.008)));
-      state.hp = Math.max(1, Number(state.hp || 1) - dmg);
+      state.hp=Math.max(1,_alFin(state.hp,1)-_alFin(dmg,0));
       const mutAdd = Math.min(10, 2 + Math.floor(prev.targetTierIdx / 2));
-      state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mutAdd);
+      state.mutTaint=clampNum(_alFin(state.mutTaint,0)+mutAdd,0,100);
       if (
         prev.targetTierIdx >= 5 &&
         state.equippedFurnace &&
@@ -530,7 +520,7 @@
     if (typeof global.ALCHEMY_DATA === "undefined") return [];
     const floor = getFloor(state);
     const maxShopIdx = Math.min(3, Math.max(1, floor - 1)); // Phàm (0) → Thượng (3)
-    const basePool = global.ALCHEMY_DATA.furnaces.filter((f) => f.tierIndex <= maxShopIdx);
+    const basePool=(Array.isArray(global.ALCHEMY_DATA.furnaces)?global.ALCHEMY_DATA.furnaces:[]).filter(f=>f.tierIndex<=maxShopIdx);
     const picked = [];
 
     // Tỷ lệ rất nhỏ (4%) xuất hiện Lò Linh Phẩm ở Thương Hội NPC
@@ -563,7 +553,7 @@
   }
 
   function rollFurnaceDropFromFoe(foe, state, logFn) {
-    if (!foe || !state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return null;
+    if(!foe||!state||state.isDead||Number(state.hp)<=0||typeof global.ALCHEMY_DATA==="undefined")return null;
     normalizeState(state);
 
     const floor = getFloor(state);
@@ -640,11 +630,11 @@
       .filter((f) => Boolean(f.evilCraft))
       .map((f) => {
         const ec = f.evilCraft;
-        const missingSpecial = (ec.reqSpecialIds || []).filter((id) => !inv.includes(id));
+        const _need={};(ec.reqSpecialIds||[]).forEach(id=>_need[id]=(_need[id]||0)+1);const missingSpecial=Object.keys(_need).filter(id=>inv.filter(x=>x===id).length<_need[id]);
         const okFloor = floor >= ec.minFloor;
         const okNormal = availNormal >= ec.reqNormal;
-        const okLt = curLt >= ec.linhThach;
-        const canCraft = Boolean(state && !state.isDead && okFloor && okNormal && okLt && missingSpecial.length === 0);
+        const okLt=Number.isFinite(curLt)&&Number.isFinite(Number(ec.linhThach))&&curLt>=Number(ec.linhThach);
+        const canCraft=Boolean(state&&!state.isDead&&!(Number(state.hp)<=0)&&okFloor&&okNormal&&okLt&&missingSpecial.length===0);
         return {
           furnace: f,
           spec: ec,
@@ -660,7 +650,7 @@
 
   function craftEvilFurnace(furnaceId, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return false;
+    if (!state || state.isDead || Number(state.hp) <= 0) return false;
     const entry = getEvilCraftRecipes(state).find((x) => x.furnace.id === furnaceId);
     if (!entry) return false;
     if (!entry.canCraft) {
@@ -669,29 +659,22 @@
     }
 
     const ec = entry.spec;
-    // Tiêu hao nguyên liệu hiếm
-    (ec.reqSpecialIds || []).forEach((id) => {
-      const idx = state.inventory.indexOf(id);
-      if (idx >= 0) state.inventory.splice(idx, 1);
-    });
-    // Tiêu hao nguyên liệu thường
-    const normalIdxs = typeof global.getCraftableInventoryIndices === "function"
-      ? global.getCraftableInventoryIndices(state)
-      : [];
-    const rmNormal = normalIdxs.slice(0, ec.reqNormal).sort((a, b) => b - a);
-    for (const i of rmNormal) state.inventory.splice(i, 1);
-
-    // Tiêu hao Linh Thạch
-    if (typeof global.ECONOMY_HELPERS !== "undefined") {
-      global.ECONOMY_HELPERS.addLinhThach(state, -ec.linhThach);
-    }
+    if(!Array.isArray(state.inventory))return false;
+    const _rmSet=new Set();
+    for(const id of(ec.reqSpecialIds||[])){const i=state.inventory.findIndex((x,k)=>x===id&&!_rmSet.has(k));if(i<0){log("[Đúc Lò Cực Ác] Thiếu nguyên liệu hiếm.");return false;}_rmSet.add(i);}
+    const _nIdxs=(typeof global.getCraftableInventoryIndices==="function"?global.getCraftableInventoryIndices(state):[]).filter(i=>!_rmSet.has(i));
+    if(_nIdxs.length<ec.reqNormal){log("[Đúc Lò Cực Ác] Thiếu nguyên liệu thường.");return false;}
+    _nIdxs.slice(0,ec.reqNormal).forEach(i=>_rmSet.add(i));
+    Array.from(_rmSet).sort((x,y)=>y-x).forEach(i=>state.inventory.splice(i,1));
+    if(typeof global.ECONOMY_HELPERS!=="undefined")global.ECONOMY_HELPERS.addLinhThach(state,-ec.linhThach);
+    else state.linhThach=Math.max(0,_alFin(state.linhThach,0)-Number(ec.linhThach||0));
 
     // Phản phệ cực ác (Quỷ Hóa + Dị Hóa + Khí Huyết)
-    const maxHp = Math.max(50, Number(state.maxHp || 100));
-    const hpLoss = Math.max(10, Math.round(maxHp * Number(ec.hpCostPct || 0.15)));
-    state.hp = Math.max(1, Number(state.hp || 1) - hpLoss);
-    state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + Number(ec.ghostCost || 15));
-    state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + Number(ec.mutCost || 15));
+    const maxHp=Math.max(50,_alFin(state.maxHp,100));
+    const hpLoss = Math.max(10, Math.round(maxHp * _alFin(ec.hpCostPct,0.15)));
+    state.hp=Math.max(1,_alFin(state.hp,1)-_alFin(hpLoss,0));
+    state.ghostTaint=clampNum(_alFin(state.ghostTaint,0)+_alFin(ec.ghostCost,15),0,100);
+    state.mutTaint=clampNum(_alFin(state.mutTaint,0)+_alFin(ec.mutCost,15),0,100);
 
     state.inventory.push(entry.furnace.id);
     log(`🩸 [Đúc Lò Cực Ác Thành Công] Hiến tế ác vật đúc thành [${entry.furnace.name}] (${entry.furnace.tier})! (-${hpLoss} HP, +${ec.ghostCost} Quỷ Hóa, +${ec.mutCost} Dị Hóa)`);
@@ -705,7 +688,7 @@
 
   // v3.1.2: Drop nguyên liệu chế Lò đọc 100% từ ALCHEMY_DATA.furnaceMaterialDropConfig (không hard-code)
   function rollFurnaceMaterialDropFromFoe(foe, state, logFn) {
-    if (!foe || !state || state.isDead || typeof global.ALCHEMY_DATA === "undefined") return [];
+    if(!foe||!state||state.isDead||Number(state.hp)<=0||typeof global.ALCHEMY_DATA==="undefined")return [];
     const cfg = global.ALCHEMY_DATA.furnaceMaterialDropConfig;
     if (!cfg || !cfg.materials) return [];
 
@@ -714,7 +697,7 @@
     const isBoss = !isHiddenBoss && kind === "Boss";
     const isElite = !isHiddenBoss && !isBoss && kind === "Tinh Anh";
     const foeTier = isHiddenBoss ? "hiddenBoss" : isBoss ? "boss" : isElite ? "elite" : "normal";
-    const floor = Math.max(1, Math.min(9, Math.floor(Number(foe.floor || getFloorForState(state) || 1))));
+    const floor = Math.max(1, Math.min(9, Math.floor(_alFin(foe.floor||getFloorForState(state),1))));
 
     const groupPriority = { rare: 0, mid: 1, basic: 2 };
     const candidates = Object.values(cfg.materials)

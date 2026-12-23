@@ -25,12 +25,12 @@
 
   function getFloor(state) {
     if (typeof getCurrentRealm === "function") {
-      return Math.max(1, Math.min(9, Math.floor(Number(getCurrentRealm().floor || 1))));
+      return Math.max(1, Math.min(9, Math.floor(Number(getCurrentRealm()?.floor || 1))));
     }
     if (typeof global.getCurrentRealm === "function") {
-      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm().floor || 1))));
+      return Math.max(1, Math.min(9, Math.floor(Number(global.getCurrentRealm()?.floor || 1))));
     }
-    return Math.max(1, Math.min(9, Math.floor(Number(state?.realmIndex || 0) / 9) + 1));
+    return Math.max(1, Math.min(9, Math.floor((Number.isFinite(Number(state?.realmIndex))?Number(state.realmIndex):0)/9)+1));
   }
 
   function saveStateSafe(state) {
@@ -62,7 +62,7 @@
     ) {
       state.activeFlame = null;
     }
-    if (!state.pillFlameMarks || typeof state.pillFlameMarks !== "object") {
+    if (!state.pillFlameMarks || typeof state.pillFlameMarks !== "object" || Array.isArray(state.pillFlameMarks)) {
       state.pillFlameMarks = {};
     }
     const enc = state.pendingFlameEncounter;
@@ -97,7 +97,7 @@
 
   function equipFlame(flameId, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return false;
     normalizeState(state);
     const data = getFlamesData();
     const flame = data ? data.getById(flameId) : null;
@@ -111,7 +111,7 @@
 
   function unequipFlame(state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return false;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return false;
     normalizeState(state);
     if (!state.activeFlame) return false;
     const data = getFlamesData();
@@ -140,7 +140,7 @@
 
   function triggerFlameEncounter(flameId, sourceLabel, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return null;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return null;
     normalizeState(state);
     const data = getFlamesData();
     const flame = data ? data.getById(flameId) : null;
@@ -158,7 +158,7 @@
   }
 
   function rollFlameEncounterFromFoe(foe, state, logFn) {
-    if (!foe || !state || state.isDead) return null;
+    if (!foe || !state || (state.isDead || Number(state.hp) <= 0)) return null;
     normalizeState(state);
     if (state.pendingFlameEncounter) return null;
 
@@ -182,7 +182,7 @@
   }
 
   function rollFlameDiscoveryOnExplore(state, logFn) {
-    if (!state || state.isDead || !state.started) return null;
+    if (!state || (state.isDead || Number(state.hp) <= 0) || !state.started) return null;
     normalizeState(state);
     if (state.pendingFlameEncounter) return null;
 
@@ -258,12 +258,12 @@
 
   function startMinigame(flameId, state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!state || state.isDead) return null;
+    if (!state || (state.isDead || Number(state.hp) <= 0)) return null;
     normalizeState(state);
     const data = getFlamesData();
     const targetId = flameId || state.pendingFlameEncounter?.flameId;
     const flame = data ? data.getById(targetId) : null;
-    if (!flame) return null;
+    if(!flame||!state.pendingFlameEncounter||state.pendingFlameEncounter.flameId!==flame.id||state.flames.includes(flame.id))return null;
 
     stopRaf();
     const cfg = flame.heatMinigame || {
@@ -286,7 +286,7 @@
       flameTier: flame.tier,
       pos: 0.08,
       dir: 1,
-      speed: Number(cfg.speed) || 0.85,
+      speed:Number(cfg.speed)>0&&Number.isFinite(Number(cfg.speed))?Number(cfg.speed):0.85,
       sweetStart,
       sweetWidth,
       hits: 0,
@@ -310,13 +310,13 @@
 
   function attemptBeat(state, logFn) {
     const log = typeof logFn === "function" ? logFn : () => {};
-    if (!mg || !mg.active || mg.finished || !state || state.isDead) {
+    if (!mg || !mg.active || mg.finished || !state || (state.isDead || Number(state.hp) <= 0)) {
       return { ok: false, outcome: "inactive" };
     }
     normalizeState(state);
     const data = getFlamesData();
     const flame = data ? data.getById(mg.flameId) : null;
-    if (!flame) return { ok: false, outcome: "invalid" };
+    if(!flame||!state.pendingFlameEncounter||state.pendingFlameEncounter.flameId!==flame.id){stopRaf();mg.active=false;mg.finished=true;return{ok:false,outcome:"invalid"};}
 
     const inSweet = mg.pos >= mg.sweetStart && mg.pos <= (mg.sweetStart + mg.sweetWidth);
     if (inSweet) {
@@ -355,9 +355,9 @@
 
     // Hụt nhịp -> phản phệ trừ HP & tổn thương Ngũ Tạng
     mg.misses += 1;
-    const maxHp = Math.max(50, Number(state.maxHp || 100));
-    const hpLoss = Math.max(5, Math.round(maxHp * mg.missHpPct));
-    state.hp = Math.max(1, Number(state.hp || 1) - hpLoss);
+    const maxHp=Math.max(50,Number.isFinite(Number(state.maxHp))?Number(state.maxHp):100);
+    const hpLoss=Math.max(5,Math.round(maxHp*(Number.isFinite(Number(mg.missHpPct))?Number(mg.missHpPct):0.08)));
+    state.hp=Math.max(1,(Number.isFinite(Number(state.hp))?Number(state.hp):1)-hpLoss);
 
     const organSys = getOrganSystem();
     let organRes = null;
@@ -442,7 +442,7 @@
 
   // ===== GHI DẤU & KÍCH HOẠT TAINT COST TRÊN ĐAN THÀNH PHẨM =====
   function markBrewedPill(pillId, flame, state) {
-    if (!pillId || !flame || !state) return null;
+    if(typeof pillId!=="string"||!pillId||!flame||!state)return null;
     normalizeState(state);
     const ghost = Math.max(0, Math.floor(Number(flame.taintCost?.ghost) || 0));
     const mut = Math.max(0, Math.floor(Number(flame.taintCost?.mut) || 0));
@@ -471,16 +471,18 @@
     const list = state.pillFlameMarks[pillId];
     if (!Array.isArray(list) || list.length === 0) return null;
 
-    const mark = list.shift();
+    const mark=list.shift();
+    if(!mark||typeof mark!=="object")return null;
+    const _finT=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;
     if (list.length === 0) {
       delete state.pillFlameMarks[pillId];
     }
     const rules = getEldritchRules();
     const gAdd = mark.ghost > 0
-      ? (rules && typeof rules.scaleTaintGain === "function" ? rules.scaleTaintGain(state, mark.ghost) : mark.ghost)
+      ? _finT(rules && typeof rules.scaleTaintGain === "function" ? rules.scaleTaintGain(state, mark.ghost) : mark.ghost)
       : 0;
     const mAdd = mark.mut > 0
-      ? (rules && typeof rules.scaleTaintGain === "function" ? rules.scaleTaintGain(state, mark.mut) : mark.mut)
+      ? _finT(rules && typeof rules.scaleTaintGain === "function" ? rules.scaleTaintGain(state, mark.mut) : mark.mut)
       : 0;
 
     if (gAdd > 0) state.ghostTaint = Math.min(100, Math.max(0, Number(state.ghostTaint || 0)) + gAdd);

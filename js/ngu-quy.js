@@ -109,7 +109,7 @@ function sanitizeNguQuy(raw) {
   return raw
     .filter((e) => e && typeof e === "object" && QUY_DI_POOL.some((q) => q.id === e.id))
     .slice(0, NGU_QUY_CONFIG.maxSlots)
-    .map((e) => ({ id: e.id, revival: Math.max(0, Math.min(100, Math.round(Number(e.revival) || 0))) }));
+    .map((e) => ({ id: e.id, revival:Number.isFinite(Number(e.revival))?Math.max(0,Math.min(100,Math.round(Number(e.revival)))):0 }));
 }
 
 function getQuyDiDef(id) {
@@ -155,7 +155,7 @@ const NGU_QUY_SYSTEM = {
   },
 
   maybeTriggerEncounter(state, logFn) {
-    if (!state || state.branchId !== "quy-tu" || state.currentFoe || state.activeScenario) return false;
+    if(!state||state.isDead||Number(state.hp)<=0||state.branchId!=="quy-tu"||state.currentFoe||state.activeScenario||state.activeMinigame||state.activeTribulation||state.secretRealm)return false;
     if (Math.random() >= NGU_QUY_CONFIG.encounterChance) return false;
     const def = QUY_DI_POOL[Math.floor(Math.random() * QUY_DI_POOL.length)];
     if (!def) return false;
@@ -188,13 +188,14 @@ const NGU_QUY_SYSTEM = {
   // Thi triển quy luật để chế ngự quỷ dị cấp C đang giao chiến.
   // Xử lý kết quả sau khi người chơi chọn 1 hành động trong tình huống quỷ dị cấp C.
   // correct=true: đã đoán đúng quy luật. correct=false: đoán sai, bị phạt rồi rơi vào combat.
-  resolveRuleChoice(state, def, correct, logFn) {
+  resolveRuleChoice(state,def,correct,logFn){
+    if(!state||state.isDead||Number(state.hp)<=0||!def)return{tamed:false};
     if (logFn) logFn(`Quy luật thật: ${def.quyLuat}`);
 
     if (!correct) {
-      const hpLoss = Math.max(1, Math.round(Number(state.hp || 0) * NGU_QUY_CONFIG.wrongChoicePenalty.hpPct));
-      state.hp = Math.max(0, Number(state.hp || 0) - hpLoss);
-      state.sanity = Math.max(0, Number(state.sanity || 0) - NGU_QUY_CONFIG.wrongChoicePenalty.sanityLoss);
+      const hpLoss = Math.max(1, Math.round((Number.isFinite(Number(state.hp))?Number(state.hp):0) * NGU_QUY_CONFIG.wrongChoicePenalty.hpPct));
+      state.hp = Math.max(0, (Number.isFinite(Number(state.hp))?Number(state.hp):0) - hpLoss);
+      state.sanity = Math.max(0, (Number.isFinite(Number(state.sanity))?Number(state.sanity):0) - NGU_QUY_CONFIG.wrongChoicePenalty.sanityLoss);
       if (logFn) logFn(`Ngươi đoán sai! [${def.name}] phản kích — mất ${hpLoss} Khí Huyết và ${NGU_QUY_CONFIG.wrongChoicePenalty.sanityLoss} Minh Tâm. Giờ phải đánh tay đôi.`);
       state.hienTeStance = 0;
       state.currentFoe = this.makeFoeFromDef(def);
@@ -211,8 +212,8 @@ const NGU_QUY_SYSTEM = {
       return { tamed: false, noItem: true };
     }
 
-    const hpCost = Math.max(1, Math.round(Number(state.hp || 0) * NGU_QUY_CONFIG.sealCostHp));
-    state.hp = Math.max(0, Number(state.hp || 0) - hpCost);
+    const hpCost = Math.max(1, Math.round((Number.isFinite(Number(state.hp))?Number(state.hp):0) * NGU_QUY_CONFIG.sealCostHp));
+    state.hp = Math.max(0, (Number.isFinite(Number(state.hp))?Number(state.hp):0) - hpCost);
     state.inventory.splice(idx, 1);
     this.ensure(state).push({ id: def.id, revival: 0 });
     if (logFn) logFn(`Chính xác! Ngươi khai thác đúng quy luật, [${def.name}] mất hết sức kháng cự và bị giam vào người (${this.ensure(state).length}/${NGU_QUY_CONFIG.maxSlots} ô Ngự Quỷ). Tốn ${hpCost} Khí Huyết.`);
@@ -221,7 +222,8 @@ const NGU_QUY_SYSTEM = {
 
   // Dùng SM của 1 quỷ đang giam (nút chủ động trong combat).
   useSkill(state, quyDiId, applyDamageFn, logFn) {
-    const sealedList = this.ensure(state);
+    if(!state||state.isDead||Number(state.hp)<=0)return false;
+    const sealedList=this.ensure(state);
     const sealed = sealedList.find((e) => e.id === quyDiId);
     const def = getQuyDiDef(quyDiId);
     if (!sealed || !def) {
@@ -232,16 +234,16 @@ const NGU_QUY_SYSTEM = {
       if (logFn) logFn("Không có địch để vận dụng SM quỷ.");
       return false;
     }
-    const hpCost = Math.max(1, Math.round(Number(state.hp || 0) * NGU_QUY_CONFIG.skillCostHp));
-    state.hp = Math.max(0, Number(state.hp || 0) - hpCost);
-    state.ghostTaint = (Number(state.ghostTaint || 0)) + NGU_QUY_CONFIG.skillCostGhost;
+    const hpCost = Math.max(1, Math.round((Number.isFinite(Number(state.hp))?Number(state.hp):0) * NGU_QUY_CONFIG.skillCostHp));
+    state.hp = Math.max(0, (Number.isFinite(Number(state.hp))?Number(state.hp):0) - hpCost);
+    state.ghostTaint=Math.max(0,Math.min(100,(Number(state.ghostTaint)||0)+NGU_QUY_CONFIG.skillCostGhost));
 
     const tuCoCount = sealedList.length;
     const gain = Math.max(
       NGU_QUY_CONFIG.revivalMinGainFloor,
       Math.round(NGU_QUY_CONFIG.revivalGainPerUse / tuCoCount)
     );
-    sealed.revival = Math.min(100, Math.round(sealed.revival + gain));
+    sealed.revival=Math.max(0,Math.min(100,Math.round((Number.isFinite(Number(sealed.revival))?Number(sealed.revival):0)+gain)));
 
     const dmg = typeof applyDamageFn === "function" ? applyDamageFn(def.smDmgMult) : 0;
     if (logFn) {
@@ -258,7 +260,8 @@ const NGU_QUY_SYSTEM = {
   render(state) {
     if (typeof document === "undefined") return;
     const block = document.getElementById("ngu-quy-block");
-    const isQuyTu = state.branchId === "quy-tu";
+    if(!state)return;
+    const isQuyTu=state.branchId==="quy-tu";
     if (block) block.hidden = !isQuyTu;
     if (!isQuyTu) return;
     const box = document.getElementById("ngu-quy-panel");
@@ -270,7 +273,8 @@ const NGU_QUY_SYSTEM = {
     }
     box.innerHTML = `<div class="ngu-quy-count">${sealed.length}/${NGU_QUY_CONFIG.maxSlots} ô Ngự Quỷ • Tử Cơ: giam càng nhiều quỷ thì Sống Lại của mỗi con tăng càng chậm</div>` +
       sealed.map((e) => {
-        const danger = e.revival >= 80;
+        const _rv=Number.isFinite(Number(e.revival))?Math.max(0,Math.min(100,Math.round(Number(e.revival)))):0;
+        const danger=_rv>=80;
         const rankCls = `ngu-quy-rank-${(e.def.rank || "C").toLowerCase()}`;
         return `
         <div class="ngu-quy-card${danger ? " ngu-quy-danger" : ""}">
@@ -282,8 +286,8 @@ const NGU_QUY_SYSTEM = {
           ${e.def.smDesc ? `<div class="ngu-quy-sm">SM: ${e.def.smDesc}</div>` : ""}
           <div class="ngu-quy-revival-row">
             <span>Sống Lại</span>
-            <div class="bar ngu-quy-bar-wrap"><div class="fill ngu-quy-fill" style="width:${e.revival}%"></div></div>
-            <strong class="ngu-quy-val">${e.revival}%</strong>
+            <div class="bar ngu-quy-bar-wrap"><div class="fill ngu-quy-fill" style="width:${_rv}%"></div></div>
+            <strong class="ngu-quy-val">${_rv}%</strong>
           </div>
           ${danger ? `<div class="ngu-quy-warn">Sắp sống lại hoàn toàn — hạn chế dùng SM của quỷ này!</div>` : ""}
         </div>
@@ -295,7 +299,7 @@ const NGU_QUY_SYSTEM = {
 // --- Wrapper hành động combat (gọi từ UI) ---
 
 function performUseNguQuySkill(quyDiId) {
-  if (typeof gameState === "undefined" || gameState.isDead || !gameState.currentFoe) return;
+  if(typeof gameState==="undefined"||gameState.isDead||Number(gameState.hp)<=0||!gameState.currentFoe)return;
   const result = NGU_QUY_SYSTEM.useSkill(
     gameState,
     quyDiId,
@@ -303,8 +307,8 @@ function performUseNguQuySkill(quyDiId) {
       const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
       const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
       const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
-      const dmg = scalePlayerDamage(Math.max(5, Math.round(baseDmg * mult)));
-      damageCurrentFoe(dmg);
+      const _rawD=Math.max(5,Math.round((Number.isFinite(baseDmg)?baseDmg:14)*(Number.isFinite(Number(mult))?Number(mult):1))),dmg=typeof scalePlayerDamage==="function"?scalePlayerDamage(_rawD):_rawD;
+      if(typeof damageCurrentFoe==="function")damageCurrentFoe(dmg);
       return dmg;
     },
     addLog
@@ -320,7 +324,7 @@ function performUseNguQuySkill(quyDiId) {
     };
     // Phục Tô chạm 100%: chiếu cảnh sống lại toàn màn hình rồi mới hiện log tử vong.
     const fatalDef = typeof getQuyDiDef === "function" ? getQuyDiDef(quyDiId) : null;
-    if (fatalDef && fatalDef.hasFx && typeof QUY_NHAN_OVERLAY !== "undefined") QUY_NHAN_OVERLAY.playRevival(finishDeath);
+    if (fatalDef && fatalDef.hasFx && typeof QUY_NHAN_OVERLAY!=="undefined"&&typeof QUY_NHAN_OVERLAY.playRevival==="function") QUY_NHAN_OVERLAY.playRevival(finishDeath);
     else finishDeath();
     return;
   }
