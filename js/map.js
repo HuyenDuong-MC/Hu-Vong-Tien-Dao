@@ -247,18 +247,19 @@ const MAP_SYSTEM = {
   }
 };
 
+const _mpF=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
 function getMapZones() {
   return Array.isArray(MAP_SYSTEM.zones) ? MAP_SYSTEM.zones : [];
 }
 
 function getCurrentMapZone(state = typeof gameState !== "undefined" ? gameState : null) {
   const zones = getMapZones();
-  const idx = Math.max(0, Math.min(zones.length - 1, Number(state?.zoneIndex || 0)));
+  const idx = zones.length ? Math.max(0, Math.min(zones.length - 1, Math.floor(_mpF(state?.zoneIndex, 0)))) : 0;
   return zones[idx] || zones[0] || { id: "vong-the-bien-gioi", name: "Vọng Thê Biên Giới", minFloor: 1, foePower: 0.9 };
 }
 
 function getLeylineAdvancement(zone) {
-  const floor = Math.max(1, Number(zone?.minFloor || 1));
+  const floor = Math.max(1, Math.floor(_mpF(zone?.minFloor, 1)));
   const rank = Math.max(0, Math.min(3, floor - 6));
   return {
     rank,
@@ -271,7 +272,7 @@ function getLeylineAdvancement(zone) {
 }
 
 function getActiveTurnBuffSummary(state = typeof gameState !== "undefined" ? gameState : null) {
-  const turn = Number(state?.stageTurn || 1);
+  const turn = Math.max(1, Math.floor(_mpF(state?.stageTurn, 1)));
   const buff = state?.leylineScoutBuff || null;
   if (!buff) {
     return {
@@ -292,8 +293,8 @@ function clearStageTurnBuffs(state = typeof gameState !== "undefined" ? gameStat
   const hadBuff = Boolean(state.leylineScoutBuff);
   state.leylineScoutBuff = null;
   state.leylineScoutDoneForEntry = false;
-  state.stageTurn = Number(state.stageTurn || 1) + 1;
-  if (hadBuff && logFn) {
+  state.stageTurn = Math.max(1, Math.floor(_mpF(state.stageTurn, 1))) + 1;
+  if (hadBuff && typeof logFn === "function") {
     logFn(`[Lượt ải #${state.stageTurn}] Buff thăm dò lượt trước đã hết hạn (${reason}).`);
   }
   return hadBuff;
@@ -306,10 +307,10 @@ function getMapZoneAdvisory(zoneOrId, state = typeof gameState !== "undefined" ?
       ? zoneOrId
       : zones.find((z) => z.id === zoneOrId || z.name === zoneOrId) || getCurrentMapZone(state);
   const inCombat = Boolean(state && state.currentFoe && Number(state.currentFoe.hp || 0) > 0);
-  const currentFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
-  const reqFloor = Number(zone?.minFloor || 1);
-  const power = Number(zone?.foePower || 1);
-  const taintPeak = Math.max(Number(state?.ghostTaint || 0), Number(state?.mutTaint || 0));
+  const currentFloor = typeof getCurrentRealm === "function" ? Math.max(1, _mpF(getCurrentRealm()?.floor, 1)) : 1;
+  const reqFloor = Math.max(1, _mpF(zone?.minFloor, 1));
+  const power = Math.max(0.1, _mpF(zone?.foePower, 1));
+  const taintPeak = Math.max(_mpF(state?.ghostTaint, 0), _mpF(state?.mutTaint, 0));
 
   let riskLevel = "Ổn Định";
   if (power >= 1.24 || taintPeak >= 70 || currentFloor < reqFloor) {
@@ -326,7 +327,7 @@ function getMapZoneAdvisory(zoneOrId, state = typeof gameState !== "undefined" ?
     inCombat,
     canTravel: !inCombat && currentFloor >= reqFloor,
     lockReason: inCombat
-      ? `Đang giao chiến với ${state.currentFoe.name} — không thể đổi khu (hãy dùng Rút Lui).`
+      ? `Đang giao chiến với ${state.currentFoe?.name || "địch"} — không thể đổi khu (hãy dùng Rút Lui).`
       : currentFloor < reqFloor
         ? `Cần đạt Tầng ${reqFloor} (hiện tại Tầng ${currentFloor}).`
         : "",
@@ -341,9 +342,9 @@ function getZoneSealInfo(zoneOrId, state = typeof gameState !== "undefined" ? ga
   const zone =
     typeof zoneOrId === "object" && zoneOrId
       ? zoneOrId
-      : zones.find((z) => z.id === zoneOrId) || zones[Number(state?.zoneIndex || 0)] || zones[0];
+      : zones.find((z) => z.id === zoneOrId) || zones[Math.max(0, Math.floor(_mpF(state?.zoneIndex, 0)))] || zones[0];
   const zoneId = zone?.id || "vong-the-bien-gioi";
-  const wins = Number(state?.zoneConquests?.[zoneId] || 0);
+  const wins = state?.zoneConquests && Object.prototype.hasOwnProperty.call(state.zoneConquests, zoneId) ? Math.max(0, Math.floor(_mpF(state.zoneConquests[zoneId], 0))) : 0;
   const rank = wins >= 10 ? 3 : wins >= 5 ? 2 : wins >= 2 ? 1 : 0;
   const titles = ["Chưa Khắc Dấu", "Sơ Khắc Ấn (II)", "Khai Minh Ấn (V)", "Trấn Vực Ấn (X)"];
   return {
@@ -365,15 +366,15 @@ function recordZoneVictory(zoneOrIndex, state = typeof gameState !== "undefined"
       : zones[Number(zoneOrIndex ?? state.zoneIndex ?? 0)] || getCurrentMapZone(state);
   if (!zone?.id) return null;
 
-  if (!state.zoneConquests || typeof state.zoneConquests !== "object") {
+  if (!state.zoneConquests || typeof state.zoneConquests !== "object" || Array.isArray(state.zoneConquests)) {
     state.zoneConquests = {};
   }
-  const prevWins = Number(state.zoneConquests[zone.id] || 0);
+  const prevWins = Object.prototype.hasOwnProperty.call(state.zoneConquests, zone.id) ? Math.max(0, Math.floor(_mpF(state.zoneConquests[zone.id], 0))) : 0;
   const nextWins = prevWins + 1;
   state.zoneConquests[zone.id] = nextWins;
 
   const milestones = { 2: "Sơ Khắc Ấn (II)", 5: "Khai Minh Ấn (V)", 10: "Trấn Vực Ấn (X)" };
-  if (milestones[nextWins] && logFn) {
+  if (milestones[nextWins] && typeof logFn === "function") {
     logFn(`[Dấu Ấn Khu Vực] Chinh phục ${zone.name} ${nextWins} lần — mở khóa ${milestones[nextWins]}!`);
   }
   return getZoneSealInfo(zone, state);
@@ -384,7 +385,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
   const zone =
     typeof zoneOrIndex === "object" && zoneOrIndex
       ? zoneOrIndex
-      : zones[Number(zoneOrIndex ?? state?.zoneIndex ?? 0)] || getCurrentMapZone(state);
+      : zones[Math.max(0, Math.floor(_mpF(zoneOrIndex ?? state?.zoneIndex, 0)))] || getCurrentMapZone(state);
   const baseTrait = zone?.trait || {
     name: "Thường Địa Mạch",
     summary: "Cân bằng",
@@ -421,8 +422,8 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
 
   const minorTh = MAP_SYSTEM.mutationThresholds?.minor ?? 50;
   const severeTh = MAP_SYSTEM.mutationThresholds?.severe ?? 80;
-  const ghost = Number(state.ghostTaint || 0);
-  const mut = Number(state.mutTaint || 0);
+  const ghost = Math.max(0, Math.min(100, _mpF(state.ghostTaint, 0)));
+  const mut = Math.max(0, Math.min(100, _mpF(state.mutTaint, 0)));
 
   const ghostTier = ghost >= severeTh ? "severe" : ghost >= minorTh ? "minor" : "none";
   const mutTier = mut >= severeTh ? "severe" : mut >= minorTh ? "minor" : "none";
@@ -464,8 +465,8 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
 
   const isSevere = tier === "severe";
   const tierLabel = isSevere ? "Cuồng Bạo" : "Sơ Kỳ";
-  const sanity = Number(state.sanity || 0);
-  const maxSanity = Math.max(1, Number(state.maxSanity || 100));
+  const sanity = Math.max(0, _mpF(state.sanity, 0));
+  const maxSanity = Math.max(1, _mpF(state.maxSanity, 100));
   const lowSanityDisorder = sanity / maxSanity <= 0.4;
 
   if (type === "ghost_tide") {
@@ -510,7 +511,7 @@ function getZoneMutation(zoneOrIndex, state = typeof gameState !== "undefined" ?
 }
 
 function syncZoneMutationState(state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || !state.started || state.isDead) return null;
+  if (!state || !state.started || state.isDead || Number(state.hp) <= 0) return null;
   const zone = getCurrentMapZone(state);
   const mut = getZoneMutation(zone, state);
   const prevSig = state.activeZoneMutationSig || "none";
@@ -530,7 +531,7 @@ function syncZoneMutationState(state = typeof gameState !== "undefined" ? gameSt
 
   if (nextSig !== prevSig) {
     if (mut.active) {
-      if (logFn) {
+      if (typeof logFn === "function") {
         logFn(`[Dị Biến Khu Vực] ${zone.name} kích hoạt ${mut.name} — ${mut.summary}.`);
       }
       if (
@@ -540,12 +541,12 @@ function syncZoneMutationState(state = typeof gameState !== "undefined" ? gameSt
         state.nguyenAnhChoice !== "pending" &&
         !state.activeMinigame &&
         !state.activeTribulation &&
-        !state.currentFoe &&
+        !state.currentFoe && !state.secretRealm &&
         typeof triggerMutationSuppressionMinigame === "function"
       ) {
         triggerMutationSuppressionMinigame(mut, zone, state, logFn);
       }
-    } else if (prevSig !== "none" && logFn) {
+    } else if (prevSig !== "none" && typeof logFn === "function") {
       logFn(`[Dị Biến Khu Vực] Chỉ số hạ hoặc đổi khu — trạng thái Dị Biến tại ${zone.name} đã tự cân bằng trở lại.`);
     }
   }
@@ -601,35 +602,35 @@ function getZoneTrait(zoneOrIndex, state = typeof gameState !== "undefined" ? ga
 function canEnterMapZone(zone, state = typeof gameState !== "undefined" ? gameState : null) {
   if (!zone) return false;
   const reqFloor = Number(zone.minFloor || 1);
-  const currentFloor = typeof getCurrentRealm === "function" ? Number(getCurrentRealm().floor || 1) : 1;
+  const currentFloor = typeof getCurrentRealm === "function" ? Math.max(1, _mpF(getCurrentRealm()?.floor, 1)) : 1;
   return currentFloor >= reqFloor;
 }
 
 function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state || state.isDead || Number(state.hp) <= 0) return false;
-  if (state.nguyenAnhChoice === "pending" || state.activeTribulation) return false;
+  if (state.nguyenAnhChoice === "pending" || state.activeTribulation || state.secretRealm) return false;
   const zones = getMapZones();
   const targetIndex = zones.findIndex((z) => z.id === zoneId || z.name === zoneId || String(z.id) === String(zoneId));
   if (targetIndex < 0) return false;
 
   const zone = zones[targetIndex];
   if (state && state.currentFoe && Number(state.currentFoe.hp || 0) > 0) {
-    if (logFn) {
-      logFn(`Đang giao chiến với ${state.currentFoe.name} — không thể đổi khu (kể cả khu hiện tại), hãy dùng Rút Lui!`);
+    if (typeof logFn === "function") {
+      logFn(`Đang giao chiến với ${state.currentFoe?.name || "địch"} — không thể đổi khu (kể cả khu hiện tại), hãy dùng Rút Lui!`);
     }
     return false;
   }
 
   if (!canEnterMapZone(zone, state)) {
-    if (logFn) {
-      const currentFloor = typeof getCurrentRealm === "function" ? getCurrentRealm().floor : 1;
+    if (typeof logFn === "function") {
+      const currentFloor = typeof getCurrentRealm === "function" ? Math.max(1, _mpF(getCurrentRealm()?.floor, 1)) : 1;
       logFn(`Chưa thể tới ${zone.name}: cần đạt Tầng ${zone.minFloor} (hiện tại Tầng ${currentFloor}).`);
     }
     return false;
   }
 
   const hadMutationBefore = Boolean(state.activeZoneMutation);
-  const previousZoneIndex = Number(state.zoneIndex || 0);
+  const previousZoneIndex = Math.max(0, Math.floor(_mpF(state.zoneIndex, 0)));
   state.zoneIndex = targetIndex;
   if (targetIndex !== previousZoneIndex && typeof clearDaoGuiTemporaryState === "function") {
     clearDaoGuiTemporaryState(state);
@@ -652,13 +653,13 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
   if (typeof resetBranchResources === "function") resetBranchResources(state);
 
   const tr = getZoneTrait(zone, state);
-  if (logFn) {
+  if (typeof logFn === "function") {
     const clearedMsg = hadMutationBefore ? " (Dị Biến khu cũ đã gỡ khi đổi khu)" : "";
     logFn(`Bản đồ: đã di chuyển tới ${zone.name} • Nguồn: ${zone.origin || zone.name}${clearedMsg} [Địa mạch: ${tr.name} — ${tr.summary}].`);
   }
   syncZoneMutationState(state, logFn);
   if (typeof WEATHER_SYSTEM !== "undefined") {
-    WEATHER_SYSTEM.onZoneChange(state, zone, logFn);
+    if (typeof WEATHER_SYSTEM.onZoneChange === "function") WEATHER_SYSTEM.onZoneChange(state, zone, logFn);
   }
   if (typeof saveGameState === "function") {
     saveGameState(state);
@@ -669,7 +670,7 @@ function travelToMapZone(zoneId, state = typeof gameState !== "undefined" ? game
 function createLeylineScoutMinigame(zone, state = typeof gameState !== "undefined" ? gameState : null) {
   const z = zone || getCurrentMapZone(state);
   const mut = getZoneMutation(z, state);
-  const turn = Number(state?.stageTurn || 1);
+  const turn = Math.max(1, Math.floor(_mpF(state?.stageTurn, 1)));
   const rhythmHint = mut.active
     ? `Địa mạch đang ${mut.name} — nhịp linh khí dao động mạnh!`
     : `Địa mạch ${z.name} đang lưu chuyển — chọn hướng dẫn khí cho Lượt ải #${turn} trước khi tiến vào ải.`;
@@ -702,7 +703,7 @@ function createLeylineScoutMinigame(zone, state = typeof gameState !== "undefine
 
 function triggerMutationSuppressionMinigame(mut, zone, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
   if (!state || state.isDead || Number(state.hp) <= 0 || !mut || mut.tier !== "severe") return false;
-  if (state.nguyenAnhChoice === "pending" || state.activeMinigame || state.activeTribulation) return false;
+  if (state.nguyenAnhChoice === "pending" || state.activeMinigame || state.activeTribulation || state.currentFoe || state.secretRealm) return false;
   const z = zone || getCurrentMapZone(state);
   state.activeMinigame = {
     id: "mutation-suppression",
@@ -728,39 +729,41 @@ function triggerMutationSuppressionMinigame(mut, zone, state = typeof gameState 
       }
     ]
   };
-  if (logFn) {
+  if (typeof logFn === "function") {
     logFn(`[Trấn Áp Dị Biến] ${mut.name} đạt ngưỡng Cuồng Bạo — mở minigame trấn áp!`);
   }
   return true;
 }
 
 function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefined" ? gameState : null, logFn = typeof addLog === "function" ? addLog : null) {
-  if (!state || !state.activeMinigame) return false;
+  if (!state || state.isDead || Number(state.hp) <= 0 || !state.activeMinigame) return false;
   const mg = state.activeMinigame;
+  const _okMs=["seal-taint","extract-essence","draw-back"],_okLs=["guide-calm","probe-leyline","resonance-risk"];
+  if (mg.kind === "mutation_suppression" ? !_okMs.includes(choiceId) : (mg.kind === "leyline_scout" ? !_okLs.includes(choiceId) : true)) return false;
   const zone = getCurrentMapZone(state);
   state.activeMinigame = null;
 
   if (mg.kind === "mutation_suppression") {
     if (choiceId === "seal-taint") {
-      state.ghostTaint = Math.max(0, Number(state.ghostTaint || 0) - 12);
-      state.mutTaint = Math.max(0, Number(state.mutTaint || 0) - 12);
-      state.sanity = Math.min(Number(state.maxSanity || 100), Number(state.sanity || 0) + 8);
-      if (logFn) logFn(`[Trấn Áp] Tụ Tâm Ấn thành công: -12 Quỷ Hóa, -12 Dị Hóa, +8 Minh Tâm.`);
+      state.ghostTaint = Math.min(100, Math.max(0, _mpF(state.ghostTaint, 0) - 12));
+      state.mutTaint = Math.min(100, Math.max(0, _mpF(state.mutTaint, 0) - 12));
+      state.sanity = Math.max(0, Math.min(Math.max(1, _mpF(state.maxSanity, 100)), Math.max(0, _mpF(state.sanity, 0)) + 8));
+      if (typeof logFn === "function") logFn(`[Trấn Áp] Tụ Tâm Ấn thành công: -12 Quỷ Hóa, -12 Dị Hóa, +8 Minh Tâm.`);
     } else if (choiceId === "extract-essence") {
-      state.xp = Number(state.xp || 0) + 35;
-      state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + 6);
-      state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + 6);
-      state.sanity = Math.max(0, Number(state.sanity || 0) - 10);
+      state.xp = Math.max(0, _mpF(state.xp, 0)) + 35;
+      state.ghostTaint = Math.max(0, Math.min(100, _mpF(state.ghostTaint, 0) + 6));
+      state.mutTaint = Math.max(0, Math.min(100, _mpF(state.mutTaint, 0) + 6));
+      state.sanity = Math.max(0, Math.min(Math.max(1, _mpF(state.maxSanity, 100)), _mpF(state.sanity, 0) - 10));
       state.exposedToSpiritOrGhost = true;
-      if (logFn) logFn(`[Trấn Áp] Hấp thu dư lực dị biến: +35 Tu Vi, nhưng +6 Quỷ/Dị Hóa và -10 Minh Tâm.`);
+      if (typeof logFn === "function") logFn(`[Trấn Áp] Hấp thu dư lực dị biến: +35 Tu Vi, nhưng +6 Quỷ/Dị Hóa và -10 Minh Tâm.`);
       if (typeof rollLootFromFoe === "function" && Math.random() < 0.65) {
         rollLootFromFoe({ name: `${zone.name} Dị Triều`, kind: "Boss" }, state, logFn);
       }
     } else {
-      state.ghostTaint = Math.max(0, Number(state.ghostTaint || 0) - 6);
-      state.mutTaint = Math.max(0, Number(state.mutTaint || 0) - 6);
-      state.xp = Number(state.xp || 0) + 10;
-      if (logFn) logFn(`[Trấn Áp] Lùi nửa bước điều khí: -6 Quỷ/Dị Hóa, +10 Tu Vi.`);
+      state.ghostTaint = Math.min(100, Math.max(0, _mpF(state.ghostTaint, 0) - 6));
+      state.mutTaint = Math.min(100, Math.max(0, _mpF(state.mutTaint, 0) - 6));
+      state.xp = Math.max(0, _mpF(state.xp, 0)) + 10;
+      if (typeof logFn === "function") logFn(`[Trấn Áp] Lùi nửa bước điều khí: -6 Quỷ/Dị Hóa, +10 Tu Vi.`);
     }
     if (typeof syncZoneMutationState === "function") syncZoneMutationState(state, logFn);
     if (typeof syncTaintThresholds === "function") syncTaintThresholds();
@@ -769,7 +772,7 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
 
   if (mg.kind === "leyline_scout") {
     state.leylineScoutDoneForEntry = true;
-    const turn = Number(state.stageTurn || 1);
+    const turn = Math.max(1, Math.floor(_mpF(state.stageTurn, 1)));
     if (choiceId === "guide-calm") {
       state.leylineScoutBuff = {
         mode: "guide-calm",
@@ -779,9 +782,9 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
         lootMultBonus: 0,
         label: `Dẫn Khí Tĩnh Tâm (Lượt #${turn}: ô nhiễm x0.55, -15% Tu Vi)`
       };
-      if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} chọn Dẫn Khí Tĩnh Tâm: mức tăng Quỷ/Dị Hóa x0.55, -15% Tu Vi.`);
+      if (typeof logFn === "function") logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} chọn Dẫn Khí Tĩnh Tâm: mức tăng Quỷ/Dị Hóa x0.55, -15% Tu Vi.`);
     } else if (choiceId === "probe-leyline") {
-      state.xp = Number(state.xp || 0) + 10;
+      state.xp = Math.max(0, _mpF(state.xp, 0)) + 10;
       state.leylineScoutBuff = {
         mode: "probe-leyline",
         stageTurn: turn,
@@ -790,12 +793,12 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
         lootMultBonus: 0.22,
         label: `Dò Thám Địa Mạch (Lượt #${turn}: +22% rơi đồ, +5% Tu Vi)`
       };
-      if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} dò thám thành công: +10 Tu Vi, +22% rơi đồ & +5% Tu Vi ở lượt này.`);
+      if (typeof logFn === "function") logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} dò thám thành công: +10 Tu Vi, +22% rơi đồ & +5% Tu Vi ở lượt này.`);
     } else {
-      const edge = ((Number(state.attrs?.triTue || 10) + Number(state.attrs?.mayMan || 10)) - 20) * 0.015;
+      const edge = ((_mpF(state.attrs?.triTue, 10) + _mpF(state.attrs?.mayMan, 10)) - 20) * 0.015;
       const hit = Math.random() < Math.max(0.25, Math.min(0.85, 0.55 + edge));
       if (hit) {
-        state.xp = Number(state.xp || 0) + 28;
+        state.xp = Math.max(0, _mpF(state.xp, 0)) + 28;
         state.leylineScoutBuff = {
           mode: "resonance-hit",
           stageTurn: turn,
@@ -804,17 +807,13 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
           lootMultBonus: 0.25,
           label: `Cộng Hưởng Chuẩn (Lượt #${turn}: +15% Tu Vi & +25% rơi đồ)`
         };
-        if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} cộng hưởng chuẩn xác! +28 Tu Vi, +15% Tu Vi & +25% rơi đồ ở lượt này.`);
+        if (typeof logFn === "function") logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} cộng hưởng chuẩn xác! +28 Tu Vi, +15% Tu Vi & +25% rơi đồ ở lượt này.`);
       } else {
-        state.sanity = Math.max(0, Number(state.sanity || 0) - 6);
-        const gLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
-          ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3)
-          : 3;
-        const mLoss = typeof ELDRITCH_RULES_SYSTEM !== "undefined" && typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain === "function"
-          ? ELDRITCH_RULES_SYSTEM.scaleTaintGain(state, 3)
-          : 3;
-        state.ghostTaint = Math.min(100, Number(state.ghostTaint || 0) + gLoss);
-        state.mutTaint = Math.min(100, Number(state.mutTaint || 0) + mLoss);
+        state.sanity = Math.max(0, Math.min(Math.max(1, _mpF(state.maxSanity, 100)), _mpF(state.sanity, 0) - 6));
+        const _sc=typeof ELDRITCH_RULES_SYSTEM!=="undefined"&&typeof ELDRITCH_RULES_SYSTEM.scaleTaintGain==="function"?x=>Math.max(0,_mpF(ELDRITCH_RULES_SYSTEM.scaleTaintGain(state,x),x)):x=>x;
+        const gLoss=_sc(3),mLoss=_sc(3);
+        state.ghostTaint = Math.max(0, Math.min(100, _mpF(state.ghostTaint, 0) + gLoss));
+        state.mutTaint = Math.max(0, Math.min(100, _mpF(state.mutTaint, 0) + mLoss));
         state.exposedToSpiritOrGhost = true;
         state.leylineScoutBuff = {
           mode: "resonance-miss",
@@ -824,13 +823,13 @@ function resolveMapMinigameChoice(choiceId, state = typeof gameState !== "undefi
           lootMultBonus: 0,
           label: `Cộng Hưởng Lệch Nhịp (Lượt #${turn}: ô nhiễm x1.1)`
         };
-        if (logFn) logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} lệch nhịp (-6 Minh Tâm, +${gLoss} Quỷ Hóa, +${mLoss} Dị Hóa) — vẫn tiến vào ải.`);
+        if (typeof logFn === "function") logFn(`[Thăm Dò Địa Mạch] Lượt #${turn} lệch nhịp (-6 Minh Tâm, +${gLoss} Quỷ Hóa, +${mLoss} Dị Hóa) — vẫn tiến vào ải.`);
       }
     }
 
-    if (!state.isDead && !state.activeScenario && typeof createStageEntryScenario === "function") {
+    if (!state.isDead && !(Number(state.hp) <= 0) && !state.activeScenario && typeof createStageEntryScenario === "function") {
       state.activeScenario = createStageEntryScenario(zone);
-      if (logFn) logFn(`Tiến vào khu vực ${zone.name} (Lượt #${turn}) — chọn Đi tiếp hoặc Nhìn quanh.`);
+      if (typeof logFn === "function") logFn(`Tiến vào khu vực ${zone.name} (Lượt #${turn}) — chọn Đi tiếp hoặc Nhìn quanh.`);
     }
     if (typeof syncTaintThresholds === "function") syncTaintThresholds();
     return true;
