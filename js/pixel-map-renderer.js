@@ -56,6 +56,19 @@ ctx.fillStyle="#e2c7ab";ctx.fillRect(sx+11,sy+7,10,7);
 ctx.fillStyle="#0f1216";ctx.fillRect(sx+10,sy+3,12,5);ctx.fillRect(sx+13,sy+1,6,3);
 if(pos.facing==="left"){ctx.fillStyle="#0f1216";ctx.fillRect(sx+12,sy+10,2,2);}else if(pos.facing==="right"){ctx.fillStyle="#0f1216";ctx.fillRect(sx+18,sy+10,2,2);}else if(pos.facing==="down"){ctx.fillStyle="#0f1216";ctx.fillRect(sx+13,sy+10,2,2);ctx.fillRect(sx+17,sy+10,2,2);}
 }
+function paintFog(ctx,z,cx,cy){
+var nodes=rt.fogNodes;if(!nodes||rt.fogZoneId!==z.id||nodes.length!==z.w*z.h)return;
+if(!rt.fogCanvas||rt.fogCanvas.width!==z.w||rt.fogCanvas.height!==z.h){rt.fogCanvas=document.createElement("canvas");rt.fogCanvas.width=z.w;rt.fogCanvas.height=z.h;rt.fogImg=null;rt.fogDirty=true;}
+if(rt.fogDirty){
+var fc=rt.fogCanvas.getContext("2d");if(!rt.fogImg)rt.fogImg=fc.createImageData(z.w,z.h);
+var d=rt.fogImg.data;
+for(var i=0;i<nodes.length;i++){var o=i*4;d[o]=8;d[o+1]=11;d[o+2]=15;d[o+3]=Math.round((1-nodes[i].revealAlpha)*210);}
+fc.putImageData(rt.fogImg,0,0);rt.fogDirty=false;
+}
+ctx.imageSmoothingEnabled=true;
+ctx.drawImage(rt.fogCanvas,cx/TS-0.5,cy/TS-0.5,VIEW_W/TS,VIEW_H/TS,0,0,VIEW_W,VIEW_H);
+ctx.imageSmoothingEnabled=false;
+}
 function renderFrame(st,moving){
 if(!rt.ctx||!rt.zone||!rt.pos)return;
 var ctx=rt.ctx,z=rt.zone,t=rt.elapsed,ww=z.w*TS,wh=z.h*TS;
@@ -73,6 +86,7 @@ var list=global.PIXEL_MAP_ENGINE.getVisibleEntities(z,st,rt.pos).map(function(e)
 list.push({y:rt.pos.y+18,t:"p"});list.sort(function(a,b){return a.y-b.y;});
 for(var k=0;k<list.length;k++){if(list[k].t==="p")drawPlayer(ctx,rt.pos,cx,cy,t,rt.walkPhase,moving);else drawEnt(ctx,list[k].e,cx,cy,t,z,st);}
 ctx.fillStyle=z.palette.fo;ctx.globalAlpha=0.14;for(var m=0;m<8;m++){var mx=((m*97+t*(10+m*2))%(VIEW_W+60))-30,my=(m*43+Math.sin(t+m)*8)%VIEW_H;ctx.fillRect(Math.floor(mx),Math.floor(my),28,5);}ctx.globalAlpha=1;
+paintFog(ctx,z,cx,cy);
 if(st&&st.activeZoneMutation){ctx.fillStyle=st.activeZoneMutation.type==="ghost_tide"?"rgba(155,28,48,0.14)":"rgba(110,42,130,0.14)";ctx.fillRect(0,0,VIEW_W,VIEW_H);}
 }
 function getDir(){var dx=(rt.keys.ArrowRight||rt.keys.KeyD||rt.pad.right?1:0)-(rt.keys.ArrowLeft||rt.keys.KeyA||rt.pad.left?1:0);var dy=(rt.keys.ArrowDown||rt.keys.KeyS||rt.pad.down?1:0)-(rt.keys.ArrowUp||rt.keys.KeyW||rt.pad.up?1:0);return{dx:dx,dy:dy};}
@@ -136,7 +150,7 @@ listen(window,"keydown",function(ev){if(ev.target&&(ev.target.tagName==="INPUT"|
 listen(window,"keyup",function(ev){rt.keys[ev.code]=false;});
 listen(document,"visibilitychange",function(){if(document.hidden)stopLoop();else sync(getSt());});
 }
-function destroy(){stopLoop();for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.canvas=null;rt.ctx=null;rt.keys={};rt.pad={up:false,down:false,left:false,right:false};}
+function destroy(){stopLoop();for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.canvas=null;rt.ctx=null;rt.keys={};rt.pad={up:false,down:false,left:false,right:false};rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
 function init(){destroy();if(typeof document==="undefined"||!global.PIXEL_MAP_DATA||!global.PIXEL_MAP_ENGINE)return false;if(!mountDom())return false;rt.mounted=true;bindAll();setLegacyDPadHidden(rt.legacyPadHidden);sync(getSt());if(global.HUD2D_CONTROLLER&&global.HUD2D_CONTROLLER.attach)global.HUD2D_CONTROLLER.attach();return true;}
 function sync(st){if(!rt.mounted){init();if(!rt.mounted)return;}syncZone(st);var lock=global.PIXEL_MAP_ENGINE.isLocked(st);renderFrame(st,false);updateHud(st,lock);if(!lock)startLoop();else stopLoop();}
 global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
