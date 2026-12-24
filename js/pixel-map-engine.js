@@ -128,9 +128,16 @@ return true;
 }
 return false;
 }
+function isHudOverlayOpen(){var h=global.HUD2D_RUNTIME;return Boolean(h&&h.hudOverlayOpen);}
+function stepHiddenVeil(rt,dt){
+if(isHudOverlayOpen())return rt.hiddenVeil||0;
+var v=Math.max(0,_f(rt.hiddenVeil,0)-dt/1.2);rt.hiddenVeil=v;return v;
+}
 function step(rt,st,dtSec,inp,logFn){
 var dt=Math.min(0.05,Math.max(0,_f(dtSec,0)));
 var lock=isLocked(st);
+if(!lock&&isHudOverlayOpen()){rt.tapTarget=null;stepHiddenVeil(rt,dt);return{moved:false,lockedReason:"",interacted:false};}
+stepHiddenVeil(rt,dt);
 if(lock){rt.tapTarget=null;return{moved:false,lockedReason:lock,interacted:false};}
 var z=rt.zone,pos=rt.pos;
 var vx=_f(inp&&inp.dx,0),vy=_f(inp&&inp.dy,0);
@@ -172,5 +179,5 @@ if(rt.trail.length>16)rt.trail.shift();
 st.pixelMapPos={zoneId:z.id,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing};
 return{moved:moved,lockedReason:"",interacted:false};
 }
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepHiddenVeil:stepHiddenVeil,isHudOverlayOpen:isHudOverlayOpen};
 })(typeof window!=="undefined"?window:globalThis);

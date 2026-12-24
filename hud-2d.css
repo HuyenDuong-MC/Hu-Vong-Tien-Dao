@@ -1,0 +1,39 @@
+/* HUD 2D + Overlay (v3.2.0) */
+.hv-hud2d{position:absolute;inset:0;pointer-events:none;font-size:12px;color:#e5edf5}
+.hv-hud2d button{pointer-events:auto;font:inherit;color:inherit;cursor:pointer}
+.hv-hud-top{position:absolute;top:4px;left:4px;right:4px;display:flex;align-items:center;gap:8px}
+.hv-hud-name{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px #000}
+.hv-hud-bars{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.hv-hud-bar{position:relative;height:10px;border:1px solid #2c3742;border-radius:5px;background:rgba(8,11,15,.75);overflow:hidden}
+.hv-hud-bar i{display:block;height:100%;width:0;transition:width .15s linear}
+.hv-hud-bar.is-hp i{background:#c0453f}.hv-hud-bar.is-mind i{background:#4a8fd0}
+.hv-hud-bar span{position:absolute;inset:0;text-align:center;font-size:9px;line-height:10px}
+.hv-hud-compass{width:24px;height:24px;line-height:24px;text-align:center;border:1px solid #3a4957;border-radius:50%;background:rgba(8,11,15,.75);color:#7fd1c9}
+.hv-hud-weather{max-width:22%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a9c3d6}
+.hv-hud-menu{min-width:44px;min-height:44px;border:1px solid #3a4957;border-radius:8px;background:rgba(24,33,42,.9)}
+.hv-hud-slots{position:absolute;left:4px;right:4px;bottom:4px;display:flex;justify-content:center;align-items:flex-end;gap:4px}
+.hv-slot{position:relative;overflow:hidden;min-width:44px;min-height:44px;flex:1;max-width:64px;padding:2px;border:1px solid #3a4957;border-radius:8px;background:rgba(24,33,42,.92);display:flex;flex-direction:column;justify-content:center;align-items:center}
+.hv-slot.is-attack{min-height:60px;max-width:88px;flex:1.5;border-color:#d9a441;font-weight:700}
+.hv-slot.is-empty{opacity:.45}
+.hv-slot-key{position:absolute;top:1px;left:3px;font-size:9px;color:#9fb2c2}
+.hv-slot-name{font-size:10px;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hv-slot-qty{position:absolute;right:3px;bottom:1px;font-size:9px;color:#d9a441}
+.hv-slot-cd{position:absolute;inset:0;background:rgba(0,0,0,.6);transform:scaleY(0);transform-origin:bottom;pointer-events:none}
+.hv-hud2d.is-tainted{box-shadow:inset 0 0 22px rgba(120,30,90,.55)}
+.hv-hud2d::after{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(10,10,20,calc(var(--hud-decay,0)*.25))}
+.hv-hud-overlay{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;background:rgba(6,8,12,.92);pointer-events:auto}
+.hv-hud-overlay[hidden]{display:none}
+.hv-hud-tabs{display:flex;gap:4px;padding:6px 52px 6px 6px;border-bottom:1px solid #232d37}
+.hv-hud-tab{min-height:44px;padding:0 12px;border:1px solid #3a4957;border-radius:8px;background:#18212a}
+.hv-hud-tab.is-active{border-color:#7fd1c9;background:#29414a}
+.hv-hud-body{flex:1;overflow:auto;padding:8px}
+.hv-hud-close{position:absolute;top:4px;right:4px;min-width:44px;min-height:44px;border:1px solid #3a4957;border-radius:8px;background:#18212a}
+.hv-hud-sec h4{margin:0 0 4px;color:#7fd1c9}.hv-hud-sec h5{margin:8px 0 4px}
+.hv-hud-marks,.hv-hud-slotlist{margin:0;padding-left:16px}
+.hv-hud-marks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.hv-hud-marks li{padding:3px 8px;border-radius:12px;border:1px solid #3a4957;transition:opacity .1s linear}
+.hv-hud-marks li.is-bad{border-color:#c0453f}.hv-hud-marks li.is-dark{border-color:#8a4bb0}.hv-hud-marks li.is-info{border-color:#4a8fd0}
+.hv-hud-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}.hv-hud-dl dd{margin:0}
+.hv-hud-empty{color:#8497a8}
+/* Ẩn D-pad cũ khi HUD 2D bật */
+.hv-pm-wrap.hv-hud2d-on .hv-pm-pad{display:none}

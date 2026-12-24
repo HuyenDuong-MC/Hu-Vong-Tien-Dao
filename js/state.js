@@ -89,6 +89,8 @@ function createInitialState() {
     weather: null, // thời tiết hiện tại: { id, turnsLeft, changedAt, forcedByItem }
     loiMinigameCooldown: 0, // hồi chiêu minigame Hứng Lôi Dịch
     quickSlots: [null, null, null], // 3 ô dùng nhanh vật phẩm tiêu hao
+    hudQuickSlots: [null, null, null, null, null, null, null], // HUD 2D: 0..2 skill/công pháp, 3 đánh thường (cố định), 4..6 đan dược/thực phẩm
+    activeTitleId: null, // HUD 2D: đồng bộ từ equippedTitle
     dangGiaiCount: 0,
     dangGiaiFreeNext: false,
     dangGiaiActiveUntil: 0,
@@ -297,6 +299,29 @@ function saveGameState(state = gameState) {
   } catch (_) {}
 }
 
+const HUD_QUICK_SLOT_COUNT = 7;
+const HUD_ATTACK_SLOT_INDEX = 3;
+
+function normalizeQuickSlots(raw, legacy) {
+  const pick = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const out = new Array(HUD_QUICK_SLOT_COUNT).fill(null);
+  const src = Array.isArray(raw) ? raw : null;
+  if (src) {
+    for (let i = 0; i < HUD_QUICK_SLOT_COUNT; i++) out[i] = pick(src[i]);
+  } else if (Array.isArray(legacy)) {
+    // Save cũ chỉ có quickSlots 3 ô (vật phẩm tiêu hao) -> đưa vào nhóm đan dược 4..6.
+    for (let i = 0; i < 3; i++) out[4 + i] = pick(legacy[i]);
+  }
+  out[HUD_ATTACK_SLOT_INDEX] = null; // ô 3 luôn là đánh thường, không gán vật phẩm
+  return out;
+}
+
+function normalizeHudState(merged, parsed) {
+  merged.hudQuickSlots = normalizeQuickSlots(parsed.hudQuickSlots, parsed.quickSlots);
+  merged.activeTitleId = typeof merged.equippedTitle === "string" && merged.equippedTitle ? merged.equippedTitle : null;
+  return merged;
+}
+
 function loadGameState() {
   const base = createInitialState();
   if (typeof localStorage === "undefined") return base;
@@ -416,6 +441,7 @@ function loadGameState() {
     merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
       ? parsed.equippedTitle.trim()
       : null;
+    normalizeHudState(merged, parsed);
     merged.unlockedTitles = Array.isArray(parsed.unlockedTitles)
       ? Array.from(new Set(parsed.unlockedTitles.filter((id) => typeof id === "string" && id.trim())))
       : [];
