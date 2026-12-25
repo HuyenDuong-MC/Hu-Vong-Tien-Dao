@@ -313,7 +313,7 @@ body.hv-map-drawer-open #hv-pm-act,
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.65));
 }
 .hv-hub-eq.is-filled{filter:drop-shadow(0 0 4px rgba(91,158,150,.65))}
-.hv-hub-eq.is-empty .hv-hub-eq-img{opacity:.45}
+.hv-hub-eq.is-empty .hv-hub-eq-img{opacity:.60;filter:brightness(1.22)}
 .hv-hub-eq-ico{font-size:13px;line-height:1}
 .hv-hub-eq-img{width:22px;height:22px;object-fit:contain;display:block;pointer-events:none}
 .hv-hub-eq-lbl{font-size:7.5px;font-weight:700;color:#1b1510;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -331,26 +331,26 @@ body.hv-map-drawer-open #hv-pm-act,
 /* Parchment Scroll Center — nền giấy xương dự phòng #cfc6b2 chống tàng hình khi mạng 4G chậm */
 .hv-hub-scroll{
   background:#cfc6b2 url("assets/ui/hub-scroll-card.png") center/100% 100% no-repeat;
-  color:#1a1512;border:1px solid #7c6f5c;border-radius:6px;padding:20px 26px 22px;box-sizing:border-box;
+  color:#1a1512;border:1px solid #7c6f5c;border-radius:6px;padding:20px max(28px, 9.4%) 24px max(26px, 8.8%);box-sizing:border-box;
   filter:drop-shadow(0 3px 10px rgba(0,0,0,.78));
 }
-.hv-hub-scroll-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(56,48,40,.4);padding:2px 26px 6px 0;margin-bottom:9px}
+.hv-hub-scroll-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(56,48,40,.4);padding:2px 16px 6px 0;margin-bottom:9px}
 .hv-hub-charname{margin:0;font-family:"Noto Serif",Georgia,serif;font-size:15px;font-weight:700;color:#1a1410}
 .hv-hub-sub{font-size:9.5px;line-height:1.25;font-weight:600;color:#4a3d31;margin-top:3px;padding-bottom:2px}
 .hv-hub-pbars{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
-.hv-hub-pbar{display:grid;grid-template-columns:56px 1fr 48px;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#1f1812}
-.hv-hub-pbar b{text-align:right;font-size:9.5px;color:#1a1410;white-space:nowrap}
+.hv-hub-pbar{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:4px;font-size:10px;font-weight:600;color:#1f1812}
+.hv-hub-pbar b{text-align:right;font-size:9px;color:#1a1410;white-space:nowrap}
 .hv-hub-track{height:9px;background:rgba(16,18,20,.28);border:1px solid #594f43;border-radius:3px;overflow:hidden}
 .hv-hub-track i{display:block;height:100%}
 .hv-hub-track.is-hp i{background:#9b2c2a}
 .hv-hub-track.is-mind i{background:#5b9e96}
 .hv-hub-track.is-xp i{background:#8a7243}
 .hv-hub-track.is-decay i{background:#3e3536}
-.hv-hub-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px;border-top:1px dashed rgba(56,48,40,.45)}
-.hv-hub-statcol{display:flex;flex-direction:column;gap:4px}
-.hv-hub-stat{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px}
-.hv-hub-stat-k{display:inline-flex;align-items:center;gap:4px;min-width:0;color:#3c3024;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hv-hub-stat-ico{width:16px;height:16px;object-fit:contain;flex-shrink:0;display:block;pointer-events:none}
+.hv-hub-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:6px;border-top:1px dashed rgba(56,48,40,.45)}
+.hv-hub-statcol{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hv-hub-stat{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:10px}
+.hv-hub-stat-k{display:inline-flex;align-items:center;gap:3px;min-width:0;color:#3c3024;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-hub-stat-ico{width:15px;height:15px;object-fit:contain;flex-shrink:0;display:block;pointer-events:none}
 .hv-hub-stat-v{color:#1a1410;font-weight:700;white-space:nowrap}
 
 /* Right Column: Bagua Yin-Yang Ink + 6 Quick Slots */
@@ -651,18 +651,19 @@ body.hv-single-shell .section-tabs{display:none!important}
   .hv-hub-eq-img{width:20px;height:20px}
   .hv-hub-arch{min-height:146px}
   .hv-hub-arch-cap{font-size:8px;padding:1px 5px}
-  .hv-hub-scroll{padding:10px 16px 11px}
-  .hv-hub-scroll-top{padding:0 20px 4px 0;margin-bottom:5px}
-  .hv-hub-charname{font-size:13.5px;line-height:1.15}
-  .hv-hub-sub{font-size:9px;margin-top:2px;padding-bottom:1px}
+  .hv-hub-scroll{padding:11px max(26px, 9.4%) 20px max(24px, 8.8%)}
+  .hv-hub-scroll-top{padding:2px 6px 4px;margin-bottom:5px}
+  .hv-hub-charname{font-size:13px;line-height:1.15}
+  .hv-hub-sub{font-size:8.5px;margin-top:2px;padding-bottom:1px}
   .hv-hub-pbars{gap:3px;margin-bottom:5px}
-  .hv-hub-pbar{font-size:9.5px;grid-template-columns:52px 1fr 44px;gap:4px}
-  .hv-hub-pbar b{font-size:9px}
+  .hv-hub-pbar{font-size:9px;grid-template-columns:50px 1fr 40px;gap:4px}
+  .hv-hub-pbar > span{white-space:nowrap}
+  .hv-hub-pbar b{font-size:8.5px}
   .hv-hub-track{height:7px}
-  .hv-hub-stats{gap:6px;padding-top:4px}
+  .hv-hub-stats{gap:5px;padding-top:4px}
   .hv-hub-statcol{gap:2px}
-  .hv-hub-stat{font-size:9.5px;line-height:1.15}
-  .hv-hub-stat-ico{width:14px;height:14px}
+  .hv-hub-stat{font-size:9px;line-height:1.15}
+  .hv-hub-stat-ico{width:13px;height:13px}
   .hv-hub-sidecol{gap:5px}
   .hv-hub-bagua{padding:5px 6px;gap:3px}
   .hv-hub-bagua-ring{width:54px;height:54px}
@@ -693,17 +694,18 @@ body.hv-single-shell .section-tabs{display:none!important}
   .hv-hub-eq-img{width:18px;height:18px}
   .hv-hub-arch{min-height:126px}
   .hv-hub-arch-cap{font-size:7.5px;padding:1px 4px}
-  .hv-hub-scroll{padding:6px 12px 7px}
-  .hv-hub-scroll-top{padding:0 16px 3px 0;margin-bottom:3px}
-  .hv-hub-charname{font-size:12.5px}
-  .hv-hub-sub{font-size:8.5px;margin-top:1px}
-  .hv-hub-pbars{gap:2px;margin-bottom:4px}
-  .hv-hub-pbar{font-size:9px;line-height:1.05}
+  .hv-hub-scroll{padding:8px max(24px, 9.4%) 17px max(22px, 8.8%)}
+  .hv-hub-scroll-top{padding:1px 5px 3px;margin-bottom:3px}
+  .hv-hub-charname{font-size:12px}
+  .hv-hub-sub{font-size:8px;margin-top:1px}
+  .hv-hub-pbars{gap:2px;margin-bottom:3px}
+  .hv-hub-pbar{font-size:8.5px;grid-template-columns:48px 1fr 38px;gap:3px;line-height:1.05}
+  .hv-hub-pbar b{font-size:8px}
   .hv-hub-track{height:6px}
   .hv-hub-stats{padding-top:3px;gap:4px}
   .hv-hub-statcol{gap:1.5px}
-  .hv-hub-stat{font-size:9px;line-height:1.1}
-  .hv-hub-stat-ico{width:13px;height:13px}
+  .hv-hub-stat{font-size:8.5px;line-height:1.08}
+  .hv-hub-stat-ico{width:12px;height:12px}
   .hv-hub-sidecol{gap:4px}
   .hv-hub-bagua{padding:4px 5px;gap:2px}
   .hv-hub-bagua-ring{width:44px;height:44px}
