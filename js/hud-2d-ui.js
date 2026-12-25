@@ -101,6 +101,7 @@
           '<img src="' + UI_SPR.compass + '" class="hv-compass-img" data-el="compass" alt="" draggable="false">' +
         "</button>" +
       "</div>" +
+      '<button type="button" class="hv-hud-fs-btn" data-act="fullscreen" data-el="mapFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">⛶</button>' +
       '<div class="hv-hud-bl">' +
         '<div class="hv-hud-yy" data-el="yy" title="Dị Hóa / Quỷ Hóa">' +
           '<img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' +
@@ -120,7 +121,10 @@
         '<div class="hv-hub-frame">' +
           '<div class="hv-hub-head">' +
             '<span class="hv-hub-head-title" data-el="hubBanner"><span class="hv-hub-title-text" data-el="hubTitle">HỒ SƠ ĐẠO HỮU</span></span>' +
-            '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng về bản đồ">✕</button>' +
+            '<div class="hv-hub-head-actions">' +
+              '<button type="button" class="hv-hub-fs-btn" data-act="fullscreen" data-el="hubFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">⛶</button>' +
+              '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng về bản đồ">✕</button>' +
+            "</div>" +
           "</div>" +
           '<div class="hv-hub-shell">' +
             '<nav class="hv-hub-rail" role="tablist" data-el="tabs"></nav>' +
@@ -140,7 +144,7 @@
     listen(root, "click", onClick);
     listen(root, "change", onChange);
     listen(root, "pointerdown", function (ev) {
-      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn") : null;
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn, .hv-hud-fs-btn") : null;
       if (btn && ui.root && ui.root.contains(btn)) ev.stopPropagation();
     });
     // Preload Hub backgrounds để mở Hub Tổng không bị trễ trên mạng 4G
@@ -165,6 +169,10 @@
     if (act === "map") {
       ev.stopPropagation();
       if (ui.api.onToggleMap) ui.api.onToggleMap();
+    }
+    else if (act === "fullscreen") {
+      ev.stopPropagation();
+      if (ui.api.onToggleFullscreen) ui.api.onToggleFullscreen();
     }
     else if (act === "slot") ui.api.onUseSlot(Number(t.dataset.idx));
     else if (act === "tab") ui.api.onTab(t.dataset.tab);
@@ -261,6 +269,16 @@
     }
     if (ui.els.decayFill) ui.els.decayFill.style.width = pct(s.decayRatio || 0, 1);
     if (ui.els.decayTxt) ui.els.decayTxt.textContent = "Suy Tàn " + Math.round((s.decayRatio || 0) * 100) + "%";
+    var fsIco = v.isFullscreen ? "⤡" : "⛶";
+    var fsPressed = String(Boolean(v.isFullscreen));
+    if (ui.els.mapFsBtn) {
+      if (ui.els.mapFsBtn.textContent !== fsIco) ui.els.mapFsBtn.textContent = fsIco;
+      ui.els.mapFsBtn.setAttribute("aria-pressed", fsPressed);
+    }
+    if (ui.els.hubFsBtn) {
+      if (ui.els.hubFsBtn.textContent !== fsIco) ui.els.hubFsBtn.textContent = fsIco;
+      ui.els.hubFsBtn.setAttribute("aria-pressed", fsPressed);
+    }
 
     ui.root.classList.toggle("is-tainted", s.ghostTaint >= 50 || s.mutTaint >= 50);
     ui.root.style.setProperty("--hud-decay", String(s.decayRatio));

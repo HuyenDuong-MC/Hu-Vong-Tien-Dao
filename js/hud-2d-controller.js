@@ -382,6 +382,7 @@
       skillOptions: listCandidates("skill"),
       consumableOptions: listCandidates("consumable"),
       overlayOpen: runtime.hudOverlayOpen,
+      isFullscreen: isFullscreen(),
       titleId: resolveTitleLabel(g) || null
     };
   }
@@ -645,6 +646,53 @@
     return true;
   }
 
+  function isFullscreen() {
+    if (typeof document === "undefined") return false;
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function toggleFullscreen(enterOnly) {
+    if (typeof document === "undefined") return false;
+    try {
+      var fs = isFullscreen();
+      if (enterOnly && fs) return true;
+      if (!fs) {
+        var el = document.documentElement;
+        if (el && typeof el.requestFullscreen === "function") {
+          var p = el.requestFullscreen({ navigationUI: "hide" });
+          if (p && typeof p.catch === "function") p.catch(function () {});
+          return true;
+        }
+        if (el && typeof el.webkitRequestFullscreen === "function") {
+          el.webkitRequestFullscreen();
+          return true;
+        }
+      } else if (!enterOnly) {
+        if (typeof document.exitFullscreen === "function") {
+          var p2 = document.exitFullscreen();
+          if (p2 && typeof p2.catch === "function") p2.catch(function () {});
+          return true;
+        }
+        if (typeof document.webkitExitFullscreen === "function") {
+          document.webkitExitFullscreen();
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function onFullscreenChange() {
+    render();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () {
+        if (global.PIXEL_MAP && typeof global.PIXEL_MAP.handleResize === "function") {
+          global.PIXEL_MAP.handleResize();
+        }
+      });
+    }
+  }
+
   function attach() {
     var PM = global.PIXEL_MAP, UI = global.HUD2D_UI;
     var wrap = PM && PM.getWrap ? PM.getWrap() : null;
@@ -658,6 +706,7 @@
       onToggleOverlay: toggleOverlay,
       onCloseOverlay: function () { setOverlay(false); },
       onToggleMap: toggleMapDrawer,
+      onToggleFullscreen: function () { toggleFullscreen(false); },
       onAssign: assignSlot,
       onAutofill: autofillEmptyConsumables,
       onJumpTab: jumpTab,
@@ -680,6 +729,9 @@
       else if (ev.code === "Escape" && runtime.hudOverlayOpen) setOverlay(false);
       else if (/^Digit[1-7]$/.test(ev.code)) onUseSlot(Number(ev.code.slice(5)) - 1);
     });
+    listen(document, "fullscreenchange", onFullscreenChange);
+    listen(document, "webkitfullscreenchange", onFullscreenChange);
+    listen(global, "resize", onFullscreenChange);
     // Đổi tab game cũ -> giữ trong Hub nếu single-shell, ngược lại đóng overlay.
     document.querySelectorAll(".tab-btn").forEach(function (b) {
       listen(b, "click", function () {
@@ -725,6 +777,7 @@
   global.HUD2D_CONTROLLER = {
     attach: attach, detach: detach, flush: flush, onUseSlot: onUseSlot,
     setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay, toggleMapDrawer: toggleMapDrawer,
+    toggleFullscreen: toggleFullscreen, isFullscreen: isFullscreen,
     openHubTab: openHubTab, assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
     isAttached: function () { return S.attached; },
     isLinhDienTimerActive: function () { return Boolean(S.ldTimer); }

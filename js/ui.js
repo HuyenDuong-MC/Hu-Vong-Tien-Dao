@@ -1502,6 +1502,9 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-start-game")?.addEventListener("click", () => {
+    if (typeof HUD2D_CONTROLLER !== "undefined" && typeof HUD2D_CONTROLLER.toggleFullscreen === "function") {
+      HUD2D_CONTROLLER.toggleFullscreen(true);
+    }
     startGame();
     setActiveTab("stage");
     render();
