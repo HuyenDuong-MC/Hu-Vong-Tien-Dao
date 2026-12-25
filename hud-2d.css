@@ -791,4 +791,93 @@ body.hv-fullscreen-map.hv-event-drawer-open #stage-action-bar{
   border-color:#9b2c2a!important;background:#2a191a!important;color:#f2ece0!important;
 }
 
+/* --- Lô 6C.2: Khối Ngự Quỷ, Tổn Thương Ngũ Tạng & Âm Thanh/Nhạc Nền trong tab Trạng Thái --- */
+.hv-hub-status-addons{display:flex;flex-direction:column;gap:8px;margin-top:8px;min-width:0}
+.hv-hub-status-addons[hidden]{display:none!important}
+.hv-status-addon-card{
+  background:#181c1f;border:1px solid #3a3d40;border-radius:6px;padding:8px 10px;
+  color:#cbc6ba;min-width:0;box-sizing:border-box;
+}
+.hv-status-addon-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid rgba(203,198,186,.12);
+}
+.hv-status-addon-head strong{font-size:11.5px;color:#efe8dc;letter-spacing:.02em}
+.hv-status-addon-tag{font-size:10px;color:#98a0a6}
+.hv-addon-hint{font-size:10.5px;color:#98a0a6;line-height:1.35}
+.hv-hub-status-addons .stat-block{margin:0;padding:0;border:0;background:transparent}
+/* Ngự Quỷ (đá mực lạnh) */
+.hv-hub-status-addons .ngu-quy-empty,
+.hv-hub-status-addons .ngu-quy-count{font-size:10.5px;color:#a8b0b5;margin-bottom:5px;line-height:1.35}
+.hv-hub-status-addons .ngu-quy-card{
+  background:#141719;border:1px solid #3a3d40;border-radius:6px;padding:7px 8px;margin-top:5px;
+  color:#cbc6ba;font-size:10.5px;
+}
+.hv-hub-status-addons .ngu-quy-card.ngu-quy-danger{border-color:#9b2c2a;background:rgba(155,44,42,.16)}
+.hv-hub-status-addons .ngu-quy-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px}
+.hv-hub-status-addons .ngu-quy-name{font-weight:700;color:#efe8dc;font-size:11px}
+.hv-hub-status-addons .ngu-quy-rank{
+  padding:1px 6px;border-radius:999px;font-size:9.5px;font-weight:700;
+  background:#22272b;border:1px solid #4d5358;color:#d6d0c4;
+}
+.hv-hub-status-addons .ngu-quy-quyluat,
+.hv-hub-status-addons .ngu-quy-sm{font-size:10px;color:#a6aeb4;line-height:1.3;margin-bottom:3px}
+.hv-hub-status-addons .ngu-quy-revival-row{display:flex;align-items:center;gap:6px;font-size:10px;color:#cbc6ba}
+.hv-hub-status-addons .ngu-quy-bar-wrap{flex:1;height:6px;background:#0e1012;border:1px solid #34393d;border-radius:999px;overflow:hidden;margin:0}
+.hv-hub-status-addons .ngu-quy-fill{height:100%;background:linear-gradient(90deg,#5b9e96,#9b2c2a)}
+.hv-hub-status-addons .ngu-quy-val{color:#efe8dc;font-size:10px;white-space:nowrap}
+.hv-hub-status-addons .ngu-quy-warn{margin-top:4px;font-size:10px;color:#e08682;font-weight:600}
+/* Tổn Thương Ngũ Tạng (5 ô đá mực lạnh) */
+.hv-hub-status-addons #organ-damage-panel.organ-damage-panel{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:2px;
+}
+.hv-hub-status-addons #organ-damage-panel .organ-row{
+  background:#141719;border:1px solid #3a3d40;border-radius:6px;padding:5px 4px;color:#cbc6ba;
+}
+.hv-hub-status-addons #organ-damage-panel .organ-row.organ-collapsed{
+  border-color:#9b2c2a;background:rgba(155,44,42,.22);
+}
+.hv-hub-status-addons #organ-damage-panel .organ-name{color:#efe8dc;font-size:10px}
+.hv-hub-status-addons #organ-damage-panel .organ-bar-wrap{background:#0e1012;border:1px solid #34393d;height:5px}
+.hv-hub-status-addons #organ-damage-panel .organ-fill{background:linear-gradient(90deg,#5b9e96,#9b2c2a)}
+.hv-hub-status-addons #organ-damage-panel .organ-val{color:#b6bec4;font-size:9.5px}
+/* Âm Thanh & Hộp Bát Thanh (đá mực lạnh, inline không fixed popover) */
+.hv-hub-status-addons .feedback-controls{display:inline-flex;align-items:center;gap:6px;padding:0;min-height:0;background:transparent;border:0}
+.hv-hub-status-addons .sound-toggle{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:#efe8dc;cursor:pointer;min-height:28px}
+.hv-hub-status-addons .sound-toggle-status{font-size:10px;color:#5b9e96;font-weight:700}
+.hv-hub-status-addons .music-player{
+  background:#141719;border:1px solid #34393d;border-radius:6px;padding:7px 8px;color:#cbc6ba;
+  display:flex;flex-direction:column;gap:6px;min-width:0;
+}
+.hv-hub-status-addons .music-player-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hv-hub-status-addons .music-player-info{display:flex;align-items:center;gap:6px;min-width:0;font-size:10.5px}
+.hv-hub-status-addons .music-player-info strong{color:#efe8dc;white-space:nowrap}
+.hv-hub-status-addons .music-track-label{color:#a8b0b5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.hv-hub-status-addons .music-player-quick{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.hv-hub-status-addons .music-player-button{
+  min-width:30px;min-height:28px;padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:700;
+  background:#202529;border:1px solid #444a4f;color:#efe8dc;cursor:pointer;
+}
+.hv-hub-status-addons .music-player-button[aria-pressed="true"]{border-color:#9b2c2a;background:#2b1a1b;color:#f4e9df}
+.hv-hub-status-addons .music-player-controls{
+  position:static!important;width:100%!important;padding:7px 8px;margin-top:2px;box-sizing:border-box;
+  background:#111416;border:1px solid #34393d;border-radius:5px;box-shadow:none;
+  display:flex;flex-direction:column;gap:6px;
+}
+.hv-hub-status-addons .music-player-controls[hidden]{display:none!important}
+.hv-hub-status-addons .music-popover-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:10px}
+.hv-hub-status-addons .music-popover-track{color:#efe8dc}
+.hv-hub-status-addons .music-player-status{color:#5b9e96}
+.hv-hub-status-addons .music-picker-row{display:flex;align-items:center;gap:6px;font-size:10px}
+.hv-hub-status-addons .music-track-picker-label{color:#a8b0b5;white-space:nowrap}
+.hv-hub-status-addons .music-track-picker{
+  flex:1;min-width:0;padding:4px 6px;border-radius:5px;font-size:10.5px;
+  background:#1a1e21;border:1px solid #3e4449;color:#efe8dc;
+}
+.hv-hub-status-addons .music-player-actions{display:flex;flex-wrap:wrap;gap:5px}
+.hv-hub-status-addons .music-player-actions .music-player-button{flex:1 1 auto}
+@media (max-width: 440px) {
+  .hv-hub-status-addons #organ-damage-panel.organ-damage-panel{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 

@@ -137,7 +137,10 @@
             '<nav class="hv-hub-rail" role="tablist" data-el="tabs"></nav>' +
             '<div class="hv-hub-main">' +
               '<div class="hv-hub-nguyenanh-slot" data-el="nguyenAnhSlot" hidden></div>' +
-              '<div class="hv-hud-body" data-el="body"></div>' +
+              '<div class="hv-hud-body" data-el="body">' +
+                '<div class="hv-hud-body-main" data-el="bodyMain"></div>' +
+                '<div class="hv-hub-status-addons" data-el="statusAddons" hidden></div>' +
+              '</div>' +
               '<div class="hv-hub-embedded-panes" data-el="embedded" hidden></div>' +
             "</div>" +
           "</div>" +
@@ -518,6 +521,14 @@
       ui.reparented.push({ node: naBlock, parent: naBlock.parentNode, nextSibling: naBlock.nextSibling });
       ui.els.nguyenAnhSlot.appendChild(naBlock);
     }
+    if (ui.els.statusAddons) {
+      ["hv-addon-nguquy", "hv-addon-organ", "hv-addon-audio"].forEach(function (aid) {
+        var card = document.getElementById(aid);
+        if (!card || !card.parentNode) return;
+        ui.reparented.push({ node: card, parent: card.parentNode, nextSibling: card.nextSibling });
+        ui.els.statusAddons.appendChild(card);
+      });
+    }
   }
 
   function restoreReparented() {
@@ -566,6 +577,14 @@
       });
     }
     if (ui.els.body) ui.els.body.hidden = isEmbedded;
+    if (ui.els.statusAddons) {
+      ui.els.statusAddons.hidden = v.tab !== "status";
+      if (v.tab === "status") {
+        var nqBlock = document.getElementById("ngu-quy-block");
+        var nqHint = document.getElementById("hv-nguquy-locked-hint");
+        if (nqHint) nqHint.hidden = !(nqBlock && nqBlock.hidden);
+      }
+    }
     if (ui.els.nguyenAnhSlot) {
       var naBlock = document.getElementById("nguyen-anh-choice-block");
       ui.els.nguyenAnhSlot.hidden = !(v.tab === "profile" && naBlock && !naBlock.hidden);
@@ -586,16 +605,18 @@
     if (ui.els.hubBanner) ui.els.hubBanner.hidden = false;
     if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
 
+    var bodyTarget = ui.els.bodyMain || ui.els.body;
     if (ui.lastTab !== v.tab || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
       ui.lastTab = v.tab;
       ui.lastSlotTabSig = slotTabSig;
       ui.lastProfileSig = profileSig;
       ui.lastGardenSig = gardenSig;
       ui.els.tabs.innerHTML = hubRailHtml(v);
-      if (!isEmbedded && ui.els.body) ui.els.body.innerHTML = bodyHtml(v);
+      if (!isEmbedded && bodyTarget) bodyTarget.innerHTML = bodyHtml(v);
+      if (!isEmbedded && ui.els.body) ui.els.body.scrollTop = 0;
       if (isEmbedded && ui.els.embedded) ui.els.embedded.scrollTop = 0;
-    } else if (v.tab === "status" && ui.els.body) {
-      var mk = ui.els.body.querySelector('[data-el="marks"]');
+    } else if (v.tab === "status" && bodyTarget) {
+      var mk = bodyTarget.querySelector('[data-el="marks"]');
       if (mk) mk.innerHTML = marksHtml(v);
     }
   }

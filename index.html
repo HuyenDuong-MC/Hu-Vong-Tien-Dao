@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="combat-stage.css?v=6.3.0" />
   <link rel="stylesheet" href="theme-thuymac-v3.css?v=3.0.0" />
   <link rel="stylesheet" href="pixel-map.css?v=1.0.0" />
-  <link rel="stylesheet" href="hud-2d.css?v=6.3.1" />
+  <link rel="stylesheet" href="hud-2d.css?v=6.3.2" />
 </head>
 <body>
   <canvas id="weather-ambient-canvas" class="weather-ambient-canvas" aria-hidden="true"></canvas>
@@ -152,6 +152,72 @@
           <div id="pane-cloud" class="module-pane">
             <div id="cloud-tab-root"></div>
           </div>
+
+          <!-- Lô 6C.2: Nguồn DOM cố định để feedback.js & music-player.js bind 1 lần trên DOMContentLoaded rồi reparent vào tab Trạng Thái -->
+          <div id="hv-status-addons-source" hidden>
+            <section id="hv-addon-nguquy" class="hv-status-addon-card is-nguquy">
+              <div class="hv-status-addon-head">
+                <strong>Ngự Quỷ</strong>
+                <span class="hv-status-addon-tag">Quỷ Tu</span>
+              </div>
+              <div id="ngu-quy-block" class="stat-block">
+                <div id="ngu-quy-panel" class="ngu-quy-panel"></div>
+              </div>
+              <div id="hv-nguquy-locked-hint" class="hv-addon-hint" hidden>Chưa nhập nhánh Quỷ Tu — chọn nhánh Quỷ Tu để giam và điều khiển Quỷ Dị.</div>
+            </section>
+
+            <section id="hv-addon-organ" class="hv-status-addon-card is-organ">
+              <div class="hv-status-addon-head">
+                <strong>Tổn Thương Ngũ Tạng</strong>
+                <span class="hv-status-addon-tag">Tâm · Can · Tỳ · Phế · Thận</span>
+              </div>
+              <div id="organ-damage-block" class="stat-block">
+                <div id="organ-damage-panel" class="organ-damage-panel"></div>
+              </div>
+            </section>
+
+            <section id="hv-addon-audio" class="hv-status-addon-card is-audio">
+              <div class="hv-status-addon-head">
+                <strong>Âm Thanh &amp; Nhạc Nền</strong>
+                <div class="feedback-controls">
+                  <label class="sound-toggle" for="sound-toggle">
+                    <input id="sound-toggle" type="checkbox" />
+                    <span class="sound-toggle-switch" aria-hidden="true"><span></span></span>
+                    <span>Âm thanh</span>
+                  </label>
+                  <span id="sound-toggle-status" class="sound-toggle-status" aria-live="polite">Đang tắt</span>
+                </div>
+              </div>
+              <section class="music-player" aria-label="Hộp Bát Thanh">
+                <div class="music-player-heading">
+                  <div class="music-player-info">
+                    <strong>Hộp Bát Thanh</strong>
+                    <span id="music-track-label" class="music-track-label" title="1/5 · Hộp Bát Âm">1/5 · Hộp Bát Âm</span>
+                  </div>
+                  <div class="music-player-quick">
+                    <button id="music-play-toggle" class="music-player-button is-play" type="button" aria-pressed="false" aria-label="Phát nhạc" title="Phát / Tạm dừng">▶</button>
+                    <button id="music-panel-toggle" class="music-player-button is-more" type="button" aria-controls="music-player-controls" aria-expanded="false" aria-label="Mở Hộp Bát Thanh" title="Mở điều khiển Hộp Bát Thanh">▾</button>
+                  </div>
+                </div>
+                <div id="music-player-controls" class="music-player-controls" hidden>
+                  <div class="music-popover-head">
+                    <strong id="music-popover-track" class="music-popover-track">1/5 · Hộp Bát Âm</strong>
+                    <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
+                  </div>
+                  <div class="music-picker-row">
+                    <label class="music-track-picker-label" for="music-track-picker">Chọn bài</label>
+                    <select id="music-track-picker" class="music-track-picker"></select>
+                  </div>
+                  <div class="music-player-actions">
+                    <button id="music-prev-track" class="music-player-button" type="button" aria-label="Bài trước" title="Bài trước">⏮ Trước</button>
+                    <button id="music-next-track" class="music-player-button" type="button" aria-label="Bài sau" title="Bài sau">⏭ Sau</button>
+                    <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Ngẫu nhiên" title="Phát ngẫu nhiên">Ngẫu nhiên</button>
+                    <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Tắt tiếng" title="Tắt / Bật tiếng">Tắt tiếng</button>
+                  </div>
+                </div>
+              </section>
+            </section>
+          </div>
         </div>
       </section>
     </div>
@@ -266,8 +332,8 @@
   <script src="js/pixel-map-renderer.js?v=6.3.0"></script>
   <script src="js/linh-dien-data.js?v=1.0.0"></script>
   <script src="js/linh-dien-engine.js?v=1.0.0"></script>
-  <script src="js/hud-2d-ui.js?v=6.3.0"></script>
-  <script src="js/hud-2d-controller.js?v=6.3.0"></script>
+  <script src="js/hud-2d-ui.js?v=6.3.2"></script>
+  <script src="js/hud-2d-controller.js?v=6.3.2"></script>
   <script src="js/weather.js?v=6.3.0"></script>
   <script src="js/weather-minigame.js?v=3.1.7"></script>
   <script src="js/equipment-system.js?v=3.1.2"></script>

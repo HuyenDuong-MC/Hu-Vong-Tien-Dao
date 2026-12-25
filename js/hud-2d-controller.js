@@ -456,6 +456,22 @@
     if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.onTabChange === "function") DIFFICULTY_UI.onTabChange(id);
   }
 
+  function syncStatusAddons() {
+    var g = st();
+    if (!g) return;
+    if (typeof NGU_QUY_SYSTEM !== "undefined" && typeof NGU_QUY_SYSTEM.render === "function") {
+      NGU_QUY_SYSTEM.render(g);
+    }
+    if (typeof ORGAN_SYSTEM !== "undefined" && typeof ORGAN_SYSTEM.render === "function") {
+      ORGAN_SYSTEM.render(g);
+    }
+    if (typeof document !== "undefined") {
+      var nqBlock = document.getElementById("ngu-quy-block");
+      var nqHint = document.getElementById("hv-nguquy-locked-hint");
+      if (nqHint) nqHint.hidden = !(nqBlock && nqBlock.hidden);
+    }
+  }
+
   function setTab(id) {
     if (!TABS.some(function (t) { return t.id === id; })) return;
     S.tab = id;
@@ -465,6 +481,7 @@
     }
     manageLinhDienTimer();
     render();
+    if (id === "status") syncStatusAddons();
     notifyEmbeddedTab(id);
   }
   function setOverlay(open) {
@@ -512,6 +529,7 @@
     }
     manageLinhDienTimer();
     render();
+    if (target === "status") syncStatusAddons();
     notifyEmbeddedTab(target);
     return true;
   }
@@ -730,6 +748,7 @@
     });
     S.attached = true;
     S.tab = "profile";
+    syncStatusAddons();
     PM.setLegacyDPadHidden(true);
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.add("hv-single-shell", "hv-fullscreen-map");
