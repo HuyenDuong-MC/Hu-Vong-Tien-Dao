@@ -216,12 +216,12 @@ body.hv-map-drawer-open #hv-pm-act,
   grid-column:5 / span 2;grid-row:2;justify-self:end;
   width:60px;height:60px;max-height:60px;border-radius:50%;font-weight:700;
   background-image:url("assets/ui/ink/btn-brush-circle.png");
-  justify-content:center;padding:3px 4px 10px;gap:0;
+  justify-content:center;padding:2px 4px 13px;gap:0;
 }
 .hv-slot.is-empty{opacity:.74}
 .hv-slot.is-locked{opacity:.56}
 .hv-slot-ico{width:22px;height:22px;object-fit:contain;pointer-events:none;flex-shrink:0}
-.hv-slot-ico.is-atk-ico{width:26px;height:26px;margin-top:-1px}
+.hv-slot-ico.is-atk-ico{width:25px;height:25px;margin-top:-2px}
 .hv-slot.is-consumable .hv-slot-ico{width:17px;height:17px}
 .hv-slot-key{position:absolute;top:2px;left:5px;font-size:8px;font-weight:700;color:#efe8dc;text-shadow:0 1px 2px #000}
 .hv-slot-name{
@@ -231,7 +231,7 @@ body.hv-map-drawer-open #hv-pm-act,
 .hv-slot.is-consumable .hv-slot-name{color:#cbc6ba;font-size:7.5px}
 .hv-slot.is-attack .hv-slot-name{
   font-size:9px;color:#efe8dc;background:rgba(14,15,17,.82);padding:0 5px;border-radius:4px;
-  text-shadow:0 1px 2px #000;margin-top:-2px;
+  text-shadow:0 1px 2px #000;margin-top:-4px;
 }
 .hv-slot-reason{display:block;font-size:7px;line-height:1.05;max-height:8.5px;color:#e0635d;font-weight:700;max-width:88%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hv-slot-qty{position:absolute;right:4px;bottom:2px;font-size:8px;color:#efe8dc;font-weight:700;text-shadow:0 1px 2px #000}
@@ -268,15 +268,18 @@ body.hv-map-drawer-open #hv-pm-act,
   box-shadow:0 14px 40px rgba(0,0,0,.88);
 }
 .hv-hub-head{
+  flex-shrink:0;min-height:40px;
   display:flex;align-items:center;justify-content:center;position:relative;padding:5px 44px;
   background:linear-gradient(90deg,#101214,#1c2023,#101214);border-bottom:1.5px solid #2c3236;
 }
 .hv-hub-head-title{
   display:inline-flex;align-items:center;justify-content:center;
-  min-width:224px;min-height:30px;padding:3px 28px;box-sizing:border-box;
+  width:max-content;min-width:210px;max-width:calc(100% - 88px);min-height:30px;
+  padding:3px 40px;box-sizing:border-box;
   background:url("assets/ui/ink/banner-crimson.png") center/100% 100% no-repeat;
-  font-family:"Noto Serif",Georgia,serif;font-weight:700;font-size:13px;letter-spacing:.7px;color:#f2ece0;text-shadow:0 1px 2px #000;
+  font-family:"Noto Serif",Georgia,serif;font-weight:700;font-size:12.5px;letter-spacing:.5px;color:#f2ece0;text-shadow:0 1px 2px #000;
 }
+.hv-hub-title-text{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hv-hud-close{
   position:absolute;right:8px;top:50%;transform:translateY(-50%);
   min-width:34px;min-height:34px;border:1.5px solid #383e42;border-radius:6px;
@@ -330,9 +333,9 @@ body.hv-map-drawer-open #hv-pm-act,
   color:#1a1512;border:1px solid #7c6f5c;border-radius:6px;padding:20px 26px 22px;box-sizing:border-box;
   filter:drop-shadow(0 3px 10px rgba(0,0,0,.78));
 }
-.hv-hub-scroll-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(56,48,40,.4);padding:2px 34px 5px 0;margin-bottom:7px}
+.hv-hub-scroll-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(56,48,40,.4);padding:2px 26px 6px 0;margin-bottom:9px}
 .hv-hub-charname{margin:0;font-family:"Noto Serif",Georgia,serif;font-size:15px;font-weight:700;color:#1a1410}
-.hv-hub-sub{font-size:10.5px;font-weight:600;color:#4a3d31;margin-top:5px}
+.hv-hub-sub{font-size:9.5px;line-height:1.25;font-weight:600;color:#4a3d31;margin-top:3px;padding-bottom:2px}
 .hv-hub-pbars{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
 .hv-hub-pbar{display:grid;grid-template-columns:56px 1fr 48px;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:#1f1812}
 .hv-hub-pbar b{text-align:right;font-size:9.5px;color:#1a1410;white-space:nowrap}
@@ -542,6 +545,36 @@ body.hv-single-shell .section-tabs{display:none!important}
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
   padding:6px 8px;margin-bottom:8px;border:1px solid #5b9e96;border-radius:6px;
   background:#152020;color:#dcebe8;font-size:11px;
+}
+
+/* === LÔ 6B: THẺ TRẠNG THÁI ĐÁ MỰC LẠNH & HẠ SẮC VÀNG NÂU LÒ LUYỆN ĐAN === */
+.hv-status-wrap{display:flex;flex-direction:column;gap:8px}
+.hv-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.hv-status-card{
+  display:flex;flex-direction:column;gap:3px;padding:7px 9px;
+  background:#181c1f;border:1px solid #3a3d40;border-left:3px solid #3a3d40;border-radius:6px;
+}
+.hv-status-card.is-red{border-left-color:#9b2c2a}
+.hv-status-card.is-jade{border-left-color:#5b9e96}
+.hv-status-card.is-muted{border-left-color:#69645a}
+.hv-status-k{font-size:10px;color:#a8afb5;letter-spacing:.2px}
+.hv-status-v{font-family:"Noto Serif",Georgia,serif;font-size:13px;font-weight:700;color:#f2ece0}
+.hv-status-marks-card{
+  padding:8px 10px;background:#181c1f;border:1px solid #3a3d40;border-radius:6px;
+}
+.hv-status-marks-card h5{margin:0 0 6px;font-size:11px;color:#cbc6ba}
+.hv-hub-embedded-panes .hv-alchemy-panel{
+  border-color:#4b463f!important;
+}
+.hv-hub-embedded-panes .hv-alchemy-panel > .collapsible-header-row{
+  background:linear-gradient(90deg,#1a1d1f,#25221e,#1a1d1f)!important;
+  border-bottom:1px solid #4a433b!important;border-radius:5px 5px 0 0;padding:6px 8px;margin:-4px -4px 8px;
+}
+.hv-hub-embedded-panes .hv-alchemy-panel > .collapsible-header-row .section-label{
+  color:#dfd6c7!important;
+}
+.hv-hub-embedded-panes .hv-furnace-active{
+  background:rgba(46,42,37,0.72)!important;border-color:#6b5c49!important;color:#dfd6c7!important;
 }
 
 

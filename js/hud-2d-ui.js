@@ -119,7 +119,7 @@
       '<div class="hv-hud-overlay" data-el="overlay" hidden>' +
         '<div class="hv-hub-frame">' +
           '<div class="hv-hub-head">' +
-            '<span class="hv-hub-head-title" data-el="hubTitle">HỒ SƠ ĐẠO HỮU</span>' +
+            '<span class="hv-hub-head-title" data-el="hubBanner"><span class="hv-hub-title-text" data-el="hubTitle">HỒ SƠ ĐẠO HỮU</span></span>' +
             '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng về bản đồ">✕</button>' +
           "</div>" +
           '<div class="hv-hub-shell">' +
@@ -428,13 +428,21 @@
     if (v.tab === "profile") return hubProfileHtml(v);
     if (v.tab === "garden") return hubLinhDienHtml(v);
     if (v.tab === "status") {
-      return '<div class="hv-hud-sec"><h4>Trạng Thái &amp; Dấu Ấn Tức Thì</h4><dl class="hv-hud-dl">' +
-        "<dt>Sinh lực</dt><dd>" + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 0) + "</dd>" +
-        "<dt>Minh Tâm</dt><dd>" + Math.floor(s.mind || 0) + "%</dd>" +
-        "<dt>Quỷ hóa</dt><dd>" + Math.floor(s.ghostTaint || 0) + "%</dd>" +
-        "<dt>Dị hóa</dt><dd>" + Math.floor(s.mutTaint || 0) + "%</dd>" +
-        "<dt>Hắc Triều / Suy Tàn</dt><dd>" + Math.round((s.decayRatio || 0) * 100) + "%</dd></dl>" +
-        '<h5>Dấu Ấn Tức Thì</h5><div data-el="marks">' + marksHtml(v) + "</div></div>";
+      var cards = [
+        { k: "Sinh Lực", v: Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 0), tone: "is-red" },
+        { k: "Minh Tâm", v: Math.floor(s.mind || 0) + "%", tone: "is-jade" },
+        { k: "Quỷ Hóa", v: Math.floor(s.ghostTaint || 0) + "%", tone: "is-jade" },
+        { k: "Dị Hóa", v: Math.floor(s.mutTaint || 0) + "%", tone: "is-red" },
+        { k: "Hắc Triều / Suy Tàn", v: Math.round((s.decayRatio || 0) * 100) + "%", tone: "is-muted" }
+      ];
+      return '<div class="hv-hud-sec hv-status-wrap">' +
+        '<div class="hv-status-grid">' +
+          cards.map(function (c) {
+            return '<div class="hv-status-card ' + c.tone + '"><span class="hv-status-k">' + c.k + '</span><strong class="hv-status-v">' + c.v + "</strong></div>";
+          }).join("") +
+        "</div>" +
+        '<div class="hv-status-marks-card"><h5>Dấu Ấn Tức Thời</h5><div data-el="marks">' + marksHtml(v) + "</div></div>" +
+      "</div>";
     }
     var rows = v.slots.map(function (x) {
       if (x.kind === "attack") {
@@ -526,24 +534,26 @@
       ui.els.nguyenAnhSlot.hidden = !(v.tab === "profile" && naBlock && !naBlock.hidden);
     }
 
+    var titles = {
+      profile: "HỒ SƠ ĐẠO HỮU",
+      cultivate: "TU LUYỆN & ĐỘT PHÁ",
+      dongphu: "ĐỘNG PHỦ & LUYỆN ĐAN",
+      garden: "LINH ĐIỀN",
+      inventory: "KHO ĐỒ & TRANG BỊ",
+      market: "THƯƠNG HỘI NPC",
+      cloud: "THIÊN BẢNG & LƯU MÂY",
+      log: "NHẬT KÝ TU HÀNH",
+      status: "TRẠNG THÁI & DẤU ẤN",
+      slots: "GÁN Ô NHANH"
+    };
+    if (ui.els.hubBanner) ui.els.hubBanner.hidden = false;
+    if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
+
     if (ui.lastTab !== v.tab || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
       ui.lastTab = v.tab;
       ui.lastSlotTabSig = slotTabSig;
       ui.lastProfileSig = profileSig;
       ui.lastGardenSig = gardenSig;
-      var titles = {
-        profile: "HỒ SƠ ĐẠO HỮU",
-        cultivate: "TU LUYỆN & ĐỘT PHÁ",
-        dongphu: "ĐỘNG PHỦ • LUYỆN ĐAN & CHẾ ĐỒ",
-        garden: "LINH ĐIỀN THỜI GIAN THỰC",
-        inventory: "KHO ĐỒ & TRANG BỊ",
-        market: "THƯƠNG HỘI NPC",
-        cloud: "THIÊN BẢNG & LƯU MÂY",
-        log: "NHẬT KÝ TU HÀNH",
-        status: "TRẠNG THÁI & DẤU ẤN",
-        slots: "GÁN Ô NHANH"
-      };
-      if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
       ui.els.tabs.innerHTML = hubRailHtml(v);
       if (!isEmbedded && ui.els.body) ui.els.body.innerHTML = bodyHtml(v);
       if (isEmbedded && ui.els.embedded) ui.els.embedded.scrollTop = 0;

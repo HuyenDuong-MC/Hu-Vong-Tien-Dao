@@ -63,6 +63,40 @@
     };
   }
 
+  var WEATHER_LABELS = {
+    "am-tram": "Âm Trầm",
+    "loi-vu": "Lôi Vũ",
+    "huyet-vu": "Huyết Vụ",
+    "suong-xam": "Sương Xám",
+    "hu-khong": "Hư Không Tĩnh Mịch"
+  };
+
+  function resolveWeatherLabel(w) {
+    if (!w) return "";
+    var id = String(w.rawId || w.id || "").trim();
+    var g = st();
+    var name = "";
+    var turns = Number(w.turnsLeft || 0);
+    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.getCurrent === "function" && g) {
+      try {
+        var cur = WEATHER_SYSTEM.getCurrent(g);
+        if (cur && (!id || cur.id === id)) {
+          if (cur.name && !/^[a-z]+-[a-z-]+$/.test(cur.name)) name = String(cur.name);
+          if (!turns && Number(cur.turnsLeft) > 0) turns = Number(cur.turnsLeft);
+        }
+      } catch (_) {}
+    }
+    if (!name && w.name && !/^[a-z]+-[a-z-]+$/.test(String(w.name).trim())) {
+      name = String(w.name).trim();
+    }
+    if (!name && id && WEATHER_LABELS[id]) name = WEATHER_LABELS[id];
+    if (!name && typeof WEATHER_DATA !== "undefined" && id && WEATHER_DATA[id] && WEATHER_DATA[id].name) {
+      name = String(WEATHER_DATA[id].name);
+    }
+    if (!name) name = "Thiên Tượng";
+    return turns > 0 ? name + " (" + turns + " lượt)" : name;
+  }
+
   // Dấu Ấn Tức Thì: suy ra từ snapshot, mỗi dấu hiện dần theo dt.
   function computeMarks(s) {
     var m = [];
@@ -72,8 +106,8 @@
     if (s.mutTaint >= 50) m.push({ id: "mut", label: "Dị hóa " + Math.floor(s.mutTaint) + "%", tone: "dark" });
     if (s.decayRatio > 0) m.push({ id: "decay", label: "Hắc Triều", tone: "dark" });
     s.weatherList.forEach(function (w) {
-      var id = w && w.id ? String(w.id) : "";
-      if (id) m.push({ id: "w-" + id, label: "Thời tiết: " + id, tone: "info" });
+      var id = w && (w.rawId || w.id) ? String(w.rawId || w.id) : "";
+      if (id) m.push({ id: "w-" + id, label: "Thời tiết: " + resolveWeatherLabel(w), tone: "info" });
     });
     return m;
   }
