@@ -180,6 +180,23 @@ function createInitialState() {
       harvestedTotal: 0,
       mutatedTotal: 0
     },
+    linhDien: {
+      level: 1,
+      lastClockMs: 0,
+      serverNowOffset: 0,
+      plots: [0, 1, 2, 3, 4, 5].map((i) => ({
+        unlocked: i < 3,
+        seedId: null,
+        plantedAt: 0,
+        lastCalcAt: 0,
+        elapsedMs: 0,
+        targetMs: 0,
+        wateredUntil: 0,
+        dryMs: 0,
+        mutChecked: false,
+        state: "empty"
+      }))
+    },
     flames: [],
     activeFlame: null,
     pillFlameMarks: {},
@@ -308,8 +325,9 @@ function normalizeQuickSlots(raw, legacy) {
   const src = Array.isArray(raw) ? raw : null;
   if (src) {
     for (let i = 0; i < HUD_QUICK_SLOT_COUNT; i++) out[i] = pick(src[i]);
-  } else if (Array.isArray(legacy)) {
-    // Save cũ chỉ có quickSlots 3 ô (vật phẩm tiêu hao) -> đưa vào nhóm đan dược 4..6.
+  }
+  if (Array.isArray(legacy) && (!src || (!out[4] && !out[5] && !out[6]))) {
+    // Chỉ backfill từ quickSlots[0..2] khi chưa có hudQuickSlots hoặc cả 3 ô 4..6 đều trống (tránh hồi sinh đan đã gỡ).
     for (let i = 0; i < 3; i++) out[4 + i] = pick(legacy[i]);
   }
   out[HUD_ATTACK_SLOT_INDEX] = null; // ô 3 luôn là đánh thường, không gán vật phẩm
@@ -318,6 +336,7 @@ function normalizeQuickSlots(raw, legacy) {
 
 function normalizeHudState(merged, parsed) {
   merged.hudQuickSlots = normalizeQuickSlots(parsed.hudQuickSlots, parsed.quickSlots);
+  merged.quickSlots = [merged.hudQuickSlots[4], merged.hudQuickSlots[5], merged.hudQuickSlots[6]];
   merged.activeTitleId = typeof merged.equippedTitle === "string" && merged.equippedTitle ? merged.equippedTitle : null;
   return merged;
 }
@@ -405,7 +424,7 @@ function loadGameState() {
     merged.realmIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 80);
     const _pmp = merged.pixelMapPos;
     merged.pixelMapPos = _pmp && typeof _pmp === "object" && !Array.isArray(_pmp) && typeof _pmp.zoneId === "string" && _pmp.zoneId.trim() && typeof _pmp.x === "number" && Number.isFinite(_pmp.x) && typeof _pmp.y === "number" && Number.isFinite(_pmp.y)
-      ? { zoneId: _pmp.zoneId.trim(), x: Math.max(0, Math.round(_pmp.x)), y: Math.max(0, Math.round(_pmp.y)), facing: ["up","down","left","right"].includes(_pmp.facing) ? _pmp.facing : "up" }
+      ? { zoneId: _pmp.zoneId.trim(), x: Math.max(0, Math.round(_pmp.x)), y: Math.max(0, Math.round(_pmp.y)), facing: ["up","down","left","right"].includes(_pmp.facing) ? _pmp.facing : "up", ...(Number.isFinite(Number(_pmp.layoutVersion)) ? { layoutVersion: Math.max(1, Math.floor(Number(_pmp.layoutVersion))) } : {}) }
       : null;
     if (
       merged.nguyenAnhChoice == null &&
@@ -498,6 +517,43 @@ function loadGameState() {
       harvestedTotal: Math.max(0, Math.floor(Number(gRaw.harvestedTotal) || 0)),
       mutatedTotal: Math.max(0, Math.floor(Number(gRaw.mutatedTotal) || 0))
     };
+
+    if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
+      merged.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(parsed.linhDien);
+    } else {
+      const ldRaw = parsed.linhDien && typeof parsed.linhDien === "object" ? parsed.linhDien : {};
+      const ldSrc = Array.isArray(ldRaw.plots) ? ldRaw.plots : [];
+      const ldValidStates = { empty: 1, growing: 1, ready: 1, mutated: 1, withered: 1 };
+      const ldPlots = [0, 1, 2, 3, 4, 5].map((i) => {
+        const sp = ldSrc[i];
+        const unlocked = i < 3 ? true : Boolean(sp && sp.unlocked);
+        if (!sp || typeof sp !== "object") {
+          return { unlocked, seedId: null, plantedAt: 0, lastCalcAt: 0, elapsedMs: 0, targetMs: 0, wateredUntil: 0, dryMs: 0, mutChecked: false, state: "empty" };
+        }
+        const seedId = typeof sp.seedId === "string" && sp.seedId.trim() ? sp.seedId.trim() : null;
+        let stName = typeof sp.state === "string" && ldValidStates[sp.state] ? sp.state : "empty";
+        if (!unlocked || !seedId) stName = "empty";
+        const targetMs = stName === "empty" ? 0 : clamp(Math.floor(Number(sp.targetMs) || 900000), 1000, 126000000);
+        return {
+          unlocked,
+          seedId: stName === "empty" ? null : seedId,
+          plantedAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.plantedAt) || 0)),
+          lastCalcAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.lastCalcAt) || 0)),
+          elapsedMs: stName === "empty" ? 0 : clamp(Number(sp.elapsedMs) || 0, 0, targetMs),
+          targetMs,
+          wateredUntil: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.wateredUntil) || 0)),
+          dryMs: stName === "empty" ? 0 : Math.max(0, Number(sp.dryMs) || 0),
+          mutChecked: stName === "empty" ? false : Boolean(sp.mutChecked),
+          state: stName
+        };
+      });
+      merged.linhDien = {
+        level: Math.max(1, Math.floor(Number(ldRaw.level) || 1)),
+        lastClockMs: Math.max(0, Math.floor(Number(ldRaw.lastClockMs) || 0)),
+        serverNowOffset: Math.floor(Number(ldRaw.serverNowOffset) || 0),
+        plots: ldPlots
+      };
+    }
 
     // v3.1.0: Chuẩn hóa dữ liệu Dị Hỏa & Hỏa Chủng (fallback mặc định cho save cũ)
     merged.flames = Array.isArray(parsed.flames)

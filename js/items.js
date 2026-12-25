@@ -1401,6 +1401,48 @@ const ITEM_DATA = {
       desc: "Tinh thể hư ảnh kết tụ từ dị lực, định hình lõi Mê Võng Kim Đan.", origin: "Chế tạo / Hư Không"
     },
     {
+      id: "seed-thanh-tam-thao", name: "Hạt Thanh Tâm Thảo", tag: "Hạt Giống • Phàm", rarity: "Phàm",
+      stackable: true, isSeed: true, isMaterial: true, canUse: () => false,
+      condText: "Gieo tại Linh Điền (15 phút)", effect: {},
+      desc: "Hạt giống Thanh Tâm Thảo phẩm Phàm, thích hợp gieo trồng tại Linh Điền.", origin: "Thương Hội / Ải đầu"
+    },
+    {
+      id: "seed-huyet-linh-chi", name: "Hạt Huyết Linh Chi", tag: "Hạt Giống • Linh", rarity: "Linh",
+      stackable: true, isSeed: true, isMaterial: true, canUse: () => false,
+      condText: "Gieo tại Linh Điền (1 giờ)", effect: {},
+      desc: "Hạt giống Huyết Linh Chi phẩm Linh, tụ huyết khí mạnh khi tưới Linh Thủy.", origin: "Thương Hội / Ải đầu"
+    },
+    {
+      id: "seed-quy-dien-hoa", name: "Hạt Quỷ Diện Hoa", tag: "Hạt Giống • Huyền", rarity: "Huyền",
+      stackable: true, isSeed: true, isMaterial: true, canUse: () => false,
+      condText: "Gieo tại Linh Điền (6 giờ)", effect: {},
+      desc: "Hạt giống Quỷ Diện Hoa phẩm Huyền, dễ kích hoạt Dị Biến dưới nồng độ tà khí cao.", origin: "Rớt vùng Quỷ/Dị cao"
+    },
+    {
+      id: "seed-nhan-can-thao", name: "Hạt Nhân Căn Thảo", tag: "Hạt Giống • Địa", rarity: "Địa",
+      stackable: true, isSeed: true, isMaterial: true, canUse: () => false,
+      condText: "Gieo tại Linh Điền (16 giờ)", effect: {},
+      desc: "Hạt giống Nhân Căn Thảo phẩm Địa quý hiếm, chỉ rớt từ quái và ải sâu.", origin: "Chỉ rớt từ quái / ải"
+    },
+    {
+      id: "herb-thanh-tam-thao", name: "Thanh Tâm Thảo", tag: "Linh Thảo • Phàm", rarity: "Phàm",
+      stackable: true, isMaterial: true, canUse: () => false,
+      condText: "Nguyên liệu luyện đan / chế phù", effect: {},
+      desc: "Lá thảo thanh lương thu hoạch từ Linh Điền, dùng luyện Thanh Tâm Hộ Linh Đan hoặc đan dược thường.", origin: "Thu hoạch Linh Điền"
+    },
+    {
+      id: "herb-huyet-linh-chi", name: "Huyết Linh Chi", tag: "Linh Thảo • Linh", rarity: "Linh",
+      stackable: true, isMaterial: true, canUse: () => false,
+      condText: "Nguyên liệu luyện đan / chế phù", effect: {},
+      desc: "Linh chi sắc đỏ thẫm thu hoạch từ Linh Điền, bổ khí huyết và luyện chế đan phù.", origin: "Thu hoạch Linh Điền"
+    },
+    {
+      id: "herb-quy-dien-hoa", name: "Quỷ Diện Hoa", tag: "Linh Thảo • Huyền", rarity: "Huyền",
+      stackable: true, isMaterial: true, canUse: () => false,
+      condText: "Nguyên liệu luyện đan / chế phù", effect: {},
+      desc: "Đóa hoa mang hoa văn quỷ diện thu hoạch từ Linh Điền, chứa âm linh lực đậm đặc.", origin: "Thu hoạch Linh Điền"
+    },
+    {
       id: "mat-na-dong-tien-shard",
       name: "Mảnh Mặt Nạ Đồng Tiền",
       tag: "Vật Liệu • Đạo Quỷ",

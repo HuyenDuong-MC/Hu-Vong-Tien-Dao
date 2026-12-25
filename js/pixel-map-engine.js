@@ -26,17 +26,56 @@ var id=tileIdAt(z,tx,ty);
 var s=global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SOLID;
 return s?Boolean(s[id]):id===2;
 }
+function pointInPoly(x,y,pts){
+if(!Array.isArray(pts)||pts.length<3)return false;
+var inside=false;
+for(var i=0,j=pts.length-1;i<pts.length;j=i++){
+var xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
+if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/((yj-yi)||1e-9)+xi))inside=!inside;
+}
+return inside;
+}
 function canOccupy(z,px,py){
+if(z&&z.isLayered&&z.worldSize){
+var ww=z.worldSize.w,wh=z.worldSize.h;
+var cx=px+HIT.ox+HIT.w*0.5,cy=py+HIT.oy+HIT.h*0.5;
+var rx=8,ry=6;
+if(cx-rx<4||cy-ry<4||cx+rx>ww-4||cy+ry>wh-4)return false;
+var pts=[[cx,cy],[cx-rx,cy-ry],[cx+rx,cy-ry],[cx-rx,cy+ry],[cx+rx,cy+ry]];
+for(var p=0;p<pts.length;p++){
+var nx=pts[p][0]/ww,ny=pts[p][1]/wh;
+if(z.walkableBridge&&pointInPoly(nx,ny,z.walkableBridge))continue;
+var cols=z.colliders||[];
+for(var c=0;c<cols.length;c++){
+if(pointInPoly(nx,ny,cols[c].pts))return false;
+}
+}
+return true;
+}
 var x0=px+HIT.ox,y0=py+HIT.oy,x1=x0+HIT.w-1,y1=y0+HIT.h-1;
 if(x0<0||y0<0||x1>=z.w*TS||y1>=z.h*TS)return false;
 return !isSolidAtTile(z,Math.floor(x0/TS),Math.floor(y0/TS))&&!isSolidAtTile(z,Math.floor(x1/TS),Math.floor(y0/TS))&&!isSolidAtTile(z,Math.floor(x0/TS),Math.floor(y1/TS))&&!isSolidAtTile(z,Math.floor(x1/TS),Math.floor(y1/TS));
 }
+function getSpawnPos(z){
+var sf=(z.spawn&&z.spawn.facing)||"up";
+if(z&&z.isLayered&&z.worldSize){
+var sx=Math.round((z.spawn.nx||0.5)*z.worldSize.w-(HIT.ox+HIT.w*0.5));
+var sy=Math.round((z.spawn.ny||0.6)*z.worldSize.h-(HIT.oy+HIT.h*0.5));
+return{zoneId:z.id,x:sx,y:sy,facing:sf,layoutVersion:z.layoutVersion||1};
+}
+return{zoneId:z.id,x:z.spawn.x*TS,y:z.spawn.y*TS,facing:sf};
+}
 function ensurePos(st,z){
-var sx=z.spawn.x*TS,sy=z.spawn.y*TS,sf=z.spawn.facing||"up";
+var sp=getSpawnPos(z);
 var raw=st&&st.pixelMapPos&&typeof st.pixelMapPos==="object"?st.pixelMapPos:null;
-var ok=raw&&raw.zoneId===z.id&&Number.isFinite(Number(raw.x))&&Number.isFinite(Number(raw.y))&&canOccupy(z,Number(raw.x),Number(raw.y));
-var pos=ok?{zoneId:z.id,x:Number(raw.x),y:Number(raw.y),facing:FACES.includes(raw.facing)?raw.facing:sf}:{zoneId:z.id,x:sx,y:sy,facing:sf};
-if(st&&typeof st==="object")st.pixelMapPos={zoneId:pos.zoneId,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing};
+var verOk=!z.isLayered||(Number(raw&&raw.layoutVersion||0)===Number(z.layoutVersion||1));
+var ok=raw&&raw.zoneId===z.id&&verOk&&Number.isFinite(Number(raw.x))&&Number.isFinite(Number(raw.y))&&canOccupy(z,Number(raw.x),Number(raw.y));
+var pos=ok?{zoneId:z.id,x:Number(raw.x),y:Number(raw.y),facing:FACES.includes(raw.facing)?raw.facing:sp.facing}:sp;
+if(st&&typeof st==="object"){
+var saved={zoneId:pos.zoneId,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing};
+if(z.isLayered)saved.layoutVersion=z.layoutVersion||1;
+st.pixelMapPos=saved;
+}
 return pos;
 }
 function getSenseRadiusPx(st){
@@ -46,19 +85,30 @@ return(2.4+Math.min(2.2,(tt+mt)/350))*TS;
 }
 function claimKey(zId,st,entId){return zId+":"+Math.max(1,Math.floor(_f(st&&st.stageTurn,1)))+":"+entId;}
 function isHiddenClaimed(zId,st,entId){return claimed.has(claimKey(zId,st,entId));}
-function getEntityCenter(e){return{x:e.x*TS+16,y:e.y*TS+16};}
+function getEntityCenter(e,z){
+if(e&&e.nx!=null&&z&&z.worldSize)return{x:e.nx*z.worldSize.w,y:e.ny*z.worldSize.h};
+return{x:e.x*TS+16,y:e.y*TS+16};
+}
+function getEntityRadiusPx(e,z,fallback){
+if(e&&e.radius!=null&&z&&z.worldSize)return e.radius*Math.min(z.worldSize.w,z.worldSize.h);
+return _f(fallback,46);
+}
 function getVisibleEntities(z,st,pos){
 var sr=getSenseRadiusPx(st),taint=Math.max(_f(st&&st.ghostTaint,0),_f(st&&st.mutTaint,0));
 var px=pos.x+16,py=pos.y+16;
 return(z.entities||[]).filter(function(e){
-if(e.kind==="hidden"){if(isHiddenClaimed(z.id,st,e.id))return false;var c=getEntityCenter(e);return Math.hypot(c.x-px,c.y-py)<=sr;}
+if(e.kind==="hidden"){if(isHiddenClaimed(z.id,st,e.id))return false;var c=getEntityCenter(e,z);return Math.hypot(c.x-px,c.y-py)<=sr;}
 if(e.kind==="ghost")return taint>=_f(e.minTaint,50);
 return true;
 });
 }
 function findNearbyEntity(z,st,pos,maxD){
-var lim=_f(maxD,46),px=pos.x+16,py=pos.y+16,best=null,bd=lim;
-getVisibleEntities(z,st,pos).forEach(function(e){var c=getEntityCenter(e),d=Math.hypot(c.x-px,c.y-py);if(d<=bd){bd=d;best=e;}});
+var px=pos.x+16,py=pos.y+16,best=null,bd=Infinity;
+getVisibleEntities(z,st,pos).forEach(function(e){
+var lim=getEntityRadiusPx(e,z,maxD);
+var c=getEntityCenter(e,z),d=Math.hypot(c.x-px,c.y-py);
+if(d<=lim&&d<bd){bd=d;best=e;}
+});
 return best;
 }
 function moveWithSlide(z,pos,dx,dy){
@@ -79,7 +129,7 @@ return false;
 function interact(e,z,st,logFn){
 if(!e||!z||isLocked(st))return false;
 var log=typeof logFn==="function"?logFn:function(){};
-if(e.kind==="portal"){
+if(e.kind==="portal"||e.kind==="city_gate"){
 if(typeof document!=="undefined"){
 var body=document.getElementById("map-zone-collapsible-body");
 var btn=document.getElementById("btn-toggle-map");
@@ -88,7 +138,7 @@ if(body)body.classList.remove("is-collapsed");
 if(btn){btn.setAttribute("aria-expanded","true");btn.textContent="Thu gọn";}
 if(list&&typeof list.scrollIntoView==="function")list.scrollIntoView({behavior:"smooth",block:"center"});
 }
-log("[Bản Đồ] Đã mở danh sách khu vực tại Cổng Trận Pháp.");return true;
+log(e.kind==="city_gate"?"[Cổng Thành] Đã mở danh sách khu vực tại Cổng Thành Hành Trấn.":"[Bản Đồ] Đã mở danh sách khu vực tại Cổng Trận Pháp.");return true;
 }
 if(e.kind==="leyline"){
 if(st.leylineScoutDoneForEntry){log("[Bia Địa Mạch] Đã thăm dò địa mạch trong lượt ải này rồi.");return true;}
@@ -144,7 +194,7 @@ return Math.max(near,n.seen?FOG_MEM:0);
 /* Sương mù runtime-only: revealAlpha 1=quang, 0=sương dày. Tính theo dt, tạm dừng khi overlay HUD mở. */
 function stepFogVeil(rt,st,dtSec){
 if(isHudOverlayOpen())return false;
-var z=rt&&rt.zone,pos=rt&&rt.pos;if(!z||!pos)return false;
+var z=rt&&rt.zone,pos=rt&&rt.pos;if(!z||!pos||z.isLayered)return false;
 var dt=Math.min(0.05,Math.max(0,_f(dtSec,0)));
 var fresh=!rt.fogNodes||rt.fogZoneId!==z.id;
 if(fresh)buildFogNodes(rt,z);
@@ -166,6 +216,7 @@ var lock=isLocked(st);
 if(!lock&&isHudOverlayOpen()){rt.tapTarget=null;return{moved:false,lockedReason:"",interacted:false};}
 if(lock){rt.tapTarget=null;return{moved:false,lockedReason:lock,interacted:false};}
 var z=rt.zone,pos=rt.pos;
+var spd=z&&z.isLayered?220:SPEED;
 var vx=_f(inp&&inp.dx,0),vy=_f(inp&&inp.dy,0);
 if(vx!==0||vy!==0){rt.tapTarget=null;}
 else if(rt.tapTarget){
@@ -173,13 +224,14 @@ if(rt.tapTarget.entityId){
 var te=getVisibleEntities(z,st,pos).find(function(x){return x.id===rt.tapTarget.entityId;});
 if(!te){rt.tapTarget=null;}
 else{
-var tc=getEntityCenter(te),td=Math.hypot(tc.x-(pos.x+16),tc.y-(pos.y+16));
-if(td<=40){rt.tapTarget=null;var ok=interact(te,z,st,logFn);return{moved:false,lockedReason:"",interacted:ok};}
+var tc=getEntityCenter(te,z),td=Math.hypot(tc.x-(pos.x+16),tc.y-(pos.y+16));
+var trigR=getEntityRadiusPx(te,z,40);
+if(td<=trigR){rt.tapTarget=null;var ok=interact(te,z,st,logFn);return{moved:false,lockedReason:"",interacted:ok};}
 vx=tc.x-(pos.x+16);vy=tc.y-(pos.y+16);
 }
 }else{
 var gx=rt.tapTarget.x-(pos.x+16),gy=rt.tapTarget.y-(pos.y+16),gd=Math.hypot(gx,gy);
-if(gd<=6)rt.tapTarget=null;else{vx=gx;vy=gy;}
+if(gd<=8)rt.tapTarget=null;else{vx=gx;vy=gy;}
 }
 }
 var moved=false;
@@ -187,7 +239,7 @@ if((vx!==0||vy!==0)&&dt>0){
 var len=Math.hypot(vx,vy)||1;
 vx/=len;vy/=len;
 if(Math.abs(vx)>Math.abs(vy))pos.facing=vx<0?"left":"right";else pos.facing=vy<0?"up":"down";
-var dist=moveWithSlide(z,pos,vx*SPEED*dt,vy*SPEED*dt);
+var dist=moveWithSlide(z,pos,vx*spd*dt,vy*spd*dt);
 if(dist>0.15){moved=true;rt.stuckSec=0;rt.walkPhase=(rt.walkPhase||0)+dt*9;}
 else if(rt.tapTarget){rt.stuckSec=(rt.stuckSec||0)+dt;if(rt.stuckSec>0.42){rt.tapTarget=null;rt.stuckSec=0;}}
 }
@@ -195,16 +247,18 @@ if(Array.isArray(rt.trail)){
 for(var i=rt.trail.length-1;i>=0;i--){rt.trail[i].life-=dt;if(rt.trail[i].life<=0)rt.trail.splice(i,1);}
 if(moved){
 var last=rt.trail[rt.trail.length-1];
-if(!last||Math.hypot(pos.x+16-last.x,pos.y+26-last.y)>=12){
+if(!last||Math.hypot(pos.x+16-last.x,pos.y+26-last.y)>=(z&&z.isLayered?20:12)){
 var tPeak=Math.max(_f(st.ghostTaint,0),_f(st.mutTaint,0));
 rt.trail.push({x:pos.x+16,y:pos.y+26,life:2.2,blood:tPeak>=50});
 if(rt.trail.length>16)rt.trail.shift();
 }
 }
 }
-st.pixelMapPos={zoneId:z.id,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing};
+var savedPos={zoneId:z.id,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.facing};
+if(z&&z.isLayered)savedPos.layoutVersion=z.layoutVersion||1;
+st.pixelMapPos=savedPos;
 stepFogVeil(rt,st,dt);
 return{moved:moved,lockedReason:"",interacted:false};
 }
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen};
 })(typeof window!=="undefined"?window:globalThis);

@@ -6,6 +6,9 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Hư Võng Tiên Đạo — Thiên Cơ Các (Admin v2)</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Serif:wght@600;700;800&display=swap" />
   <link rel="stylesheet" href="admin.css?v=3.1.6" />
   <style>
     /* === Tab 5: Cutscene Studio (v2.7.2) === */
@@ -243,15 +246,13 @@
             <div id="adm-inspector-body" hidden>
               <div id="adm-insp-meta" class="adm-meta-box"></div>
 
-              <!-- Account Status -->
+              <!-- Compact Account Identity Actions (Ban moved to Danger Zone at bottom) -->
               <div class="adm-section">
-                <div class="adm-section-title">Trạng Thái Tài Khoản</div>
-                <div class="adm-row-wrap">
+                <div class="adm-section-title">Định Danh &amp; Chế Độ Test</div>
+                <div class="adm-row-wrap" style="margin-bottom:0">
                   <button type="button" id="btn-toggle-test-mode" class="adm-btn">Acc Test / Miễn BXH: TẮT</button>
-                  <button type="button" id="btn-toggle-ban" class="adm-btn adm-btn-danger">Khóa Tài Khoản (Ban)</button>
                   <button type="button" id="btn-copy-uuid" class="adm-btn adm-btn-sm">Copy UUID</button>
                 </div>
-                <input type="text" id="adm-ban-reason" class="adm-input" placeholder="Lý do khóa (nếu Ban)..." />
               </div>
 
               <!-- Quick Actions & Test Scenarios -->
@@ -482,10 +483,22 @@
                     <button type="button" id="btn-preview-visual-json" class="adm-btn adm-btn-sm">Xem JSON từ Form</button>
                     <button type="button" id="btn-load-full-save" class="adm-btn adm-btn-sm">Nạp toàn bộ Save</button>
                     <button type="button" id="btn-apply-merge" class="adm-btn adm-btn-gold adm-btn-sm">Áp Dụng Merge</button>
+                  </div>
+                  <div class="adm-danger-row">
+                    <span class="adm-muted" style="font-size:0.72rem">⚠ Thao tác phá hủy: thay toàn bộ JSON Save</span>
                     <button type="button" id="btn-apply-replace" class="adm-btn adm-btn-danger adm-btn-sm">Ghi Đè Toàn Bộ</button>
                   </div>
                 </div>
               </details>
+
+              <!-- Danger Zone: Account Ban -->
+              <div class="adm-section adm-danger-zone">
+                <div class="adm-section-title">⚠ Khu Vực Nguy Hiểm — Khóa Tài Khoản (Ban)</div>
+                <input type="text" id="adm-ban-reason" class="adm-input" placeholder="Lý do khóa (nếu Ban)..." style="margin-bottom:8px" />
+                <div class="adm-row-wrap" style="margin-bottom:0">
+                  <button type="button" id="btn-toggle-ban" class="adm-btn adm-btn-danger">Khóa Tài Khoản (Ban)</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

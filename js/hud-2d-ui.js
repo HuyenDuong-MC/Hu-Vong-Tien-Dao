@@ -2,7 +2,7 @@
  * Một listener ủy quyền duy nhất trên root => đổi tab không rò listener; destroy() gỡ sạch. */
 (function (global) {
   "use strict";
-  var ui = { root: null, els: {}, api: null, listeners: [], lastTab: null, lastSig: "" };
+  var ui = { root: null, els: {}, api: null, listeners: [], lastTab: null, lastSig: "", lastSlotTabSig: "", lastProfileSig: "", lastWeatherSig: "" };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -15,35 +15,130 @@
   }
   function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)).toFixed(1) + "%"; }
 
+  var UI_SPR = {
+    avatar: "assets/ui/ink/hud-avatar-ink.png",
+    banner: "assets/ui/ink/banner-crimson.png",
+    compass: "assets/ui/ink/compass-ink.png",
+    yinyang: "assets/ui/ink/yinyang-bagua.png",
+    brushCircle: "assets/ui/ink/btn-brush-circle.png",
+    bag: "assets/ui/ink/btn-bag.png",
+    hpIco: "assets/ui/ink/icons/ic-flame-hp.png",
+    mindIco: "assets/ui/ink/icons/ic-mind-seal.png",
+    wStorm: "assets/ui/ink/icons/ic-weather-storm.png",
+    wWind: "assets/ui/ink/icons/ic-weather-wind.png",
+    wMoon: "assets/ui/ink/icons/ic-weather-bloodmoon.png",
+    sword: "assets/ui/ink/icons/ic-skill-sword.png",
+    skills: [
+      "assets/ui/ink/icons/ic-skill-talisman.png",
+      "assets/ui/ink/icons/ic-skill-dragon.png",
+      "assets/ui/ink/icons/ic-skill-sword.png"
+    ],
+    items: [
+      "assets/ui/icons/ic-pill.png",
+      "assets/ui/icons/ic-gourd.png",
+      "assets/ui/icons/ic-herb.png"
+    ]
+  };
+
+  function weatherIconSrc(w, idx) {
+    var s = String((w && (w.name || w.id)) || "").toLowerCase();
+    if (/huyết|nguyệt|trăng|hắc|triều|đêm/.test(s)) return UI_SPR.wMoon;
+    if (/gió|phong|sương|mù|lạnh/.test(s)) return UI_SPR.wWind;
+    if (/mưa|bão|sấm|lôi|sét/.test(s)) return UI_SPR.wStorm;
+    return [UI_SPR.wStorm, UI_SPR.wWind, UI_SPR.wMoon][idx % 3];
+  }
+
+  function slotIconSrc(s) {
+    if (s.kind === "attack") return UI_SPR.sword;
+    if (s.empty) return "";
+    var txt = String((s.label || "") + " " + (s.id || "")).toLowerCase();
+    if (s.kind === "skill") {
+      if (/phù|bùa|ấn|chú/.test(txt)) return UI_SPR.skills[0];
+      if (/long|rồng|quỷ|hồn|âm|ma|hỏa|lửa/.test(txt)) return UI_SPR.skills[1];
+      if (/kiếm|đao|trảm|chém/.test(txt)) return UI_SPR.skills[2];
+      return UI_SPR.skills[s.idx % 3];
+    }
+    if (/hồ lô|bình|rượu|tửu|nước/.test(txt)) return UI_SPR.items[1];
+    if (/thảo|cỏ|lá|dược|linh chi/.test(txt)) return UI_SPR.items[2];
+    if (/đan|hoàn|viên/.test(txt)) return UI_SPR.items[0];
+    return UI_SPR.items[(s.idx - 4 + 3) % 3];
+  }
+
+  // Nửa trái đỏ = Dị Hóa (mutTaint), nửa phải xanh = Quỷ Hóa (ghostTaint)
+  function taintRingSvg(ghostPct, mutPct, cls) {
+    var mFrac = Math.max(0, Math.min(100, mutPct)) / 100;
+    var gFrac = Math.max(0, Math.min(100, ghostPct)) / 100;
+    var halfLen = 91.1; // pi * 29
+    var mDash = (mFrac * halfLen).toFixed(1);
+    var gDash = (gFrac * halfLen).toFixed(1);
+    return '<svg viewBox="0 0 64 64" class="' + cls + '" aria-hidden="true">' +
+      '<circle cx="32" cy="32" r="29" fill="none" stroke="rgba(203,198,186,0.20)" stroke-width="3.2"/>' +
+      '<path d="M32 3 A29 29 0 0 0 32 61" fill="none" stroke="#c93a35" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="' + mDash + ' ' + halfLen + '"/>' +
+      '<path d="M32 3 A29 29 0 0 1 32 61" fill="none" stroke="#5b9e96" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="' + gDash + ' ' + halfLen + '"/>' +
+      "</svg>";
+  }
+
   function mount(host, api) {
     destroy();
     ui.api = api;
     var root = document.createElement("div");
     root.className = "hv-hud2d";
     root.innerHTML =
-      '<div class="hv-hud-top">' +
-        '<div class="hv-hud-name" data-el="name"></div>' +
-        '<div class="hv-hud-bars">' +
-          '<div class="hv-hud-bar is-hp"><i data-el="hp"></i><span data-el="hpTxt"></span></div>' +
-          '<div class="hv-hud-bar is-mind"><i data-el="mind"></i></div>' +
+      '<div class="hv-hud-tl">' +
+        '<div class="hv-hud-avatar" aria-hidden="true"><img src="' + UI_SPR.avatar + '" class="hv-ava-img" alt="" draggable="false"></div>' +
+        '<div class="hv-hud-vitals">' +
+          '<div class="hv-hud-banner">' +
+            '<span class="hv-hud-name" data-el="name"></span>' +
+          "</div>" +
+          '<div class="hv-hud-bars">' +
+            '<div class="hv-hud-bar-row"><img src="' + UI_SPR.hpIco + '" class="hv-bar-ico" alt="" draggable="false"><div class="hv-hud-bar is-hp"><i data-el="hp"></i><span data-el="hpTxt"></span></div></div>' +
+            '<div class="hv-hud-bar-row"><img src="' + UI_SPR.mindIco + '" class="hv-bar-ico" alt="" draggable="false"><div class="hv-hud-bar is-mind"><i data-el="mind"></i><span data-el="mindTxt"></span></div></div>' +
+          "</div>" +
+          '<div class="hv-hud-wicons" data-el="weather"></div>' +
         "</div>" +
-        '<div class="hv-hud-compass" data-el="compass" aria-label="La bàn">▲</div>' +
-        '<div class="hv-hud-weather" data-el="weather"></div>' +
-        '<button type="button" class="hv-hud-menu" data-act="toggle" aria-label="Mở hồ sơ">☰</button>' +
+        '<div class="hv-hud-compass-wrap" aria-label="La bàn">' +
+          '<img src="' + UI_SPR.compass + '" class="hv-compass-img" data-el="compass" alt="" draggable="false">' +
+        "</div>" +
       "</div>" +
-      '<div class="hv-hud-slots" data-el="slots"></div>' +
+      '<div class="hv-hud-bl">' +
+        '<div class="hv-hud-yy" data-el="yy" title="Dị Hóa / Quỷ Hóa">' +
+          '<img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' +
+          '<span class="hv-yy-ring" data-el="yyArc">' + taintRingSvg(0, 0, "hv-yy-svg") + "</span>" +
+        "</div>" +
+        '<div class="hv-hud-decay">' +
+          '<div class="hv-hud-decay-bar"><i data-el="decayFill"></i><span data-el="decayTxt">Suy Tàn 0%</span></div>' +
+        "</div>" +
+      "</div>" +
+      '<div class="hv-hud-br">' +
+        '<div class="hv-hud-slots" data-el="slots"></div>' +
+        '<button type="button" class="hv-hud-menu hv-hud-bag" data-act="toggle" aria-label="Mở Giao Diện Tổng">' +
+          '<img src="' + UI_SPR.bag + '" class="hv-bag-img" alt="" draggable="false">' +
+        "</button>" +
+      "</div>" +
       '<div class="hv-hud-overlay" data-el="overlay" hidden>' +
-        '<div class="hv-hud-tabs" role="tablist" data-el="tabs"></div>' +
-        '<div class="hv-hud-body" data-el="body"></div>' +
-        '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng">✕</button>' +
+        '<div class="hv-hub-frame">' +
+          '<div class="hv-hub-head">' +
+            '<span class="hv-hub-head-title" data-el="hubTitle">HỒ SƠ ĐẠO HỮU</span>' +
+            '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng về bản đồ">✕</button>' +
+          "</div>" +
+          '<div class="hv-hub-shell">' +
+            '<nav class="hv-hub-rail" role="tablist" data-el="tabs"></nav>' +
+            '<div class="hv-hud-body" data-el="body"></div>' +
+          "</div>" +
+        "</div>" +
       "</div>";
     host.appendChild(root);
     ui.root = root;
     ui.els = {};
     root.querySelectorAll("[data-el]").forEach(function (el) { ui.els[el.dataset.el] = el; });
     listen(root, "click", onClick);
+    listen(root, "change", onChange);
     ui.lastTab = null;
     ui.lastSig = "";
+    ui.lastSlotTabSig = "";
+    ui.lastProfileSig = "";
+    ui.lastWeatherSig = "";
+    ui.lastGardenSig = "";
     return root;
   }
 
@@ -55,17 +150,40 @@
     else if (act === "tab") ui.api.onTab(t.dataset.tab);
     else if (act === "toggle") ui.api.onToggleOverlay();
     else if (act === "close") ui.api.onCloseOverlay();
+    else if (act === "clear-slot" && ui.api.onAssign) ui.api.onAssign(Number(t.dataset.idx), null);
+    else if (act === "autofill" && ui.api.onAutofill) ui.api.onAutofill();
+    else if (act === "jump-tab" && ui.api.onJumpTab) ui.api.onJumpTab(t.dataset.tab);
+    else if (act === "ld-seed" && ui.api.onLdSelectSeed) ui.api.onLdSelectSeed(t.dataset.seed);
+    else if (act === "ld-unlock" && ui.api.onLdUnlock) ui.api.onLdUnlock(Number(t.dataset.idx));
+    else if (act === "ld-plant" && ui.api.onLdPlant) ui.api.onLdPlant(Number(t.dataset.idx), t.dataset.seed);
+    else if (act === "ld-water" && ui.api.onLdWater) ui.api.onLdWater(Number(t.dataset.idx));
+    else if (act === "ld-purify" && ui.api.onLdPurify) ui.api.onLdPurify(Number(t.dataset.idx));
+    else if (act === "ld-harvest" && ui.api.onLdHarvest) ui.api.onLdHarvest(Number(t.dataset.idx));
+  }
+
+  function onChange(ev) {
+    var t = ev.target;
+    if (!t || !ui.root.contains(t) || !ui.api) return;
+    if (t.dataset && t.dataset.act === "assign" && ui.api.onAssign) {
+      ui.api.onAssign(Number(t.dataset.idx), t.value || null);
+    }
   }
 
   function renderSlots(v) {
-    var sig = v.slots.map(function (s) { return s.label + "|" + s.qty + "|" + s.empty; }).join(";");
+    var sig = v.slots.map(function (s) { return s.label + "|" + s.qty + "|" + s.disabled + "|" + s.reason; }).join(";");
     if (sig !== ui.lastSig) {
       ui.lastSig = sig;
       ui.els.slots.innerHTML = v.slots.map(function (s) {
-        return '<button type="button" class="hv-slot is-' + s.kind + (s.empty ? " is-empty" : "") +
-          '" data-act="slot" data-idx="' + s.idx + '" ' + (s.empty ? "disabled" : "") + ">" +
+        var subReason = !s.empty && s.disabled && s.reason ? '<span class="hv-slot-reason">' + esc(s.reason) + "</span>" : "";
+        var icoSrc = slotIconSrc(s);
+        var icoHtml = icoSrc ? '<img src="' + icoSrc + '" class="hv-slot-ico' + (s.kind === "attack" ? " is-atk-ico" : "") + '" alt="" draggable="false">' : "";
+        var displayName = s.kind === "attack" ? "Đánh" : (s.empty ? "" : s.label);
+        return '<button type="button" class="hv-slot is-' + s.kind + " is-pos-" + s.idx + (s.empty ? " is-empty" : "") + (s.disabled && !s.empty ? " is-locked" : "") +
+          '" data-act="slot" data-idx="' + s.idx + '" ' + (s.disabled ? "disabled" : "") + (s.reason ? ' title="' + esc(s.reason) + '"' : "") + ">" +
           '<span class="hv-slot-key">' + s.key + "</span>" +
-          '<span class="hv-slot-name">' + esc(s.label || "—") + "</span>" +
+          icoHtml +
+          (displayName ? '<span class="hv-slot-name">' + esc(displayName) + "</span>" : "") +
+          subReason +
           (s.qty != null ? '<span class="hv-slot-qty">×' + s.qty + "</span>" : "") +
           '<span class="hv-slot-cd"></span></button>';
       }).join("");
@@ -80,61 +198,261 @@
   function renderTop(v) {
     var s = v.snap;
     if (!s) return;
-    ui.els.name.textContent = s.charName;
+    ui.els.name.textContent = s.charName || "Đạo Hữu";
     ui.els.hp.style.width = pct(s.hp, s.maxHp);
     ui.els.hpTxt.textContent = Math.ceil(s.hp) + "/" + Math.ceil(s.maxHp);
     ui.els.mind.style.width = pct(s.mind, 100);
+    if (ui.els.mindTxt) ui.els.mindTxt.textContent = "Minh Tâm " + Math.floor(s.mind) + "%";
     ui.els.compass.style.transform = "rotate(" + s.compassDeg.toFixed(0) + "deg)";
-    ui.els.weather.textContent = s.weatherList.map(function (w) { return w && w.id ? w.id : ""; }).join(" · ");
+
+    var wList = Array.isArray(s.weatherList) ? s.weatherList.slice(0, 3) : [];
+    var wSig = wList.map(function (w) { return w ? (w.id || w.name || "") : ""; }).join("|");
+    if (wSig !== ui.lastWeatherSig) {
+      ui.lastWeatherSig = wSig;
+      var iconsHtml = "";
+      for (var wi = 0; wi < 3; wi++) {
+        var w = wList[wi];
+        var src = weatherIconSrc(w, wi);
+        if (w) {
+          var wLabel = w.name || w.id || "Thời tiết";
+          iconsHtml += '<span class="hv-hud-wico is-on" title="' + esc(wLabel) + '"><img src="' + src + '" alt="" draggable="false"></span>';
+        } else {
+          iconsHtml += '<span class="hv-hud-wico is-idle" title="Yên tĩnh"><img src="' + src + '" alt="" draggable="false"></span>';
+        }
+      }
+      ui.els.weather.innerHTML = iconsHtml;
+    }
+
+    var gt = Math.floor(s.ghostTaint || 0);
+    var mt = Math.floor(s.mutTaint || 0);
+    if (ui.els.yy) {
+      var yyTitle = "Dị Hóa " + mt + "% · Quỷ Hóa " + gt + "%";
+      if (ui.els.yy.title !== yyTitle) {
+        ui.els.yy.title = yyTitle;
+        if (ui.els.yyArc) ui.els.yyArc.innerHTML = taintRingSvg(gt, mt, "hv-yy-svg");
+      }
+    }
+    if (ui.els.decayFill) ui.els.decayFill.style.width = pct(s.decayRatio || 0, 1);
+    if (ui.els.decayTxt) ui.els.decayTxt.textContent = "Suy Tàn " + Math.round((s.decayRatio || 0) * 100) + "%";
+
     ui.root.classList.toggle("is-tainted", s.ghostTaint >= 50 || s.mutTaint >= 50);
     ui.root.style.setProperty("--hud-decay", String(s.decayRatio));
   }
 
   function marksHtml(v) {
-    if (!v.marks.length) return '<div class="hv-hud-empty">Chưa có dấu ấn nào.</div>';
+    if (!v.marks.length) return '<div class="hv-hud-empty">Chưa có dấu ấn tức thì.</div>';
     return '<ul class="hv-hud-marks">' + v.marks.map(function (m) {
       return '<li class="is-' + esc(m.tone) + '" style="opacity:' + m.reveal.toFixed(2) + '">' + esc(m.label) + "</li>";
     }).join("") + "</ul>";
   }
 
+  function hubRailHtml(v) {
+    var list = Array.isArray(v.hubTabs) ? v.hubTabs : [];
+    var g1 = list.filter(function (t) { return t.group === 1; });
+    var g2 = list.filter(function (t) { return t.group !== 1; });
+    var renderBtn = function (t) {
+      var isHub = t.kind === "hub";
+      var active = isHub && t.id === v.tab;
+      var act = isHub ? "tab" : "jump-tab";
+      var target = isHub ? t.id : (t.target || t.id);
+      var icoHtml = t.iconImg
+        ? '<img src="' + esc(t.iconImg) + '" class="hv-hub-tab-img" alt="" draggable="false">'
+        : '<span class="hv-hub-tab-ico">' + esc(t.ico || "•") + "</span>";
+      var hasDot = t.id === "garden" && v.linhDien && v.linhDien.hasBadge;
+      return '<button type="button" role="tab" class="hv-hub-tab' + (active ? " is-active" : "") +
+        '" aria-selected="' + active + '" data-act="' + act + '" data-tab="' + esc(target) + '">' +
+        icoHtml +
+        '<span class="hv-hub-tab-lbl">' + esc(t.label) + "</span>" +
+        (hasDot ? '<span class="hv-hub-dot" aria-label="Có ô sẵn sàng"></span>' : "") + "</button>";
+    };
+    return g1.map(renderBtn).join("") +
+      (g2.length ? '<div class="hv-hub-sep" aria-hidden="true"></div>' + g2.map(renderBtn).join("") : "");
+  }
+
+  function hubProfileHtml(v) {
+    var s = v.snap || {};
+    var m = v.hubMeta || { realmName: "Phàm Thai", xp: 0, xpReq: 45, statsLeft: [], statsRight: [], equipped6: [] };
+    var leftEq = (m.equipped6 || []).filter(function (e) { return e.side === "left"; });
+    var rightEq = (m.equipped6 || []).filter(function (e) { return e.side === "right"; });
+    var eqSlotHtml = function (e) {
+      return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : "") + '" title="' + esc(e.label) + '">' +
+        '<span class="hv-hub-eq-ico">' + esc(e.ico) + "</span>" +
+        '<span class="hv-hub-eq-lbl">' + esc(e.label) + "</span></div>";
+    };
+    var statRowHtml = function (stItem) {
+      return '<div class="hv-hub-stat"><span class="hv-hub-stat-k">' + esc(stItem.ico) + " " + esc(stItem.label) +
+        '</span><strong class="hv-hub-stat-v">' + esc(stItem.val) + "</strong></div>";
+    };
+    var quick6 = [0, 1, 2, 4, 5, 6].map(function (idx) {
+      var sl = v.slots[idx];
+      if (!sl) return "";
+      var qIco = slotIconSrc(sl);
+      return '<button type="button" class="hv-hub-qslot is-' + sl.kind + (sl.empty ? " is-empty" : "") +
+        '" data-act="tab" data-tab="slots" title="Chỉnh ô ' + sl.key + '">' +
+        '<span class="hv-hub-qkey">' + sl.key + "</span>" +
+        (qIco ? '<img src="' + qIco + '" class="hv-hub-qico" alt="" draggable="false">' : "") +
+        '<span class="hv-hub-qname">' + esc(sl.label || "Trống") + "</span></button>";
+    }).join("");
+
+    var gt = Math.floor(s.ghostTaint || 0);
+    var mt = Math.floor(s.mutTaint || 0);
+    var decayPct = Math.round((s.decayRatio || 0) * 100);
+
+    return '<div class="hv-hub-grid">' +
+      '<div class="hv-hub-charcol">' +
+        '<div class="hv-hub-eqcol">' + leftEq.map(eqSlotHtml).join("") + "</div>" +
+        '<div class="hv-hub-arch">' +
+          '<div class="hv-hub-arch-cap">' + esc(m.realmName) + "</div>" +
+        "</div>" +
+        '<div class="hv-hub-eqcol">' + rightEq.map(eqSlotHtml).join("") + "</div>" +
+      "</div>" +
+      '<div class="hv-hub-scroll">' +
+        '<div class="hv-hub-scroll-top">' +
+          '<div><h4 class="hv-hub-charname">' + esc(s.charName || "Đạo Hữu") + "</h4>" +
+          '<div class="hv-hub-sub">' + esc(m.realmName) + (v.titleId ? " · " + esc(v.titleId) : "") + "</div></div>" +
+        "</div>" +
+        '<div class="hv-hub-pbars">' +
+          '<div class="hv-hub-pbar"><span>Sinh Lực</span><div class="hv-hub-track is-hp"><i style="width:' + pct(s.hp || 0, s.maxHp || 100) + '"></i></div><b>' + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 100) + "</b></div>" +
+          '<div class="hv-hub-pbar"><span>Minh Tâm</span><div class="hv-hub-track is-mind"><i style="width:' + pct(s.mind || 0, 100) + '"></i></div><b>' + Math.floor(s.mind || 0) + "%</b></div>" +
+          '<div class="hv-hub-pbar"><span>Tu Vi</span><div class="hv-hub-track is-xp"><i style="width:' + pct(m.xp || 0, m.xpReq || 1) + '"></i></div><b>' + Math.floor(m.xp || 0) + "/" + Math.ceil(m.xpReq || 1) + "</b></div>" +
+          '<div class="hv-hub-pbar"><span>Suy Tàn</span><div class="hv-hub-track is-decay"><i style="width:' + pct(s.decayRatio || 0, 1) + '"></i></div><b>' + decayPct + "%</b></div>" +
+        "</div>" +
+        '<div class="hv-hub-stats">' +
+          '<div class="hv-hub-statcol">' + (m.statsLeft || []).map(statRowHtml).join("") + "</div>" +
+          '<div class="hv-hub-statcol">' + (m.statsRight || []).map(statRowHtml).join("") + "</div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="hv-hub-sidecol">' +
+        '<div class="hv-hub-bagua">' +
+          '<div class="hv-hub-bagua-ring"><img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' + taintRingSvg(gt, mt, "hv-bagua-svg") + "</div>" +
+          '<div class="hv-hub-bagua-lbl"><span>Dị Hóa <b class="is-red">' + mt + '%</b></span><span>Quỷ Hóa <b class="is-jade">' + gt + "%</b></span></div>" +
+        "</div>" +
+        '<div class="hv-hub-qbox">' +
+          '<div class="hv-hub-qhead"><span>Ô Nhanh (6)</span><button type="button" class="hv-hub-qedit" data-act="tab" data-tab="slots">Gán</button></div>' +
+          '<div class="hv-hub-qgrid">' + quick6 + "</div>" +
+        "</div>" +
+      "</div>" +
+    "</div>";
+  }
+
+  function hubLinhDienHtml(v) {
+    var ld = v.linhDien;
+    if (!ld) return '<div class="hv-hud-empty">Linh Điền chưa sẵn sàng.</div>';
+    var seedBar = ld.seeds.map(function (sd) {
+      return '<button type="button" class="hv-ld-seed' + (sd.selected ? " is-sel" : "") + (sd.count <= 0 ? " is-zero" : "") +
+        '" data-act="ld-seed" data-seed="' + esc(sd.id) + '" title="' + esc(sd.name) + ' (' + esc(sd.tierLabel) + ' · ' + esc(sd.durationText) + ')">' +
+        '<img src="' + esc(sd.icon) + '" class="hv-ld-seed-ico" alt="" draggable="false">' +
+        '<span class="hv-ld-seed-name">' + esc(sd.name) + "</span>" +
+        '<span class="hv-ld-seed-cnt">×' + sd.count + "</span></button>";
+    }).join("");
+    var selSeed = ld.seeds.find(function (x) { return x.selected; }) || ld.seeds[0];
+    var plotCards = ld.plots.map(function (p) {
+      var actHtml = "";
+      if (!p.unlocked) {
+        actHtml = '<button type="button" class="hv-ld-btn is-unlock" data-act="ld-unlock" data-idx="' + p.idx + '">Mở (' + p.unlockCost + " LT)</button>";
+      } else if (p.state === "empty") {
+        var canPlant = selSeed && selSeed.count > 0;
+        actHtml = '<button type="button" class="hv-ld-btn is-plant" data-act="ld-plant" data-idx="' + p.idx + '" data-seed="' + esc(selSeed ? selSeed.id : "") + '"' +
+          (canPlant ? "" : " disabled") + ">Gieo</button>";
+      } else if (p.state === "growing") {
+        actHtml = '<button type="button" class="hv-ld-btn is-water" data-act="ld-water" data-idx="' + p.idx + '"' +
+          (p.isWet ? " disabled" : "") + ">" + (p.isWet ? "Đang Ẩm" : "Tưới (" + ld.waterCost + " LT)") + "</button>";
+      } else if (p.state === "ready") {
+        actHtml = '<button type="button" class="hv-ld-btn is-harvest" data-act="ld-harvest" data-idx="' + p.idx + '">Thu Hoạch</button>';
+      } else if (p.state === "mutated") {
+        actHtml = '<button type="button" class="hv-ld-btn is-purify" data-act="ld-purify" data-idx="' + p.idx + '"' +
+          (ld.purifyCount > 0 ? "" : " disabled") + '>Tẩy (1 TMT)</button>' +
+          '<button type="button" class="hv-ld-btn is-mut" data-act="ld-harvest" data-idx="' + p.idx + '">Thu Dị Biến</button>';
+      } else if (p.state === "withered") {
+        actHtml = '<button type="button" class="hv-ld-btn is-clean" data-act="ld-harvest" data-idx="' + p.idx + '">Dọn Ô</button>';
+      }
+      var metaLine = p.state === "growing"
+        ? '<div class="hv-ld-pbar"><i style="width:' + p.pct + '%"></i><span>' + p.pct + "% · " + esc(p.remText) + "</span></div>"
+        : '<div class="hv-ld-state is-' + esc(p.unlocked ? p.state : "locked") + '">' + esc(p.seedName ? p.seedName + " · " + p.stateLabel : p.stateLabel) + "</div>";
+      return '<div class="hv-ld-plot hv-ld-card is-' + esc(p.unlocked ? p.state : "locked") + (p.isWet ? " is-wet" : "") + '">' +
+        '<div class="hv-ld-stage">' +
+          '<span class="hv-ld-idx">#' + (p.idx + 1) + "</span>" +
+          '<img src="' + esc(p.plotImg) + '" class="hv-ld-base" alt="" draggable="false">' +
+          (p.plantImg ? '<img src="' + esc(p.plantImg) + '" class="hv-ld-plant" alt="" draggable="false">' : "") +
+        "</div>" +
+        metaLine +
+        '<div class="hv-ld-actions">' + actHtml + "</div>" +
+      "</div>";
+    }).join("");
+
+    return '<div class="hv-ld-wrap">' +
+      '<div class="hv-ld-top">' +
+        '<div class="hv-ld-res"><span>💠 Linh Thạch: <b>' + ld.linhThach + '</b></span><span>🧪 Trấn Ma Thủy: <b>' + ld.purifyCount + "</b></span></div>" +
+        (ld.notice ? '<div class="hv-ld-notice">' + esc(ld.notice) + "</div>" : "") +
+      "</div>" +
+      '<div class="hv-ld-seedbar">' + seedBar + "</div>" +
+      '<div class="hv-ld-grid">' + plotCards + "</div>" +
+    "</div>";
+  }
+
   function bodyHtml(v) {
     var s = v.snap || {};
-    if (v.tab === "profile") {
-      return '<div class="hv-hud-sec"><h4>' + esc(s.charName || "Đạo hữu") + "</h4>" +
-        (v.titleId ? '<div class="hv-hud-title">Đạo hiệu: ' + esc(v.titleId) + "</div>" : "") +
-        '<h5>Dấu Ấn Tức Thì</h5><div data-el="marks">' + marksHtml(v) + "</div></div>";
-    }
+    if (v.tab === "profile") return hubProfileHtml(v);
+    if (v.tab === "garden") return hubLinhDienHtml(v);
     if (v.tab === "status") {
-      return '<div class="hv-hud-sec"><dl class="hv-hud-dl">' +
+      return '<div class="hv-hud-sec"><h4>Trạng Thái &amp; Dấu Ấn Tức Thì</h4><dl class="hv-hud-dl">' +
         "<dt>Sinh lực</dt><dd>" + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 0) + "</dd>" +
-        "<dt>Tâm trí</dt><dd>" + Math.floor(s.mind || 0) + "</dd>" +
+        "<dt>Minh Tâm</dt><dd>" + Math.floor(s.mind || 0) + "%</dd>" +
         "<dt>Quỷ hóa</dt><dd>" + Math.floor(s.ghostTaint || 0) + "%</dd>" +
         "<dt>Dị hóa</dt><dd>" + Math.floor(s.mutTaint || 0) + "%</dd>" +
-        "<dt>Hắc Triều</dt><dd>" + ((s.decayRatio || 0) > 0 ? "Đang diễn ra" : "Yên") + "</dd></dl></div>";
+        "<dt>Hắc Triều / Suy Tàn</dt><dd>" + Math.round((s.decayRatio || 0) * 100) + "%</dd></dl>" +
+        '<h5>Dấu Ấn Tức Thì</h5><div data-el="marks">' + marksHtml(v) + "</div></div>";
     }
-    return '<div class="hv-hud-sec"><ol class="hv-hud-slotlist">' + v.slots.map(function (x) {
-      var role = x.kind === "attack" ? "Đánh thường (cố định)" : x.kind === "skill" ? "Skill / công pháp" : "Đan dược / thực phẩm";
-      return "<li><b>" + x.key + "</b> " + esc(role) + ": " + esc(x.label || "trống") + "</li>";
-    }).join("") + "</ol></div>";
+    var rows = v.slots.map(function (x) {
+      if (x.kind === "attack") {
+        return '<li class="hv-hud-slotrow"><b>[' + x.key + ']</b> <span>Đánh Thường (cố định)</span></li>';
+      }
+      var opts = x.kind === "skill" ? (v.skillOptions || []) : (v.consumableOptions || []);
+      var curId = x.id || "";
+      var hasCur = !curId || opts.some(function (o) { return o.id === curId; });
+      var optHtml = '<option value="">— Trống —</option>' +
+        (!hasCur ? '<option value="' + esc(curId) + '" selected>' + esc(x.label || curId) + " (×0)</option>" : "") +
+        opts.map(function (o) {
+          return '<option value="' + esc(o.id) + '"' + (o.id === curId ? " selected" : "") + ">" + esc(o.name) + " (×" + o.count + ")</option>";
+        }).join("");
+      var roleTag = x.kind === "skill" ? "Skill" : "Đan";
+      return '<li class="hv-hud-slotrow"><b>[' + x.key + '] ' + roleTag + '</b>' +
+        '<select class="hv-hud-select" data-act="assign" data-idx="' + x.idx + '">' + optHtml + "</select>" +
+        '<button type="button" class="hv-hud-clear" data-act="clear-slot" data-idx="' + x.idx + '"' + (!curId ? " disabled" : "") + ' aria-label="Gỡ ô">✕</button></li>';
+    }).join("");
+    return '<div class="hv-hud-sec"><div class="hv-hud-slothead"><span>Gán 7 Ô Nhanh</span>' +
+      '<button type="button" class="hv-hud-autofill" data-act="autofill">✦ Gợi ý tự điền ô trống</button></div>' +
+      '<ul class="hv-hud-slotlist">' + rows + "</ul></div>";
   }
 
   function renderOverlay(v) {
     ui.els.overlay.hidden = !v.overlayOpen;
     ui.root.classList.toggle("is-overlay", v.overlayOpen);
-    if (!v.overlayOpen) { ui.lastTab = null; return; }
-    if (ui.lastTab !== v.tab) {
+    if (!v.overlayOpen) { ui.lastTab = null; ui.lastSlotTabSig = ""; ui.lastProfileSig = ""; ui.lastGardenSig = ""; return; }
+    var s = v.snap || {};
+    var m = v.hubMeta || {};
+    var ld = v.linhDien;
+    var slotTabSig = v.tab === "slots"
+      ? (v.slots.map(function (x) { return x.id || ""; }).join(",") + "|" + (v.skillOptions || []).length + "|" + (v.consumableOptions || []).length)
+      : "";
+    var profileSig = v.tab === "profile"
+      ? [Math.ceil(s.hp || 0), Math.ceil(s.maxHp || 0), Math.floor(s.mind || 0), Math.floor(s.ghostTaint || 0), Math.floor(s.mutTaint || 0), Math.round((s.decayRatio || 0) * 100), m.realmName, Math.floor(m.xp || 0), v.slots.map(function (x) { return x.id || ""; }).join(","), ld && ld.hasBadge ? 1 : 0].join("|")
+      : "";
+    var gardenSig = v.tab === "garden" && ld
+      ? [ld.linhThach, ld.purifyCount, ld.selectedSeed, ld.notice, ld.seeds.map(function (x) { return x.count; }).join(","), ld.plots.map(function (p) { return p.unlocked + ":" + p.state + ":" + p.pct + ":" + p.remText + ":" + p.isWet; }).join(";")].join("|")
+      : "";
+    if (ui.lastTab !== v.tab || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
       ui.lastTab = v.tab;
-      // Thanh tab thuần chữ, không badge ngữ cảnh.
-      ui.els.tabs.innerHTML = v.tabs.map(function (t) {
-        return '<button type="button" role="tab" class="hv-hud-tab' + (t.id === v.tab ? " is-active" : "") +
-          '" aria-selected="' + (t.id === v.tab) + '" data-act="tab" data-tab="' + t.id + '">' + esc(t.label) + "</button>";
-      }).join("");
+      ui.lastSlotTabSig = slotTabSig;
+      ui.lastProfileSig = profileSig;
+      ui.lastGardenSig = gardenSig;
+      var titles = { profile: "HỒ SƠ ĐẠO HỮU", garden: "LINH ĐIỀN THỜI GIAN THỰC", status: "TRẠNG THÁI & DẤU ẤN", slots: "GÁN Ô NHANH" };
+      if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
+      ui.els.tabs.innerHTML = hubRailHtml(v);
       ui.els.body.innerHTML = bodyHtml(v);
-    } else if (v.tab === "profile") {
-      var m = ui.els.body.querySelector('[data-el="marks"]');
-      if (m) m.innerHTML = marksHtml(v);
     } else if (v.tab === "status") {
-      ui.els.body.innerHTML = bodyHtml(v);
+      var mk = ui.els.body.querySelector('[data-el="marks"]');
+      if (mk) mk.innerHTML = marksHtml(v);
     }
   }
 

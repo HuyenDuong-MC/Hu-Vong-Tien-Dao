@@ -123,16 +123,25 @@ html, body {
 }
 
 .adm-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   gap: 6px;
   margin-bottom: 12px;
+  scrollbar-width: thin;
 }
 @media (min-width: 720px) {
-  .adm-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .adm-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow-x: visible;
+  }
 }
 
 .adm-tab {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 9px 10px;
   border-radius: 9px;
   border: 1px solid var(--border-soft);
@@ -377,12 +386,40 @@ html, body {
 .adm-chip-x:hover { background: rgba(239, 68, 68, 0.55); color: #fff; }
 
 .adm-save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
   display: flex;
   gap: 8px;
   align-items: center;
   margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(233, 196, 106, 0.24);
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid rgba(233, 196, 106, 0.28);
+  box-shadow: 0 -8px 16px rgba(5, 6, 11, 0.72);
+}
+
+.adm-danger-zone {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  background: rgba(127, 29, 29, 0.16);
+}
+.adm-danger-zone .adm-section-title {
+  color: var(--red);
+}
+.adm-danger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.38);
+  background: rgba(127, 29, 29, 0.18);
 }
 
 .adm-details {

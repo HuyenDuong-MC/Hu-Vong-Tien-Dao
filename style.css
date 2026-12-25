@@ -1178,9 +1178,11 @@ body {
 .feedback-toast {
   position: fixed;
   z-index: 80;
-  top: max(10px, env(safe-area-inset-top));
+  top: auto;
+  bottom: calc(74px + env(safe-area-inset-bottom));
   left: 50%;
-  width: min(92vw, 440px);
+  width: min(calc(100vw - max(16px, env(safe-area-inset-left) + env(safe-area-inset-right))), 440px);
+  max-width: min(calc(100vw - max(16px, env(safe-area-inset-left) + env(safe-area-inset-right))), 440px);
   padding: 10px 14px;
   border: 1px solid rgba(203, 213, 225, 0.42);
   border-radius: 8px;
@@ -1193,7 +1195,7 @@ body {
   text-align: center;
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, -8px);
+  transform: translate(-50%, 8px);
   transition: opacity 0.18s ease, transform 0.18s ease;
   overflow-wrap: anywhere;
 }
@@ -1449,6 +1451,8 @@ body.feedback-boss #event-panel {
   background: var(--bg-elevated);
   font-size: 0.82rem;
   color: var(--text-sub);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .modal-backdrop {

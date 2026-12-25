@@ -1142,14 +1142,59 @@
     ctx.fillStyle = scrimGrad;
     ctx.fillRect(0, scrimTop, w, h - scrimTop);
 
+    const SERIF_FONT = '"Noto Serif", Georgia, "Times New Roman", serif';
     const cx = w * 0.5;
-    const baseY = h * 0.848;
+
+    // Pre-compute fitted sizes for 3 lines so narrow 9/16 landscape frames (~202px) never overlap
+    const superLine = `✦  ${superTitle}  ✦`;
+    let fs1 = Math.max(9, Math.round(w * 0.036));
+    ctx.font = `700 ${fs1}px ${SERIF_FONT}`;
+    while (ctx.measureText(superLine).width > w * 0.90 && fs1 > 8) {
+      fs1 -= 1;
+      ctx.font = `700 ${fs1}px ${SERIF_FONT}`;
+    }
+
+    let fs2 = Math.max(15, Math.round(w * (mainTitle.length > 12 ? 0.072 : 0.095)));
+    ctx.font = `800 ${fs2}px ${SERIF_FONT}`;
+    while (ctx.measureText(mainTitle).width > w * 0.88 && fs2 > 12) {
+      fs2 -= 1;
+      ctx.font = `800 ${fs2}px ${SERIF_FONT}`;
+    }
+
+    let fs3 = Math.max(9, Math.round(w * 0.033));
+    const subLine = `✦  ${subTitle}  ✦`;
+    ctx.font = `italic 600 ${fs3}px ${SERIF_FONT}`;
+    while (ctx.measureText(subLine).width > w * 0.90 && fs3 > 8) {
+      fs3 -= 1;
+      ctx.font = `italic 600 ${fs3}px ${SERIF_FONT}`;
+    }
+    const subLines = [];
+    if (ctx.measureText(subLine).width > w * 0.90) {
+      const words = subLine.split(/\s+/);
+      let cur = "";
+      for (let wi = 0; wi < words.length; wi++) {
+        const next = cur ? `${cur} ${words[wi]}` : words[wi];
+        if (cur && ctx.measureText(next).width > w * 0.90) {
+          subLines.push(cur);
+          cur = words[wi];
+        } else {
+          cur = next;
+        }
+      }
+      if (cur) subLines.push(cur);
+    } else {
+      subLines.push(subLine);
+    }
+
+    const lineGap = Math.max(fs2 * 0.95, h * 0.056);
+    const subBlockExtra = Math.max(0, subLines.length - 1) * (fs3 * 1.25);
+    const bottomSafe = Math.max(h * 0.12, 46);
+    const baseY = Math.min(h * 0.848, h - bottomSafe - lineGap - fs3 - subBlockExtra);
     ctx.translate(cx, baseY);
     ctx.scale(scale, scale);
 
     // Line 1: Super title flanked by subtle ornaments
-    const fs1 = Math.max(11, Math.round(w * 0.036));
-    ctx.font = `700 ${fs1}px Georgia, "Times New Roman", serif`;
+    ctx.font = `700 ${fs1}px ${SERIF_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -1157,17 +1202,12 @@
     ctx.strokeStyle = "rgba(4, 7, 14, 0.88)";
     ctx.shadowColor = glowCol;
     ctx.shadowBlur = 10;
-    ctx.strokeText(`✦  ${superTitle}  ✦`, 0, -h * 0.056);
+    ctx.strokeText(superLine, 0, -lineGap);
     ctx.fillStyle = pal[1];
-    ctx.fillText(`✦  ${superTitle}  ✦`, 0, -h * 0.056);
+    ctx.fillText(superLine, 0, -lineGap);
 
-    // Line 2: Main metallic title (auto-fit width for long names like "Thiên Đạo Kim Đan")
-    let fs2 = Math.max(20, Math.round(w * (mainTitle.length > 12 ? 0.072 : 0.095)));
-    ctx.font = `800 ${fs2}px Georgia, "Times New Roman", serif`;
-    while (ctx.measureText(mainTitle).width > w * 0.88 && fs2 > 16) {
-      fs2 -= 2;
-      ctx.font = `800 ${fs2}px Georgia, "Times New Roman", serif`;
-    }
+    // Line 2: Main metallic title
+    ctx.font = `800 ${fs2}px ${SERIF_FONT}`;
 
     // Mê Võng phase-split ghost letters behind main title
     if (isGlitch) {
@@ -1199,20 +1239,17 @@
     ctx.fillStyle = grad;
     ctx.fillText(mainTitle, 0, 0);
 
-    // Line 3: Subtitle italic (auto-fit width + dark stroke for high contrast)
-    let fs3 = Math.max(11, Math.round(w * 0.033));
-    ctx.font = `italic 600 ${fs3}px Georgia, "Times New Roman", serif`;
-    const subLine = `✦  ${subTitle}  ✦`;
-    while (ctx.measureText(subLine).width > w * 0.90 && fs3 > 10) {
-      fs3 -= 1;
-      ctx.font = `italic 600 ${fs3}px Georgia, "Times New Roman", serif`;
-    }
+    // Line 3: Subtitle italic (auto-fit / wrapped + dark stroke for high contrast)
+    ctx.font = `italic 600 ${fs3}px ${SERIF_FONT}`;
     ctx.lineWidth = Math.max(2, w * 0.0045);
     ctx.strokeStyle = "rgba(4, 7, 14, 0.90)";
     ctx.shadowBlur = 8;
-    ctx.strokeText(subLine, 0, h * 0.056);
     ctx.fillStyle = pal[0];
-    ctx.fillText(subLine, 0, h * 0.056);
+    for (let li = 0; li < subLines.length; li++) {
+      const ly = lineGap + li * (fs3 * 1.25);
+      ctx.strokeText(subLines[li], 0, ly);
+      ctx.fillText(subLines[li], 0, ly);
+    }
 
     ctx.restore();
   }
@@ -1301,18 +1338,20 @@
       ? "rgba(239,68,68,0.84)"
       : (eldritchState.kind === "me-vong" ? "rgba(34,211,238,0.86)" : (eldritchState.kind ? "rgba(192,132,252,0.84)" : "rgba(246,207,107,0.74)"));
 
+    const safeMaxW = "min(calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right))), 420px)";
+    const DOM_FONT = '"Be Vietnam Pro", system-ui, sans-serif';
     const toastTopCss = cfg.previewOnly
       ? "calc(max(10px,env(safe-area-inset-top)) + 44px)"
       : "max(12px,env(safe-area-inset-top))";
     const toast = document.createElement("div");
-    toast.style.cssText = `position:fixed;top:${toastTopCss};left:50%;transform:translateX(-50%) scale(0.95);width:max-content;max-width:min(90vw,420px);padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
+    toast.style.cssText = `position:fixed;top:${toastTopCss};left:50%;transform:translateX(-50%) scale(0.95);box-sizing:border-box;width:max-content;max-width:${safeMaxW};padding:6px 14px;border-radius:999px;background:rgba(14,16,26,0.92);border:1px solid ${toastBorder};color:#fff4c8;font:700 clamp(10.5px,2.8vmin,12.5px)/1.3 ${DOM_FONT};text-align:center;white-space:normal;opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;z-index:20;`;
 
     const hint = document.createElement("div");
-    hint.style.cssText = "position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);padding:6px 14px;border-radius:999px;background:rgba(6,13,24,0.86);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.25 sans-serif;text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;";
+    hint.style.cssText = `position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:${safeMaxW};padding:6px 14px;border-radius:14px;background:rgba(6,13,24,0.86);border:1px solid rgba(87,214,255,0.55);color:#e6f7ff;font:600 clamp(10.5px,2.7vmin,12px)/1.35 ${DOM_FONT};text-align:center;white-space:normal;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;`;
     hint.textContent = mgCfg.hintText || "✦ Chạm đúng nhịp vòng thu vào Đan Điền ✦";
 
     const contHint = document.createElement("div");
-    contHint.style.cssText = "position:fixed;padding:5px 12px;border-radius:999px;background:rgba(6,12,22,0.82);border:1px solid rgba(246,207,107,0.38);color:rgba(246,207,107,0.92);font:600 11px/1.15 sans-serif;letter-spacing:0.4px;white-space:nowrap;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;";
+    contHint.style.cssText = `position:fixed;box-sizing:border-box;width:max-content;max-width:${safeMaxW};padding:5px 12px;border-radius:999px;background:rgba(6,12,22,0.82);border:1px solid rgba(246,207,107,0.38);color:rgba(246,207,107,0.92);font:600 11px/1.25 ${DOM_FONT};letter-spacing:0.4px;text-align:center;white-space:normal;opacity:0;transition:opacity .4s;pointer-events:none;z-index:20;`;
     contHint.textContent = "Chạm màn hình để tiếp tục";
 
     let closeBtn = null;
@@ -1791,7 +1830,7 @@
 
       // 2. Active Minigame Overlay
       const active = !mgDone && t >= mgCfg.start && t <= mgCfg.end;
-      hint.style.opacity = active ? "1" : "0";
+      hint.style.opacity = (active && t < skipAllowT) ? "1" : "0";
       if (active) {
         if (isParryGame) {
           const barrierR = w * 0.145;
@@ -2018,7 +2057,9 @@
       eldritchFlash = Math.max(0, eldritchFlash - dt * 1.05);
       parryShieldFlash = Math.max(0, parryShieldFlash - dt * 2.4);
       parryBoltFlash   = Math.max(0, parryBoltFlash - dt * 3.8);
-      contHint.style.opacity = t >= skipAllowT ? "1" : "0";
+      const showCont = t >= skipAllowT;
+      if (showCont) hint.style.opacity = "0";
+      contHint.style.opacity = showCont ? "1" : "0";
 
       const pullDy = sceneCfg.camPullDy != null ? Number(sceneCfg.camPullDy) : 0.020;
       const baguaDy = sceneCfg.baguaPullDy != null ? Number(sceneCfg.baguaPullDy) : 0.090;

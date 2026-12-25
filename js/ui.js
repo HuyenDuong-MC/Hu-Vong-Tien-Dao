@@ -15,7 +15,7 @@ const INVENTORY_FILTERS = [
 
 function isLandscapeLayout() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(min-width: 780px), (orientation: landscape) and (min-width: 660px)").matches;
+  return window.matchMedia("(min-width: 780px), (orientation: landscape) and (min-width: 640px)").matches;
 }
 
 function classifyLogEntry(line) {
@@ -37,6 +37,29 @@ function matchesLogFilter(line, filter) {
   return true;
 }
 
+const QUICK_USE_PRIORITY_AUTO = ["cau-loi-phu", "thanh-tam-dan", "vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "vp-cuu-menh-huyet-ngoc", "ho-than-dan", "tran-ma-phu", "vp-huyet-hoan", "tieu-duong-tang-dan"];
+
+function isQuickSkillItem(item) {
+  return Boolean(item && (String(item.id).startsWith("sm-") || item.consumable === false));
+}
+
+function evaluateQuickItemUsability(item, state, qty) {
+  if (!item) return { usable: false, reason: "Trống" };
+  if (!state) return { usable: false, reason: "Chưa sẵn" };
+  if (state.isDead || Number(state.hp) <= 0) return { usable: false, reason: "Tử vong" };
+  if (state.activeMinigame || state.activeTribulation) return { usable: false, reason: "Đang bận" };
+  if ((state.devouredTurnsLeft || 0) > 0) return { usable: false, reason: "Bị nuốt" };
+  if (typeof isItemAllowedForBranch === "function" && !isItemAllowedForBranch(item, state)) {
+    return { usable: false, reason: "Sai nhánh" };
+  }
+  if (!isQuickSkillItem(item) && Number(qty || 0) <= 0) return { usable: false, reason: "Hết" };
+  if (isQuickSkillItem(item) && Number(qty || 0) <= 0) return { usable: false, reason: "Chưa có" };
+  if (typeof item.canUse !== "function" || !item.canUse(state)) {
+    return { usable: false, reason: item.condText || "Chưa đủ ĐK" };
+  }
+  return { usable: true, reason: "" };
+}
+
 function getQuickUseCandidates(state) {
   const allItems = getUiSmAndItems();
   const counts = Object.create(null);
@@ -56,101 +79,11 @@ function getQuickUseCandidates(state) {
   return list;
 }
 
-function renderQuickUseDock() {
-  const dock = document.getElementById("quick-use-dock");
-  if (!dock || typeof gameState === "undefined") return;
-  if (!Array.isArray(gameState.quickSlots) || gameState.quickSlots.length !== 3) {
-    gameState.quickSlots = [null, null, null];
-  }
-  const candidates = getQuickUseCandidates(gameState);
-  const allItems = getUiSmAndItems();
-  const countOf = (id) => (gameState.inventory || []).filter((x) => x === id).length;
-
-  // Tự gợi ý điền ô trống bằng vật phẩm tiêu hao hữu ích hợp nhánh đang có trong kho
-  const priorityAuto = ["cau-loi-phu", "thanh-tam-dan", "vp-thanh-tam-phu", "vp-hoi-xuan-linh-tieu", "vp-cuu-menh-huyet-ngoc", "ho-than-dan", "tran-ma-phu", "vp-huyet-hoan", "tieu-duong-tang-dan"];
-  const candidateIds = new Set(candidates.map((c) => c.item.id));
-  const usedIds = new Set(gameState.quickSlots.filter((id) => id && countOf(id) > 0));
-  const resolvedSlots = [0, 1, 2].map((idx) => {
-    const pinned = gameState.quickSlots[idx];
-    if (pinned && allItems.some((x) => x.id === pinned)) return { id: pinned, pinned: true };
-    const autoPick = priorityAuto.find((pid) => candidateIds.has(pid) && countOf(pid) > 0 && !usedIds.has(pid))
-      || (candidates.find((c) => !usedIds.has(c.item.id))?.item.id || null);
-    if (autoPick) {
-      usedIds.add(autoPick);
-      return { id: autoPick, pinned: false };
-    }
-    return { id: null, pinned: false };
-  });
-
-  const blocked = Boolean(gameState.isDead || gameState.activeMinigame || (gameState.devouredTurnsLeft || 0) > 0);
-  const slotsHtml = resolvedSlots.map((slot, idx) => {
-    const item = slot.id ? allItems.find((x) => x.id === slot.id) : null;
-    const qty = item ? countOf(item.id) : 0;
-    if (!item) {
-      return `
-        <button type="button" class="quick-slot-btn is-empty" data-quick-open-cfg="1">
-          <div class="quick-slot-top"><span class="quick-slot-name">Ô ${idx + 1}: Trống</span></div>
-          <span class="quick-slot-sub">Chạm ⚙ để gán vật phẩm</span>
-        </button>
-      `;
-    }
-    const usable = !blocked && qty > 0 && typeof item.canUse === "function" && item.canUse(gameState)
-      && (typeof isItemAllowedForBranch !== "function" || isItemAllowedForBranch(item, gameState));
-    const shortName = item.name.replace(/^(VP|SM):\s*/i, "");
-    return `
-      <button type="button" class="quick-slot-btn" data-quick-use-id="${item.id}" ${usable ? "" : "disabled"} title="${item.desc || item.name}">
-        <div class="quick-slot-top">
-          <span class="quick-slot-name">${shortName}</span>
-          <span class="quick-slot-qty">×${qty}</span>
-        </div>
-        <span class="quick-slot-sub">${qty <= 0 ? "Đã hết" : (item.condText || item.tag || "Chạm dùng ngay")}</span>
-      </button>
-    `;
-  }).join("");
-
-  const pickerHtml = [0, 1, 2].map((idx) => {
-    const cur = gameState.quickSlots[idx] || "";
-    const opts = [`<option value="">Tự động chọn từ kho</option>`]
-      .concat(candidates.map((c) => `<option value="${c.item.id}" ${cur === c.item.id ? "selected" : ""}>${c.item.name} (×${c.count})</option>`))
-      .join("");
-    return `<label class="quick-picker-row"><span>Ô ${idx + 1}:</span><select class="quick-picker-select" data-quick-slot-idx="${idx}">${opts}</select></label>`;
-  }).join("");
-
-  dock.innerHTML = `
-    <div class="quick-use-head">
-      <span>⚡ Dùng Nhanh (3 Ô)</span>
-      <button type="button" class="quick-use-config-btn" data-quick-toggle-cfg="1">${quickSlotPickerOpen ? "Đóng ⚙" : "⚙ Chọn ô"}</button>
-    </div>
-    <div class="quick-use-slots">${slotsHtml}</div>
-    <div class="quick-use-picker" ${quickSlotPickerOpen ? "" : "hidden"}>${pickerHtml}</div>
-  `;
-
-  dock.querySelector('[data-quick-toggle-cfg="1"]')?.addEventListener("click", () => {
-    quickSlotPickerOpen = !quickSlotPickerOpen;
-    renderQuickUseDock();
-  });
-  dock.querySelectorAll('[data-quick-open-cfg="1"]').forEach((btn) => {
-    btn.addEventListener("click", () => {
-      quickSlotPickerOpen = true;
-      renderQuickUseDock();
-    });
-  });
-  dock.querySelectorAll("button[data-quick-use-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (typeof useSmOrItem === "function") useSmOrItem(btn.dataset.quickUseId);
-      render();
-    });
-  });
-  dock.querySelectorAll("select[data-quick-slot-idx]").forEach((sel) => {
-    sel.addEventListener("change", () => {
-      const idx = Number(sel.dataset.quickSlotIdx);
-      if (idx >= 0 && idx < 3) {
-        gameState.quickSlots[idx] = sel.value || null;
-        if (typeof saveGameState === "function") saveGameState(gameState);
-        renderQuickUseDock();
-      }
-    });
-  });
+function getQuickSlotCandidates(state, kind) {
+  const list = getQuickUseCandidates(state);
+  if (kind === "skill") return list.filter((c) => isQuickSkillItem(c.item));
+  if (kind === "consumable") return list.filter((c) => !isQuickSkillItem(c.item));
+  return list;
 }
 
 function getUiZones() {
@@ -229,6 +162,10 @@ function setActiveTab(tabName) {
   }
   if (tabName === "stage" && typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
     PIXEL_MAP.sync(gameState);
+  }
+  if (typeof document !== "undefined" && document.body) {
+    const hudOn = Boolean(typeof HUD2D_CONTROLLER !== "undefined" && HUD2D_CONTROLLER.isAttached && HUD2D_CONTROLLER.isAttached());
+    document.body.classList.toggle("hv-fullscreen-map", tabName === "stage" && hudOn);
   }
 }
 
@@ -750,6 +687,7 @@ function togglePinQuickSlot(itemId) {
   const existingIdx = gameState.quickSlots.indexOf(itemId);
   if (existingIdx >= 0) {
     gameState.quickSlots[existingIdx] = null;
+    if (Array.isArray(gameState.hudQuickSlots)) gameState.hudQuickSlots[4 + existingIdx] = null;
     if (typeof saveGameState === "function") saveGameState(gameState);
     if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã gỡ khỏi Ô dùng nhanh #${existingIdx + 1}`);
     return;
@@ -757,6 +695,7 @@ function togglePinQuickSlot(itemId) {
   let targetIdx = gameState.quickSlots.findIndex((s) => !s);
   if (targetIdx < 0) targetIdx = 2;
   gameState.quickSlots[targetIdx] = itemId;
+  if (Array.isArray(gameState.hudQuickSlots)) gameState.hudQuickSlots[4 + targetIdx] = itemId;
   if (typeof saveGameState === "function") saveGameState(gameState);
   if (typeof triggerGameFeedback === "function") triggerGameFeedback("loot", `Đã ghim vào Ô dùng nhanh #${targetIdx + 1}`);
 }
@@ -1336,7 +1275,13 @@ function render() {
   if (loiHost && typeof LOI_MINIGAME !== "undefined") {
     LOI_MINIGAME.renderInto(loiHost, gameState);
   }
-  renderQuickUseDock();
+  if (typeof document !== "undefined" && document.body) {
+    const hasEvent = Boolean(
+      (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) ||
+      gameState.activeScenario || gameState.activeMinigame || gameState.activeTribulation
+    );
+    document.body.classList.toggle("hv-event-drawer-open", hasEvent);
+  }
 
   const stageActionBox = document.getElementById("stage-action-bar");
   if (stageActionBox && typeof renderStageActionBar === "function") {

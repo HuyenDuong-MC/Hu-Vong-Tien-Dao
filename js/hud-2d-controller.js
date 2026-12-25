@@ -7,6 +7,7 @@
   var ATTACK_SLOT = 3;
   var TABS = [
     { id: "profile", label: "Hồ Sơ" },
+    { id: "garden", label: "Linh Điền" },
     { id: "status", label: "Trạng Thái" },
     { id: "slots", label: "Ô Nhanh" }
   ];
@@ -22,7 +23,10 @@
     cdMax: new Array(SLOT_COUNT).fill(1),
     marks: [], // [{ id, label, tone, reveal 0..1 }]
     snap: null,
-    listeners: []
+    listeners: [],
+    ldTimer: null,
+    ldSelectedSeed: "thanh-tam-thao",
+    ldNotice: ""
   };
 
   function listen(t, ev, fn, o) {
@@ -77,27 +81,202 @@
     });
   }
 
+  var JUMP_TABS = [
+    { id: "cultivate", label: "Tu Luyện" },
+    { id: "profile", label: "Hồ Sơ" },
+    { id: "dongphu", label: "Động Phủ" },
+    { id: "inventory", label: "Kho Đồ" },
+    { id: "market", label: "Thương Hội" },
+    { id: "cloud", label: "Thiên Bảng" }
+  ];
+
   function slotView(i) {
-    var g = st(), id = null, label = "", qty = null;
+    var g = st(), id = null, label = "", qty = null, usable = true, reason = "";
+    var kind = i === ATTACK_SLOT ? "attack" : i < 3 ? "skill" : "consumable";
     if (i === ATTACK_SLOT) {
       label = "Đánh Thường";
+      if (g && (g.isDead || Number(g.hp) <= 0)) { usable = false; reason = "Tử vong"; }
     } else {
-      id = g && Array.isArray(g.hudQuickSlots) ? g.hudQuickSlots[i] : null;
+      id = g ? (i >= 4 ? (Array.isArray(g.quickSlots) ? g.quickSlots[i - 4] : null) : (Array.isArray(g.hudQuickSlots) ? g.hudQuickSlots[i] : null)) : null;
       if (id) {
         var items = typeof getUiSmAndItems === "function" ? getUiSmAndItems() : [];
         var it = items.find(function (x) { return x.id === id; });
-        label = it ? it.name : id;
-        if (!String(id).startsWith("sm-")) {
-          qty = (g.inventory || []).filter(function (x) { return x === id; }).length;
+        label = it ? it.name.replace(/^(VP|SM):\s*/i, "") : id;
+        var invCount = (g.inventory || []).filter(function (x) { return x === id; }).length;
+        if (kind === "consumable") qty = invCount;
+        if (typeof evaluateQuickItemUsability === "function") {
+          var ev = evaluateQuickItemUsability(it, g, invCount);
+          usable = ev.usable;
+          reason = ev.reason;
+        } else {
+          usable = invCount > 0;
+          reason = usable ? "" : "Hết";
         }
+      } else {
+        usable = false;
       }
     }
     var cdMax = S.cdMax[i] || 1;
+    var empty = i !== ATTACK_SLOT && !id;
     return {
-      idx: i, kind: i === ATTACK_SLOT ? "attack" : i < 3 ? "skill" : "consumable",
-      label: label, qty: qty, empty: i !== ATTACK_SLOT && !id || qty === 0,
+      idx: i, kind: kind, id: id,
+      label: label, qty: qty, empty: empty, usable: usable, reason: reason,
+      disabled: empty || !usable,
       cd: S.cd[i], cdRatio: S.cd[i] > 0 ? clamp(S.cd[i] / cdMax, 0, 1) : 0, key: String(i + 1)
     };
+  }
+
+  function listCandidates(kind) {
+    var g = st();
+    if (!g) return [];
+    if (typeof getQuickSlotCandidates === "function") {
+      return getQuickSlotCandidates(g, kind).map(function (c) {
+        return { id: c.item.id, name: c.item.name.replace(/^(VP|SM):\s*/i, ""), count: c.count };
+      });
+    }
+    return [];
+  }
+
+  var HUB_TABS = [
+    { id: "profile", label: "Hồ Sơ", ico: "🥷", kind: "hub", group: 1 },
+    { id: "cultivate", label: "Tu Luyện", ico: "🧘", iconImg: "assets/ui/icons/ic-cultivate.png", kind: "jump", target: "cultivate", group: 1 },
+    { id: "dongphu", label: "Động Phủ", ico: "⛰", iconImg: "assets/ui/icons/ic-dongphu.png", kind: "jump", target: "dongphu", group: 1 },
+    { id: "garden", label: "Linh Điền", ico: "🌱", iconImg: "assets/ui/icons/ic-herb.png", kind: "hub", group: 1 },
+    { id: "inventory", label: "Kho Đồ", ico: "🎒", iconImg: "assets/ui/icons/ic-inventory.png", kind: "jump", target: "inventory", group: 1 },
+    { id: "market", label: "Thương Hội", ico: "⚖", kind: "jump", target: "market", group: 1 },
+    { id: "cloud", label: "Thiên Bảng", ico: "🗿", kind: "jump", target: "cloud", group: 1 },
+    { id: "status", label: "Trạng Thái", ico: "☯", kind: "hub", group: 2 },
+    { id: "slots", label: "Ô Nhanh", ico: "📜", kind: "hub", group: 2 }
+  ];
+
+  function buildLinhDienView(g) {
+    var E = global.LINH_DIEN_ENGINE, C = global.LINH_DIEN_CONFIG, A = global.LINH_DIEN_ASSETS, SL = global.HERB_SEED_LIST || [];
+    if (!E || !C || !A || !g) return null;
+    var nowMs = E.getLinhDienNow(g);
+    var ld = E.syncPlots(g, nowMs);
+    var inv = Array.isArray(g.inventory) ? g.inventory : [];
+    var countOf = function (id) {
+      var n = 0;
+      for (var i = 0; i < inv.length; i++) if (inv[i] === id) n++;
+      return n;
+    };
+    var seedList = SL.map(function (s) {
+      return {
+        id: s.id, name: s.name, tierLabel: s.tierLabel, icon: s.icon,
+        count: countOf(s.seedItemId), durationText: E.formatRemaining(s.growthMs),
+        selected: s.id === S.ldSelectedSeed
+      };
+    });
+    var plots = ld.plots.map(function (p, i) {
+      var seed = p.seedId && global.HERB_SEEDS ? global.HERB_SEEDS[p.seedId] : null;
+      var isWet = p.state === "growing" && (p.wateredUntil || 0) > nowMs;
+      var plotImg = !p.unlocked ? A.plotLocked
+        : p.state === "mutated" ? A.plotCorrupted
+        : isWet ? A.plotWet : A.plotDry;
+      var ratio = p.targetMs > 0 ? clamp(p.elapsedMs / p.targetMs, 0, 1) : 0;
+      var plantImg = "";
+      if (p.unlocked && seed) {
+        if (p.state === "growing") plantImg = ratio < 0.5 ? A.stageSprout : A.stageYoung;
+        else if (p.state === "ready") plantImg = seed.icon;
+        else if (p.state === "withered") plantImg = A.stageWithered;
+        else if (p.state === "mutated") plantImg = A.stageMutated;
+      }
+      var remMs = p.state === "growing" ? E.getEstimatedRemainingMs(p, nowMs) : 0;
+      var stateLabel = !p.unlocked ? "Chưa mở"
+        : p.state === "empty" ? "Đất trống"
+        : p.state === "ready" ? "Đã chín"
+        : p.state === "mutated" ? "Dị Biến"
+        : p.state === "withered" ? "Héo úa"
+        : (isWet ? "Đang lớn (Ẩm)" : "Đang lớn (Khô)");
+      return {
+        idx: i, unlocked: p.unlocked, state: p.state, isWet: isWet,
+        seedId: p.seedId, seedName: seed ? seed.name : "",
+        plotImg: plotImg, plantImg: plantImg,
+        pct: Math.round(ratio * 100),
+        remText: p.state === "growing" ? E.formatRemaining(remMs) : "",
+        stateLabel: stateLabel,
+        unlockCost: C.unlockCosts[i] || 0
+      };
+    });
+    return {
+      linhThach: Math.max(0, Math.floor(num(g.linhThach, 0))),
+      purifyCount: countOf(C.purifyItemId),
+      waterCost: C.waterCostLinhThach,
+      selectedSeed: S.ldSelectedSeed,
+      notice: S.ldNotice,
+      hasBadge: E.hasAttentionBadge(g),
+      seeds: seedList,
+      plots: plots
+    };
+  }
+
+  function fallbackSnap(g) {
+    if (!g) return sanitize({});
+    var maxSan = Math.max(1, num(g.maxSanity, 100));
+    var san = num(g.sanity, maxSan);
+    var mindPct = clamp((san / maxSan) * 100, 0, 100);
+    var wList = [];
+    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.getActive === "function") {
+      try { wList = WEATHER_SYSTEM.getActive(g) || []; } catch (_) {}
+    } else if (Array.isArray(g.activeWeathers)) {
+      wList = g.activeWeathers;
+    }
+    return sanitize({
+      hp: num(g.hp, num(g.maxHp, 100)),
+      maxHp: Math.max(1, num(g.maxHp, 100)),
+      mind: mindPct,
+      decayRatio: clamp(num(g.worldDecay, 0) / 100, 0, 1),
+      ghostTaint: num(g.ghostTaint, 0),
+      mutTaint: num(g.mutTaint, 0),
+      compassDeg: 0,
+      weatherList: wList,
+      charName: g.charName || "Vô Danh Đạo"
+    });
+  }
+
+  function buildHubMeta(g) {
+    var realmName = "Phàm Thai", xp = 0, xpReq = 45;
+    if (g) {
+      xp = Math.max(0, num(g.xp, 0));
+      if (typeof getCurrentRealm === "function") {
+        var r = getCurrentRealm(g);
+        if (r) {
+          realmName = r.name || realmName;
+          xpReq = Math.max(1, num(r.xpRequired || r.reqXp || r.needXp, 45));
+        }
+      }
+    }
+    var derived = g && typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.getDerived === "function"
+      ? ATTR_SYSTEM.getDerived(g) : null;
+    var a = (g && g.attrs) || {};
+    var statsLeft = [
+      { ico: "♥", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
+      { ico: "⚔", label: "Công Kích", val: Math.round(num(derived && derived.atk, 10)) },
+      { ico: "⚡", label: "Tốc Độ", val: Math.round(num(derived && derived.speed, 10)) },
+      { ico: "✦", label: "Bạo Kích", val: Math.round(num(derived && derived.critChance, 5)) + "%" }
+    ];
+    var statsRight = [
+      { ico: "🔥", label: "Thể Chất", val: Math.round(num(a.theChat, 10)) },
+      { ico: "💧", label: "Trí Tuệ", val: Math.round(num(a.triTue, 10)) },
+      { ico: "☁", label: "Minh Tâm", val: Math.round(num(a.minhTam, 10)) },
+      { ico: "🛡", label: "Phúc Duyên", val: Math.round(num(a.phucDuyen, 10)) }
+    ];
+    var eq = (g && g.equipped) || {};
+    var allItems = typeof getUiSmAndItems === "function" ? getUiSmAndItems() : [];
+    var eqName = function (id, fb) {
+      if (!id) return fb;
+      var it = allItems.find(function (x) { return x.id === id; });
+      return it ? it.name.replace(/^(VP|SM):\s*/i, "") : id;
+    };
+    var equipped6 = [
+      { side: "left", ico: "🗡", label: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
+      { side: "left", ico: "👘", label: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
+      { side: "left", ico: "⚔", label: eqName(eq.subWeapon || eq.ring, "Phó Khí"), filled: Boolean(eq.subWeapon || eq.ring) },
+      { side: "right", ico: "🔮", label: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
+      { side: "right", ico: "📜", label: eqName(eq.talisman || eq.manual, "Phù / Bí"), filled: Boolean(eq.talisman || eq.manual) },
+      { side: "right", ico: "🥾", label: eqName(eq.boots || eq.relic, "Hài / Ấn"), filled: Boolean(eq.boots || eq.relic) }
+    ];
+    return { realmName: realmName, xp: xp, xpReq: xpReq, statsLeft: statsLeft, statsRight: statsRight, equipped6: equipped6 };
   }
 
   function buildView() {
@@ -105,7 +284,13 @@
     for (var i = 0; i < SLOT_COUNT; i++) slots.push(slotView(i));
     var g = st();
     return {
-      snap: S.snap, marks: S.marks, slots: slots, tab: S.tab, tabs: TABS,
+      snap: S.snap || fallbackSnap(g), marks: S.marks, slots: slots, tab: S.tab, tabs: TABS,
+      hubTabs: HUB_TABS,
+      jumpTabs: JUMP_TABS,
+      hubMeta: buildHubMeta(g),
+      linhDien: buildLinhDienView(g),
+      skillOptions: listCandidates("skill"),
+      consumableOptions: listCandidates("consumable"),
       overlayOpen: runtime.hudOverlayOpen,
       titleId: g ? g.equippedTitle || g.activeTitleId || null : null
     };
@@ -119,12 +304,14 @@
     if (idx < 0 || idx >= SLOT_COUNT || S.cd[idx] > 0 || runtime.hudOverlayOpen) return false;
     var g = st();
     if (!g) return false;
+    var sv = slotView(idx);
+    if (sv.disabled) return false;
     var cd = SLOT_CD[idx === ATTACK_SLOT ? "attack" : idx < 3 ? "skill" : "consumable"];
     if (idx === ATTACK_SLOT) {
       if (typeof performNormalAttack !== "function") return false;
       performNormalAttack();
     } else {
-      var id = Array.isArray(g.hudQuickSlots) ? g.hudQuickSlots[idx] : null;
+      var id = idx >= 4 ? (Array.isArray(g.quickSlots) ? g.quickSlots[idx - 4] : null) : (Array.isArray(g.hudQuickSlots) ? g.hudQuickSlots[idx] : null);
       if (!id || typeof useSmOrItem !== "function") return false;
       useSmOrItem(id);
     }
@@ -134,31 +321,127 @@
     return true;
   }
 
+  function stopLinhDienTimer() {
+    if (S.ldTimer) {
+      clearInterval(S.ldTimer);
+      S.ldTimer = null;
+    }
+  }
+  function manageLinhDienTimer() {
+    var vis = typeof document === "undefined" || document.visibilityState === "visible";
+    var shouldRun = S.attached && runtime.hudOverlayOpen && S.tab === "garden" && vis;
+    if (shouldRun && !S.ldTimer) {
+      S.ldTimer = setInterval(function () {
+        if (!S.attached || !runtime.hudOverlayOpen || S.tab !== "garden" || (typeof document !== "undefined" && document.visibilityState !== "visible")) {
+          stopLinhDienTimer();
+          return;
+        }
+        var g = st();
+        if (g && global.LINH_DIEN_ENGINE) global.LINH_DIEN_ENGINE.syncPlots(g);
+        render();
+      }, 1000);
+    } else if (!shouldRun && S.ldTimer) {
+      stopLinhDienTimer();
+    }
+  }
+
+  function runLdAction(fn) {
+    var g = st();
+    if (!g || !global.LINH_DIEN_ENGINE) return { ok: false, msg: "Linh Điền chưa sẵn sàng." };
+    var res = fn(g, global.LINH_DIEN_ENGINE);
+    S.ldNotice = res && res.msg ? res.msg : "";
+    render();
+    if (typeof global.render === "function") {
+      try { global.render(); } catch (_) {}
+    }
+    return res;
+  }
+
   function setTab(id) {
     if (!TABS.some(function (t) { return t.id === id; })) return;
     S.tab = id;
+    if (id === "garden") {
+      var g = st();
+      if (g && global.LINH_DIEN_ENGINE) global.LINH_DIEN_ENGINE.syncPlots(g);
+    }
+    manageLinhDienTimer();
     render();
   }
   function setOverlay(open) {
     open = Boolean(open);
     if (runtime.hudOverlayOpen === open) return;
     runtime.hudOverlayOpen = open;
-    if (open) S.tab = "profile"; // mặc định tab profile
+    if (open) {
+      S.tab = "profile"; // mặc định tab profile
+      if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
+    } else {
+      S.ldNotice = "";
+    }
+    manageLinhDienTimer();
     render();
   }
   function toggleOverlay() { setOverlay(!runtime.hudOverlayOpen); }
 
-  // Gán ô: chỉ cho phép 0..2 và 4..6; lưu vào gameState.hudQuickSlots.
+  function jumpTab(tabId) {
+    if (!tabId) return false;
+    setOverlay(false);
+    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
+    if (typeof setActiveTab === "function") {
+      setActiveTab(tabId);
+      return true;
+    }
+    var btn = typeof document !== "undefined" ? document.querySelector('.tab-btn[data-tab="' + tabId + '"]') : null;
+    if (btn && typeof btn.click === "function") { btn.click(); return true; }
+    return false;
+  }
+
+  // Gán ô: chỉ cho phép 0..2 và 4..6; lưu vào gameState.hudQuickSlots và đồng bộ quickSlots[0..2].
   function assignSlot(idx, itemId) {
     var g = st();
+    idx = Math.floor(num(idx, -1));
     if (!g || idx === ATTACK_SLOT || idx < 0 || idx >= SLOT_COUNT) return false;
     if (!Array.isArray(g.hudQuickSlots) || g.hudQuickSlots.length !== SLOT_COUNT) {
       g.hudQuickSlots = new Array(SLOT_COUNT).fill(null);
     }
-    g.hudQuickSlots[idx] = itemId || null;
+    var val = itemId || null;
+    g.hudQuickSlots[idx] = val;
+    if (idx >= 4) {
+      if (!Array.isArray(g.quickSlots) || g.quickSlots.length !== 3) g.quickSlots = [null, null, null];
+      g.quickSlots[idx - 4] = val;
+    }
     if (typeof saveGameState === "function") saveGameState(g);
     render();
     return true;
+  }
+
+  // Chủ động bấm "Gợi ý tự điền ô trống": chỉ điền ô 4..6 đang null, không ghi đè ô đã chọn.
+  function autofillEmptyConsumables() {
+    var g = st();
+    if (!g) return false;
+    if (!Array.isArray(g.hudQuickSlots) || g.hudQuickSlots.length !== SLOT_COUNT) {
+      g.hudQuickSlots = new Array(SLOT_COUNT).fill(null);
+    }
+    if (!Array.isArray(g.quickSlots) || g.quickSlots.length !== 3) g.quickSlots = [null, null, null];
+    var opts = listCandidates("consumable");
+    var prio = typeof QUICK_USE_PRIORITY_AUTO !== "undefined" && Array.isArray(QUICK_USE_PRIORITY_AUTO) ? QUICK_USE_PRIORITY_AUTO : [];
+    var used = new Set(g.quickSlots.filter(Boolean));
+    var changed = false;
+    for (var k = 0; k < 3; k++) {
+      if (g.quickSlots[k]) continue;
+      var pick = prio.find(function (pid) { return !used.has(pid) && opts.some(function (o) { return o.id === pid; }); })
+        || (opts.find(function (o) { return !used.has(o.id); }) || {}).id || null;
+      if (pick) {
+        g.quickSlots[k] = pick;
+        g.hudQuickSlots[4 + k] = pick;
+        used.add(pick);
+        changed = true;
+      }
+    }
+    if (changed) {
+      if (typeof saveGameState === "function") saveGameState(g);
+      render();
+    }
+    return changed;
   }
 
   // Vòng lặp game gọi mỗi frame với snapshot thật + dt (giây).
@@ -189,11 +472,23 @@
       onTab: setTab,
       onToggleOverlay: toggleOverlay,
       onCloseOverlay: function () { setOverlay(false); },
-      onAssign: assignSlot
+      onAssign: assignSlot,
+      onAutofill: autofillEmptyConsumables,
+      onJumpTab: jumpTab,
+      onLdSelectSeed: function (seedId) { if (seedId) { S.ldSelectedSeed = seedId; render(); } },
+      onLdUnlock: function (idx) { return runLdAction(function (g, E) { return E.unlockPlot(g, idx); }); },
+      onLdPlant: function (idx, seedId) { return runLdAction(function (g, E) { return E.plantSeed(g, idx, seedId || S.ldSelectedSeed); }); },
+      onLdWater: function (idx) { return runLdAction(function (g, E) { return E.waterPlot(g, idx); }); },
+      onLdPurify: function (idx) { return runLdAction(function (g, E) { return E.purifyPlot(g, idx); }); },
+      onLdHarvest: function (idx) { return runLdAction(function (g, E) { return E.harvestPlot(g, idx); }); }
     });
     S.attached = true;
     S.tab = "profile";
     PM.setLegacyDPadHidden(true);
+    var paneStage = typeof document !== "undefined" ? document.getElementById("pane-stage") : null;
+    if (typeof document !== "undefined" && document.body && paneStage && paneStage.classList.contains("is-open")) {
+      document.body.classList.add("hv-fullscreen-map");
+    }
     listen(global, "keydown", function (ev) {
       if (isTyping(ev) || ev.repeat) return;
       if (ev.code === "KeyP") { toggleOverlay(); ev.preventDefault(); }
@@ -204,14 +499,24 @@
     document.querySelectorAll(".tab-btn").forEach(function (b) {
       listen(b, "click", function () { setOverlay(false); });
     });
+    listen(document, "visibilitychange", function () {
+      if (document.visibilityState === "visible") {
+        var g = st();
+        if (g && global.LINH_DIEN_ENGINE) global.LINH_DIEN_ENGINE.syncPlots(g);
+        render();
+      }
+      manageLinhDienTimer();
+    });
     listen(global, "pagehide", detach);
     render();
     return true;
   }
 
   function detach() {
+    stopLinhDienTimer();
     clearListeners();
     runtime.hudOverlayOpen = false;
+    if (typeof document !== "undefined" && document.body) document.body.classList.remove("hv-fullscreen-map");
     if (global.HUD2D_UI) global.HUD2D_UI.destroy();
     if (global.PIXEL_MAP && global.PIXEL_MAP.setLegacyDPadHidden) global.PIXEL_MAP.setLegacyDPadHidden(false);
     S.attached = false;
@@ -221,8 +526,10 @@
 
   global.HUD2D_CONTROLLER = {
     attach: attach, detach: detach, flush: flush, onUseSlot: onUseSlot,
-    setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay, assignSlot: assignSlot,
-    isAttached: function () { return S.attached; }
+    setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay,
+    assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
+    isAttached: function () { return S.attached; },
+    isLinhDienTimerActive: function () { return Boolean(S.ldTimer); }
   };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attach, { once: true });

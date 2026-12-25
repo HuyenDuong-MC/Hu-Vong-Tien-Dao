@@ -74,6 +74,8 @@
     fixedNpcShop: [
       { id: "thanh-tam-dan", price: 55 },
       { id: "ho-than-dan", price: 65 },
+      { id: "seed-thanh-tam-thao", price: 25 },
+      { id: "seed-huyet-linh-chi", price: 75 },
       { id: "vp-ho-mach-linh-dan", price: 150 },
       { id: "vp-huyen-giap-phu", price: 165 },
       { id: "vp-tinh-tam-huong", price: 185 },
