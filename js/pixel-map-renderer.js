@@ -358,6 +358,7 @@ function resetStick(){
 rt.stick={active:false,pointerId:null,startX:0,startY:0,vx:0,vy:0,dragging:false};
 if(rt.stickEl)rt.stickEl.hidden=true;
 if(rt.stickKnob)rt.stickKnob.style.transform="translate(-50%,-50%)";
+if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-vstick-active");
 }
 function getDir(){
 var st=getSt();
@@ -552,10 +553,13 @@ var st=getSt();if(!st||global.PIXEL_MAP_ENGINE.isLocked(st)||global.PIXEL_MAP_EN
 var dx=ev.clientX-rt.stick.startX,dy=ev.clientY-rt.stick.startY,dist=Math.hypot(dx,dy);
 if(!rt.stick.dragging&&dist>=DRAG_MIN){
 rt.stick.dragging=true;rt.tapTarget=null;
+if(typeof document!=="undefined"&&document.body)document.body.classList.add("hv-vstick-active");
 if(rt.stickEl&&rt.stage){
 var sr=rt.stage.getBoundingClientRect();
-rt.stickEl.style.left=(rt.stick.startX-sr.left)+"px";
-rt.stickEl.style.top=(rt.stick.startY-sr.top)+"px";
+var sx=rt.stick.startX-sr.left,sy=rt.stick.startY-sr.top;
+if(sx<200&&sy>sr.height-112)sy=Math.max(58,sr.height-112);
+rt.stickEl.style.left=sx+"px";
+rt.stickEl.style.top=sy+"px";
 rt.stickEl.hidden=false;
 }
 }

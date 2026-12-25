@@ -262,8 +262,12 @@ const WEATHER_SYSTEM = (() => {
     }
   }
 
+  function isFullscreenMapActive() {
+    return Boolean(typeof document !== "undefined" && document.body && document.body.classList.contains("hv-fullscreen-map"));
+  }
+
   function isOverlayBlocking() {
-    if (document.hidden) return true;
+    if (document.hidden || isFullscreenMapActive()) return true;
     const tc = document.getElementById("tcfx-stage");
     if (tc && tc.classList.contains("show")) return true;
     const qn = document.getElementById("quy-nhan-overlay");
@@ -277,9 +281,14 @@ const WEATHER_SYSTEM = (() => {
       rafId = 0;
     }
     if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (canvas && isFullscreenMapActive()) canvas.style.display = "none";
   }
 
   function stepAmbient(now) {
+    if (isFullscreenMapActive()) {
+      stopAmbient();
+      return;
+    }
     rafId = requestAnimationFrame(stepAmbient);
     if (!fxEnabled || activeWeatherId === "am-tram" || isOverlayBlocking()) {
       if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -343,11 +352,16 @@ const WEATHER_SYSTEM = (() => {
     const cur = getCurrent(state);
     const changed = cur.id !== activeWeatherId;
     activeWeatherId = cur.id;
-    if (!fxEnabled || activeWeatherId === "am-tram") {
+    if (!fxEnabled || activeWeatherId === "am-tram" || isFullscreenMapActive()) {
       stopAmbient();
+      if (isFullscreenMapActive()) {
+        const c = canvas || document.getElementById("weather-ambient-canvas");
+        if (c) c.style.display = "none";
+      }
       return;
     }
     if (!ensureCanvas()) return;
+    canvas.style.display = "";
     if (changed || !particles.length) seedParticles(activeWeatherId);
     if (!rafId) {
       lastFrameAt = performance.now();
@@ -378,6 +392,7 @@ const WEATHER_SYSTEM = (() => {
     onZoneChange,
     syncAmbient,
     stopAmbient,
+    isAmbientRunning: () => Boolean(rafId),
     isFxEnabled,
     toggleFx
   };

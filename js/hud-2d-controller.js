@@ -185,7 +185,7 @@
     { id: "inventory", label: "Kho Đồ", ico: "🎒", iconImg: "assets/ui/icons/ic-inventory.png", kind: "hub", group: 1 },
     { id: "market", label: "Thương Hội", ico: "⚖", kind: "hub", group: 1 },
     { id: "cloud", label: "Thiên Bảng", ico: "🗿", kind: "hub", group: 1 },
-    { id: "log", label: "Nhật Ký", ico: "📜", kind: "hub", group: 2 },
+    { id: "log", label: "Nhật Ký", ico: "▤", kind: "hub", group: 2 },
     { id: "status", label: "Trạng Thái", ico: "☯", kind: "hub", group: 2 },
     { id: "slots", label: "Ô Nhanh", ico: "✦", kind: "hub", group: 2 }
   ];
@@ -359,7 +359,7 @@
     var talId = eq.talisman || eq.manual;
     var bootId = eq.boots || eq.relic;
     var equipped6 = [
-      { side: "left", iconImg: eqIconOf(headId, "assets/ui/icons/eq-head.png"), label: shortLabel(eqName(headId, "Trâm / Phó")), fullTitle: eqName(headId, "Trâm / Phó Khí"), filled: Boolean(headId) },
+      { side: "left", iconImg: eqIconOf(headId, "assets/ui/icons/eq-head.png"), label: shortLabel(eqName(headId, "Trâm Cài")), fullTitle: eqName(headId, "Trâm Cài"), filled: Boolean(headId) },
       { side: "left", iconImg: eqIconOf(eq.armor, "assets/ui/icons/eq-robe.png"), label: shortLabel(eqName(eq.armor, "Đạo Bào")), fullTitle: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
       { side: "left", iconImg: eqIconOf(eq.weapon, "assets/ui/icons/eq-weapon.png"), label: shortLabel(eqName(eq.weapon, "Vũ Khí")), fullTitle: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
       { side: "right", iconImg: eqIconOf(eq.artifact, "assets/ui/icons/eq-pendant.png"), label: shortLabel(eqName(eq.artifact, "Pháp Bảo")), fullTitle: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
@@ -383,6 +383,7 @@
       consumableOptions: listCandidates("consumable"),
       overlayOpen: runtime.hudOverlayOpen,
       isFullscreen: isFullscreen(),
+      fsSupported: isFullscreenSupported(),
       titleId: resolveTitleLabel(g) || null
     };
   }
@@ -646,6 +647,16 @@
     return true;
   }
 
+  function isFullscreenSupported() {
+    if (typeof document === "undefined") return false;
+    var el = document.documentElement;
+    return Boolean(
+      document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      (el && (typeof el.requestFullscreen === "function" || typeof el.webkitRequestFullscreen === "function"))
+    );
+  }
+
   function isFullscreen() {
     if (typeof document === "undefined") return false;
     return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
@@ -732,17 +743,6 @@
     listen(document, "fullscreenchange", onFullscreenChange);
     listen(document, "webkitfullscreenchange", onFullscreenChange);
     listen(global, "resize", onFullscreenChange);
-    // Đổi tab game cũ -> giữ trong Hub nếu single-shell, ngược lại đóng overlay.
-    document.querySelectorAll(".tab-btn").forEach(function (b) {
-      listen(b, "click", function () {
-        if (typeof document !== "undefined" && document.body && document.body.classList.contains("hv-single-shell")) {
-          if (b.dataset.tab && b.dataset.tab !== "stage") openHubTab(b.dataset.tab);
-          else setOverlay(false);
-        } else {
-          setOverlay(false);
-        }
-      });
-    });
     listen(document, "visibilitychange", function () {
       if (document.visibilityState === "visible") {
         var g = st();

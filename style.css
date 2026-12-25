@@ -1589,7 +1589,7 @@ body.feedback-boss #event-panel {
 .organ-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
 .organ-name { width: 32px; color: var(--text-sub); }
 .organ-bar-wrap { flex: 1; height: 8px; }
-.fill.organ-fill { background: #f59e0b; }
+.fill.organ-fill { background: #9b2c2a; }
 .organ-val { width: 54px; text-align: right; }
 .organ-row.organ-collapsed .organ-name { color: #f87171; font-weight: 700; }
 .organ-row.organ-collapsed .fill.organ-fill { background: #ef4444; }
@@ -3376,7 +3376,7 @@ body.feedback-boss #event-panel {
 }
 
 .hv-alch-beat-btn {
-  background: linear-gradient(135deg, #d97706, #eab308);
+  background: linear-gradient(135deg, #7a211f, #9b2c2a);
   color: #0f172a;
 }
 

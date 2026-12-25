@@ -13,200 +13,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Serif:wght@600;700;800&display=swap" />
-  <link rel="stylesheet" href="style.css?v=3.1.5" />
+  <link rel="stylesheet" href="style.css?v=6.3.0" />
   <link rel="stylesheet" href="profile-2col-layout.css?v=1.9.2" />
-  <link rel="stylesheet" href="landscape-ui.css?v=3.1.5" />
+  <link rel="stylesheet" href="landscape-ui.css?v=6.3.0" />
   <link rel="stylesheet" href="cloud-ui.css?v=1.0.2" />
   <link rel="stylesheet" href="theme-xianxia.css?v=2.7.0" />
-  <link rel="stylesheet" href="combat-stage.css?v=5.4.0" />
+  <link rel="stylesheet" href="combat-stage.css?v=6.3.0" />
   <link rel="stylesheet" href="theme-thuymac-v3.css?v=3.0.0" />
   <link rel="stylesheet" href="pixel-map.css?v=1.0.0" />
-  <link rel="stylesheet" href="hud-2d.css?v=6.2.0" />
+  <link rel="stylesheet" href="hud-2d.css?v=6.3.0" />
 </head>
 <body>
   <canvas id="weather-ambient-canvas" class="weather-ambient-canvas" aria-hidden="true"></canvas>
 
   <main class="game-shell">
-    <!-- Thanh Top Bar mỏng cố định -->
-    <header class="hv-topbar">
-      <div class="hv-topbar-brand">
-        <img class="hv-topbar-icon" src="assets/favicon-32.png" alt="" width="26" height="26" />
-        <div class="hv-topbar-titles">
-          <h1 class="hv-topbar-title">HƯ VÕNG TIÊN ĐẠO • 虛網仙道</h1>
-          <span id="topbar-char-summary" class="hv-topbar-sub">Vô Danh Đạo Nhân • Phàm Thai</span>
-        </div>
-      </div>
-
-      <div class="hv-topbar-center">
-        <span id="topbar-zone-pill" class="hv-zone-pill">🧭 Vọng Thê Biên Giới</span>
-        <button id="weather-badge" type="button" class="weather-badge" title="Chạm xem chi tiết thời tiết">☁️ Âm Trầm</button>
-      </div>
-
-      <div class="hv-topbar-right">
-        <section class="music-player" aria-label="Hộp Bát Thanh">
-          <div class="music-player-heading">
-            <div class="music-player-info">
-              <strong>Hộp Bát Thanh</strong>
-              <span id="music-track-label" class="music-track-label" title="1/5 · Hộp Bát Âm">1/5 · Hộp Bát Âm</span>
-            </div>
-            <div class="music-player-quick">
-              <button id="music-play-toggle" class="music-player-button is-play" type="button" aria-pressed="false" aria-label="Phát nhạc" title="Phát / Tạm dừng">▶</button>
-              <button id="music-panel-toggle" class="music-player-button is-more" type="button" aria-controls="music-player-controls" aria-expanded="false" aria-label="Mở Hộp Bát Thanh" title="Mở điều khiển Hộp Bát Thanh">▾</button>
-            </div>
-          </div>
-          <div id="music-player-controls" class="music-player-controls" hidden>
-            <div class="music-popover-head">
-              <strong id="music-popover-track" class="music-popover-track">1/5 · Hộp Bát Âm</strong>
-              <span id="music-player-status" class="music-player-status" aria-live="polite">Chạm Phát để bắt đầu</span>
-            </div>
-            <div class="music-picker-row">
-              <label class="music-track-picker-label" for="music-track-picker">Chọn bài</label>
-              <select id="music-track-picker" class="music-track-picker"></select>
-            </div>
-            <div class="music-player-actions">
-              <button id="music-prev-track" class="music-player-button" type="button" aria-label="Bài trước" title="Bài trước">⏮ Trước</button>
-              <button id="music-next-track" class="music-player-button" type="button" aria-label="Bài sau" title="Bài sau">⏭ Sau</button>
-              <button id="music-shuffle-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Ngẫu nhiên" title="Phát ngẫu nhiên">🔀 Ngẫu</button>
-              <button id="music-mute-toggle" class="music-player-button" type="button" aria-pressed="false" aria-label="Tắt tiếng" title="Tắt / Bật tiếng">🔇 Tắt</button>
-            </div>
-          </div>
-        </section>
-
-        <div class="feedback-controls">
-          <label class="sound-toggle" for="sound-toggle">
-            <input id="sound-toggle" type="checkbox" />
-            <span class="sound-toggle-switch" aria-hidden="true"><span></span></span>
-            <span>Âm</span>
-          </label>
-          <span id="sound-toggle-status" class="sound-toggle-status" aria-live="polite">Tắt</span>
-        </div>
-        <button id="btn-lite-mode" type="button" class="hv-fullscreen-btn" title="Chế độ nhẹ máy (tắt hiệu ứng động)" aria-label="Chế độ nhẹ máy" aria-pressed="false">✦</button>
-        <button id="btn-fullscreen" type="button" class="hv-fullscreen-btn" title="Toàn màn hình (ẩn thanh địa chỉ)" aria-label="Bật toàn màn hình" aria-pressed="false">⛶</button>
-      </div>
-    </header>
-
-    <!-- Chi tiết thời tiết (mở khi chạm Weather Badge, xem được ở mọi tab) -->
-    <div id="weather-detail-bar" class="weather-detail-bar" hidden></div>
-
-    <!-- Gợi ý xoay ngang khi cầm dọc -->
-    <div id="hv-rotate-hint" class="hv-rotate-hint">
-      <span>📱 Xoay ngang màn hình để mở giao diện 3 cột rộng rãi (Nhật kí trực tiếp + Minigame ngang).</span>
-      <button id="btn-dismiss-rotate-hint" type="button" class="hv-rotate-dismiss">Ẩn</button>
-    </div>
-
-    <!-- Không gian 3 cột trên màn ngang / 1 cột trên màn dọc -->
     <div class="hv-workspace">
-      <!-- CỘT TRÁI: Chỉ số nhân vật, ô nhiễm, ngũ tạng, ngự quỷ -->
-      <aside class="hv-col-left" aria-label="Bảng chỉ số nhân vật">
-        <section class="stats-panel" aria-label="Chỉ số nv">
-          <div class="stats-top-row">
-            <div class="section-label" style="margin-bottom: 0;">CHỈ SỐ NV</div>
-            <div id="inline-branch-chip" class="inline-branch-chip">
-              <span id="enemy-name">Chủ Tu</span>
-              <strong id="enemy-hp-text">80 / 80</strong>
-            </div>
-          </div>
-
-          <div class="tuvi-row-box tuvi-under-title">
-            <div class="stat-row tuvi-head-row" style="margin-bottom: 2px;">
-              <strong>Tu Vi</strong>
-              <strong id="xp-text">0 / 45</strong>
-            </div>
-            <div id="tuvi-realm-sub" class="tuvi-sub"></div>
-            <div class="bar" style="margin-bottom: 6px;"><div id="xp-bar" class="fill xp"></div></div>
-          </div>
-
-          <div id="linh-thach-bar-row" class="hv-lt-sidebar-row">
-            <span class="hv-lt-sidebar-label">💠 Linh Thạch</span>
-            <span id="linh-thach-val" class="hv-lt-sidebar-val"><span class="hv-lt-chip is-ha">0 Hạ</span></span>
-          </div>
-          <div id="manual-backlash-sidebar" class="hv-backlash-sidebar" hidden></div>
-
+      <section class="hv-col-center" aria-label="Không gian chơi chính">
+        <div class="hv-center-scroll">
           <div id="nguyen-anh-choice-block" class="nguyen-anh-choice" hidden></div>
 
-          <div id="inline-branch-bar-wrap" class="inline-branch-bar-wrap">
-            <div id="branch-resource-block"></div>
-          </div>
-
-          <div class="stat-row">
-            <span>Khí Huyết</span>
-            <strong id="hp-text">100 / 100</strong>
-          </div>
-          <div class="bar"><div id="hp-bar" class="fill hp"></div></div>
-
-          <div class="stat-row">
-            <span>Minh Tâm</span>
-            <strong id="sanity-text">100 / 100</strong>
-          </div>
-          <div class="bar"><div id="sanity-bar" class="fill sanity"></div></div>
-
-          <div class="stats-divider"></div>
-
-          <div class="stat-block">
-            <div class="stat-row">
-              <span>Quỷ Hóa</span>
-              <strong id="ghost-taint-text">0 / 100</strong>
-            </div>
-            <div class="bar"><div id="ghost-taint-bar" class="fill ghost-taint"></div></div>
-            <div id="ghost-taint-state" class="taint-state state-calm">Tạm Ổn</div>
-          </div>
-
-          <div class="stat-block">
-            <div class="stat-row">
-              <span>Dị Hóa</span>
-              <strong id="mut-taint-text">0 / 100</strong>
-            </div>
-            <div class="bar"><div id="mut-taint-bar" class="fill mut-taint"></div></div>
-            <div id="mut-taint-state" class="taint-state state-calm">Thể Toàn</div>
-          </div>
-
-          <div class="stat-block" id="world-decay-block">
-            <div class="stat-row">
-              <span>Suy Tàn Thế Giới</span>
-              <strong id="world-decay-text">0%</strong>
-            </div>
-            <div class="bar"><div id="world-decay-bar" class="fill world-decay"></div></div>
-            <div id="world-decay-state" class="taint-state state-calm">Nhân Gian Còn Vững</div>
-            <div id="hac-trieu-banner" class="hac-trieu-banner" hidden></div>
-          </div>
-
-          <div class="stat-block" id="organ-damage-block">
-            <div class="stat-row"><span>Ngũ Tạng Hư Tổn</span></div>
-            <div id="organ-damage-panel" class="organ-damage-panel"></div>
-          </div>
-
-          <div class="stat-block" id="ngu-quy-block">
-            <div class="stat-row"><span>Ngự Quỷ</span></div>
-            <div id="ngu-quy-panel" class="ngu-quy-panel"></div>
-          </div>
-
-          <div id="corruption-debuff-panel" class="corruption-debuff-panel"></div>
-        </section>
-      </aside>
-
-      <!-- CỘT GIỮA: Tabs & Nội dung chính -->
-      <section class="hv-col-center" aria-label="Không gian chơi chính">
-        <nav class="section-tabs" aria-label="Chọn mục">
-          <button type="button" class="tab-btn is-active" data-tab="cultivate">Tu Luyện</button>
-          <button type="button" class="tab-btn" data-tab="profile">Hồ Sơ</button>
-          <button type="button" class="tab-btn" data-tab="stage">Vượt Ải</button>
-          <button type="button" class="tab-btn" data-tab="dongphu">Động Phủ</button>
-          <button type="button" class="tab-btn" data-tab="inventory">Kho Đồ</button>
-          <button type="button" class="tab-btn" data-tab="market">Thương Hội</button>
-          <button type="button" class="tab-btn" data-tab="log">Nhật Kí</button>
-          <button type="button" class="tab-btn" data-tab="cloud">Thiên Bảng</button>
-        </nav>
-
-        <div class="hv-center-scroll">
-          <header id="profile-header-box" class="top-bar profile-only-header" style="display: none;">
-            <div>
-              <p class="sub-tag">HƯ VÕNG TIÊN ĐẠO • PHÚC SINH THIÊN</p>
-              <h1 id="stage-title">Hư Võng chi Địa</h1>
-            </div>
-            <span id="realm-badge" class="badge">Phàm Thai • Tầng 1</span>
-          </header>
-
-          <div id="pane-cultivate" class="module-pane is-open">
+          <div id="pane-cultivate" class="module-pane">
             <section class="controls">
               <button id="btn-cultivate" class="btn" data-action="cultivate">
                 <strong>Tu Đạo</strong>
@@ -250,11 +76,7 @@
             </section>
           </div>
 
-          <div id="pane-profile" class="module-pane">
-            <div id="profile-tab-content"></div>
-          </div>
-
-          <div id="pane-stage" class="module-pane">
+          <div id="pane-stage" class="module-pane is-open">
             <section id="world-map-panel" class="event-panel compact-map-panel" aria-label="Bản đồ khu vực">
               <div class="collapsible-header-row">
                 <div class="section-label" style="margin-bottom: 0;">Bản Đồ Khu Vực</div>
@@ -332,20 +154,6 @@
           </div>
         </div>
       </section>
-
-      <!-- CỘT PHẢI: Nhật Kí trực tiếp (hiển thị trên màn ngang / PC) -->
-      <aside class="hv-col-right" aria-label="Nhật kí trực tiếp">
-        <div class="live-log-panel">
-          <div class="section-label" style="margin-bottom: 0;">NHẬT KÍ • TRỰC TIẾP</div>
-          <div class="live-log-filters" id="live-log-filters">
-            <button type="button" class="log-filter-btn is-active" data-log-filter="all">Tất cả</button>
-            <button type="button" class="log-filter-btn" data-log-filter="combat">Chiến đấu</button>
-            <button type="button" class="log-filter-btn" data-log-filter="cultivate">Tu vi</button>
-            <button type="button" class="log-filter-btn" data-log-filter="loot">Rơi đồ</button>
-          </div>
-          <div id="live-log-box" class="log-box live-log-box" aria-live="polite"></div>
-        </div>
-      </aside>
     </div>
   </main>
 
@@ -455,12 +263,12 @@
   <script src="js/map.js?v=3.1.8"></script>
   <script src="js/pixel-map-data.js?v=5.4.0"></script>
   <script src="js/pixel-map-engine.js?v=1.0.0"></script>
-  <script src="js/pixel-map-renderer.js?v=6.2.0"></script>
+  <script src="js/pixel-map-renderer.js?v=6.3.0"></script>
   <script src="js/linh-dien-data.js?v=1.0.0"></script>
   <script src="js/linh-dien-engine.js?v=1.0.0"></script>
-  <script src="js/hud-2d-ui.js?v=6.2.0"></script>
-  <script src="js/hud-2d-controller.js?v=6.2.0"></script>
-  <script src="js/weather.js?v=1.9.1"></script>
+  <script src="js/hud-2d-ui.js?v=6.3.0"></script>
+  <script src="js/hud-2d-controller.js?v=6.3.0"></script>
+  <script src="js/weather.js?v=6.3.0"></script>
   <script src="js/weather-minigame.js?v=3.1.7"></script>
   <script src="js/equipment-system.js?v=3.1.2"></script>
   <script src="js/kim-dan-pham.js?v=1.9.7"></script>
@@ -471,9 +279,9 @@
   <script src="js/mind-methods-ui.js?v=3.1.1"></script>
   <script src="js/difficulty-ui.js?v=3.1.7"></script>
   <script src="js/ui-layout-v2.js?v=2.7.0"></script>
-  <script src="js/ui-rework-v3.js?v=6.0.0"></script>
+  <script src="js/ui-rework-v3.js?v=6.3.0"></script>
   <script src="js/combat-stage.js?v=5.4.0"></script>
-  <script src="js/ui.js?v=6.2.0"></script>
+  <script src="js/ui.js?v=6.3.0"></script>
   <script src="js/ui-name-unified.js?v=1.8.20"></script>
   <script src="js/profile-2col-layout.js?v=1.9.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>

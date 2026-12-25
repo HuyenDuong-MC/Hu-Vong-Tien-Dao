@@ -644,10 +644,10 @@ body.hv-single-shell .section-tabs{display:none!important}
   .hv-hub-tab-ico{width:14px;font-size:11px}
   .hv-hub-sep{margin:1px 2px}
   .hv-hud-body{padding:5px 8px}
-  .hv-hub-grid{grid-template-columns:190px 1fr 158px;gap:7px;align-items:start}
-  .hv-hub-charcol{grid-template-columns:46px 1fr 46px;gap:4px}
+  .hv-hub-grid{grid-template-columns:198px 1fr 158px;gap:7px;align-items:start}
+  .hv-hub-charcol{grid-template-columns:50px 1fr 50px;gap:4px}
   .hv-hub-eqcol{gap:4px;padding-top:2px}
-  .hv-hub-eq{height:44px;padding:2px}
+  .hv-hub-eq{height:44px;padding:2px 1px}
   .hv-hub-eq-img{width:20px;height:20px}
   .hv-hub-arch{min-height:146px}
   .hv-hub-arch-cap{font-size:8px;padding:1px 5px}
@@ -715,6 +715,78 @@ body.hv-single-shell .section-tabs{display:none!important}
   .hv-hub-embedded-panes{padding:4px 6px}
   .hv-hub-embedded-panes #pane-cultivate .action-grid{gap:4px!important;margin-bottom:4px!important}
   .hv-hub-embedded-panes #pane-cultivate .action-grid button{padding:4px 7px!important}
+  .hv-ld-wrap{gap:3px}
+  .hv-ld-plot{padding:3px 4px;gap:2px}
+  .hv-ld-stage{height:40px}
+  .hv-ld-base{height:36px}
+  .hv-ld-plant{width:30px;height:30px;bottom:7px}
+  .hv-ld-btn{padding:2px 4px;font-size:9px}
+}
+
+/* === LÔ 6C: VÁ 6 LỖI VIDEO_1 + ĐỒNG BỘ ĐÁ MỰC LẠNH MÀN PHỤ === */
+#weather-ambient-canvas{pointer-events:none}
+body.hv-fullscreen-map #weather-ambient-canvas{display:none!important}
+.hv-fs-svg{width:17px;height:17px;display:block;pointer-events:none}
+.hv-hud-fs-btn[hidden],.hv-hub-fs-btn[hidden]{display:none!important}
+body.hv-vstick-active .hv-hud-bl{opacity:.28;transition:opacity .15s ease}
+.map-zone-card-safehub .map-zone-name{display:inline-flex;align-items:center;gap:6px}
+.map-zone-card-safehub .hv-map-ico{flex-shrink:0;line-height:1}
+.hv-hud-wico.is-idle{opacity:.6;filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}
+.hv-slot.is-skill.is-empty{opacity:.44;filter:grayscale(.45) brightness(.74) drop-shadow(0 2px 4px rgba(0,0,0,.7))}
+.hv-slot-empty-ico{font-size:12px;color:rgba(203,198,186,.55);pointer-events:none;line-height:1}
+.hv-slot.is-attack{padding:4px 4px 10px;gap:2px}
+.hv-slot-ico.is-atk-ico{width:22px;height:22px;margin-top:0}
+.hv-slot.is-attack .hv-slot-name{margin-top:0;font-size:8.5px;line-height:1.1}
+.hv-pm-wrap.hv-hud2d-on .hv-pm-act{bottom:calc(152px + env(safe-area-inset-bottom))}
+
+/* 6 ô trang bị nền đá mực tối + nhân vật idle.png khớp map + lõi giấy phẳng tiêu đề Hồ Sơ */
+.hv-hub-eq{
+  background:linear-gradient(180deg,#23272b,#191d20);border:1px solid #4e5154;
+  color:#cbc6ba;filter:drop-shadow(0 2px 4px rgba(0,0,0,.72));
+}
+.hv-hub-eq.is-filled{border-color:#5b9e96;filter:drop-shadow(0 0 4px rgba(91,158,150,.55))}
+.hv-hub-eq-lbl{color:#cbc6ba;font-size:7.5px;letter-spacing:-.2px;max-width:100%}
+.hv-hub-arch{
+  background:radial-gradient(circle at 50% 42%,#242a2e 0%,#141719 72%,#0d0f11 100%);
+  border:1.5px solid #3a3d40;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;
+}
+.hv-hub-char-img{
+  max-height:92%;max-width:92%;object-fit:contain;display:block;pointer-events:none;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.86));
+}
+.hv-hub-scroll-top{
+  background:#cfc6b2;padding:4px 6px 5px;margin:2px 0 6px;
+  border-bottom:1px solid rgba(56,48,40,.42);border-radius:3px;
+}
+
+/* Trạng Thái: 5 thẻ đều trên 1 hàng ngang duy nhất (>= 600px) */
+@media (min-width: 600px) {
+  .hv-status-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+
+/* Đá mực lạnh cho Drawer bản đồ, #event-panel, #stage-action-bar, Tu Luyện & Thương Hội */
+body.hv-fullscreen-map #map-zone-collapsible-body:not(.is-collapsed),
+body.hv-fullscreen-map.hv-event-drawer-open #event-panel,
+body.hv-fullscreen-map.hv-event-drawer-open #stage-action-bar{
+  background:rgba(20,23,25,0.98)!important;border-color:#3a3d40!important;color:#cbc6ba!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.hv-drawer-close{border-color:#3a3d40;background:#181c1f;color:#cbc6ba}
+.hv-hub-embedded-panes #pane-cultivate .bar .fill,
+.hv-hub-embedded-panes #pane-cultivate .resource-bar-fill{
+  background:linear-gradient(90deg,#3d6e67,#5b9e96)!important;
+}
+.hv-hub-embedded-panes #pane-cultivate .breakthrough-gate,
+.hv-hub-embedded-panes #pane-cultivate .gate-card{
+  background:#181c1f!important;border-color:#4a3334!important;color:#cbc6ba!important;
+}
+.hv-hub-embedded-panes #pane-market button,
+.hv-hub-embedded-panes #pane-market .btn-buy,
+.hv-hub-embedded-panes #pane-market .market-buy-btn{
+  background:#1f2428!important;border-color:#5b9e96!important;color:#efe8dc!important;
+}
+.hv-hub-embedded-panes #pane-market .cloud-subtab.is-active{
+  border-color:#9b2c2a!important;background:#2a191a!important;color:#f2ece0!important;
 }
 
 

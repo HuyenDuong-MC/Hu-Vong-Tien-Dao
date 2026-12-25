@@ -39,254 +39,7 @@ body {
   gap: 8px;
 }
 
-/* --- Thanh Top Bar mỏng cố định (stacking context z-index: 40, dưới #init-modal: 50) --- */
-.hv-topbar {
-  position: relative;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 6px 10px;
-  border-radius: 12px;
-  background: linear-gradient(90deg, rgba(24, 12, 18, 0.96), rgba(15, 20, 32, 0.96));
-  border: 1px solid rgba(220, 38, 38, 0.28);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-}
-
-.hv-topbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.hv-topbar-icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  border: 1px solid rgba(248, 113, 113, 0.55);
-  flex-shrink: 0;
-}
-
-.hv-topbar-titles {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.hv-topbar-title {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #fde68a;
-  white-space: nowrap;
-}
-
-.hv-topbar-sub {
-  font-size: 0.68rem;
-  color: #cbd5e1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 240px;
-}
-
-.hv-topbar-center {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.hv-zone-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #f1f5f9;
-  background: rgba(30, 41, 59, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  white-space: nowrap;
-}
-
-.hv-topbar-right {
-  grid-area: audio;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-/* Thu gọn Hộp Bát Thanh & Âm thanh trên topbar */
-.hv-topbar .feedback-controls {
-  min-height: 34px;
-  padding: 0;
-  gap: 5px;
-  font-size: 0.72rem;
-  flex-shrink: 0;
-}
-
-.hv-topbar .sound-toggle {
-  min-height: 34px;
-  gap: 5px;
-}
-
-.hv-topbar .music-player {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  padding: 3px 7px;
-  gap: 6px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
-  position: relative;
-  min-width: 0;
-}
-
-.hv-topbar .music-player-heading {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.hv-topbar .music-player-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 0.7rem;
-}
-
-.hv-topbar .music-player-info strong {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.hv-topbar .music-track-label {
-  max-width: 132px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hv-topbar .music-player-quick {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.hv-topbar .music-player-button {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 4px 8px;
-  font-size: 0.7rem;
-}
-
-.hv-topbar .music-player-controls {
-  position: fixed;
-  top: max(54px, calc(env(safe-area-inset-top) + 48px));
-  right: max(8px, env(safe-area-inset-right));
-  left: auto;
-  z-index: 80;
-  width: min(320px, calc(100vw - 20px));
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  background: rgba(11, 15, 24, 0.98);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
-}
-
-@media (min-width: 1024px) {
-  .hv-topbar {
-    display: grid;
-    grid-template-areas: "brand center audio";
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .hv-topbar-brand {
-    grid-area: brand;
-  }
-
-  .hv-topbar-center {
-    grid-area: center;
-    justify-content: center;
-  }
-
-  .hv-topbar-right {
-    grid-area: audio;
-    justify-self: end;
-    flex-wrap: nowrap;
-  }
-
-  .hv-topbar .music-track-label {
-    max-width: 150px;
-  }
-}
-
-@media (max-width: 600px) {
-  .hv-topbar-right {
-    flex-wrap: wrap;
-  }
-
-  .hv-topbar .music-player-controls {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(320px, calc(100vw - 24px));
-  }
-}
-
-@media (max-width: 860px) {
-  .hv-topbar .music-track-label {
-    display: none;
-  }
-  .hv-topbar-title {
-    font-size: 0.78rem;
-  }
-}
-
-/* Gợi ý xoay ngang khi cầm dọc */
-.hv-rotate-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
-  font-size: 0.72rem;
-}
-
-.hv-rotate-hint[hidden] {
-  display: none;
-}
-
-.hv-rotate-dismiss {
-  border: 1px solid rgba(186, 230, 253, 0.35);
-  background: transparent;
-  color: #bae6fd;
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 0.68rem;
-  cursor: pointer;
-}
-
-/* --- Không gian làm việc (dọc = 1 cột, ngang = 3 cột) --- */
+/* --- Không gian làm việc 1 shell --- */
 .hv-workspace {
   display: flex;
   flex-direction: column;
@@ -294,15 +47,9 @@ body {
   min-height: 0;
 }
 
-.hv-col-left,
-.hv-col-center,
-.hv-col-right {
+.hv-col-center {
   min-width: 0;
   min-height: 0;
-}
-
-.hv-col-right {
-  display: none;
 }
 
 /* --- Ngũ Tạng Hư Tổn dạng 5 ô nằm 1 hàng gọn --- */
@@ -631,37 +378,7 @@ body {
 .log-item.log-cultivate { border-left: 3px solid #22c55e; }
 .log-item.log-danger { border-left: 3px solid #a855f7; background: rgba(88, 28, 135, 0.22); }
 
-/* Dàn dòng chỉ số & Tu Vi gọn trong cột trái */
-.hv-col-left .stat-row {
-  gap: 6px;
-}
-.hv-col-left .stat-row > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.hv-col-left .stat-row > strong {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.hv-col-left .tuvi-row-box .tuvi-head-row {
-  align-items: center;
-  gap: 6px;
-}
-.hv-col-left .tuvi-row-box .tuvi-head-row > strong:last-child {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 0.72rem;
-}
-.hv-col-left .tuvi-sub {
-  display: block;
-  margin: 0 0 4px;
-  font-size: 0.65rem;
-  line-height: 1.25;
-  color: #fde68a;
-  overflow-wrap: anywhere;
-}
-
-/* Đưa Toast xuống đáy giữa trên màn ngang để không che Topbar, nâng lên khi HUD 2D bật */
+/* Đưa Toast xuống đáy giữa trên màn ngang, nâng lên khi HUD 2D bật */
 @media (min-width: 700px), (orientation: landscape) {
   .feedback-toast {
     top: auto;
@@ -687,41 +404,18 @@ body {
 .hv-center-scroll > .module-pane:not(.is-open) {
   display: none;
 }
-#profile-header-box.profile-only-header {
-  margin-bottom: 8px;
-}
 .resource-meter .stat-row > strong {
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-/* Màn dọc / ngang quá hẹp (< 640px): giữ 1 cột, ẩn cột phải, giữ tab Nhật Kí */
-@media (max-width: 639px), (orientation: portrait) and (max-width: 779px) {
-  .hv-col-right {
-    display: none;
-  }
-  .hv-col-center .section-tabs {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .hv-col-center .tab-btn[data-tab="log"] {
-    display: block;
-  }
-  .hv-col-center .collapsible-log-window {
-    display: block;
-  }
-}
-
 /* ============================================================================
- * CHẾ ĐỘ MÀN NGANG 3 CỘT (Điện thoại xoay ngang >= 640px hoặc Tablet/PC >= 780px)
+ * CHẾ ĐỘ MÀN NGANG 1 SHELL (Điện thoại xoay ngang >= 640px hoặc Tablet/PC >= 780px)
  * ============================================================================ */
 @media (min-width: 780px), (orientation: landscape) and (min-width: 640px) {
   html, body {
     height: 100%;
     overflow: hidden;
-  }
-
-  .hv-rotate-hint {
-    display: none !important;
   }
 
   .game-shell {
@@ -731,59 +425,19 @@ body {
 
   .hv-workspace {
     flex: 1;
-    display: grid;
-    grid-template-columns: minmax(185px, 25%) minmax(0, 1fr) minmax(175px, 24%);
-    gap: 8px;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
     overflow: hidden;
   }
 
-  .hv-col-left {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    padding-right: 2px;
-    scrollbar-width: thin;
-  }
-
-  .hv-col-left .stats-panel {
-    padding: 9px 10px;
-    border-radius: 12px;
-    background: var(--hv-panel);
-  }
-
-  .hv-col-left .stat-row {
-    font-size: 0.78rem;
-    margin-bottom: 2px;
-  }
-
-  .hv-col-left .bar {
-    height: 6px;
-    margin-bottom: 5px;
-  }
-
-  .hv-col-left .taint-state {
-    font-size: 0.7rem;
-  }
-
   .hv-col-center {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 6px;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .hv-col-center .section-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 4px;
-    gap: 5px;
-    flex-shrink: 0;
-  }
-
-  /* Ẩn tab Nhật Kí riêng ở cột giữa vì cột phải đã hiển thị Nhật Kí trực tiếp */
-  .hv-col-center .tab-btn[data-tab="log"] {
-    display: none;
   }
 
   .hv-center-scroll {
@@ -794,16 +448,8 @@ body {
     scrollbar-width: thin;
   }
 
-  /* Ẩn 2 ngăn Nhật Kí gương ở đáy tab Tu Luyện & Vượt Ải trên màn ngang */
   .hv-col-center .collapsible-log-window {
     display: none;
-  }
-
-  .hv-col-right {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
   }
 
   #pane-stage.is-open {
@@ -858,30 +504,6 @@ body {
 
 /* Tối ưu riêng cho điện thoại xoay ngang có chiều cao thấp (< 460px) */
 @media (orientation: landscape) and (max-height: 460px) {
-  .hv-topbar {
-    flex-wrap: nowrap;
-    gap: 6px;
-    padding: 4px 8px;
-  }
-  .hv-topbar-sub {
-    display: none;
-  }
-  .hv-topbar-brand,
-  .hv-topbar-center,
-  .hv-topbar-right {
-    flex-shrink: 1;
-    min-width: 0;
-  }
-  .hv-zone-pill {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 145px;
-  }
-  .hv-col-center .tab-btn {
-    padding: 5px 4px;
-    font-size: 0.72rem;
-  }
-  .hv-col-left .stats-panel,
   .event-panel,
   .sub-section {
     padding: 8px 10px;
@@ -896,82 +518,6 @@ body {
   .option-btn {
     padding: 7px 10px;
     font-size: 0.78rem;
-  }
-}
-
-
-/* --- Tinh chỉnh cột trái & nút Toàn Màn Hình (v1.9.2) --- */
-.hv-col-left .stats-top-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  margin-bottom: 5px;
-}
-
-.hv-col-left .stats-top-row .section-label {
-  white-space: nowrap;
-  font-size: 0.68rem;
-}
-
-.hv-col-left .inline-branch-chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  padding: 3px 8px;
-  font-size: 0.7rem;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.hv-col-left .inline-branch-chip > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.hv-col-left .inline-branch-chip > strong {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.hv-col-left .tuvi-row-box {
-  margin: 4px 0 6px;
-  padding: 6px 8px;
-}
-
-.hv-fullscreen-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 7px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(15, 23, 42, 0.85);
-  color: #e2e8f0;
-  font-size: 0.8rem;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.hv-fullscreen-btn:hover {
-  border-color: rgba(250, 204, 21, 0.65);
-  color: #fef08a;
-}
-
-.hv-fullscreen-btn.is-active {
-  border-color: rgba(56, 189, 248, 0.75);
-  background: rgba(12, 74, 110, 0.55);
-  color: #bae6fd;
-}
-
-@media (orientation: landscape) and (max-height: 460px) {
-  .hv-topbar .sound-toggle-status {
-    display: none;
   }
 }
 

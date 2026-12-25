@@ -79,6 +79,13 @@
       "</svg>";
   }
 
+  function fsIconSvg(isFs) {
+    if (isFs) {
+      return '<svg viewBox="0 0 24 24" class="hv-fs-svg" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" class="hv-fs-svg" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
   function mount(host, api) {
     destroy();
     ui.api = api;
@@ -101,7 +108,7 @@
           '<img src="' + UI_SPR.compass + '" class="hv-compass-img" data-el="compass" alt="" draggable="false">' +
         "</button>" +
       "</div>" +
-      '<button type="button" class="hv-hud-fs-btn" data-act="fullscreen" data-el="mapFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">⛶</button>' +
+      '<button type="button" class="hv-hud-fs-btn" data-act="fullscreen" data-el="mapFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">' + fsIconSvg(false) + "</button>" +
       '<div class="hv-hud-bl">' +
         '<div class="hv-hud-yy" data-el="yy" title="Dị Hóa / Quỷ Hóa">' +
           '<img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' +
@@ -122,7 +129,7 @@
           '<div class="hv-hub-head">' +
             '<span class="hv-hub-head-title" data-el="hubBanner"><span class="hv-hub-title-text" data-el="hubTitle">HỒ SƠ ĐẠO HỮU</span></span>' +
             '<div class="hv-hub-head-actions">' +
-              '<button type="button" class="hv-hub-fs-btn" data-act="fullscreen" data-el="hubFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">⛶</button>' +
+              '<button type="button" class="hv-hub-fs-btn" data-act="fullscreen" data-el="hubFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">' + fsIconSvg(false) + "</button>" +
               '<button type="button" class="hv-hud-close" data-act="close" aria-label="Đóng về bản đồ">✕</button>' +
             "</div>" +
           "</div>" +
@@ -204,7 +211,9 @@
       ui.els.slots.innerHTML = v.slots.map(function (s) {
         var subReason = !s.empty && s.disabled && s.reason ? '<span class="hv-slot-reason">' + esc(s.reason) + "</span>" : "";
         var icoSrc = slotIconSrc(s);
-        var icoHtml = icoSrc ? '<img src="' + icoSrc + '" class="hv-slot-ico' + (s.kind === "attack" ? " is-atk-ico" : "") + '" alt="" draggable="false">' : "";
+        var icoHtml = icoSrc
+          ? '<img src="' + icoSrc + '" class="hv-slot-ico' + (s.kind === "attack" ? " is-atk-ico" : "") + '" alt="" draggable="false">'
+          : (s.kind === "skill" ? '<span class="hv-slot-empty-ico" aria-hidden="true">✦</span>' : "");
         var displayName = s.kind === "attack" ? "Đánh" : (s.empty ? "" : s.label);
         var keyHtml = s.kind === "skill" ? '<span class="hv-slot-key">' + s.key + "</span>" : "";
         return '<button type="button" class="hv-slot is-' + s.kind + " is-pos-" + s.idx + (s.empty ? " is-empty" : "") + (s.disabled && !s.empty ? " is-locked" : "") +
@@ -269,15 +278,22 @@
     }
     if (ui.els.decayFill) ui.els.decayFill.style.width = pct(s.decayRatio || 0, 1);
     if (ui.els.decayTxt) ui.els.decayTxt.textContent = "Suy Tàn " + Math.round((s.decayRatio || 0) * 100) + "%";
-    var fsIco = v.isFullscreen ? "⤡" : "⛶";
-    var fsPressed = String(Boolean(v.isFullscreen));
+    var fsState = Boolean(v.isFullscreen);
+    var fsShow = v.fsSupported !== false;
+    var fsPressed = String(fsState);
     if (ui.els.mapFsBtn) {
-      if (ui.els.mapFsBtn.textContent !== fsIco) ui.els.mapFsBtn.textContent = fsIco;
-      ui.els.mapFsBtn.setAttribute("aria-pressed", fsPressed);
+      ui.els.mapFsBtn.hidden = !fsShow;
+      if (ui.els.mapFsBtn.getAttribute("aria-pressed") !== fsPressed) {
+        ui.els.mapFsBtn.innerHTML = fsIconSvg(fsState);
+        ui.els.mapFsBtn.setAttribute("aria-pressed", fsPressed);
+      }
     }
     if (ui.els.hubFsBtn) {
-      if (ui.els.hubFsBtn.textContent !== fsIco) ui.els.hubFsBtn.textContent = fsIco;
-      ui.els.hubFsBtn.setAttribute("aria-pressed", fsPressed);
+      ui.els.hubFsBtn.hidden = !fsShow;
+      if (ui.els.hubFsBtn.getAttribute("aria-pressed") !== fsPressed) {
+        ui.els.hubFsBtn.innerHTML = fsIconSvg(fsState);
+        ui.els.hubFsBtn.setAttribute("aria-pressed", fsPressed);
+      }
     }
 
     ui.root.classList.toggle("is-tainted", s.ghostTaint >= 50 || s.mutTaint >= 50);
@@ -355,7 +371,7 @@
       '<div class="hv-hub-charcol">' +
         '<div class="hv-hub-eqcol">' + leftEq.map(eqSlotHtml).join("") + "</div>" +
         '<div class="hv-hub-arch-wrap">' +
-          '<div class="hv-hub-arch"></div>' +
+          '<div class="hv-hub-arch"><img src="assets/sprites/player/idle.png" class="hv-hub-char-img" alt="" draggable="false"></div>' +
           '<div class="hv-hub-arch-cap">' + esc(m.realmName) + "</div>" +
         "</div>" +
         '<div class="hv-hub-eqcol">' + rightEq.map(eqSlotHtml).join("") + "</div>" +

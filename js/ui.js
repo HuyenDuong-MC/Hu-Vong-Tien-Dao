@@ -136,22 +136,10 @@ function isGoldenCoreUnlocked(realm) {
 }
 
 function setActiveTab(tabName) {
-  const singleShell = typeof document !== "undefined" && document.body && document.body.classList.contains("hv-single-shell");
-  if (!singleShell && isLandscapeLayout() && tabName === "log") tabName = "stage";
-  const targetTab = singleShell ? "stage" : tabName;
-  activeTab = targetTab;
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.tab === targetTab);
-  });
-  document.querySelectorAll(".module-pane").forEach((pane) => {
-    if (singleShell && pane.closest && pane.closest(".hv-hub-embedded-panes")) return;
-    pane.classList.toggle("is-open", pane.id === `pane-${targetTab}`);
-  });
+  activeTab = "stage";
+  const stagePane = document.getElementById("pane-stage");
+  if (stagePane) stagePane.classList.add("is-open");
 
-  const headerBox = document.getElementById("profile-header-box");
-  if (headerBox) {
-    headerBox.style.display = tabName === "profile" ? "" : "none";
-  }
   if (typeof CLOUD_UI !== "undefined" && typeof CLOUD_UI.onTabChange === "function") {
     CLOUD_UI.onTabChange(tabName);
   }
@@ -164,13 +152,13 @@ function setActiveTab(tabName) {
   if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.onTabChange === "function") {
     DIFFICULTY_UI.onTabChange(tabName);
   }
-  if (targetTab === "stage" && typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
+  if (typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
     PIXEL_MAP.sync(gameState);
   }
   if (typeof document !== "undefined" && document.body) {
     const hudOn = Boolean(typeof HUD2D_CONTROLLER !== "undefined" && HUD2D_CONTROLLER.isAttached && HUD2D_CONTROLLER.isAttached());
-    document.body.classList.toggle("hv-fullscreen-map", (singleShell || targetTab === "stage") && hudOn);
-    if (singleShell && tabName && tabName !== "stage" && hudOn && typeof HUD2D_CONTROLLER.openHubTab === "function") {
+    document.body.classList.toggle("hv-fullscreen-map", hudOn);
+    if (tabName && tabName !== "stage" && hudOn && typeof HUD2D_CONTROLLER.openHubTab === "function") {
       HUD2D_CONTROLLER.openHubTab(tabName);
     }
   }
@@ -628,7 +616,7 @@ function renderWorldMap() {
       data-map-safehub="${safeHubId}"
     >
       <div class="map-zone-top">
-        <span class="map-zone-name">⛩ Hành Trấn Biên Giới (An Toàn)</span>
+        <span class="map-zone-name"><span class="hv-map-ico" aria-hidden="true">⛩</span><span>Hành Trấn Biên Giới (An Toàn)</span></span>
         <span class="map-zone-status ${inSafeHub ? "is-current" : "is-open"}">${inSafeHub ? "Đang ở trấn" : "Khu an toàn"}</span>
       </div>
       <div class="map-zone-sub">An toàn tuyệt đối • Không chạm trán yêu tà • Quảng trường &amp; Cổng Thành</div>
@@ -1111,9 +1099,6 @@ function render() {
   }
   renderInitModal();
   setActiveTab(activeTab);
-  if (typeof renderProfileTab === "function") {
-    renderProfileTab();
-  }
   renderWorldMap();
   if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") PIXEL_MAP.sync(gameState);
   renderCraftingInInventoryTab();
@@ -1484,13 +1469,6 @@ document.addEventListener("DOMContentLoaded", () => {
     sanitizeEquipmentForBranch(gameState);
   }
 
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setActiveTab(btn.dataset.tab);
-      render();
-    });
-  });
-
   document.getElementById("btn-roll-root")?.addEventListener("click", () => {
     rollRootOnce();
     render();
@@ -1564,57 +1542,6 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       render();
     });
-  });
-
-  const rotateHint = document.getElementById("hv-rotate-hint");
-  const dismissRotate = document.getElementById("btn-dismiss-rotate-hint");
-  try {
-    if (rotateHint && sessionStorage.getItem("hvtd_hide_rotate_hint") === "1") rotateHint.hidden = true;
-  } catch (_) {}
-  if (dismissRotate && rotateHint) {
-    dismissRotate.addEventListener("click", () => {
-      rotateHint.hidden = true;
-      try { sessionStorage.setItem("hvtd_hide_rotate_hint", "1"); } catch (_) {}
-    });
-  }
-
-  const fsBtn = document.getElementById("btn-fullscreen");
-  const syncFsBtn = () => {
-    if (!fsBtn) return;
-    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-    fsBtn.classList.toggle("is-active", isFs);
-    fsBtn.setAttribute("aria-pressed", String(isFs));
-    fsBtn.textContent = isFs ? "⤡" : "⛶";
-    fsBtn.title = isFs ? "Thoát toàn màn hình" : "Toàn màn hình (ẩn thanh địa chỉ)";
-  };
-  if (fsBtn) {
-    fsBtn.addEventListener("click", () => {
-      const rootEl = document.documentElement;
-      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      if (!isFs) {
-        const req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
-        if (typeof req === "function") {
-          Promise.resolve(req.call(rootEl)).then(() => {
-            if (screen.orientation && typeof screen.orientation.lock === "function") {
-              screen.orientation.lock("landscape").catch(() => {});
-            }
-          }).catch(() => {});
-        }
-      } else {
-        const ex = document.exitFullscreen || document.webkitExitFullscreen;
-        if (typeof ex === "function") Promise.resolve(ex.call(document)).catch(() => {});
-      }
-    });
-    document.addEventListener("fullscreenchange", syncFsBtn);
-    document.addEventListener("webkitfullscreenchange", syncFsBtn);
-    syncFsBtn();
-  }
-
-  window.addEventListener("resize", () => {
-    const singleShell = Boolean(document.body && document.body.classList.contains("hv-single-shell"));
-    if (!singleShell && isLandscapeLayout() && activeTab === "log") {
-      setActiveTab("stage");
-    }
   });
 
   render();
