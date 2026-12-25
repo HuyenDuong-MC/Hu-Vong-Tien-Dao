@@ -137,7 +137,7 @@
     ui.lastSig = "";
     ui.lastSlotTabSig = "";
     ui.lastProfileSig = "";
-    ui.lastWeatherSig = "";
+    ui.lastWeatherSig = null;
     ui.lastGardenSig = "";
     return root;
   }
@@ -178,9 +178,10 @@
         var icoSrc = slotIconSrc(s);
         var icoHtml = icoSrc ? '<img src="' + icoSrc + '" class="hv-slot-ico' + (s.kind === "attack" ? " is-atk-ico" : "") + '" alt="" draggable="false">' : "";
         var displayName = s.kind === "attack" ? "Đánh" : (s.empty ? "" : s.label);
+        var keyHtml = s.kind === "skill" ? '<span class="hv-slot-key">' + s.key + "</span>" : "";
         return '<button type="button" class="hv-slot is-' + s.kind + " is-pos-" + s.idx + (s.empty ? " is-empty" : "") + (s.disabled && !s.empty ? " is-locked" : "") +
           '" data-act="slot" data-idx="' + s.idx + '" ' + (s.disabled ? "disabled" : "") + (s.reason ? ' title="' + esc(s.reason) + '"' : "") + ">" +
-          '<span class="hv-slot-key">' + s.key + "</span>" +
+          keyHtml +
           icoHtml +
           (displayName ? '<span class="hv-slot-name">' + esc(displayName) + "</span>" : "") +
           subReason +
@@ -206,20 +207,26 @@
     ui.els.compass.style.transform = "rotate(" + s.compassDeg.toFixed(0) + "deg)";
 
     var wList = Array.isArray(s.weatherList) ? s.weatherList.slice(0, 3) : [];
-    var wSig = wList.map(function (w) { return w ? (w.id || w.name || "") : ""; }).join("|");
+    var wSig = wList.map(function (w) { return w ? ((w.rawId || w.id || "") + ":" + (w.name || "") + ":" + (w.turnsLeft || 0)) : ""; }).join("|");
     if (wSig !== ui.lastWeatherSig) {
       ui.lastWeatherSig = wSig;
-      var iconsHtml = "";
-      for (var wi = 0; wi < 3; wi++) {
-        var w = wList[wi];
-        var src = weatherIconSrc(w, wi);
-        if (w) {
-          var wLabel = w.name || w.id || "Thời tiết";
-          iconsHtml += '<span class="hv-hud-wico is-on" title="' + esc(wLabel) + '"><img src="' + src + '" alt="" draggable="false"></span>';
-        } else {
-          iconsHtml += '<span class="hv-hud-wico is-idle" title="Yên tĩnh"><img src="' + src + '" alt="" draggable="false"></span>';
+      var wSlots = [
+        { src: UI_SPR.wStorm, match: /loi-vu|mưa|bão|sấm|lôi|sét/, idleTitle: "Lôi Vũ (chưa kích hoạt)" },
+        { src: UI_SPR.wWind, match: /suong-xam|am-tram|gió|phong|sương|mù|lạnh|âm|ẩm/, idleTitle: "Sương / Gió (chưa kích hoạt)" },
+        { src: UI_SPR.wMoon, match: /huyet-vu|hu-khong|huyết|nguyệt|trăng|hắc|triều|đêm|hư không/, idleTitle: "Huyết Vụ / Hư Không (chưa kích hoạt)" }
+      ];
+      var iconsHtml = wSlots.map(function (slot) {
+        var hit = wList.find(function (w) {
+          var txt = String((w && ((w.rawId || "") + " " + (w.id || "") + " " + (w.name || ""))) || "").toLowerCase();
+          return slot.match.test(txt);
+        });
+        if (hit) {
+          var turns = hit.turnsLeft ? " (" + hit.turnsLeft + " lượt)" : "";
+          var wLabel = (hit.name || hit.id || "Thời tiết") + turns;
+          return '<span class="hv-hud-wico is-on" title="' + esc(wLabel) + '"><img src="' + slot.src + '" alt="" draggable="false"></span>';
         }
-      }
+        return '<span class="hv-hud-wico is-idle" title="' + esc(slot.idleTitle) + '"><img src="' + slot.src + '" alt="" draggable="false"></span>';
+      }).join("");
       ui.els.weather.innerHTML = iconsHtml;
     }
 
@@ -275,8 +282,11 @@
     var leftEq = (m.equipped6 || []).filter(function (e) { return e.side === "left"; });
     var rightEq = (m.equipped6 || []).filter(function (e) { return e.side === "right"; });
     var eqSlotHtml = function (e) {
-      return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : "") + '" title="' + esc(e.label) + '">' +
-        '<span class="hv-hub-eq-ico">' + esc(e.ico) + "</span>" +
+      var ico = e.iconImg
+        ? '<img src="' + esc(e.iconImg) + '" class="hv-hub-eq-img" alt="" draggable="false">'
+        : '<span class="hv-hub-eq-ico">' + esc(e.ico) + "</span>";
+      return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : "") + '" title="' + esc(e.fullTitle || e.label) + '">' +
+        ico +
         '<span class="hv-hub-eq-lbl">' + esc(e.label) + "</span></div>";
     };
     var statRowHtml = function (stItem) {
@@ -297,19 +307,21 @@
     var gt = Math.floor(s.ghostTaint || 0);
     var mt = Math.floor(s.mutTaint || 0);
     var decayPct = Math.round((s.decayRatio || 0) * 100);
+    var titleTag = v.titleId ? '<span class="hv-hub-titletag">[' + esc(v.titleId) + "]</span> " : "";
 
     return '<div class="hv-hub-grid">' +
       '<div class="hv-hub-charcol">' +
         '<div class="hv-hub-eqcol">' + leftEq.map(eqSlotHtml).join("") + "</div>" +
-        '<div class="hv-hub-arch">' +
+        '<div class="hv-hub-arch-wrap">' +
+          '<div class="hv-hub-arch"></div>' +
           '<div class="hv-hub-arch-cap">' + esc(m.realmName) + "</div>" +
         "</div>" +
         '<div class="hv-hub-eqcol">' + rightEq.map(eqSlotHtml).join("") + "</div>" +
       "</div>" +
       '<div class="hv-hub-scroll">' +
         '<div class="hv-hub-scroll-top">' +
-          '<div><h4 class="hv-hub-charname">' + esc(s.charName || "Đạo Hữu") + "</h4>" +
-          '<div class="hv-hub-sub">' + esc(m.realmName) + (v.titleId ? " · " + esc(v.titleId) : "") + "</div></div>" +
+          '<div><h4 class="hv-hub-charname">' + titleTag + esc(s.charName || "Đạo Hữu") + "</h4>" +
+          '<div class="hv-hub-sub">' + esc(m.realmName) + "</div></div>" +
         "</div>" +
         '<div class="hv-hub-pbars">' +
           '<div class="hv-hub-pbar"><span>Sinh Lực</span><div class="hv-hub-track is-hp"><i style="width:' + pct(s.hp || 0, s.maxHp || 100) + '"></i></div><b>' + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 100) + "</b></div>" +
@@ -436,7 +448,7 @@
       ? (v.slots.map(function (x) { return x.id || ""; }).join(",") + "|" + (v.skillOptions || []).length + "|" + (v.consumableOptions || []).length)
       : "";
     var profileSig = v.tab === "profile"
-      ? [Math.ceil(s.hp || 0), Math.ceil(s.maxHp || 0), Math.floor(s.mind || 0), Math.floor(s.ghostTaint || 0), Math.floor(s.mutTaint || 0), Math.round((s.decayRatio || 0) * 100), m.realmName, Math.floor(m.xp || 0), v.slots.map(function (x) { return x.id || ""; }).join(","), ld && ld.hasBadge ? 1 : 0].join("|")
+      ? [s.charName || "", v.titleId || "", Math.ceil(s.hp || 0), Math.ceil(s.maxHp || 0), Math.floor(s.mind || 0), Math.floor(s.ghostTaint || 0), Math.floor(s.mutTaint || 0), Math.round((s.decayRatio || 0) * 100), m.realmName, Math.floor(m.xp || 0), Math.ceil(m.xpReq || 0), (m.equipped6 || []).map(function (e) { return e.label; }).join(","), v.slots.map(function (x) { return x.id || ""; }).join(","), ld && ld.hasBadge ? 1 : 0].join("|")
       : "";
     var gardenSig = v.tab === "garden" && ld
       ? [ld.linhThach, ld.purifyCount, ld.selectedSeed, ld.notice, ld.seeds.map(function (x) { return x.count; }).join(","), ld.plots.map(function (p) { return p.unlocked + ":" + p.state + ":" + p.pct + ":" + p.remText + ":" + p.isWet; }).join(";")].join("|")

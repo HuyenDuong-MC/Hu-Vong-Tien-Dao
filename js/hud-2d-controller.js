@@ -210,17 +210,49 @@
     };
   }
 
+  function resolveCharName(g) {
+    if (!g) return "Vô Danh Đạo Nhân";
+    var daoHao = String(
+      (g.cloudMeta && g.cloudMeta.daoHao) ||
+      g.daoHao ||
+      (typeof CLOUD_SERVICE !== "undefined" && CLOUD_SERVICE._profile && CLOUD_SERVICE._profile.dao_hao) ||
+      ""
+    ).trim();
+    if (daoHao) return daoHao;
+    if (typeof getDisplayCharacterName === "function") return getDisplayCharacterName(g);
+    return String(g.characterName || g.charName || "").trim() || "Vô Danh Đạo Nhân";
+  }
+
+  function resolveTitleLabel(g) {
+    var tid = (g && (g.equippedTitle || g.activeTitleId)) || (typeof CLOUD_SERVICE !== "undefined" ? CLOUD_SERVICE._equippedTitle : null);
+    if (!tid) return "";
+    if (typeof TITLES_CONFIG !== "undefined" && typeof TITLES_CONFIG.getById === "function") {
+      var def = TITLES_CONFIG.getById(tid);
+      if (def && (def.shortName || def.name)) return def.shortName || def.name;
+    }
+    return String(tid);
+  }
+
+  function resolveWeatherList(g) {
+    if (!g) return [];
+    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.getCurrent === "function") {
+      try {
+        var cw = WEATHER_SYSTEM.getCurrent(g);
+        if (cw && cw.id) return [{ id: cw.id, rawId: cw.id, name: cw.name || cw.id, turnsLeft: Number(cw.turnsLeft) || 0 }];
+      } catch (_) {}
+    }
+    if (g.weather && g.weather.id) {
+      var wid = String(g.weather.id);
+      return [{ id: wid, rawId: wid, name: g.weather.name || wid, turnsLeft: Number(g.weather.turnsLeft) || 0 }];
+    }
+    return Array.isArray(g.activeWeathers) ? g.activeWeathers : [];
+  }
+
   function fallbackSnap(g) {
     if (!g) return sanitize({});
     var maxSan = Math.max(1, num(g.maxSanity, 100));
     var san = num(g.sanity, maxSan);
     var mindPct = clamp((san / maxSan) * 100, 0, 100);
-    var wList = [];
-    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.getActive === "function") {
-      try { wList = WEATHER_SYSTEM.getActive(g) || []; } catch (_) {}
-    } else if (Array.isArray(g.activeWeathers)) {
-      wList = g.activeWeathers;
-    }
     return sanitize({
       hp: num(g.hp, num(g.maxHp, 100)),
       maxHp: Math.max(1, num(g.maxHp, 100)),
@@ -229,20 +261,20 @@
       ghostTaint: num(g.ghostTaint, 0),
       mutTaint: num(g.mutTaint, 0),
       compassDeg: 0,
-      weatherList: wList,
-      charName: g.charName || "Vô Danh Đạo"
+      weatherList: resolveWeatherList(g),
+      charName: resolveCharName(g)
     });
   }
 
   function buildHubMeta(g) {
-    var realmName = "Phàm Thai", xp = 0, xpReq = 45;
+    var realmName = "Phàm Thai", xp = 0, xpReq = 50;
     if (g) {
       xp = Math.max(0, num(g.xp, 0));
       if (typeof getCurrentRealm === "function") {
         var r = getCurrentRealm(g);
         if (r) {
-          realmName = r.name || realmName;
-          xpReq = Math.max(1, num(r.xpRequired || r.reqXp || r.needXp, 45));
+          realmName = typeof getUiRealmTitle === "function" ? getUiRealmTitle(r) : (r.name || realmName);
+          xpReq = Math.max(1, num(r.xpReq || r.xpRequired || r.reqXp || r.needXp, 50));
         }
       }
     }
@@ -265,16 +297,22 @@
     var allItems = typeof getUiSmAndItems === "function" ? getUiSmAndItems() : [];
     var eqName = function (id, fb) {
       if (!id) return fb;
+      var eqObj = typeof getEquipmentById === "function" ? getEquipmentById(id) : null;
+      if (eqObj && eqObj.name) return eqObj.name.replace(/^(VP|SM|TB):\s*/i, "");
       var it = allItems.find(function (x) { return x.id === id; });
-      return it ? it.name.replace(/^(VP|SM):\s*/i, "") : id;
+      return it ? it.name.replace(/^(VP|SM|TB):\s*/i, "") : fb;
+    };
+    var shortLabel = function (s) {
+      var clean = String(s || "").trim();
+      return clean.length > 10 ? clean.slice(0, 9) + "…" : clean;
     };
     var equipped6 = [
-      { side: "left", ico: "🗡", label: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
-      { side: "left", ico: "👘", label: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
-      { side: "left", ico: "⚔", label: eqName(eq.subWeapon || eq.ring, "Phó Khí"), filled: Boolean(eq.subWeapon || eq.ring) },
-      { side: "right", ico: "🔮", label: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
-      { side: "right", ico: "📜", label: eqName(eq.talisman || eq.manual, "Phù / Bí"), filled: Boolean(eq.talisman || eq.manual) },
-      { side: "right", ico: "🥾", label: eqName(eq.boots || eq.relic, "Hài / Ấn"), filled: Boolean(eq.boots || eq.relic) }
+      { side: "left", ico: "🗡", iconImg: "assets/ui/ink/icons/ic-skill-sword.png", label: shortLabel(eqName(eq.weapon, "Vũ Khí")), fullTitle: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
+      { side: "left", ico: "👘", label: shortLabel(eqName(eq.armor, "Đạo Bào")), fullTitle: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
+      { side: "left", ico: "⚔", label: shortLabel(eqName(eq.subWeapon || eq.ring, "Phó Khí")), fullTitle: eqName(eq.subWeapon || eq.ring, "Phó Khí"), filled: Boolean(eq.subWeapon || eq.ring) },
+      { side: "right", ico: "🔮", iconImg: "assets/ui/icons/ic-gourd.png", label: shortLabel(eqName(eq.artifact, "Pháp Bảo")), fullTitle: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
+      { side: "right", ico: "📜", iconImg: "assets/ui/ink/icons/ic-skill-talisman.png", label: shortLabel(eqName(eq.talisman || eq.manual, "Phù / Bí")), fullTitle: eqName(eq.talisman || eq.manual, "Phù / Bí"), filled: Boolean(eq.talisman || eq.manual) },
+      { side: "right", ico: "🥾", label: shortLabel(eqName(eq.boots || eq.relic, "Hài / Ấn")), fullTitle: eqName(eq.boots || eq.relic, "Hài / Ấn"), filled: Boolean(eq.boots || eq.relic) }
     ];
     return { realmName: realmName, xp: xp, xpReq: xpReq, statsLeft: statsLeft, statsRight: statsRight, equipped6: equipped6 };
   }
@@ -292,7 +330,7 @@
       skillOptions: listCandidates("skill"),
       consumableOptions: listCandidates("consumable"),
       overlayOpen: runtime.hudOverlayOpen,
-      titleId: g ? g.equippedTitle || g.activeTitleId || null : null
+      titleId: resolveTitleLabel(g) || null
     };
   }
   function render() {
@@ -371,6 +409,14 @@
     open = Boolean(open);
     if (runtime.hudOverlayOpen === open) return;
     runtime.hudOverlayOpen = open;
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.toggle("hv-hub-open", open);
+    }
+    var actBtn = typeof document !== "undefined" ? document.getElementById("hv-pm-act") : null;
+    if (actBtn && open) {
+      actBtn.hidden = true;
+      actBtn.disabled = true;
+    }
     if (open) {
       S.tab = "profile"; // mặc định tab profile
       if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
@@ -516,7 +562,9 @@
     stopLinhDienTimer();
     clearListeners();
     runtime.hudOverlayOpen = false;
-    if (typeof document !== "undefined" && document.body) document.body.classList.remove("hv-fullscreen-map");
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.remove("hv-fullscreen-map", "hv-hub-open");
+    }
     if (global.HUD2D_UI) global.HUD2D_UI.destroy();
     if (global.PIXEL_MAP && global.PIXEL_MAP.setLegacyDPadHidden) global.PIXEL_MAP.setLegacyDPadHidden(false);
     S.attached = false;

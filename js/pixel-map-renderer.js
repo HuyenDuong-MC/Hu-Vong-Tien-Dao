@@ -250,12 +250,13 @@ return{dx:dx,dy:dy};
 function updateHud(st,lock){
 if(!rt.zone||!rt.pos)return;
 if(rt.canvas)rt.canvas.classList.toggle("is-layered",Boolean(rt.zone.isLayered));
-if(rt.lockEl){rt.lockEl.hidden=!lock;rt.lockEl.textContent=lock||"";}
-var near=!lock?global.PIXEL_MAP_ENGINE.findNearbyEntity(rt.zone,st,rt.pos,46):null;
+var ovOpen=Boolean(global.PIXEL_MAP_ENGINE&&global.PIXEL_MAP_ENGINE.isHudOverlayOpen());
+if(rt.lockEl){rt.lockEl.hidden=!lock||ovOpen;rt.lockEl.textContent=lock||"";}
+var near=!lock&&!ovOpen?global.PIXEL_MAP_ENGINE.findNearbyEntity(rt.zone,st,rt.pos,46):null;
 if(rt.hintEl)rt.hintEl.textContent=lock?("Tạm dừng: "+lock):(near?(near.name+" • "+near.hint):"Giữ kéo trái hoặc chạm đất để đi");
 if(rt.actBtn){
-rt.actBtn.disabled=Boolean(lock||!near);
-rt.actBtn.hidden=Boolean(lock||!near);
+rt.actBtn.disabled=Boolean(lock||ovOpen||!near);
+rt.actBtn.hidden=Boolean(lock||ovOpen||!near);
 if(near)rt.actBtn.textContent=near.kind==="city_gate"?"⛩ Mở Cổng Thành":(near.kind==="portal"?"⛩ Đổi Khu":"✦ "+near.name);
 }
 }
@@ -272,11 +273,16 @@ if(decay===0&&Number.isFinite(Number(st.worldDecay)))decay=Math.max(0,Math.min(1
 var maxSan=Number(st.maxSanity);if(!Number.isFinite(maxSan)||maxSan<=0)maxSan=100;
 var san=Number(st.sanity);if(!Number.isFinite(san))san=maxSan;
 var mindPct=Math.max(0,Math.min(100,(Math.max(0,san)/maxSan)*100));
-var wid=st.weather&&st.weather.id?String(st.weather.id):"";
-var wSpec=wid&&typeof WEATHER_SYSTEM!=="undefined"&&WEATHER_SYSTEM.DATA&&WEATHER_SYSTEM.DATA[wid]?WEATHER_SYSTEM.DATA[wid]:null;
-var wLabel=(st.weather&&st.weather.name)||(wSpec&&wSpec.name)||wid;
-var w=wid?[{id:wLabel,rawId:wid,name:wLabel,turnsLeft:Number(st.weather.turnsLeft)||0}]:[];
-c.flush({hp:Number(st.hp)||0,maxHp:Number(st.maxHp)||100,mind:mindPct,decayRatio:decay,ghostTaint:Number(st.ghostTaint)||0,mutTaint:Number(st.mutTaint)||0,compassDeg:deg,weatherList:w,charName:typeof getDisplayCharacterName==="function"?getDisplayCharacterName(st):(st.characterName||"")},dt);
+var w=[];
+if(typeof WEATHER_SYSTEM!=="undefined"&&typeof WEATHER_SYSTEM.getCurrent==="function"){
+try{var cw=WEATHER_SYSTEM.getCurrent(st);if(cw&&cw.id)w=[{id:cw.id,rawId:cw.id,name:cw.name||cw.id,turnsLeft:Number(cw.turnsLeft)||0}];}catch(e){}
+}else if(st.weather&&st.weather.id){
+var wid=String(st.weather.id);
+w=[{id:wid,rawId:wid,name:st.weather.name||wid,turnsLeft:Number(st.weather.turnsLeft)||0}];
+}
+var charName=String((st.cloudMeta&&st.cloudMeta.daoHao)||st.daoHao||(typeof CLOUD_SERVICE!=="undefined"&&CLOUD_SERVICE._profile&&CLOUD_SERVICE._profile.dao_hao)||"").trim();
+if(!charName)charName=typeof getDisplayCharacterName==="function"?getDisplayCharacterName(st):(st.characterName||"Vô Danh Đạo Nhân");
+c.flush({hp:Number(st.hp)||0,maxHp:Number(st.maxHp)||100,mind:mindPct,decayRatio:decay,ghostTaint:Number(st.ghostTaint)||0,mutTaint:Number(st.mutTaint)||0,compassDeg:deg,weatherList:w,charName:charName},dt);
 }
 function stopLoop(){if(rt.rafId!=null&&typeof cancelAnimationFrame==="function"){cancelAnimationFrame(rt.rafId);rt.rafId=null;}rt.lastMs=0;}
 function tick(now){
@@ -351,6 +357,7 @@ startLoop();
 function bindAll(){
 var DRAG_MIN=10,STICK_R=38,DEADZONE=0.18;
 listen(rt.canvas,"pointerdown",function(ev){
+if(ev.target!==rt.canvas)return;
 var st=getSt();if(!st||!rt.zone||!rt.pos||global.PIXEL_MAP_ENGINE.isLocked(st)||global.PIXEL_MAP_ENGINE.isHudOverlayOpen())return;
 var r=rt.canvas.getBoundingClientRect();if(!r.width||!r.height)return;
 var isLeftHalf=(ev.clientX-r.left)<r.width*0.5;
@@ -401,7 +408,7 @@ listen(document,"visibilitychange",function(){if(document.hidden){clearKeys();st
 }
 function destroy(){stopLoop();for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.canvas=null;rt.ctx=null;rt.stickEl=null;rt.stickKnob=null;rt.keys={};rt.tapTarget=null;resetStick();rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
 function init(){destroy();if(typeof document==="undefined"||!global.PIXEL_MAP_DATA||!global.PIXEL_MAP_ENGINE)return false;if(!mountDom())return false;rt.mounted=true;bindAll();setLegacyDPadHidden(true);sync(getSt());if(global.HUD2D_CONTROLLER&&global.HUD2D_CONTROLLER.attach)global.HUD2D_CONTROLLER.attach();return true;}
-function sync(st){if(!rt.mounted){init();if(!rt.mounted)return;}syncZone(st);var lock=global.PIXEL_MAP_ENGINE.isLocked(st);renderFrame(st,false);updateHud(st,lock);if(!lock)startLoop();else stopLoop();}
+function sync(st){if(!rt.mounted){init();if(!rt.mounted)return;}syncZone(st);var lock=global.PIXEL_MAP_ENGINE.isLocked(st);renderFrame(st,false);updateHud(st,lock);pushHudSnapshot(st,0);if(!lock)startLoop();else stopLoop();}
 function setZone(zoneId){rt.activeMapId=String(zoneId||((global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi"));rt.zone=null;rt.pos=null;sync(getSt());}
 function enterSafeHub(){setZone((global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi");}
 function setDebugOverlay(on){rt.debugOverlay=Boolean(on);if(rt.mounted)renderFrame(getSt(),false);}
