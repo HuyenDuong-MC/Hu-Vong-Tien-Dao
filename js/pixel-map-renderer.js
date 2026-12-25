@@ -13,7 +13,7 @@ var PLAYER_SPRITE_URLS={idle:PLAYER_FRAMES.idle.url,walk1:PLAYER_FRAMES.walk1.ur
 var PLAYER_SPRITES_ENABLED=true;
 var DUST_MAX=12;
 var ATTACK_DUR=0.22;
-var rt={mounted:false,wrap:null,stage:null,canvas:null,ctx:null,hudName:null,hudPos:null,lockEl:null,hintEl:null,actBtn:null,zone:null,pos:null,camX:0,camY:0,walkPhase:0,walkTime:0,attackTimer:0,animFrame:"idle",leanRad:0,lastFaceSign:1,turnSquash:0,dustPool:[],dustCd:0,mapDrawerObs:null,trail:[],ripples:[],tapTarget:null,stuckSec:0,keys:{},pad:{up:false,down:false,left:false,right:false},rafId:null,lastMs:0,elapsed:0,lastSaveAt:0,wasMoving:false,listeners:[],activeMapId:null,lastGameZoneId:null,debugOverlay:false};
+var rt={mounted:false,wrap:null,stage:null,canvas:null,ctx:null,hudName:null,hudPos:null,lockEl:null,hintEl:null,actBtn:null,zone:null,pos:null,camX:0,camY:0,walkPhase:0,walkTime:0,attackTimer:0,animFrame:"idle",leanRad:0,lastFaceSign:1,turnSquash:0,dustPool:[],dustCd:0,mapDrawerObs:null,trail:[],ripples:[],tapTarget:null,stuckSec:0,keys:{},pad:{up:false,down:false,left:false,right:false},rafId:null,lastMs:0,elapsed:0,lastSaveAt:0,wasMoving:false,listeners:[],activeMapId:null,lastGameZoneId:null,inSafeHub:true,debugOverlay:false};
 function preloadPlayerSprites(){
 if(!PLAYER_SPRITES_ENABLED)return;
 Object.keys(PLAYER_FRAMES).forEach(function(k){loadLayerImage(PLAYER_FRAMES[k].url);});
@@ -374,6 +374,17 @@ if(typeof document!=="undefined"&&document.body)document.body.classList.toggle("
 if(rt.actBtn&&open){rt.actBtn.hidden=true;rt.actBtn.disabled=true;}
 return open;
 }
+function closeMapDrawer(){
+var mapBody=typeof document!=="undefined"?document.getElementById("map-zone-collapsible-body"):null;
+if(mapBody)mapBody.classList.add("is-collapsed");
+var tb=typeof document!=="undefined"?document.getElementById("btn-toggle-map"):null;
+if(tb){tb.setAttribute("aria-expanded","false");tb.textContent="Mở rộng";}
+if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-map-drawer-open");
+return syncMapDrawerState();
+}
+function disconnectMapDrawerObserver(){
+if(rt.mapDrawerObs){try{rt.mapDrawerObs.disconnect();}catch(_){}rt.mapDrawerObs=null;}
+}
 function updateHud(st,lock){
 if(!rt.zone||!rt.pos)return;
 if(rt.canvas)rt.canvas.classList.toggle("is-layered",Boolean(rt.zone.isLayered));
@@ -444,15 +455,17 @@ var cur=typeof global.getCurrentMapZone==="function"?global.getCurrentMapZone(st
 var gameZid=cur&&cur.id?cur.id:"vong-the-bien-gioi";
 if(!rt.activeMapId){
 rt.lastGameZoneId=gameZid;
-rt.activeMapId=(st.pixelMapPos&&st.pixelMapPos.zoneId&&st.pixelMapPos.zoneId!==safeId&&gameZid!=="vong-the-bien-gioi")?gameZid:safeId;
+var wantSafe=st.pixelMapSafeHub===true||(st.pixelMapSafeHub!==false&&(!st.pixelMapPos||!st.pixelMapPos.zoneId||st.pixelMapPos.zoneId===safeId));
+rt.inSafeHub=wantSafe;
+rt.activeMapId=wantSafe?safeId:gameZid;
 }else if(gameZid!==rt.lastGameZoneId){
 rt.lastGameZoneId=gameZid;
+rt.inSafeHub=false;
+st.pixelMapSafeHub=false;
 rt.activeMapId=gameZid;
-var zb=document.getElementById("map-zone-collapsible-body");
-if(zb)zb.classList.add("is-collapsed");
-syncMapDrawerState();
+closeMapDrawer();
 }
-var zid=rt.activeMapId||safeId;
+var zid=rt.inSafeHub?safeId:(rt.activeMapId||gameZid);
 if(!rt.zone||rt.zone.id!==zid){rt.zone=global.PIXEL_MAP_DATA.getZone(zid);rt.trail=[];rt.dustPool=[];rt.tapTarget=null;rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}else if(!rt.pos){rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}
 if(rt.canvas)rt.canvas.classList.toggle("is-layered",Boolean(rt.zone&&rt.zone.isLayered));
 }
@@ -476,10 +489,10 @@ if(!head.querySelector("#hv-drawer-close-map")){
 var mb=document.createElement("button");
 mb.type="button";mb.id="hv-drawer-close-map";mb.className="hv-drawer-close hv-drawer-close-inline";mb.setAttribute("aria-label","Đóng danh sách khu vực");mb.textContent="✕";
 head.appendChild(mb);
-listen(mb,"click",function(){mapBody.classList.add("is-collapsed");syncMapDrawerState();var tb=document.getElementById("btn-toggle-map");if(tb){tb.setAttribute("aria-expanded","false");tb.textContent="Mở rộng";}});
+listen(mb,"click",function(){closeMapDrawer();});
 }
 if(typeof MutationObserver!=="undefined"){
-if(rt.mapDrawerObs){try{rt.mapDrawerObs.disconnect();}catch(_){}}
+disconnectMapDrawerObserver();
 rt.mapDrawerObs=new MutationObserver(function(){syncMapDrawerState();});
 rt.mapDrawerObs.observe(mapBody,{attributes:true,attributeFilter:["class"]});
 }
@@ -568,11 +581,38 @@ listen(window,"keyup",function(ev){rt.keys[ev.code]=false;});
 listen(document,"visibilitychange",function(){if(document.hidden){clearKeys();stopLoop();}else sync(getSt());});
 }
 function triggerAttackAnim(){rt.attackTimer=ATTACK_DUR;if(rt.mounted){renderFrame(getSt(),false);startLoop();}}
-function destroy(){stopLoop();if(rt.mapDrawerObs){try{rt.mapDrawerObs.disconnect();}catch(_){}rt.mapDrawerObs=null;}if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-map-drawer-open");for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.stage=null;rt.canvas=null;rt.ctx=null;rt.stickEl=null;rt.stickKnob=null;rt.keys={};rt.tapTarget=null;rt.attackTimer=0;rt.walkTime=0;rt.leanRad=0;rt.turnSquash=0;rt.dustPool=[];rt.dustCd=0;rt.animFrame="idle";resetStick();rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
+function destroy(){stopLoop();disconnectMapDrawerObserver();if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-map-drawer-open");for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.stage=null;rt.canvas=null;rt.ctx=null;rt.stickEl=null;rt.stickKnob=null;rt.keys={};rt.tapTarget=null;rt.attackTimer=0;rt.walkTime=0;rt.leanRad=0;rt.turnSquash=0;rt.dustPool=[];rt.dustCd=0;rt.animFrame="idle";resetStick();rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
 function init(){destroy();if(typeof document==="undefined"||!global.PIXEL_MAP_DATA||!global.PIXEL_MAP_ENGINE)return false;if(!mountDom())return false;rt.mounted=true;preloadPlayerSprites();bindAll();setLegacyDPadHidden(true);sync(getSt());if(global.HUD2D_CONTROLLER&&global.HUD2D_CONTROLLER.attach)global.HUD2D_CONTROLLER.attach();return true;}
 function sync(st){if(!rt.mounted){init();if(!rt.mounted)return;}syncZone(st);var lock=global.PIXEL_MAP_ENGINE.isLocked(st);renderFrame(st,false);updateHud(st,lock);pushHudSnapshot(st,0);if(!lock)startLoop();else stopLoop();}
-function setZone(zoneId){rt.activeMapId=String(zoneId||((global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi"));rt.zone=null;rt.pos=null;sync(getSt());}
-function enterSafeHub(){setZone((global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi");}
+function setZone(zoneId){
+var safeId=(global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi";
+var targetId=String(zoneId||safeId);
+if(targetId===safeId)return enterSafeHub();
+var st=getSt();
+rt.inSafeHub=false;
+rt.activeMapId=targetId;
+rt.lastGameZoneId=targetId;
+if(st&&typeof st==="object")st.pixelMapSafeHub=false;
+rt.zone=null;rt.pos=null;
+closeMapDrawer();
+sync(st);
+return true;
+}
+function enterSafeHub(stOpt){
+var st=stOpt||getSt();
+var safeId=(global.PIXEL_MAP_DATA&&global.PIXEL_MAP_DATA.SAFE_HUB_ID)||"hanh-tran-bien-gioi";
+rt.inSafeHub=true;
+rt.activeMapId=safeId;
+if(st&&typeof st==="object"){
+st.pixelMapSafeHub=true;
+st.pixelMapPos=null;
+}
+rt.zone=null;rt.pos=null;
+closeMapDrawer();
+sync(st);
+if(st)saveSt(st);
+return true;
+}
 function setDebugOverlay(on){rt.debugOverlay=Boolean(on);if(rt.mounted)renderFrame(getSt(),false);}
-global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,screenToWorld:screenToWorld,setZone:setZone,enterSafeHub:enterSafeHub,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
+global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,screenToWorld:screenToWorld,setZone:setZone,enterSafeHub:enterSafeHub,isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
 })(typeof window!=="undefined"?window:globalThis);

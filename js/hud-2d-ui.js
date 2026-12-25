@@ -96,9 +96,9 @@
           "</div>" +
           '<div class="hv-hud-wicons" data-el="weather"></div>' +
         "</div>" +
-        '<div class="hv-hud-compass-wrap" aria-label="La bàn">' +
+        '<button type="button" class="hv-hud-compass-btn" data-act="map" aria-label="Mở bản đồ" title="Mở bản đồ khu vực">' +
           '<img src="' + UI_SPR.compass + '" class="hv-compass-img" data-el="compass" alt="" draggable="false">' +
-        "</div>" +
+        "</button>" +
       "</div>" +
       '<div class="hv-hud-bl">' +
         '<div class="hv-hud-yy" data-el="yy" title="Dị Hóa / Quỷ Hóa">' +
@@ -133,6 +133,10 @@
     root.querySelectorAll("[data-el]").forEach(function (el) { ui.els[el.dataset.el] = el; });
     listen(root, "click", onClick);
     listen(root, "change", onChange);
+    listen(root, "pointerdown", function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn") : null;
+      if (btn && ui.root && ui.root.contains(btn)) ev.stopPropagation();
+    });
     // Preload Hub backgrounds để mở Hub Tổng không bị trễ trên mạng 4G
     if (typeof Image !== "undefined") {
       ["assets/ui/hub-alcove.png", "assets/ui/hub-scroll-card.png", "assets/ui/slot-item.png"].forEach(function (src) {
@@ -152,7 +156,11 @@
     var t = ev.target.closest && ev.target.closest("[data-act]");
     if (!t || !ui.root.contains(t) || !ui.api) return;
     var act = t.dataset.act;
-    if (act === "slot") ui.api.onUseSlot(Number(t.dataset.idx));
+    if (act === "map") {
+      ev.stopPropagation();
+      if (ui.api.onToggleMap) ui.api.onToggleMap();
+    }
+    else if (act === "slot") ui.api.onUseSlot(Number(t.dataset.idx));
     else if (act === "tab") ui.api.onTab(t.dataset.tab);
     else if (act === "toggle") ui.api.onToggleOverlay();
     else if (act === "close") ui.api.onCloseOverlay();

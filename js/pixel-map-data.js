@@ -90,5 +90,6 @@ var meta=zones.find(function(z){return z&&z.id===id;});
 var ents=BASE_ENTITIES.map(function(e){var c={id:e.id,kind:e.kind,name:e.name,x:e.x,y:e.y,hint:e.hint};if(e.minTaint!=null)c.minTaint=e.minTaint;if(e.kind==="foe"&&meta)c.name="Dị Ảnh • "+meta.name;return c;});
 return{id:id,name:meta?meta.name:"Vọng Thê Biên Giới",w:BASE_GRID[0].length,h:BASE_GRID.length,grid:BASE_GRID,spawn:{x:8,y:8,facing:"up"},palette:PALETTES[id]||PALETTES["default"],entities:ents};
 }
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone};
+function isSafeHub(zoneId){return String(zoneId||"")===SAFE_HUB_ID;}
+global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone};
 })(typeof window!=="undefined"?window:globalThis);

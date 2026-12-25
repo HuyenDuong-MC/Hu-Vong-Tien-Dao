@@ -139,12 +139,18 @@ body.hv-map-drawer-open #hv-pm-act,
 .hv-hud-wico img{width:100%;height:100%;object-fit:contain;display:block}
 .hv-hud-wico.is-on{opacity:1;filter:drop-shadow(0 0 4px rgba(239,232,220,.55)) drop-shadow(0 1px 3px rgba(0,0,0,.95))}
 .hv-hud-wico.is-idle{opacity:.32}
-.hv-hud-compass-wrap{
-  position:relative;width:44px;height:44px;flex-shrink:0;margin-top:2px;
+.hv-hud-compass-wrap,
+.hv-hud-compass-btn{
+  position:relative;width:44px;height:44px;min-width:44px;min-height:44px;flex-shrink:0;margin-top:2px;
+  padding:0;border:0;background:none;
   display:flex;align-items:center;justify-content:center;opacity:1;
+  cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent!important;
+  touch-action:manipulation;outline:none;
   filter:drop-shadow(0 2px 5px rgba(0,0,0,.92)) brightness(1.14) contrast(1.08);
 }
-.hv-compass-img{width:100%;height:100%;object-fit:contain;display:block;opacity:1;transition:transform .12s linear}
+.hv-hud-compass-btn:active .hv-compass-img{opacity:.86}
+.hv-compass-img{width:100%;height:100%;object-fit:contain;display:block;opacity:1;pointer-events:none;transition:transform .12s linear}
+.map-zone-card.map-zone-card-safehub{border-color:#5b9e96;background:linear-gradient(180deg,rgba(25,44,44,.95),rgba(16,24,26,.96))}
 
 /* === BOTTOM-LEFT: BÁT QUÁI ÂM DƯƠNG (56px SÁNG RÕ) + VÒNG CUNG SVG (ĐỎ TRÁI DỊ / XANH PHẢI QUỶ) + SUY TÀN CHIA ĐỐT === */
 .hv-hud-bl{

@@ -506,6 +506,67 @@
     return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
   }
 
+  var mapToastTimer = null;
+  function showMapGuardToast(msg) {
+    if (!msg || typeof document === "undefined") return;
+    var toast = document.getElementById("nv-feedback-toast");
+    if (toast) {
+      toast.textContent = msg;
+      toast.classList.remove("is-visible");
+      void toast.offsetWidth;
+      toast.classList.add("is-visible");
+      if (mapToastTimer) clearTimeout(mapToastTimer);
+      mapToastTimer = setTimeout(function () { toast.classList.remove("is-visible"); }, 2400);
+    }
+    if (typeof addLog === "function") addLog("[Bản Đồ] " + msg);
+  }
+
+  function getMapOpenGuardReason(g) {
+    if (!g) return "";
+    if (g.isDead || Number(g.hp) <= 0) return "Đã tử vong, không thể mở bản đồ.";
+    if (g.inCombat || (g.currentFoe && Number(g.currentFoe.hp || 0) > 0)) return "Đang giao chiến, không thể mở bản đồ!";
+    if (g.activeMinigame) return "Đang làm minigame, không thể mở bản đồ!";
+    if (Number(g.devouredTurnsLeft || 0) > 0) return "Đang bị Quỷ Dị Thôn Phệ (" + g.devouredTurnsLeft + " lượt), không thể mở bản đồ!";
+    return "";
+  }
+
+  function toggleMapDrawer() {
+    if (typeof document === "undefined") return false;
+    var mapBody = document.getElementById("map-zone-collapsible-body");
+    if (!mapBody) return false;
+    var isOpen = !mapBody.classList.contains("is-collapsed");
+    if (isOpen) {
+      if (global.PIXEL_MAP && typeof global.PIXEL_MAP.closeMapDrawer === "function") {
+        global.PIXEL_MAP.closeMapDrawer();
+      } else {
+        mapBody.classList.add("is-collapsed");
+        var tbClose = document.getElementById("btn-toggle-map");
+        if (tbClose) { tbClose.setAttribute("aria-expanded", "false"); tbClose.textContent = "Mở rộng"; }
+        if (document.body) document.body.classList.remove("hv-map-drawer-open");
+      }
+      return true;
+    }
+    var reason = getMapOpenGuardReason(st());
+    if (reason) {
+      showMapGuardToast(reason);
+      return false;
+    }
+    if (runtime.hudOverlayOpen) setOverlay(false);
+    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
+    if (typeof global.renderWorldMap === "function") {
+      try { global.renderWorldMap(); } catch (_) {}
+    }
+    mapBody.classList.remove("is-collapsed");
+    var tbOpen = document.getElementById("btn-toggle-map");
+    if (tbOpen) { tbOpen.setAttribute("aria-expanded", "true"); tbOpen.textContent = "Thu gọn"; }
+    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.syncMapDrawerState === "function") {
+      global.PIXEL_MAP.syncMapDrawerState();
+    } else if (document.body) {
+      document.body.classList.add("hv-map-drawer-open");
+    }
+    return true;
+  }
+
   function attach() {
     var PM = global.PIXEL_MAP, UI = global.HUD2D_UI;
     var wrap = PM && PM.getWrap ? PM.getWrap() : null;
@@ -518,6 +579,7 @@
       onTab: setTab,
       onToggleOverlay: toggleOverlay,
       onCloseOverlay: function () { setOverlay(false); },
+      onToggleMap: toggleMapDrawer,
       onAssign: assignSlot,
       onAutofill: autofillEmptyConsumables,
       onJumpTab: jumpTab,
@@ -560,8 +622,12 @@
 
   function detach() {
     stopLinhDienTimer();
+    if (mapToastTimer) { clearTimeout(mapToastTimer); mapToastTimer = null; }
     clearListeners();
     runtime.hudOverlayOpen = false;
+    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.disconnectMapDrawerObserver === "function") {
+      global.PIXEL_MAP.disconnectMapDrawerObserver();
+    }
     if (typeof document !== "undefined" && document.body) {
       document.body.classList.remove("hv-fullscreen-map", "hv-hub-open", "hv-map-drawer-open");
     }
@@ -574,7 +640,7 @@
 
   global.HUD2D_CONTROLLER = {
     attach: attach, detach: detach, flush: flush, onUseSlot: onUseSlot,
-    setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay,
+    setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay, toggleMapDrawer: toggleMapDrawer,
     assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
     isAttached: function () { return S.attached; },
     isLinhDienTimerActive: function () { return Boolean(S.ldTimer); }

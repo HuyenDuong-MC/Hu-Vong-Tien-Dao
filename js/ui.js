@@ -607,11 +607,32 @@ function renderWorldMap() {
   }
 
   const currentRealm = typeof getCurrentRealm === "function" ? getCurrentRealm() : { floor: 1 };
-  zoneList.innerHTML = zones
+  const safeHubId = (typeof PIXEL_MAP_DATA !== "undefined" && PIXEL_MAP_DATA.SAFE_HUB_ID) || "hanh-tran-bien-gioi";
+  const inSafeHub = Boolean(
+    typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.isInSafeHub === "function"
+      ? PIXEL_MAP.isInSafeHub()
+      : (gameState.pixelMapSafeHub === true || (gameState.pixelMapPos && gameState.pixelMapPos.zoneId === safeHubId))
+  );
+
+  const safeHubCardHtml = `
+    <button
+      type="button"
+      class="map-zone-card map-zone-card-safehub ${inSafeHub ? "is-current" : ""}"
+      data-map-safehub="${safeHubId}"
+    >
+      <div class="map-zone-top">
+        <span class="map-zone-name">⛩ Hành Trấn Biên Giới (An Toàn)</span>
+        <span class="map-zone-status ${inSafeHub ? "is-current" : "is-open"}">${inSafeHub ? "Đang ở trấn" : "Khu an toàn"}</span>
+      </div>
+      <div class="map-zone-sub">An toàn tuyệt đối • Không chạm trán yêu tà • Quảng trường &amp; Cổng Thành</div>
+    </button>
+  `;
+
+  const combatZonesHtml = zones
     .map((z, originalIndex) => ({ z, originalIndex }))
     .sort((a, b) => Number(a.z.minFloor || 1) - Number(b.z.minFloor || 1) || a.originalIndex - b.originalIndex)
     .map(({ z, originalIndex }) => {
-      const isCurrent = originalIndex === gameState.zoneIndex;
+      const isCurrent = !inSafeHub && originalIndex === gameState.zoneIndex;
       const canEnter =
         typeof canEnterMapZone === "function"
           ? canEnterMapZone(z, gameState)
@@ -643,11 +664,51 @@ function renderWorldMap() {
     })
     .join("");
 
+  zoneList.innerHTML = safeHubCardHtml + combatZonesHtml;
+
+  const closeDrawerAfterTravel = () => {
+    if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.closeMapDrawer === "function") {
+      PIXEL_MAP.closeMapDrawer();
+      return;
+    }
+    const mapBodyEl = document.getElementById("map-zone-collapsible-body");
+    if (mapBodyEl) mapBodyEl.classList.add("is-collapsed");
+    const toggleBtn = document.getElementById("btn-toggle-map");
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", "false");
+      toggleBtn.textContent = "Mở rộng";
+    }
+    if (document.body) document.body.classList.remove("hv-map-drawer-open");
+  };
+
+  const safeHubBtn = zoneList.querySelector("button[data-map-safehub]");
+  if (safeHubBtn) {
+    safeHubBtn.addEventListener("click", () => {
+      const blocked =
+        gameState.isDead ||
+        Number(gameState.hp) <= 0 ||
+        Boolean(gameState.inCombat || (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0)) ||
+        Boolean(gameState.activeMinigame) ||
+        Number(gameState.devouredTurnsLeft || 0) > 0;
+      if (blocked) {
+        if (typeof addLog === "function") addLog("[Bản Đồ] Đang trong trạng thái khóa, không thể quay về Hành Trấn Biên Giới.");
+        return;
+      }
+      if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.enterSafeHub === "function") {
+        PIXEL_MAP.enterSafeHub(gameState);
+      }
+      closeDrawerAfterTravel();
+      if (typeof addLog === "function") addLog("Bản đồ: đã quay về Hành Trấn Biên Giới (An Toàn).");
+      render();
+    });
+  }
+
   zoneList.querySelectorAll("button[data-map-zone]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const zoneKey = btn.dataset.mapZone;
+      let moved = false;
       if (typeof travelToMapZone === "function") {
-        travelToMapZone(zoneKey, gameState, typeof addLog === "function" ? addLog : null);
+        moved = Boolean(travelToMapZone(zoneKey, gameState, typeof addLog === "function" ? addLog : null));
       } else {
         const idx = zones.findIndex((z, i) => String(z.id || i) === zoneKey);
         if (idx >= 0) {
@@ -656,7 +717,14 @@ function renderWorldMap() {
           gameState.currentFoe = null;
           gameState.activeScenario = null;
           gameState.activeMinigame = null;
+          moved = true;
         }
+      }
+      if (moved) {
+        if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.setZone === "function") {
+          PIXEL_MAP.setZone(zoneKey);
+        }
+        closeDrawerAfterTravel();
       }
       render();
     });
