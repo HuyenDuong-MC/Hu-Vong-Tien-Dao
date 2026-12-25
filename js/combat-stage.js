@@ -109,9 +109,9 @@
     const stageOpen = Boolean(stage && !stage.hidden);
     let el = null;
     if (target === "foe") {
-      el = stageOpen ? document.getElementById("cs-foe-hp-bar") || document.getElementById("cs-foe-card") : document.getElementById("foe-hud");
+      el = stageOpen ? document.getElementById("cs-foe-card") || document.getElementById("cs-foe-hp-bar") : document.getElementById("foe-hud");
     } else if (target === "player") {
-      el = stageOpen ? document.getElementById("cs-player-hp-bar") || document.getElementById("cs-player-card") : document.getElementById("hp-bar");
+      el = stageOpen ? document.getElementById("cs-player-card") || document.getElementById("cs-player-hp-bar") : document.getElementById("hp-bar");
     } else if (target === "xp") {
       el = stageOpen ? document.getElementById("cs-foe-card") : document.getElementById("xp-bar");
     }
@@ -125,7 +125,7 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - (fxState.lastTs || now)) / 1000));
     fxState.lastTs = now;
     let activeCount = 0;
-    const rise = COMBAT_UI_CONFIG.floatRisePx;
+    const rise = 18;
 
     for (let i = 0; i < fxState.pool.length; i++) {
       const item = fxState.pool[i];
@@ -141,10 +141,10 @@
       const easeOut = 1 - (1 - p) * (1 - p);
       const curX = item.x + item.vx * easeOut;
       const curY = item.y - rise * easeOut;
-      const alpha = p < 0.68 ? 1 : Math.max(0, 1 - (p - 0.68) / 0.32);
-      const scale = p < 0.16 ? (0.85 + (p / 0.16) * 0.25) : (1.1 - Math.min(0.1, (p - 0.16) * 0.25));
+      const alpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
+      const scale = p < 0.16 ? (0.86 + (p / 0.16) * 0.22) : (1.08 - Math.min(0.1, (p - 0.16) * 0.24));
       item.el.style.opacity = alpha.toFixed(3);
-      item.el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+      item.el.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
     }
 
     if (activeCount > 0) {
@@ -171,22 +171,22 @@
       if (!slot) return;
 
       fxState.jitterToggle = (fxState.jitterToggle + 1) % 5;
-      const offsetTable = [0, -28, 28, -14, 14];
+      const offsetTable = [0, -24, 24, -12, 12];
       const ox = offsetTable[fxState.jitterToggle];
-      const oy = (fxState.jitterToggle % 2 === 0 ? -4 : 6);
+      const oy = (fxState.jitterToggle % 2 === 0 ? -2 : 0);
 
       slot.active = true;
       slot.elapsed = 0;
       slot.dur = kind === "xp" ? COMBAT_UI_CONFIG.floatDurationSec * 1.15 : COMBAT_UI_CONFIG.floatDurationSec;
       slot.x = rect.left + rect.width * 0.5 + ox;
-      slot.y = rect.top + rect.height * 0.4 + oy;
-      slot.vx = ox * 0.28;
+      slot.y = Math.max(36, rect.top + 14 + oy);
+      slot.vx = ox * 0.20;
 
       slot.el.className = `hv-float-txt kind-${kind}`;
       slot.el.textContent = String(text);
       slot.el.style.display = "block";
       slot.el.style.opacity = "1";
-      slot.el.style.transform = `translate3d(${slot.x.toFixed(1)}px, ${slot.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.9)`;
+      slot.el.style.transform = `translate3d(${slot.x.toFixed(1)}px, ${slot.y.toFixed(1)}px, 0) translate(-50%, -100%) scale(0.9)`;
 
       if (!fxState.rafId) {
         fxState.lastTs = performance.now();
@@ -343,6 +343,7 @@
                 <div class="cs-hp-wrap">
                   <div class="cs-hp-head">
                     <span>Sinh Lực Địch</span>
+                    <span id="cs-foe-victory-strip" class="cs-victory-strip" hidden></span>
                     <strong id="cs-foe-atk">Công: 0</strong>
                   </div>
                   <div id="cs-foe-hp-bar" class="cs-hp-bar">
@@ -573,6 +574,7 @@
     const foeName = document.getElementById("cs-foe-name");
     const foeSub = document.getElementById("cs-foe-sub");
     const foeBadge = document.getElementById("cs-foe-badge");
+    const foeVictoryStrip = document.getElementById("cs-foe-victory-strip");
     const foeAtk = document.getElementById("cs-foe-atk");
     const foeHpFill = document.getElementById("cs-foe-hp-fill");
     const foeHpText = document.getElementById("cs-foe-hp-text");
@@ -599,10 +601,18 @@
     if (foeName) foeName.textContent = foeObj.name || "Yêu Tà";
     if (foeSub) foeSub.textContent = `${kind} • Nguồn: ${foeObj.origin || "Hư Võng Chi Địa"}`;
     if (foeBadge) {
-      foeBadge.className = "cs-tier-badge" + (isVictoryHold ? " is-victory" : isOver ? " is-overleveled" : isBoss ? " is-boss" : isQuyDi ? " is-quydi" : "");
-      foeBadge.textContent = isVictoryHold ? `✦ ĐÃ HẠ GỤC${stageState.victoryXp ? ` (+${stageState.victoryXp} TV)` : ""}` : (isOver ? "VƯỢT CẤP" : isHiddenBoss ? "☠ BOSS ẨN" : isBoss ? "★ BOSS" : isQuyDi ? "QUỶ DỊ" : "ĐỊCH THỦ");
+      foeBadge.hidden = Boolean(isVictoryHold);
+      foeBadge.className = "cs-tier-badge" + (isOver ? " is-overleveled" : isBoss ? " is-boss" : isQuyDi ? " is-quydi" : "");
+      foeBadge.textContent = isOver ? "VƯỢT CẤP" : isHiddenBoss ? "☠ BOSS ẨN" : isBoss ? "★ BOSS" : isQuyDi ? "QUỶ DỊ" : "ĐỊCH THỦ";
     }
-    if (foeAtk) foeAtk.textContent = `Công: ${Number(foeObj.atk || 0)}`;
+    if (foeVictoryStrip) {
+      foeVictoryStrip.hidden = !isVictoryHold;
+      foeVictoryStrip.textContent = isVictoryHold ? `✦ ĐÃ HẠ GỤC${stageState.victoryXp ? ` (+${stageState.victoryXp} TV)` : ""}` : "";
+    }
+    if (foeAtk) {
+      foeAtk.hidden = Boolean(isVictoryHold);
+      foeAtk.textContent = `Công: ${Number(foeObj.atk || 0)}`;
+    }
     if (foeHpFill) foeHpFill.style.width = `${fPct.toFixed(1)}%`;
     if (foeHpText) foeHpText.textContent = `${fCur} / ${fMax} (${Math.round(fPct)}%)`;
     if (foeChips) {

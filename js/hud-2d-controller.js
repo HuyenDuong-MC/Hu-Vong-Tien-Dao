@@ -563,7 +563,7 @@
     clearListeners();
     runtime.hudOverlayOpen = false;
     if (typeof document !== "undefined" && document.body) {
-      document.body.classList.remove("hv-fullscreen-map", "hv-hub-open");
+      document.body.classList.remove("hv-fullscreen-map", "hv-hub-open", "hv-map-drawer-open");
     }
     if (global.HUD2D_UI) global.HUD2D_UI.destroy();
     if (global.PIXEL_MAP && global.PIXEL_MAP.setLegacyDPadHidden) global.PIXEL_MAP.setLegacyDPadHidden(false);

@@ -364,6 +364,24 @@ body.hv-lite-ui #hv-corruption-vignette {
   color: #e2e8f0;
 }
 
+.cs-victory-strip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 222, 128, 0.85);
+  background: rgba(20, 83, 45, 0.75);
+  color: #bbf7d0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.cs-victory-strip[hidden] {
+  display: none !important;
+}
+
 .cs-hp-bar {
   position: relative;
   width: 100%;

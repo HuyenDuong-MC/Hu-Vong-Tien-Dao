@@ -1280,7 +1280,9 @@ function render() {
       (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) ||
       gameState.activeScenario || gameState.activeMinigame || gameState.activeTribulation
     );
+    const hasMinigame = Boolean(gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending");
     document.body.classList.toggle("hv-event-drawer-open", hasEvent);
+    document.body.classList.toggle("hv-minigame-open", hasMinigame);
   }
 
   const stageActionBox = document.getElementById("stage-action-bar");
