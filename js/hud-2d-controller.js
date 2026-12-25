@@ -323,37 +323,48 @@
       ? ATTR_SYSTEM.getDerived(g) : null;
     var a = (g && g.attrs) || {};
     var statsLeft = [
-      { ico: "♥", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
-      { ico: "⚔", label: "Công Kích", val: Math.round(num(derived && derived.atk, 10)) },
-      { ico: "⚡", label: "Tốc Độ", val: Math.round(num(derived && derived.speed, 10)) },
-      { ico: "✦", label: "Bạo Kích", val: Math.round(num(derived && derived.critChance, 5)) + "%" }
+      { iconImg: "assets/ui/icons/stat-hp.png", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
+      { iconImg: "assets/ui/icons/stat-atk.png", label: "Công Kích", val: Math.round(num(derived && derived.atk, 10)) },
+      { iconImg: "assets/ui/icons/stat-talisman.png", label: "Tốc Độ", val: Math.round(num(derived && derived.speed, 10)) },
+      { iconImg: "assets/ui/icons/stat-qi.png", label: "Bạo Kích", val: Math.round(num(derived && derived.critChance, 5)) + "%" }
     ];
     var statsRight = [
-      { ico: "🔥", label: "Thể Chất", val: Math.round(num(a.theChat, 10)) },
-      { ico: "💧", label: "Trí Tuệ", val: Math.round(num(a.triTue, 10)) },
-      { ico: "☁", label: "Minh Tâm", val: Math.round(num(a.minhTam, 10)) },
-      { ico: "🛡", label: "Phúc Duyên", val: Math.round(num(a.phucDuyen, 10)) }
+      { iconImg: "assets/ui/icons/stat-fire.png", label: "Thể Chất", val: Math.round(num(a.theChat, 10)) },
+      { iconImg: "assets/ui/icons/stat-water.png", label: "Trí Tuệ", val: Math.round(num(a.triTue, 10)) },
+      { iconImg: "assets/ui/icons/stat-cloud.png", label: "Minh Tâm", val: Math.round(num(a.minhTam, 10)) },
+      { iconImg: "assets/ui/icons/stat-def.png", label: "Phúc Duyên", val: Math.round(num(a.phucDuyen, 10)) }
     ];
     var eq = (g && g.equipped) || {};
     var allItems = typeof getUiSmAndItems === "function" ? getUiSmAndItems() : [];
+    var eqObjOf = function (id) {
+      if (!id) return null;
+      return typeof getEquipmentById === "function" ? getEquipmentById(id) : null;
+    };
     var eqName = function (id, fb) {
       if (!id) return fb;
-      var eqObj = typeof getEquipmentById === "function" ? getEquipmentById(id) : null;
+      var eqObj = eqObjOf(id);
       if (eqObj && eqObj.name) return eqObj.name.replace(/^(VP|SM|TB):\s*/i, "");
       var it = allItems.find(function (x) { return x.id === id; });
       return it ? it.name.replace(/^(VP|SM|TB):\s*/i, "") : fb;
+    };
+    var eqIconOf = function (id, fallbackImg) {
+      var eqObj = eqObjOf(id);
+      return (eqObj && eqObj.iconImg) ? eqObj.iconImg : fallbackImg;
     };
     var shortLabel = function (s) {
       var clean = String(s || "").trim();
       return clean.length > 10 ? clean.slice(0, 9) + "…" : clean;
     };
+    var headId = eq.head || eq.subWeapon || eq.ring;
+    var talId = eq.talisman || eq.manual;
+    var bootId = eq.boots || eq.relic;
     var equipped6 = [
-      { side: "left", ico: "🗡", iconImg: "assets/ui/ink/icons/ic-skill-sword.png", label: shortLabel(eqName(eq.weapon, "Vũ Khí")), fullTitle: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
-      { side: "left", ico: "👘", label: shortLabel(eqName(eq.armor, "Đạo Bào")), fullTitle: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
-      { side: "left", ico: "⚔", label: shortLabel(eqName(eq.subWeapon || eq.ring, "Phó Khí")), fullTitle: eqName(eq.subWeapon || eq.ring, "Phó Khí"), filled: Boolean(eq.subWeapon || eq.ring) },
-      { side: "right", ico: "🔮", iconImg: "assets/ui/icons/ic-gourd.png", label: shortLabel(eqName(eq.artifact, "Pháp Bảo")), fullTitle: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
-      { side: "right", ico: "📜", iconImg: "assets/ui/ink/icons/ic-skill-talisman.png", label: shortLabel(eqName(eq.talisman || eq.manual, "Phù / Bí")), fullTitle: eqName(eq.talisman || eq.manual, "Phù / Bí"), filled: Boolean(eq.talisman || eq.manual) },
-      { side: "right", ico: "🥾", label: shortLabel(eqName(eq.boots || eq.relic, "Hài / Ấn")), fullTitle: eqName(eq.boots || eq.relic, "Hài / Ấn"), filled: Boolean(eq.boots || eq.relic) }
+      { side: "left", iconImg: eqIconOf(headId, "assets/ui/icons/eq-head.png"), label: shortLabel(eqName(headId, "Trâm / Phó")), fullTitle: eqName(headId, "Trâm / Phó Khí"), filled: Boolean(headId) },
+      { side: "left", iconImg: eqIconOf(eq.armor, "assets/ui/icons/eq-robe.png"), label: shortLabel(eqName(eq.armor, "Đạo Bào")), fullTitle: eqName(eq.armor, "Đạo Bào"), filled: Boolean(eq.armor) },
+      { side: "left", iconImg: eqIconOf(eq.weapon, "assets/ui/icons/eq-weapon.png"), label: shortLabel(eqName(eq.weapon, "Vũ Khí")), fullTitle: eqName(eq.weapon, "Vũ Khí"), filled: Boolean(eq.weapon) },
+      { side: "right", iconImg: eqIconOf(eq.artifact, "assets/ui/icons/eq-pendant.png"), label: shortLabel(eqName(eq.artifact, "Pháp Bảo")), fullTitle: eqName(eq.artifact, "Pháp Bảo"), filled: Boolean(eq.artifact) },
+      { side: "right", iconImg: eqIconOf(talId, "assets/ui/icons/eq-talisman.png"), label: shortLabel(eqName(talId, "Phù / Bí")), fullTitle: eqName(talId, "Phù / Bí"), filled: Boolean(talId) },
+      { side: "right", iconImg: eqIconOf(bootId, "assets/ui/icons/eq-boots.png"), label: shortLabel(eqName(bootId, "Hài / Ấn")), fullTitle: eqName(bootId, "Hài / Ấn"), filled: Boolean(bootId) }
     ];
     return { realmName: realmName, xp: xp, xpReq: xpReq, statsLeft: statsLeft, statsRight: statsRight, equipped6: equipped6 };
   }

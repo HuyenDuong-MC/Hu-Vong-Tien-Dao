@@ -313,8 +313,9 @@ body.hv-map-drawer-open #hv-pm-act,
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.65));
 }
 .hv-hub-eq.is-filled{filter:drop-shadow(0 0 4px rgba(91,158,150,.65))}
+.hv-hub-eq.is-empty .hv-hub-eq-img{opacity:.45}
 .hv-hub-eq-ico{font-size:13px;line-height:1}
-.hv-hub-eq-img{width:18px;height:18px;object-fit:contain;display:block;pointer-events:none}
+.hv-hub-eq-img{width:22px;height:22px;object-fit:contain;display:block;pointer-events:none}
 .hv-hub-eq-lbl{font-size:7.5px;font-weight:700;color:#1b1510;max-width:94%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hv-hub-arch-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
 .hv-hub-arch{
@@ -348,7 +349,8 @@ body.hv-map-drawer-open #hv-pm-act,
 .hv-hub-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px;border-top:1px dashed rgba(56,48,40,.45)}
 .hv-hub-statcol{display:flex;flex-direction:column;gap:4px}
 .hv-hub-stat{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px}
-.hv-hub-stat-k{color:#3c3024;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-hub-stat-k{display:inline-flex;align-items:center;gap:4px;min-width:0;color:#3c3024;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv-hub-stat-ico{width:16px;height:16px;object-fit:contain;flex-shrink:0;display:block;pointer-events:none}
 .hv-hub-stat-v{color:#1a1410;font-weight:700;white-space:nowrap}
 
 /* Right Column: Bagua Yin-Yang Ink + 6 Quick Slots */

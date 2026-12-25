@@ -304,14 +304,17 @@
     var eqSlotHtml = function (e) {
       var ico = e.iconImg
         ? '<img src="' + esc(e.iconImg) + '" class="hv-hub-eq-img" alt="" draggable="false">'
-        : '<span class="hv-hub-eq-ico">' + esc(e.ico) + "</span>";
-      return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : "") + '" title="' + esc(e.fullTitle || e.label) + '">' +
+        : '<span class="hv-hub-eq-ico">' + esc(e.ico || "") + "</span>";
+      return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : " is-empty") + '" title="' + esc(e.fullTitle || e.label) + '">' +
         ico +
         '<span class="hv-hub-eq-lbl">' + esc(e.label) + "</span></div>";
     };
     var statRowHtml = function (stItem) {
-      return '<div class="hv-hub-stat"><span class="hv-hub-stat-k">' + esc(stItem.ico) + " " + esc(stItem.label) +
-        '</span><strong class="hv-hub-stat-v">' + esc(stItem.val) + "</strong></div>";
+      var ico = stItem.iconImg
+        ? '<img src="' + esc(stItem.iconImg) + '" class="hv-hub-stat-ico" alt="" draggable="false">'
+        : esc(stItem.ico || "");
+      return '<div class="hv-hub-stat"><span class="hv-hub-stat-k">' + ico + '<span>' + esc(stItem.label) +
+        '</span></span><strong class="hv-hub-stat-v">' + esc(stItem.val) + "</strong></div>";
     };
     var quick6 = [0, 1, 2, 4, 5, 6].map(function (idx) {
       var sl = v.slots[idx];
