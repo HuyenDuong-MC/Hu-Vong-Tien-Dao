@@ -133,6 +133,12 @@
     root.querySelectorAll("[data-el]").forEach(function (el) { ui.els[el.dataset.el] = el; });
     listen(root, "click", onClick);
     listen(root, "change", onChange);
+    // Preload Hub backgrounds để mở Hub Tổng không bị trễ trên mạng 4G
+    if (typeof Image !== "undefined") {
+      ["assets/ui/hub-alcove.png", "assets/ui/hub-scroll-card.png", "assets/ui/slot-item.png"].forEach(function (src) {
+        var im = new Image(); im.src = src;
+      });
+    }
     ui.lastTab = null;
     ui.lastSig = "";
     ui.lastSlotTabSig = "";
@@ -297,9 +303,10 @@
       var sl = v.slots[idx];
       if (!sl) return "";
       var qIco = slotIconSrc(sl);
+      var qKeyHtml = sl.kind === "skill" ? '<span class="hv-hub-qkey">' + sl.key + "</span>" : '<span class="hv-hub-qkey">•</span>';
       return '<button type="button" class="hv-hub-qslot is-' + sl.kind + (sl.empty ? " is-empty" : "") +
         '" data-act="tab" data-tab="slots" title="Chỉnh ô ' + sl.key + '">' +
-        '<span class="hv-hub-qkey">' + sl.key + "</span>" +
+        qKeyHtml +
         (qIco ? '<img src="' + qIco + '" class="hv-hub-qico" alt="" draggable="false">' : "") +
         '<span class="hv-hub-qname">' + esc(sl.label || "Trống") + "</span></button>";
     }).join("");

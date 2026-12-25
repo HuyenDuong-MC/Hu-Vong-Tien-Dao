@@ -346,8 +346,8 @@
     if (sv.disabled) return false;
     var cd = SLOT_CD[idx === ATTACK_SLOT ? "attack" : idx < 3 ? "skill" : "consumable"];
     if (idx === ATTACK_SLOT) {
-      if (typeof performNormalAttack !== "function") return false;
-      performNormalAttack();
+      if (global.PIXEL_MAP && typeof global.PIXEL_MAP.triggerAttackAnim === "function") global.PIXEL_MAP.triggerAttackAnim();
+      if (typeof performNormalAttack === "function") performNormalAttack();
     } else {
       var id = idx >= 4 ? (Array.isArray(g.quickSlots) ? g.quickSlots[idx - 4] : null) : (Array.isArray(g.hudQuickSlots) ? g.hudQuickSlots[idx] : null);
       if (!id || typeof useSmOrItem !== "function") return false;
