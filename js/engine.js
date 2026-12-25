@@ -1730,7 +1730,13 @@ function performCultivate() {
       DIFFICULTY_SYSTEM.tickActivePillBuffs(gameState, 1);
     }
   }
-  if (typeof GARDEN_SYSTEM !== "undefined" && typeof GARDEN_SYSTEM.onWorldTurnTick === "function") {
+  if (
+    typeof GARDEN_SYSTEM !== "undefined" &&
+    typeof GARDEN_SYSTEM.onWorldTurnTick === "function" &&
+    gameState.garden &&
+    Array.isArray(gameState.garden.plots) &&
+    gameState.garden.plots.some(Boolean)
+  ) {
     GARDEN_SYSTEM.onWorldTurnTick(gameState, addLog);
   }
   tickWeatherTurnSafe(gameState, addLog);

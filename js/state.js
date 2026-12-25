@@ -59,7 +59,7 @@ function createInitialState() {
     isDead: false,
     deathReason: "",
     characterName: "",
-    activeTab: "profile",
+    activeTab: "stage",
     branchId: "luyen-khi",
     cultivationVersion: 2,
     cultivationEnergy: 10,
@@ -138,6 +138,7 @@ function createInitialState() {
     },
     zoneIndex: 0,
     pixelMapPos: null,
+    pixelMapSafeHub: true,
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -426,6 +427,10 @@ function loadGameState() {
     merged.pixelMapPos = _pmp && typeof _pmp === "object" && !Array.isArray(_pmp) && typeof _pmp.zoneId === "string" && _pmp.zoneId.trim() && typeof _pmp.x === "number" && Number.isFinite(_pmp.x) && typeof _pmp.y === "number" && Number.isFinite(_pmp.y)
       ? { zoneId: _pmp.zoneId.trim(), x: Math.max(0, Math.round(_pmp.x)), y: Math.max(0, Math.round(_pmp.y)), facing: ["up","down","left","right"].includes(_pmp.facing) ? _pmp.facing : "up", ...(Number.isFinite(Number(_pmp.layoutVersion)) ? { layoutVersion: Math.max(1, Math.floor(Number(_pmp.layoutVersion))) } : {}) }
       : null;
+    const _safeHubId = (typeof PIXEL_MAP_DATA !== "undefined" && PIXEL_MAP_DATA.SAFE_HUB_ID) || "hanh-tran-bien-gioi";
+    merged.pixelMapSafeHub = typeof parsed.pixelMapSafeHub === "boolean"
+      ? parsed.pixelMapSafeHub
+      : (!merged.pixelMapPos || merged.pixelMapPos.zoneId === _safeHubId);
     if (
       merged.nguyenAnhChoice == null &&
       merged.branchId === "luyen-khi" &&

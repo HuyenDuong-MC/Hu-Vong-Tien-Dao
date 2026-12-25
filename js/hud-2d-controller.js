@@ -7,7 +7,13 @@
   var ATTACK_SLOT = 3;
   var TABS = [
     { id: "profile", label: "Hồ Sơ" },
+    { id: "cultivate", label: "Tu Luyện" },
+    { id: "dongphu", label: "Động Phủ" },
     { id: "garden", label: "Linh Điền" },
+    { id: "inventory", label: "Kho Đồ" },
+    { id: "market", label: "Thương Hội" },
+    { id: "cloud", label: "Thiên Bảng" },
+    { id: "log", label: "Nhật Ký" },
     { id: "status", label: "Trạng Thái" },
     { id: "slots", label: "Ô Nhanh" }
   ];
@@ -139,14 +145,15 @@
 
   var HUB_TABS = [
     { id: "profile", label: "Hồ Sơ", ico: "🥷", kind: "hub", group: 1 },
-    { id: "cultivate", label: "Tu Luyện", ico: "🧘", iconImg: "assets/ui/icons/ic-cultivate.png", kind: "jump", target: "cultivate", group: 1 },
-    { id: "dongphu", label: "Động Phủ", ico: "⛰", iconImg: "assets/ui/icons/ic-dongphu.png", kind: "jump", target: "dongphu", group: 1 },
+    { id: "cultivate", label: "Tu Luyện", ico: "🧘", iconImg: "assets/ui/icons/ic-cultivate.png", kind: "hub", group: 1 },
+    { id: "dongphu", label: "Động Phủ", ico: "⛰", iconImg: "assets/ui/icons/ic-dongphu.png", kind: "hub", group: 1 },
     { id: "garden", label: "Linh Điền", ico: "🌱", iconImg: "assets/ui/icons/ic-herb.png", kind: "hub", group: 1 },
-    { id: "inventory", label: "Kho Đồ", ico: "🎒", iconImg: "assets/ui/icons/ic-inventory.png", kind: "jump", target: "inventory", group: 1 },
-    { id: "market", label: "Thương Hội", ico: "⚖", kind: "jump", target: "market", group: 1 },
-    { id: "cloud", label: "Thiên Bảng", ico: "🗿", kind: "jump", target: "cloud", group: 1 },
+    { id: "inventory", label: "Kho Đồ", ico: "🎒", iconImg: "assets/ui/icons/ic-inventory.png", kind: "hub", group: 1 },
+    { id: "market", label: "Thương Hội", ico: "⚖", kind: "hub", group: 1 },
+    { id: "cloud", label: "Thiên Bảng", ico: "🗿", kind: "hub", group: 1 },
+    { id: "log", label: "Nhật Ký", ico: "📜", kind: "hub", group: 2 },
     { id: "status", label: "Trạng Thái", ico: "☯", kind: "hub", group: 2 },
-    { id: "slots", label: "Ô Nhanh", ico: "📜", kind: "hub", group: 2 }
+    { id: "slots", label: "Ô Nhanh", ico: "✦", kind: "hub", group: 2 }
   ];
 
   function buildLinhDienView(g) {
@@ -395,6 +402,13 @@
     return res;
   }
 
+  function notifyEmbeddedTab(id) {
+    if (typeof CLOUD_UI !== "undefined" && typeof CLOUD_UI.onTabChange === "function") CLOUD_UI.onTabChange(id);
+    if (typeof MARKET_UI !== "undefined" && typeof MARKET_UI.onTabChange === "function") MARKET_UI.onTabChange(id);
+    if (typeof MIND_METHODS_UI !== "undefined" && typeof MIND_METHODS_UI.onTabChange === "function") MIND_METHODS_UI.onTabChange(id);
+    if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.onTabChange === "function") DIFFICULTY_UI.onTabChange(id);
+  }
+
   function setTab(id) {
     if (!TABS.some(function (t) { return t.id === id; })) return;
     S.tab = id;
@@ -404,6 +418,7 @@
     }
     manageLinhDienTimer();
     render();
+    notifyEmbeddedTab(id);
   }
   function setOverlay(open) {
     open = Boolean(open);
@@ -428,17 +443,35 @@
   }
   function toggleOverlay() { setOverlay(!runtime.hudOverlayOpen); }
 
+  function openHubTab(tabId) {
+    if (!S.attached) return false;
+    var target = TABS.some(function (t) { return t.id === tabId; }) ? tabId : "profile";
+    S.tab = target;
+    if (!runtime.hudOverlayOpen) {
+      runtime.hudOverlayOpen = true;
+      if (typeof document !== "undefined" && document.body) {
+        document.body.classList.add("hv-hub-open");
+      }
+      var actBtn = typeof document !== "undefined" ? document.getElementById("hv-pm-act") : null;
+      if (actBtn) {
+        actBtn.hidden = true;
+        actBtn.disabled = true;
+      }
+      if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
+    }
+    if (target === "garden") {
+      var g = st();
+      if (g && global.LINH_DIEN_ENGINE) global.LINH_DIEN_ENGINE.syncPlots(g);
+    }
+    manageLinhDienTimer();
+    render();
+    notifyEmbeddedTab(target);
+    return true;
+  }
+
   function jumpTab(tabId) {
     if (!tabId) return false;
-    setOverlay(false);
-    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
-    if (typeof setActiveTab === "function") {
-      setActiveTab(tabId);
-      return true;
-    }
-    var btn = typeof document !== "undefined" ? document.querySelector('.tab-btn[data-tab="' + tabId + '"]') : null;
-    if (btn && typeof btn.click === "function") { btn.click(); return true; }
-    return false;
+    return openHubTab(tabId);
   }
 
   // Gán ô: chỉ cho phép 0..2 và 4..6; lưu vào gameState.hudQuickSlots và đồng bộ quickSlots[0..2].
@@ -593,9 +626,8 @@
     S.attached = true;
     S.tab = "profile";
     PM.setLegacyDPadHidden(true);
-    var paneStage = typeof document !== "undefined" ? document.getElementById("pane-stage") : null;
-    if (typeof document !== "undefined" && document.body && paneStage && paneStage.classList.contains("is-open")) {
-      document.body.classList.add("hv-fullscreen-map");
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.add("hv-single-shell", "hv-fullscreen-map");
     }
     listen(global, "keydown", function (ev) {
       if (isTyping(ev) || ev.repeat) return;
@@ -603,9 +635,16 @@
       else if (ev.code === "Escape" && runtime.hudOverlayOpen) setOverlay(false);
       else if (/^Digit[1-7]$/.test(ev.code)) onUseSlot(Number(ev.code.slice(5)) - 1);
     });
-    // Đổi tab game -> đóng overlay (không giữ khóa input).
+    // Đổi tab game cũ -> giữ trong Hub nếu single-shell, ngược lại đóng overlay.
     document.querySelectorAll(".tab-btn").forEach(function (b) {
-      listen(b, "click", function () { setOverlay(false); });
+      listen(b, "click", function () {
+        if (typeof document !== "undefined" && document.body && document.body.classList.contains("hv-single-shell")) {
+          if (b.dataset.tab && b.dataset.tab !== "stage") openHubTab(b.dataset.tab);
+          else setOverlay(false);
+        } else {
+          setOverlay(false);
+        }
+      });
     });
     listen(document, "visibilitychange", function () {
       if (document.visibilityState === "visible") {
@@ -641,7 +680,7 @@
   global.HUD2D_CONTROLLER = {
     attach: attach, detach: detach, flush: flush, onUseSlot: onUseSlot,
     setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay, toggleMapDrawer: toggleMapDrawer,
-    assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
+    openHubTab: openHubTab, assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
     isAttached: function () { return S.attached; },
     isLinhDienTimerActive: function () { return Boolean(S.ldTimer); }
   };

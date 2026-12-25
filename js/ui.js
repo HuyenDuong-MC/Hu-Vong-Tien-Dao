@@ -1,4 +1,5 @@
-let activeTab = "cultivate";
+let activeTab = "stage";
+let _nguyenAnhHubAutoOpened = false;
 let activeLogFilter = "all";
 let quickSlotPickerOpen = false;
 let activeInventoryFilter = "all";
@@ -135,13 +136,16 @@ function isGoldenCoreUnlocked(realm) {
 }
 
 function setActiveTab(tabName) {
-  if (isLandscapeLayout() && tabName === "log") tabName = "stage";
-  activeTab = tabName;
+  const singleShell = typeof document !== "undefined" && document.body && document.body.classList.contains("hv-single-shell");
+  if (!singleShell && isLandscapeLayout() && tabName === "log") tabName = "stage";
+  const targetTab = singleShell ? "stage" : tabName;
+  activeTab = targetTab;
   document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.tab === tabName);
+    btn.classList.toggle("is-active", btn.dataset.tab === targetTab);
   });
   document.querySelectorAll(".module-pane").forEach((pane) => {
-    pane.classList.toggle("is-open", pane.id === `pane-${tabName}`);
+    if (singleShell && pane.closest && pane.closest(".hv-hub-embedded-panes")) return;
+    pane.classList.toggle("is-open", pane.id === `pane-${targetTab}`);
   });
 
   const headerBox = document.getElementById("profile-header-box");
@@ -160,12 +164,15 @@ function setActiveTab(tabName) {
   if (typeof DIFFICULTY_UI !== "undefined" && typeof DIFFICULTY_UI.onTabChange === "function") {
     DIFFICULTY_UI.onTabChange(tabName);
   }
-  if (tabName === "stage" && typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
+  if (targetTab === "stage" && typeof gameState !== "undefined" && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
     PIXEL_MAP.sync(gameState);
   }
   if (typeof document !== "undefined" && document.body) {
     const hudOn = Boolean(typeof HUD2D_CONTROLLER !== "undefined" && HUD2D_CONTROLLER.isAttached && HUD2D_CONTROLLER.isAttached());
-    document.body.classList.toggle("hv-fullscreen-map", tabName === "stage" && hudOn);
+    document.body.classList.toggle("hv-fullscreen-map", (singleShell || targetTab === "stage") && hudOn);
+    if (singleShell && tabName && tabName !== "stage" && hudOn && typeof HUD2D_CONTROLLER.openHubTab === "function") {
+      HUD2D_CONTROLLER.openHubTab(tabName);
+    }
   }
 }
 
@@ -1098,7 +1105,9 @@ function render() {
     gameState.activeMinigame = createNguyenAnhChoiceDialog();
   }
   if (!gameState.isDead && gameState.nguyenAnhChoice === "pending") {
-    activeTab = "profile";
+    activeTab = "stage";
+  } else {
+    _nguyenAnhHubAutoOpened = false;
   }
   renderInitModal();
   setActiveTab(activeTab);
@@ -1109,6 +1118,10 @@ function render() {
   if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") PIXEL_MAP.sync(gameState);
   renderCraftingInInventoryTab();
   renderVitals();
+  if (!gameState.isDead && gameState.nguyenAnhChoice === "pending" && !_nguyenAnhHubAutoOpened && typeof HUD2D_CONTROLLER !== "undefined" && typeof HUD2D_CONTROLLER.openHubTab === "function") {
+    _nguyenAnhHubAutoOpened = true;
+    HUD2D_CONTROLLER.openHubTab("profile");
+  }
   if (typeof WORLD_DECAY !== "undefined") WORLD_DECAY.render(gameState);
   if (typeof ORGAN_SYSTEM !== "undefined") ORGAN_SYSTEM.render(gameState);
   if (typeof NGU_QUY_SYSTEM !== "undefined") NGU_QUY_SYSTEM.render(gameState);
@@ -1466,6 +1479,7 @@ function render() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (document.body) document.body.classList.add("hv-single-shell");
   if (typeof sanitizeEquipmentForBranch === "function") {
     sanitizeEquipmentForBranch(gameState);
   }
@@ -1489,6 +1503,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-start-game")?.addEventListener("click", () => {
     startGame();
+    setActiveTab("stage");
     render();
   });
 
@@ -1593,7 +1608,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   window.addEventListener("resize", () => {
-    if (isLandscapeLayout() && activeTab === "log") {
+    const singleShell = Boolean(document.body && document.body.classList.contains("hv-single-shell"));
+    if (!singleShell && isLandscapeLayout() && activeTab === "log") {
       setActiveTab("stage");
     }
   });
@@ -1658,6 +1674,7 @@ function renderDeathRestartBanner() {
       } else if (typeof resetGameToStart === "function") {
         resetGameToStart();
       }
+      setActiveTab("stage");
       render();
     });
   }

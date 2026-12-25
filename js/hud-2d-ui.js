@@ -2,7 +2,8 @@
  * Một listener ủy quyền duy nhất trên root => đổi tab không rò listener; destroy() gỡ sạch. */
 (function (global) {
   "use strict";
-  var ui = { root: null, els: {}, api: null, listeners: [], lastTab: null, lastSig: "", lastSlotTabSig: "", lastProfileSig: "", lastWeatherSig: "" };
+  var EMBEDDED_PANE_IDS = ["cultivate", "dongphu", "inventory", "market", "cloud", "log"];
+  var ui = { root: null, els: {}, api: null, listeners: [], reparented: [], lastTab: null, lastSig: "", lastSlotTabSig: "", lastProfileSig: "", lastWeatherSig: "" };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -123,7 +124,11 @@
           "</div>" +
           '<div class="hv-hub-shell">' +
             '<nav class="hv-hub-rail" role="tablist" data-el="tabs"></nav>' +
-            '<div class="hv-hud-body" data-el="body"></div>' +
+            '<div class="hv-hub-main">' +
+              '<div class="hv-hub-nguyenanh-slot" data-el="nguyenAnhSlot" hidden></div>' +
+              '<div class="hv-hud-body" data-el="body"></div>' +
+              '<div class="hv-hub-embedded-panes" data-el="embedded" hidden></div>' +
+            "</div>" +
           "</div>" +
         "</div>" +
       "</div>";
@@ -131,6 +136,7 @@
     ui.root = root;
     ui.els = {};
     root.querySelectorAll("[data-el]").forEach(function (el) { ui.els[el.dataset.el] = el; });
+    reparentEmbeddedPanes();
     listen(root, "click", onClick);
     listen(root, "change", onChange);
     listen(root, "pointerdown", function (ev) {
@@ -452,10 +458,44 @@
       '<ul class="hv-hud-slotlist">' + rows + "</ul></div>";
   }
 
+  function reparentEmbeddedPanes() {
+    if (typeof document === "undefined" || !ui.els.embedded) return;
+    ui.reparented = [];
+    EMBEDDED_PANE_IDS.forEach(function (id) {
+      var node = document.getElementById("pane-" + id);
+      if (!node || !node.parentNode) return;
+      ui.reparented.push({ node: node, parent: node.parentNode, nextSibling: node.nextSibling });
+      node.classList.remove("is-hub-active");
+      ui.els.embedded.appendChild(node);
+    });
+    var naBlock = document.getElementById("nguyen-anh-choice-block");
+    if (naBlock && naBlock.parentNode && ui.els.nguyenAnhSlot) {
+      ui.reparented.push({ node: naBlock, parent: naBlock.parentNode, nextSibling: naBlock.nextSibling });
+      ui.els.nguyenAnhSlot.appendChild(naBlock);
+    }
+  }
+
+  function restoreReparented() {
+    if (!Array.isArray(ui.reparented) || !ui.reparented.length) return;
+    ui.reparented.forEach(function (rec) {
+      if (!rec || !rec.node || !rec.parent) return;
+      rec.node.classList.remove("is-hub-active", "is-open");
+      try {
+        if (rec.nextSibling && rec.nextSibling.parentNode === rec.parent) {
+          rec.parent.insertBefore(rec.node, rec.nextSibling);
+        } else {
+          rec.parent.appendChild(rec.node);
+        }
+      } catch (_) {}
+    });
+    ui.reparented = [];
+  }
+
   function renderOverlay(v) {
     ui.els.overlay.hidden = !v.overlayOpen;
     ui.root.classList.toggle("is-overlay", v.overlayOpen);
     if (!v.overlayOpen) { ui.lastTab = null; ui.lastSlotTabSig = ""; ui.lastProfileSig = ""; ui.lastGardenSig = ""; return; }
+    var isEmbedded = EMBEDDED_PANE_IDS.indexOf(v.tab) !== -1;
     var s = v.snap || {};
     var m = v.hubMeta || {};
     var ld = v.linhDien;
@@ -468,16 +508,46 @@
     var gardenSig = v.tab === "garden" && ld
       ? [ld.linhThach, ld.purifyCount, ld.selectedSeed, ld.notice, ld.seeds.map(function (x) { return x.count; }).join(","), ld.plots.map(function (p) { return p.unlocked + ":" + p.state + ":" + p.pct + ":" + p.remText + ":" + p.isWet; }).join(";")].join("|")
       : "";
+
+    if (ui.els.embedded) {
+      ui.els.embedded.hidden = !isEmbedded;
+      EMBEDDED_PANE_IDS.forEach(function (id) {
+        var pane = document.getElementById("pane-" + id);
+        var active = isEmbedded && id === v.tab;
+        if (pane) {
+          pane.classList.toggle("is-hub-active", active);
+          pane.classList.toggle("is-open", active);
+        }
+      });
+    }
+    if (ui.els.body) ui.els.body.hidden = isEmbedded;
+    if (ui.els.nguyenAnhSlot) {
+      var naBlock = document.getElementById("nguyen-anh-choice-block");
+      ui.els.nguyenAnhSlot.hidden = !(v.tab === "profile" && naBlock && !naBlock.hidden);
+    }
+
     if (ui.lastTab !== v.tab || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
       ui.lastTab = v.tab;
       ui.lastSlotTabSig = slotTabSig;
       ui.lastProfileSig = profileSig;
       ui.lastGardenSig = gardenSig;
-      var titles = { profile: "HỒ SƠ ĐẠO HỮU", garden: "LINH ĐIỀN THỜI GIAN THỰC", status: "TRẠNG THÁI & DẤU ẤN", slots: "GÁN Ô NHANH" };
+      var titles = {
+        profile: "HỒ SƠ ĐẠO HỮU",
+        cultivate: "TU LUYỆN & ĐỘT PHÁ",
+        dongphu: "ĐỘNG PHỦ • LUYỆN ĐAN & CHẾ ĐỒ",
+        garden: "LINH ĐIỀN THỜI GIAN THỰC",
+        inventory: "KHO ĐỒ & TRANG BỊ",
+        market: "THƯƠNG HỘI NPC",
+        cloud: "THIÊN BẢNG & LƯU MÂY",
+        log: "NHẬT KÝ TU HÀNH",
+        status: "TRẠNG THÁI & DẤU ẤN",
+        slots: "GÁN Ô NHANH"
+      };
       if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
       ui.els.tabs.innerHTML = hubRailHtml(v);
-      ui.els.body.innerHTML = bodyHtml(v);
-    } else if (v.tab === "status") {
+      if (!isEmbedded && ui.els.body) ui.els.body.innerHTML = bodyHtml(v);
+      if (isEmbedded && ui.els.embedded) ui.els.embedded.scrollTop = 0;
+    } else if (v.tab === "status" && ui.els.body) {
       var mk = ui.els.body.querySelector('[data-el="marks"]');
       if (mk) mk.innerHTML = marksHtml(v);
     }
@@ -491,6 +561,7 @@
   }
 
   function destroy() {
+    restoreReparented();
     ui.listeners.forEach(function (a) { a[0].removeEventListener(a[1], a[2], a[3]); });
     ui.listeners = [];
     if (ui.root && ui.root.parentNode) ui.root.parentNode.removeChild(ui.root);

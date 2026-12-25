@@ -159,13 +159,16 @@
         });
       }
 
-      // Đếm cây chín trong Vườn Thuốc để báo sáng ở cả Tab Động Phủ lẫn sub-tab Vườn Thuốc
+      // Đếm cây đang trồng & cây chín trong Vườn Thuốc cũ (đóng băng mềm)
       let matureCount = 0;
+      let hasLegacyPlant = false;
       if (state && state.garden && Array.isArray(state.garden.plots)) {
         const lim = Number(state.garden.unlockedPlots || 3);
         for (let i = 0; i < lim; i++) {
           const p = state.garden.plots[i];
-          if (p && p.progress >= p.maxTurns) matureCount += 1;
+          if (!p) continue;
+          hasLegacyPlant = true;
+          if (p.progress >= p.maxTurns) matureCount += 1;
         }
       }
 
@@ -174,9 +177,13 @@
         dpMainTab.classList.toggle("has-v3-mature", matureCount > 0);
       }
 
+      if (!hasLegacyPlant && this._dongPhuSubTab === "garden") {
+        this._dongPhuSubTab = "alchemy";
+      }
+
       const tabs = [
         { id: "alchemy", label: "🔥 Lò Luyện Đan" },
-        { id: "garden",  label: `🌿 Vườn Thuốc${matureCount > 0 ? ` • ✨${matureCount}` : ""}`, alert: matureCount > 0 },
+        ...(hasLegacyPlant ? [{ id: "garden", label: `🌿 Vườn Cũ${matureCount > 0 ? ` • ✨${matureCount}` : ""}`, alert: matureCount > 0 }] : []),
         { id: "craft",   label: "⚒ Chế Đồ" }
       ];
 
@@ -189,7 +196,7 @@
       const craftPanel = document.getElementById("nv-crafting-panel");
 
       if (alchPanel) alchPanel.classList.toggle("is-v3-hidden", this._dongPhuSubTab !== "alchemy");
-      if (gardenPanel) gardenPanel.classList.toggle("is-v3-hidden", this._dongPhuSubTab !== "garden");
+      if (gardenPanel) gardenPanel.classList.toggle("is-v3-hidden", !hasLegacyPlant || this._dongPhuSubTab !== "garden");
       if (craftPanel) craftPanel.classList.toggle("is-v3-hidden", this._dongPhuSubTab !== "craft");
     },
 

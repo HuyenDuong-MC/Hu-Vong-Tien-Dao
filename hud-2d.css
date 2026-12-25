@@ -476,4 +476,72 @@ body.hv-map-drawer-open #hv-pm-act,
   .hv-ld-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+/* === LÔ 6A: SINGLE SHELL + NHÚNG 6 PANE VÀO HUB TỔNG (ĐÁ MỰC XÁM LẠNH, KHÔNG backdrop-filter) === */
+body.hv-single-shell .section-tabs{display:none!important}
+#init-modal.is-open{z-index:90!important}
+.hv-hub-main{
+  flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;
+  overflow:hidden;background:#141719;
+}
+.hv-hub-nguyenanh-slot{
+  flex-shrink:0;padding:8px 10px 0;background:#141719;
+}
+.hv-hub-nguyenanh-slot #nguyen-anh-choice-block{
+  margin:0;padding:10px 12px;border:1.5px solid #9b2c2a;border-radius:8px;
+  background:#1c1617;color:#f2ece0;
+}
+.hv-hub-nguyenanh-slot[hidden],
+.hv-hud-body[hidden],
+.hv-hub-embedded-panes[hidden]{display:none!important}
+.hv-hub-embedded-panes{
+  flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;
+  padding:10px 12px;background:#141719;color:#cbc6ba;
+  touch-action:pan-y;box-sizing:border-box;
+}
+.hv-hub-embedded-panes > .module-pane{
+  display:none!important;margin:0;padding:0;background:transparent!important;
+  border:0!important;box-shadow:none!important;max-width:100%;box-sizing:border-box;
+}
+.hv-hub-embedded-panes > .module-pane.is-hub-active{display:block!important}
+.hv-hub-embedded-panes .event-panel,
+.hv-hub-embedded-panes .sub-section,
+.hv-hub-embedded-panes .stats-panel,
+.hv-hub-embedded-panes .inventory-card,
+.hv-hub-embedded-panes .market-card,
+.hv-hub-embedded-panes .cloud-card,
+.hv-hub-embedded-panes .log-box,
+.hv-hub-embedded-panes .hv-garden-panel{
+  background:#181c1f!important;color:#cbc6ba!important;
+  border:1px solid #3a3d40!important;border-radius:7px;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;
+}
+.hv-hub-embedded-panes button,
+.hv-hub-embedded-panes .option-btn,
+.hv-hub-embedded-panes .cloud-btn,
+.hv-hub-embedded-panes .hv-v3-subtab{
+  pointer-events:auto;background:#1f2428;color:#efe8dc;border:1px solid #3a3d40;
+  border-radius:6px;touch-action:manipulation;
+}
+.hv-hub-embedded-panes button.is-active,
+.hv-hub-embedded-panes button.is-primary,
+.hv-hub-embedded-panes .hv-v3-subtab.is-active{
+  border-color:#9b2c2a!important;background:#2a191a!important;color:#f5efe4!important;
+}
+.hv-hub-embedded-panes input,
+.hv-hub-embedded-panes select,
+.hv-hub-embedded-panes textarea{
+  background:#0f1214!important;color:#efe8dc!important;border:1px solid #3a3d40!important;
+  border-radius:5px;max-width:100%;box-sizing:border-box;
+}
+.hv-hub-embedded-panes .section-label,
+.hv-hub-embedded-panes h2,
+.hv-hub-embedded-panes h3,
+.hv-hub-embedded-panes h4{color:#f2ece0!important}
+.hv-garden-frozen-banner{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 8px;margin-bottom:8px;border:1px solid #5b9e96;border-radius:6px;
+  background:#152020;color:#dcebe8;font-size:11px;
+}
+
 
