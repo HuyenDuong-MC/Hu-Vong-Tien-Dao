@@ -154,7 +154,7 @@
     listen(root, "click", onClick);
     listen(root, "change", onChange);
     listen(root, "pointerdown", function (ev) {
-      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn, .hv-hud-fs-btn") : null;
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn, .hv-hud-fs-btn, .hv-hud-wico.is-loi-btn") : null;
       if (btn && ui.root && ui.root.contains(btn)) ev.stopPropagation();
     });
     // Preload Hub backgrounds để mở Hub Tổng không bị trễ trên mạng 4G
@@ -183,6 +183,10 @@
     else if (act === "fullscreen") {
       ev.stopPropagation();
       if (ui.api.onToggleFullscreen) ui.api.onToggleFullscreen();
+    }
+    else if (act === "open-loi-minigame") {
+      ev.stopPropagation();
+      if (ui.api.onOpenLoiMinigame) ui.api.onOpenLoiMinigame();
     }
     else if (act === "slot") ui.api.onUseSlot(Number(t.dataset.idx));
     else if (act === "tab") ui.api.onTab(t.dataset.tab);
@@ -247,13 +251,15 @@
     ui.els.compass.style.transform = "rotate(" + s.compassDeg.toFixed(0) + "deg)";
 
     var wList = Array.isArray(s.weatherList) ? s.weatherList.slice(0, 3) : [];
-    var wSig = wList.map(function (w) { return w ? ((w.rawId || w.id || "") + ":" + (w.name || "") + ":" + (w.turnsLeft || 0)) : ""; }).join("|");
+    var loiOffer = Boolean(v.loiOffer);
+    var loiCd = Math.max(0, Number(v.loiCooldown || 0));
+    var wSig = wList.map(function (w) { return w ? ((w.rawId || w.id || "") + ":" + (w.name || "") + ":" + (w.turnsLeft || 0)) : ""; }).join("|") + "|loi:" + (loiOffer ? "1" : "0") + ":" + loiCd;
     if (wSig !== ui.lastWeatherSig) {
       ui.lastWeatherSig = wSig;
       var wSlots = [
-        { src: UI_SPR.wStorm, match: /loi-vu|mưa|bão|sấm|lôi|sét/, idleTitle: "Lôi Vũ (chưa kích hoạt)" },
-        { src: UI_SPR.wWind, match: /suong-xam|am-tram|gió|phong|sương|mù|lạnh|âm|ẩm/, idleTitle: "Sương / Gió (chưa kích hoạt)" },
-        { src: UI_SPR.wMoon, match: /huyet-vu|hu-khong|huyết|nguyệt|trăng|hắc|triều|đêm|hư không/, idleTitle: "Huyết Vụ / Hư Không (chưa kích hoạt)" }
+        { key: "storm", src: UI_SPR.wStorm, match: /loi-vu|mưa|bão|sấm|lôi|sét/, idleTitle: "Lôi Vũ (chưa kích hoạt)" },
+        { key: "wind", src: UI_SPR.wWind, match: /suong-xam|am-tram|gió|phong|sương|mù|lạnh|âm|ẩm/, idleTitle: "Sương / Gió (chưa kích hoạt)" },
+        { key: "moon", src: UI_SPR.wMoon, match: /huyet-vu|hu-khong|huyết|nguyệt|trăng|hắc|triều|đêm|hư không/, idleTitle: "Huyết Vụ / Hư Không (chưa kích hoạt)" }
       ];
       var iconsHtml = wSlots.map(function (slot) {
         var hit = wList.find(function (w) {
@@ -263,6 +269,10 @@
         if (hit) {
           var turns = hit.turnsLeft ? " (" + hit.turnsLeft + " lượt)" : "";
           var wLabel = (hit.name || hit.id || "Thời tiết") + turns;
+          if (slot.key === "storm" && loiOffer) {
+            var btnTitle = loiCd > 0 ? wLabel + " — Hứng Lôi Dịch hồi chiêu " + loiCd + " lượt" : wLabel + " — Chạm mở Hứng Lôi Dịch";
+            return '<button type="button" class="hv-hud-wico is-on is-loi-btn" data-act="open-loi-minigame" aria-label="' + esc(btnTitle) + '" title="' + esc(btnTitle) + '"><img src="' + slot.src + '" alt="" draggable="false"></button>';
+          }
           return '<span class="hv-hud-wico is-on" title="' + esc(wLabel) + '"><img src="' + slot.src + '" alt="" draggable="false"></span>';
         }
         return '<span class="hv-hud-wico is-idle" title="' + esc(slot.idleTitle) + '"><img src="' + slot.src + '" alt="" draggable="false"></span>';
@@ -304,10 +314,17 @@
   }
 
   function marksHtml(v) {
-    if (!v.marks.length) return '<div class="hv-hud-empty">Chưa có dấu ấn tức thì.</div>';
+    var loiHtml = v.loiOffer
+      ? '<div class="hv-loi-offer-row"><button type="button" class="hv-loi-offer-btn" data-act="open-loi-minigame">' +
+        (v.loiCooldown > 0 ? "Hứng Lôi Dịch (Chờ " + Math.floor(v.loiCooldown) + " lượt)" : "Hứng Lôi Dịch — Đón Thiên Lôi") +
+        "</button></div>"
+      : "";
+    if (!v.marks.length) {
+      return loiHtml || '<div class="hv-hud-empty">Chưa có dấu ấn tức thì.</div>';
+    }
     return '<ul class="hv-hud-marks">' + v.marks.map(function (m) {
       return '<li class="is-' + esc(m.tone) + '" style="opacity:' + m.reveal.toFixed(2) + '">' + esc(m.label) + "</li>";
-    }).join("") + "</ul>";
+    }).join("") + "</ul>" + loiHtml;
   }
 
   function hubRailHtml(v) {

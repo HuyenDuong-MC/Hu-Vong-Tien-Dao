@@ -628,7 +628,32 @@ if(evPanel&&!evPanel.querySelector("#hv-drawer-close-event")){
 var eb=document.createElement("button");
 eb.type="button";eb.id="hv-drawer-close-event";eb.className="hv-drawer-close hv-drawer-close-event";eb.setAttribute("aria-label","Ẩn bảng sự kiện về bản đồ");eb.textContent="✕";
 evPanel.insertBefore(eb,evPanel.firstChild);
-listen(eb,"click",function(){if(document.body)document.body.classList.remove("hv-event-drawer-open");});
+listen(eb,"click",function(){
+var st=getSt();
+var mg=st&&st.activeMinigame&&typeof st.activeMinigame==="object"?st.activeMinigame:null;
+var mgType=mg?String(mg.kind||mg.type||mg.id||""):"";
+var loiOpen=Boolean(global.LOI_MINIGAME&&((typeof global.LOI_MINIGAME.isActive==="function"&&global.LOI_MINIGAME.isActive())||(typeof global.LOI_MINIGAME.isPanelOpen==="function"&&global.LOI_MINIGAME.isPanelOpen())));
+if(mgType==="mutation_suppression"||mgType==="mutation-suppression"||mgType==="tranh_hon"||mgType==="tran-hon-pha-cam"){
+var toast=document.getElementById("nv-feedback-toast");
+if(toast){toast.textContent="Không thể bỏ qua biến cố này — hãy chọn 1 phương án!";toast.classList.remove("is-visible");void toast.offsetWidth;toast.classList.add("is-visible");}
+return;
+}
+if(mgType==="leyline_scout"||mgType==="leyline-scout"||loiOpen){
+if(mgType==="leyline_scout"||mgType==="leyline-scout"){
+st.activeMinigame=null;
+if(typeof global.addLog==="function")global.addLog("Rút lui khỏi mạch địa linh.");
+}
+if(loiOpen&&global.LOI_MINIGAME){
+if(typeof global.LOI_MINIGAME.closePanel==="function")global.LOI_MINIGAME.closePanel();
+else if(typeof global.LOI_MINIGAME.cancel==="function")global.LOI_MINIGAME.cancel();
+}
+if(document.body)document.body.classList.remove("hv-event-drawer-open","hv-minigame-open");
+if(typeof global.saveGameState==="function"&&st)global.saveGameState(st);
+if(typeof global.render==="function")global.render();
+return;
+}
+if(document.body)document.body.classList.remove("hv-event-drawer-open");
+});
 }
 }
 function mountDom(){

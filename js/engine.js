@@ -67,6 +67,15 @@ function cancelLoiMinigameSafe() {
   }
 }
 
+function cancelFlamesMinigameSafe(state = gameState) {
+  if (typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.cancelMinigame === "function") {
+    const fmg = typeof FLAMES_SYSTEM.getMinigameState === "function" ? FLAMES_SYSTEM.getMinigameState() : null;
+    if (fmg && fmg.active) {
+      FLAMES_SYSTEM.cancelMinigame(state, null);
+    }
+  }
+}
+
 function syncCombatBgmSafe(state = gameState) {
   if (typeof MUSIC_PLAYER !== "undefined" && typeof MUSIC_PLAYER.syncCombatBgm === "function") {
     MUSIC_PLAYER.syncCombatBgm(state);
@@ -415,6 +424,7 @@ function resetGameToStart() {
   if (typeof createInitialState !== "function") return;
   cleanupDifficultySafe();
   cancelLoiMinigameSafe();
+  cancelFlamesMinigameSafe(gameState);
   if (typeof clearSavedGameState === "function") {
     clearSavedGameState();
   }
@@ -465,6 +475,7 @@ function killPlayer(reason) {
   }
   cleanupDifficultySafe();
   cancelLoiMinigameSafe();
+  cancelFlamesMinigameSafe(gameState);
   if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(gameState);
   gameState.kiemKhi = 0;
   gameState.secretRealm = null;

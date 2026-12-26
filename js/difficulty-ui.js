@@ -64,6 +64,19 @@
     }
     if (!strip.dataset.diffBound) {
       strip.dataset.diffBound = "1";
+      strip.addEventListener("pointerdown", (ev) => {
+        const btn = ev.target.closest('[data-diff-act="boss-parry"]');
+        if (!btn) return;
+        const sys = getSys();
+        const st = getStateSafe();
+        const logFn = getLogFn();
+        if (!sys || !st) return;
+        lastParryPtrMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        ev.preventDefault();
+        ev.stopPropagation();
+        sys.attemptBossParry(st, logFn);
+        triggerRender();
+      });
       strip.addEventListener("click", (ev) => {
         const btn = ev.target.closest("[data-diff-act]");
         if (!btn) return;
@@ -79,6 +92,8 @@
           sys.healInjuryWithLinhThach(st, logFn);
           triggerRender();
         } else if (act === "boss-parry") {
+          const nowTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+          if (nowTs - lastParryPtrMs < 400) return;
           sys.attemptBossParry(st, logFn);
           triggerRender();
         }
@@ -126,6 +141,7 @@
 
   let inRender = false;
   let restoringStageTab = false;
+  let lastParryPtrMs = 0;
 
   function buildBossParryHtml(parry) {
     return `
@@ -174,9 +190,24 @@
     }
     if (!overlay.dataset.diffBound) {
       overlay.dataset.diffBound = "1";
+      overlay.addEventListener("pointerdown", (ev) => {
+        const btn = ev.target.closest('[data-diff-act="boss-parry"]');
+        if (!btn) return;
+        const sys = getSys();
+        const st = getStateSafe();
+        const logFn = getLogFn();
+        if (!sys || !st) return;
+        lastParryPtrMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        ev.preventDefault();
+        ev.stopPropagation();
+        sys.attemptBossParry(st, logFn);
+        triggerRender();
+      });
       overlay.addEventListener("click", (ev) => {
         const btn = ev.target.closest('[data-diff-act="boss-parry"]');
         if (!btn) return;
+        const nowTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (nowTs - lastParryPtrMs < 400) return;
         const sys = getSys();
         const st = getStateSafe();
         const logFn = getLogFn();

@@ -373,8 +373,12 @@
     var slots = [];
     for (var i = 0; i < SLOT_COUNT; i++) slots.push(slotView(i));
     var g = st();
+    var loiOffer = Boolean(global.LOI_MINIGAME && typeof global.LOI_MINIGAME.canOffer === "function" && global.LOI_MINIGAME.canOffer(g));
+    var loiCooldown = loiOffer && typeof global.LOI_MINIGAME.getCooldown === "function" ? global.LOI_MINIGAME.getCooldown(g) : 0;
     return {
       snap: S.snap || fallbackSnap(g), marks: S.marks, slots: slots, tab: S.tab, tabs: TABS,
+      loiOffer: loiOffer,
+      loiCooldown: loiCooldown,
       hubTabs: HUB_TABS,
       jumpTabs: JUMP_TABS,
       hubMeta: buildHubMeta(g),
@@ -472,8 +476,38 @@
     }
   }
 
+  function cancelDongPhuMinigames() {
+    var g = st();
+    if (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.cancelAlchemyBeat === "function") {
+      DIFFICULTY_SYSTEM.cancelAlchemyBeat();
+    }
+    if (typeof FLAMES_SYSTEM !== "undefined" && typeof FLAMES_SYSTEM.cancelMinigame === "function") {
+      var fmg = typeof FLAMES_SYSTEM.getMinigameState === "function" ? FLAMES_SYSTEM.getMinigameState() : null;
+      if (fmg && fmg.active) {
+        FLAMES_SYSTEM.cancelMinigame(g, typeof global.addLog === "function" ? global.addLog : null);
+      }
+    }
+  }
+
+  function openLoiMinigame() {
+    var g = st();
+    if (!g || !global.LOI_MINIGAME || typeof global.LOI_MINIGAME.canOffer !== "function" || !global.LOI_MINIGAME.canOffer(g)) {
+      showMapGuardToast("Hiện không thể mở Hứng Lôi Dịch.");
+      return false;
+    }
+    if (runtime.hudOverlayOpen) setOverlay(false);
+    if (typeof global.LOI_MINIGAME.openPanel === "function") {
+      return global.LOI_MINIGAME.openPanel(g);
+    }
+    return false;
+  }
+
   function setTab(id) {
     if (!TABS.some(function (t) { return t.id === id; })) return;
+    var prevTab = S.tab;
+    if (prevTab === "dongphu" && id !== "dongphu") {
+      cancelDongPhuMinigames();
+    }
     S.tab = id;
     if (id === "garden") {
       var g = st();
@@ -484,6 +518,7 @@
     if (id === "status") syncStatusAddons();
     notifyEmbeddedTab(id);
   }
+
   function setOverlay(open) {
     open = Boolean(open);
     if (runtime.hudOverlayOpen === open) return;
@@ -500,6 +535,7 @@
       S.tab = "profile"; // mặc định tab profile
       if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
     } else {
+      cancelDongPhuMinigames();
       S.ldNotice = "";
     }
     manageLinhDienTimer();
@@ -736,6 +772,7 @@
       onCloseOverlay: function () { setOverlay(false); },
       onToggleMap: toggleMapDrawer,
       onToggleFullscreen: function () { toggleFullscreen(false); },
+      onOpenLoiMinigame: openLoiMinigame,
       onAssign: assignSlot,
       onAutofill: autofillEmptyConsumables,
       onJumpTab: jumpTab,

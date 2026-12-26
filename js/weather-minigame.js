@@ -9,6 +9,8 @@
 const LOI_MINIGAME = (() => {
   const COOLDOWN_TURNS = 3;
   let active = false;
+  let panelOpen = false;
+  let lastCatchPtrMs = 0;
   let rafId = 0;
   let startTime = 0;
   let speedCyclesPerSec = 0.72; // ~1.38s/chu kỳ -> vùng ~18-24% tương đương ~0.35-0.45s
@@ -105,14 +107,33 @@ const LOI_MINIGAME = (() => {
     speedCyclesPerSec = 0.68 + Math.random() * 0.14;
     cursorPos = 0;
     active = true;
+    panelOpen = true;
     startTime = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
     if (typeof render === "function") render();
     return true;
   }
 
+  function openPanel(state) {
+    if (!canOffer(state)) return false;
+    panelOpen = true;
+    if (typeof render === "function") render();
+    return true;
+  }
+
+  function closePanel() {
+    const wasOpen = panelOpen || active;
+    panelOpen = false;
+    if (active) {
+      active = false;
+      stopLoop();
+    }
+    if (wasOpen && typeof render === "function") render();
+  }
+
   function cancel() {
-    if (!active) return;
+    if (!active && !panelOpen) return;
     active = false;
+    panelOpen = false;
     stopLoop();
     if (typeof render === "function") render();
   }
@@ -125,6 +146,7 @@ const LOI_MINIGAME = (() => {
     }
     const pos = cursorPos;
     active = false;
+    panelOpen = false;
     stopLoop();
 
     const hit = pos >= sweetStart && pos <= sweetStart + sweetWidth;
@@ -199,8 +221,9 @@ const LOI_MINIGAME = (() => {
   function renderInto(hostEl, state) {
     if (!hostEl) return;
     if (!canOffer(state)) {
-      if (active) {
+      if (active || panelOpen) {
         active = false;
+        panelOpen = false;
         stopLoop();
       }
       hostEl.innerHTML = "";
@@ -236,32 +259,57 @@ const LOI_MINIGAME = (() => {
       return;
     }
 
-    hostEl.innerHTML = `
-      <div class="loi-minigame-card">
-        <div class="loi-minigame-title">
-          <span>⚡ HỨNG LÔI DỊCH — CHẠM ĐÚNG VÙNG SÁNG</span>
-          <small>Phím Space / Chạm nút</small>
+    const existingCard = hostEl.querySelector(".loi-minigame-card");
+    if (!existingCard || !hostEl.querySelector("#loi-mg-track") || !hostEl.querySelector("#loi-mg-cursor")) {
+      hostEl.innerHTML = `
+        <div class="loi-minigame-card">
+          <div class="loi-minigame-title">
+            <span>⚡ HỨNG LÔI DỊCH — CHẠM ĐÚNG VÙNG SÁNG</span>
+            <small>Phím Space / Chạm nút</small>
+          </div>
+          <div class="loi-track-wrap" id="loi-mg-track">
+            <div class="loi-sweet-zone" style="left:${(sweetStart * 100).toFixed(1)}%;width:${(sweetWidth * 100).toFixed(1)}%;"></div>
+            <div class="loi-cursor" id="loi-mg-cursor" style="transform:translateX(0px);"></div>
+          </div>
+          <div class="loi-minigame-actions">
+            <button type="button" class="loi-catch-btn" data-loi-catch="1">⚡ HỨNG LÔI NGAY!</button>
+            <button type="button" class="loi-cancel-btn" data-loi-cancel="1">Thôi</button>
+          </div>
         </div>
-        <div class="loi-track-wrap" id="loi-mg-track">
-          <div class="loi-sweet-zone" style="left:${(sweetStart * 100).toFixed(1)}%;width:${(sweetWidth * 100).toFixed(1)}%;"></div>
-          <div class="loi-cursor" id="loi-mg-cursor" style="transform:translateX(0px);"></div>
-        </div>
-        <div class="loi-minigame-actions">
-          <button type="button" class="loi-catch-btn" data-loi-catch="1">⚡ HỨNG LÔI NGAY!</button>
-          <button type="button" class="loi-cancel-btn" data-loi-cancel="1">Thôi</button>
-        </div>
-      </div>
-    `;
+      `;
+      const catchBtn = hostEl.querySelector('[data-loi-catch="1"]');
+      const cancelBtn = hostEl.querySelector('[data-loi-cancel="1"]');
+      if (catchBtn) {
+        const triggerCatch = (e) => {
+          const nowTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+          if (e.type === "pointerdown") {
+            lastCatchPtrMs = nowTs;
+            e.preventDefault();
+            e.stopPropagation();
+            resolveCatch(state);
+          } else if (e.type === "click") {
+            if (nowTs - lastCatchPtrMs < 400) return;
+            resolveCatch(state);
+          }
+        };
+        catchBtn.addEventListener("pointerdown", triggerCatch);
+        catchBtn.addEventListener("click", triggerCatch);
+      }
+      if (cancelBtn) cancelBtn.addEventListener("click", () => cancel());
+    } else {
+      const sw = existingCard.querySelector(".loi-sweet-zone");
+      if (sw) {
+        sw.style.left = `${(sweetStart * 100).toFixed(1)}%`;
+        sw.style.width = `${(sweetWidth * 100).toFixed(1)}%`;
+      }
+    }
+
     trackEl = hostEl.querySelector("#loi-mg-track");
     trackWidth = trackEl ? (trackEl.clientWidth || 0) : 0;
     cursorEl = hostEl.querySelector("#loi-mg-cursor");
     if (cursorEl && trackWidth > 0) {
       cursorEl.style.transform = `translateX(${(cursorPos * trackWidth).toFixed(1)}px)`;
     }
-    const catchBtn = hostEl.querySelector('[data-loi-catch="1"]');
-    const cancelBtn = hostEl.querySelector('[data-loi-cancel="1"]');
-    if (catchBtn) catchBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); resolveCatch(state); });
-    if (cancelBtn) cancelBtn.addEventListener("click", () => cancel());
 
     if (!rafId && typeof requestAnimationFrame === "function") {
       rafId = requestAnimationFrame(step);
@@ -280,7 +328,7 @@ const LOI_MINIGAME = (() => {
       const origSet = WEATHER_SYSTEM.setWeather.bind(WEATHER_SYSTEM);
       WEATHER_SYSTEM.setWeather = function (state, weatherId, turns, logFn) {
         const res = origSet(state, weatherId, turns, logFn);
-        if (active) cancel();
+        if (active || panelOpen) cancel();
         return res;
       };
     }
@@ -290,7 +338,7 @@ const LOI_MINIGAME = (() => {
         const prevId = readId(state);
         const res = origTick(state, logFn);
         const nextId = readId(state);
-        if (active && (nextId !== prevId || nextId !== "loi-vu")) cancel();
+        if ((active || panelOpen) && (nextId !== prevId || nextId !== "loi-vu")) cancel();
         return res;
       };
     }
@@ -300,7 +348,7 @@ const LOI_MINIGAME = (() => {
         const prevId = readId(state);
         const res = origZone(state, zone, logFn);
         const nextId = readId(state);
-        if (active && (nextId !== prevId || nextId !== "loi-vu")) cancel();
+        if ((active || panelOpen) && (nextId !== prevId || nextId !== "loi-vu")) cancel();
         return res;
       };
     }
@@ -324,8 +372,11 @@ const LOI_MINIGAME = (() => {
 
   return {
     isActive: () => active,
+    isPanelOpen: () => panelOpen || active,
     canOffer,
     getCooldown,
+    openPanel,
+    closePanel,
     start: (state) => {
       hookWeatherCancel();
       return start(state);
@@ -336,3 +387,4 @@ const LOI_MINIGAME = (() => {
     hookWeatherCancel
   };
 })();
+if (typeof window !== "undefined") window.LOI_MINIGAME = LOI_MINIGAME;

@@ -47,6 +47,35 @@
     _bind(panel) {
       if (panel.dataset.alchemyBound) return;
       panel.dataset.alchemyBound = "1";
+      let lastFlamePtrMs = 0;
+      let lastBeatPtrMs = 0;
+      const nowMs = () => (typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now());
+
+      panel.addEventListener("pointerdown", (ev) => {
+        const logFn = typeof addLog === "function" ? addLog : (typeof global.addLog === "function" ? global.addLog : null);
+        const renderAll = typeof render === "function" ? render : (typeof global.render === "function" ? global.render : null);
+        const state = this._getState();
+        if (!state || typeof global.ALCHEMY_SYSTEM === "undefined") return;
+
+        const flameBeatBtn = ev.target.closest("[data-flame-beat]");
+        if (flameBeatBtn && !flameBeatBtn.disabled && typeof global.FLAMES_SYSTEM !== "undefined") {
+          lastFlamePtrMs = nowMs();
+          ev.preventDefault();
+          ev.stopPropagation();
+          global.FLAMES_SYSTEM.attemptBeat(state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        const alchBeatBtn = ev.target.closest("[data-alch-beat-hit]");
+        if (alchBeatBtn && !alchBeatBtn.disabled && typeof global.DIFFICULTY_SYSTEM !== "undefined") {
+          lastBeatPtrMs = nowMs();
+          ev.preventDefault();
+          ev.stopPropagation();
+          global.DIFFICULTY_SYSTEM.attemptAlchemyBeat(state, logFn);
+        }
+      });
+
       panel.addEventListener("click", (ev) => {
         const logFn = typeof addLog === "function" ? addLog : (typeof global.addLog === "function" ? global.addLog : null);
         const renderAll = typeof render === "function" ? render : (typeof global.render === "function" ? global.render : null);
@@ -107,6 +136,7 @@
           return;
         }
         if (ev.target.closest("[data-flame-beat]") && typeof global.FLAMES_SYSTEM !== "undefined") {
+          if (nowMs() - lastFlamePtrMs < 400) return;
           global.FLAMES_SYSTEM.attemptBeat(state, logFn);
           if (renderAll) renderAll();
           else this.render(state);
@@ -132,6 +162,7 @@
           return;
         }
         if (ev.target.closest("[data-alch-beat-hit]") && typeof global.DIFFICULTY_SYSTEM !== "undefined") {
+          if (nowMs() - lastBeatPtrMs < 400) return;
           global.DIFFICULTY_SYSTEM.attemptAlchemyBeat(state, logFn);
           return;
         }

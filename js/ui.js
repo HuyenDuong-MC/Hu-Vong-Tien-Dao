@@ -1248,8 +1248,11 @@ function render() {
   const foeHpBar = document.getElementById("foe-hp-bar");
   const foeHudLabel = document.getElementById("foe-hud-label");
 
-  if (gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending") {
-    const mg = gameState.activeMinigame;
+  const _mg = gameState.activeMinigame && typeof gameState.activeMinigame === "object" ? gameState.activeMinigame : null;
+  const _mgType = _mg ? String(_mg.kind || _mg.type || _mg.id || "") : "";
+  const _isNguyenAnhMg = _mgType === "nguyen_anh_choice" || _mgType === "nguyen-anh-choice";
+  if (_mg && !_isNguyenAnhMg && gameState.nguyenAnhChoice !== "pending") {
+    const mg = _mg;
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
     if (titleEl) titleEl.textContent = mg.title;
@@ -1342,13 +1345,31 @@ function render() {
     LOI_MINIGAME.renderInto(loiHost, gameState);
   }
   if (typeof document !== "undefined" && document.body) {
+    const mgObj = gameState.activeMinigame && typeof gameState.activeMinigame === "object" ? gameState.activeMinigame : null;
+    const mgType = mgObj ? String(mgObj.kind || mgObj.type || mgObj.id || "") : "";
+    const isNguyenAnhMg = mgType === "nguyen_anh_choice" || mgType === "nguyen-anh-choice";
+    const hasRegularMinigame = Boolean(mgObj && !isNguyenAnhMg && gameState.nguyenAnhChoice !== "pending");
+    const loiPanelOpen = Boolean(
+      typeof LOI_MINIGAME !== "undefined" &&
+      ((typeof LOI_MINIGAME.isActive === "function" && LOI_MINIGAME.isActive()) ||
+        (typeof LOI_MINIGAME.isPanelOpen === "function" && LOI_MINIGAME.isPanelOpen()))
+    );
     const hasEvent = Boolean(
       (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) ||
-      gameState.activeScenario || gameState.activeMinigame || gameState.activeTribulation
+      gameState.activeScenario || hasRegularMinigame || gameState.activeTribulation || loiPanelOpen
     );
-    const hasMinigame = Boolean(gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending");
+    const hasMinigame = Boolean(hasRegularMinigame || (typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.isActive === "function" && LOI_MINIGAME.isActive()));
     document.body.classList.toggle("hv-event-drawer-open", hasEvent);
     document.body.classList.toggle("hv-minigame-open", hasMinigame);
+    const closeEvBtn = document.getElementById("hv-drawer-close-event");
+    if (closeEvBtn) {
+      const lockClose = Boolean(
+        hasRegularMinigame &&
+        (mgType === "mutation_suppression" || mgType === "mutation-suppression" || mgType === "tranh_hon" || mgType === "tran-hon-pha-cam")
+      );
+      closeEvBtn.hidden = lockClose;
+      closeEvBtn.disabled = lockClose;
+    }
   }
 
   const stageActionBox = document.getElementById("stage-action-bar");

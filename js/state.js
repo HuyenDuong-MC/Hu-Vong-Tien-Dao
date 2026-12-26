@@ -701,7 +701,25 @@ function loadGameState() {
     });
     merged.floorSpawnPity = cleanPity;
 
-    if (merged.isDead) merged.hp = 0;
+    if (merged.isDead) {
+      merged.hp = 0;
+      merged.activeMinigame = null;
+    } else if (merged.activeMinigame != null) {
+      const mg = merged.activeMinigame;
+      if (!mg || typeof mg !== "object" || Array.isArray(mg)) {
+        merged.activeMinigame = null;
+      } else {
+        const mgType = String(mg.kind || mg.type || mg.id || "");
+        if (mgType === "nguyen_anh_choice" || mgType === "nguyen-anh-choice") {
+          if (merged.nguyenAnhChoice !== "pending") merged.activeMinigame = null;
+        } else {
+          const hasValidChoices = Array.isArray(mg.choices) && mg.choices.some(
+            (c) => c && typeof c === "object" && typeof c.id === "string" && c.id.trim() && typeof c.label === "string" && c.label.trim()
+          );
+          if (!hasValidChoices) merged.activeMinigame = null;
+        }
+      }
+    }
     refreshActionResources(merged);
 
     return merged;

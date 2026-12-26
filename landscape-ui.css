@@ -138,6 +138,7 @@ body {
   font-size: 0.76rem;
   cursor: pointer;
   white-space: nowrap;
+  touch-action: manipulation;
 }
 
 .loi-minigame-start-btn:disabled {
@@ -215,6 +216,7 @@ body {
   font-weight: 800;
   letter-spacing: 0.04em;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .loi-cancel-btn {
@@ -225,6 +227,7 @@ body {
   color: #cbd5e1;
   font-size: 0.78rem;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 /* --- Bảng Điều Kiện & Phẩm Kim Đan (Tab Hồ Sơ) --- */
