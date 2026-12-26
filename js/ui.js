@@ -1211,17 +1211,32 @@ function render() {
     WEATHER_SYSTEM.syncAmbient(gameState);
   }
 
+  const _loiOpenEarly = Boolean(
+    typeof LOI_MINIGAME !== "undefined" &&
+    ((typeof LOI_MINIGAME.isActive === "function" && LOI_MINIGAME.isActive()) ||
+      (typeof LOI_MINIGAME.isPanelOpen === "function" && LOI_MINIGAME.isPanelOpen()))
+  );
+
   const encounterBadge = document.getElementById("encounter-badge");
   if (encounterBadge) {
-    encounterBadge.textContent = gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending"
-      ? gameState.activeMinigame.title || "Minigame"
-      : gameState.currentFoe
-        ? `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`
-        : gameState.activeScenario
-          ? gameState.activeScenario.step === 0
-            ? "Ngưỡng cửa vào ải"
-            : `Biến cố • Bước ${gameState.activeScenario.step}`
-          : "Chưa chạm trán";
+    if (gameState.activeMinigame && gameState.nguyenAnhChoice !== "pending") {
+      encounterBadge.style.display = "";
+      encounterBadge.textContent = gameState.activeMinigame.title || "Minigame";
+    } else if (gameState.currentFoe) {
+      encounterBadge.style.display = "";
+      encounterBadge.textContent = `${gameState.currentFoe.kind}: ${gameState.currentFoe.name} (${gameState.currentFoe.hp} HP)`;
+    } else if (gameState.activeScenario) {
+      encounterBadge.style.display = "";
+      encounterBadge.textContent = gameState.activeScenario.step === 0
+        ? "Ngưỡng cửa vào ải"
+        : `Biến cố • Bước ${gameState.activeScenario.step}`;
+    } else if (_loiOpenEarly) {
+      encounterBadge.textContent = "";
+      encounterBadge.style.display = "none";
+    } else {
+      encounterBadge.style.display = "";
+      encounterBadge.textContent = "Chưa chạm trán";
+    }
   }
 
   const eventPanel = document.getElementById("event-panel");
@@ -1255,8 +1270,14 @@ function render() {
     const mg = _mg;
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
-    if (titleEl) titleEl.textContent = mg.title;
-    if (descEl) descEl.textContent = mg.desc;
+    if (titleEl) {
+      titleEl.textContent = "";
+      titleEl.style.display = "none";
+    }
+    if (descEl) {
+      descEl.style.display = "";
+      descEl.textContent = mg.desc;
+    }
 
     (mg.choices || []).forEach((ch) => {
       const ob = document.createElement("button");
@@ -1275,8 +1296,14 @@ function render() {
   } else if (gameState.nguyenAnhChoice !== "pending" && gameState.activeScenario) {
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
-    if (titleEl) titleEl.textContent = gameState.activeScenario.title;
-    if (descEl) descEl.textContent = gameState.activeScenario.desc;
+    if (titleEl) {
+      titleEl.style.display = "";
+      titleEl.textContent = gameState.activeScenario.title;
+    }
+    if (descEl) {
+      descEl.style.display = "";
+      descEl.textContent = gameState.activeScenario.desc;
+    }
     renderQuyDiEncounterFx(gameState.activeScenario);
 
     (gameState.activeScenario.options || []).forEach((opt, idx) => {
@@ -1311,8 +1338,12 @@ function render() {
     if (foeHpText) foeHpText.textContent = `${foeCurHp} / ${foeMaxHp}`;
     if (foeHpBar) foeHpBar.style.width = `${foePct}%`;
 
-    if (titleEl) titleEl.textContent = `Đụng Độ: ${foe.name}`;
+    if (titleEl) {
+      titleEl.style.display = "";
+      titleEl.textContent = `Đụng Độ: ${foe.name}`;
+    }
     if (descEl) {
+      descEl.style.display = "";
       descEl.replaceChildren();
       descEl.append(`Loại: ${foe.kind} • `);
       const originTag = document.createElement("span");
@@ -1325,14 +1356,29 @@ function render() {
   } else {
     if (eventPanel) eventPanel.style.display = "";
     if (foeHud) foeHud.style.display = "none";
-    if (titleEl) titleEl.textContent = `Khu Vực: ${zone.name} (Lượt ải #${Number(gameState.stageTurn || 1)})`;
-    if (descEl) {
-      const leylineText = tr?.leylineRank
-        ? `${tr.leylineLabel} đang vận hành: áp lực chiến đấu +${tr.leylinePressurePct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}, Tu Vi +${tr.leylineXpPct}%, rơi đồ +${tr.leylineLootPct}%. `
-        : "";
-      descEl.textContent = `${leylineText}${turnInfo && turnInfo.hasBuff
-        ? `${turnInfo.label}. Bấm "Tiến Vào Ải" để thăm dò địa mạch hoặc khám phá.`
-        : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`}`;
+    if (_loiOpenEarly) {
+      if (titleEl) {
+        titleEl.textContent = "";
+        titleEl.style.display = "none";
+      }
+      if (descEl) {
+        descEl.textContent = "";
+        descEl.style.display = "none";
+      }
+    } else {
+      if (titleEl) {
+        titleEl.style.display = "";
+        titleEl.textContent = `Khu Vực: ${zone.name} (Lượt ải #${Number(gameState.stageTurn || 1)})`;
+      }
+      if (descEl) {
+        descEl.style.display = "";
+        const leylineText = tr?.leylineRank
+          ? `${tr.leylineLabel} đang vận hành: áp lực chiến đấu +${tr.leylinePressurePct}%, Quỷ/Dị Hóa x${100 + tr.leylineTaintPct}% +${tr.leylineTaintFlat}, Tu Vi +${tr.leylineXpPct}%, rơi đồ +${tr.leylineLootPct}%. `
+          : "";
+        descEl.textContent = `${leylineText}${turnInfo && turnInfo.hasBuff
+          ? `${turnInfo.label}. Bấm "Tiến Vào Ải" để thăm dò địa mạch hoặc khám phá.`
+          : `Chưa chạm trán. Bấm "Tiến Vào Ải" để thăm dò địa mạch và bắt đầu lượt ải.`}`;
+      }
     }
   }
 
@@ -1358,7 +1404,7 @@ function render() {
       (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) ||
       gameState.activeScenario || hasRegularMinigame || gameState.activeTribulation || loiPanelOpen
     );
-    const hasMinigame = Boolean(hasRegularMinigame || (typeof LOI_MINIGAME !== "undefined" && typeof LOI_MINIGAME.isActive === "function" && LOI_MINIGAME.isActive()));
+    const hasMinigame = Boolean(hasRegularMinigame || loiPanelOpen);
     document.body.classList.toggle("hv-event-drawer-open", hasEvent);
     document.body.classList.toggle("hv-minigame-open", hasMinigame);
     const closeEvBtn = document.getElementById("hv-drawer-close-event");

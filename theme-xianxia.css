@@ -205,7 +205,7 @@ body {
   background: linear-gradient(90deg, #991b1b 0%, #dc2626 60%, #f87171 100%);
 }
 .fill.sanity {
-  background: linear-gradient(90deg, #1d4ed8 0%, #3b82f6 65%, #7dd3fc 100%);
+  background: linear-gradient(90deg, #325e59 0%, #5b9e96 100%);
 }
 .fill.xp {
   background: linear-gradient(90deg, #a16207 0%, #eab308 65%, #fef08a 100%);
@@ -641,8 +641,18 @@ body.hv-lite-ui .realm-node.is-current {
   border: 1px solid #3a3d40 !important;
   color: #e5e0d5 !important;
   min-height: 44px;
+  justify-content: center;
+  gap: 3px;
   box-shadow: none !important;
   touch-action: manipulation;
+}
+
+.hv-trib-stances .option-btn br {
+  display: none;
+}
+
+.hv-trib-stances .option-btn small {
+  color: #b6b2a8;
 }
 
 .hv-trib-stances .option-btn.is-favored {
@@ -698,8 +708,24 @@ body.hv-lite-ui .realm-node.is-current {
   .hv-trib-meter-wrap .stat-row { font-size: 0.68rem; }
   .hv-trib-stats { font-size: 0.66rem; }
   .hv-trib-stances { gap: 5px !important; }
-  .hv-trib-stances .option-btn { padding: 5px 7px !important; min-height: 40px !important; font-size: 0.7rem; }
-  .hv-trib-stances .option-btn small { display: none; }
+  .hv-trib-stances .option-btn {
+    padding: 5px 8px !important;
+    min-height: 44px !important;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    gap: 2px;
+    justify-content: center;
+  }
+  .hv-trib-stances .option-btn small {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.62rem;
+    line-height: 1.2;
+    color: #b6b2a8;
+  }
+  .hv-trib-stances .option-btn[data-trib-act="item"] { min-height: 40px !important; }
   .hv-trib-logs { display: none; }
 }
 

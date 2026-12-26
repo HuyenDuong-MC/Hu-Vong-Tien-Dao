@@ -369,7 +369,7 @@
       .join(", ");
 
     mg.lastMsg = `✗ Hụt nhịp (${mg.misses}/${mg.maxMisses})! Phản hỏa thiêu đốt -${hpLoss} HP (${organSummary || "tổn Ngũ Tạng"}).`;
-    log(`🔥 [Phản Phệ Dị Hỏa] Áp chế [${flame.name}] hụt nhịp — -${hpLoss} Khí Huyết, hỏa độc đốt Ngũ Tạng (${organSummary})!`);
+    log(`◈ [Phản Phệ Dị Hỏa] Áp chế [${flame.name}] hụt nhịp — -${hpLoss} Khí Huyết, hỏa độc đốt Ngũ Tạng (${organSummary})!`);
     if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("hit");
 
     if (mg.misses >= mg.maxMisses) {

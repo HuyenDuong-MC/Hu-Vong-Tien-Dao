@@ -325,9 +325,9 @@ body.hv-lite-ui #hv-corruption-vignette {
 }
 
 .cs-tier-badge.is-boss {
-  border-color: rgba(250, 204, 21, 0.8);
-  background: rgba(161, 98, 7, 0.42);
-  color: #fef08a;
+  border-color: #9b2c2a;
+  background: #281617;
+  color: #ece8df;
 }
 
 .cs-tier-badge.is-overleveled {
@@ -488,6 +488,10 @@ body.hv-lite-ui #hv-corruption-vignette {
   transition: width 0.2s ease;
 }
 
+.cs-meter-fill.fill.sanity {
+  background: linear-gradient(90deg, #325e59, #5b9e96);
+}
+
 .cs-status-chips {
   display: flex;
   flex-wrap: wrap;
@@ -548,9 +552,9 @@ body.hv-lite-ui #hv-corruption-vignette {
   font-weight: 600;
 }
 
-.cs-feed-line.log-danger { border-left-color: #f87171; color: #fecaca; }
-.cs-feed-line.log-combat { border-left-color: #fb923c; }
-.cs-feed-line.log-loot { border-left-color: #facc15; color: #fef08a; }
+.cs-feed-line.log-danger { border-left-color: #9b2c2a; color: #e8c7c5; }
+.cs-feed-line.log-combat { border-left-color: #5b9e96; }
+.cs-feed-line.log-loot { border-left-color: #cbc6ba; color: #ece8df; }
 
 /* Bảng Thao Tác Chiến Đấu (Ghim Đáy) */
 .cs-dock {
@@ -576,7 +580,7 @@ body.hv-lite-ui #hv-corruption-vignette {
   padding: 5px 8px;
   border-radius: 8px;
   border: 1px solid #3a3d40;
-  background: rgba(16, 21, 33, 0.94);
+  background: #181c1f;
   color: #cbc6ba;
   font: inherit;
   font-size: 0.71rem;
@@ -585,8 +589,8 @@ body.hv-lite-ui #hv-corruption-vignette {
 }
 
 .cs-quick-btn:hover:not(:disabled) {
-  border-color: rgba(250, 204, 21, 0.7);
-  background: rgba(44, 34, 20, 0.86);
+  border-color: #5b9e96;
+  background: #1d2528;
 }
 
 .cs-quick-btn:disabled {
@@ -603,10 +607,11 @@ body.hv-lite-ui #hv-corruption-vignette {
 
 .cs-quick-qty {
   flex: 0 0 auto;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(250, 204, 21, 0.18);
-  color: #fde68a;
+  border: 1px solid #3a3d40;
+  background: #141719;
+  color: #cbc6ba;
   font-size: 0.64rem;
 }
 
@@ -634,8 +639,8 @@ body.hv-lite-ui #hv-corruption-vignette {
 }
 
 .cs-act-btn:hover:not(:disabled) {
-  border-color: rgba(254, 240, 184, 0.78);
-  background: linear-gradient(180deg, rgba(38, 45, 64, 0.98), rgba(20, 25, 38, 0.98));
+  border-color: #cbc6ba;
+  background: #202529;
 }
 
 .cs-act-btn:disabled {
@@ -644,18 +649,18 @@ body.hv-lite-ui #hv-corruption-vignette {
 }
 
 .cs-act-btn.is-primary {
-  border-color: rgba(91, 158, 150, 0.72);
-  background: linear-gradient(135deg, rgba(136, 24, 42, 0.76), rgba(44, 26, 22, 0.96));
+  border-color: #9b2c2a;
+  background: linear-gradient(135deg, #321819, #181c1f);
 }
 
 .cs-act-btn.is-smite {
-  border-color: rgba(56, 189, 248, 0.58);
-  background: linear-gradient(135deg, rgba(14, 74, 110, 0.62), rgba(18, 24, 38, 0.96));
+  border-color: #5b9e96;
+  background: linear-gradient(135deg, #162425, #141719);
 }
 
 .cs-act-btn.is-ghost {
-  border-color: rgba(168, 85, 247, 0.58);
-  background: linear-gradient(135deg, rgba(88, 28, 135, 0.56), rgba(18, 18, 34, 0.96));
+  border-color: #9b2c2a;
+  background: linear-gradient(135deg, #271618, #141719);
 }
 
 .cs-act-btn.is-special {

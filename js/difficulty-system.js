@@ -511,7 +511,7 @@
       const af = cfg.MONSTER_AFFIXES["thieu-mach"];
       state.burnTicks = Math.max(Number(state.burnTicks || 0), af.dotTicks);
       if (typeof logFn === "function") {
-        logFn(`[🔥 Thiêu Mạch] Kinh mạch bốc cháy (${Math.round(af.dotMaxHpPct * 100)}% HP/nhịp trong ${af.dotTicks} nhịp)!`);
+        logFn(`[◈ Thiêu Mạch] Kinh mạch bốc cháy (${Math.round(af.dotMaxHpPct * 100)}% HP/nhịp trong ${af.dotTicks} nhịp)!`);
       }
     }
   }
@@ -527,7 +527,7 @@
       const dot = Math.max(2, Math.round(maxHp * cfg.MONSTER_AFFIXES["thieu-mach"].dotMaxHpPct));
       st.burnTicks = Math.max(0, Number(st.burnTicks) - 1);
       if (typeof logFn === "function") {
-        logFn(`[🔥 Thiêu Mạch] Cháy kinh mạch -${dot} HP (còn ${st.burnTicks} nhịp).`);
+        logFn(`[◈ Thiêu Mạch] Cháy kinh mạch -${dot} HP (còn ${st.burnTicks} nhịp).`);
       }
       if (applyFatalHpDamage(st, dot, "Thiêu Mạch đốt cạn khí huyết mà chết.", logFn)) return true;
     }
@@ -914,7 +914,7 @@
     bossParryRt.onFinish = typeof opts.onFinish === "function" ? opts.onFinish : null;
 
     if (typeof bossParryRt.logFnRef === "function") {
-      bossParryRt.logFnRef(`🚨 [SÁT CHIÊU BOSS] ${foe.name} đang gồng tuyệt kỹ (${dur.toFixed(1)}s) — Bấm [PHÁ CHIÊU] ngay!`);
+      bossParryRt.logFnRef(`! [SÁT CHIÊU BOSS] ${foe.name} đang gồng tuyệt kỹ (${dur.toFixed(1)}s) — Bấm [PHÁ CHIÊU] ngay!`);
     }
 
     if (!opts.manualStep && typeof requestAnimationFrame === "function") {
@@ -1175,7 +1175,7 @@
         ...payload
       };
       if (typeof log === "function") {
-        log("🔥 [Nhịp Điều Hỏa CHUẨN] Ổn định hỏa hầu: -50% Đan Độc viên đan & +15% tỉ lệ Đan Văn!");
+        log("◈ [Nhịp Điều Hỏa CHUẨN] Ổn định hỏa hầu: -50% Đan Độc viên đan & +15% tỉ lệ Đan Văn!");
       }
     } else {
       const wearAdd = cfg?.furnaceWear?.missBeatWearAdd || 14;

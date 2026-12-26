@@ -725,13 +725,13 @@
       const chips = [];
       if (typeof isDangGiaiActive === "function" && isDangGiaiActive(state)) {
         const rem = typeof formatDaoGuiRemaining === "function" ? formatDaoGuiRemaining(state.dangGiaiActiveUntil - Date.now()) : "";
-        chips.push(`<span class="cs-chip is-danger" data-cs-dg-chip="1">🔥 Đăng Giai ${rem}</span>`);
+        chips.push(`<span class="cs-chip is-danger" data-cs-dg-chip="1">◈ Đăng Giai ${rem}</span>`);
       }
       if (Number(state.tempShield || 0) > 0) {
         chips.push(`<span class="cs-chip is-buff">🛡 Khiên +${Math.round(state.tempShield)}</span>`);
       }
       if (Number(state.nextAtkBonus || 0) > 0) {
-        chips.push(`<span class="cs-chip is-warn">🔥 Đòn kế +${Math.round(state.nextAtkBonus * 100)}% Công</span>`);
+        chips.push(`<span class="cs-chip is-warn">◈ Đòn kế +${Math.round(state.nextAtkBonus * 100)}% Công</span>`);
       }
       if (Number(state.kimThanTurns || 0) > 0) {
         chips.push(`<span class="cs-chip is-buff">🛡 Kim Thân (${state.kimThanTurns} lượt)</span>`);
@@ -843,7 +843,7 @@
           <span class="cs-act-sub">${escHtml(smiteSub)}</span>
         </button>
         <button type="button" class="cs-act-btn is-ghost" data-cs-action="ghost" ${dead || lockedIds.includes("btn-ghost") ? "disabled" : ""}>
-          <span class="cs-act-title">👁 Dẫn Quỷ</span>
+          <span class="cs-act-title">❖ Dẫn Quỷ</span>
           <span class="cs-act-sub">Mạnh • +Quỷ Hóa</span>
         </button>
         <button type="button" class="cs-act-btn" data-cs-action="flee" ${dead || fleeBlocked || lockedIds.includes("btn-flee") ? "disabled" : ""}>
@@ -993,7 +993,7 @@
       if (dgChip && typeof isDangGiaiActive === "function") {
         if (isDangGiaiActive(s, now)) {
           const rem = typeof formatDaoGuiRemaining === "function" ? formatDaoGuiRemaining(s.dangGiaiActiveUntil - now) : "";
-          dgChip.textContent = `🔥 Đăng Giai ${rem}`;
+          dgChip.textContent = `◈ Đăng Giai ${rem}`;
         } else {
           dgChip.remove();
         }
