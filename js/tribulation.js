@@ -124,7 +124,7 @@
         DIFFICULTY_SYSTEM.startTribulationWaveTimer({
           onUpdate: (wt) => {
             const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
-            if (bar && wt) bar.textContent = `⏱ ${_tbF(wt.remaining,0).toFixed(1)}s`;
+            if (bar && wt) bar.textContent = `[${_tbF(wt.remaining,0).toFixed(1)}s]`;
           },
           onTimeout: () => {
             if (state.activeTribulation && !state.isDead && !(Number(state.hp) <= 0)) {
@@ -267,7 +267,7 @@
         DIFFICULTY_SYSTEM.startTribulationWaveTimer({
           onUpdate: (wt) => {
             const bar = document.querySelector("#hv-tribulation-overlay .hv-trib-wave-timer");
-            if (bar && wt) bar.textContent = `⏱ ${_tbF(wt.remaining,0).toFixed(1)}s`;
+            if (bar && wt) bar.textContent = `[${_tbF(wt.remaining,0).toFixed(1)}s]`;
           },
           onTimeout: () => {
             if (state.activeTribulation && !state.isDead && !(Number(state.hp) <= 0)) {
@@ -305,8 +305,8 @@
       overlay.innerHTML = `
         <div class="hv-trib-card">
           <div class="hv-trib-head">
-            <span class="hv-trib-kicker">⚡ ĐA TRỌNG LÔI KIẾP • ĐẠO LÔI ${tb.turn}/${tb.maxTurns} <strong class="hv-trib-wave-timer">⏱ ${_tbF(wt?.remaining,0).toFixed(1)}s</strong></span>
-            <h2 class="hv-trib-title">${escHtml(tb.fromName)} ➔ ${escHtml(tb.toName)}</h2>
+            <span class="hv-trib-kicker">◈ ĐA TRỌNG LÔI KIẾP • ĐẠO LÔI ${tb.turn}/${tb.maxTurns} <strong class="hv-trib-wave-timer">[${_tbF(wt?.remaining,0).toFixed(1)}s]</strong></span>
+            <h2 class="hv-trib-title">${escHtml(tb.fromName)} → ${escHtml(tb.toName)}</h2>
             <p class="hv-trib-prompt">${escHtml(promptText)}</p>
           </div>
 
@@ -316,7 +316,7 @@
               <strong>${tb.stability}%</strong>
             </div>
             <div class="cs-hp-bar">
-              <div class="cs-hp-fill" style="width:${tb.stability}%;background:linear-gradient(90deg,#a16207,#eab308,#fef08a)"></div>
+              <div class="cs-hp-fill" style="width:${tb.stability}%;background:linear-gradient(90deg,#3d6f69,#5b9e96)"></div>
               <span class="cs-hp-overlay">${tb.stability}% / 100%</span>
             </div>
             <div class="hv-trib-stats">
@@ -328,19 +328,19 @@
 
           <div class="option-list hv-trib-stances">
             <button type="button" class="option-btn ${bId === "luyen-the" ? "is-favored" : ""}" data-trib-act="nganh-khang">
-              <strong>🛡 Ngạnh Kháng ${bId === "luyen-the" ? "(Lợi Thể Tu ★)" : ""}</strong>
+              <strong>◈ Ngạnh Kháng ${bId === "luyen-the" ? "(Lợi Thể Tu ★)" : ""}</strong>
               <br><small>Lấy HP/Thủ đỡ thẳng đạo lôi — Thể Tu giảm 40% lôi thương &amp; +18% tỉ lệ qua.</small>
             </button>
             <button type="button" class="option-btn ${(bId === "luyen-khi" || bId === "kiem-tu") ? "is-favored" : ""}" data-trib-act="hoa-khi">
-              <strong>🌀 Hóa Khí ${(bId === "luyen-khi" || bId === "kiem-tu") ? "(Lợi Luyện Khí / Kiếm Tu ★)" : ""}</strong>
+              <strong>❖ Hóa Khí ${(bId === "luyen-khi" || bId === "kiem-tu") ? "(Lợi Luyện Khí / Kiếm Tu ★)" : ""}</strong>
               <br><small>Tiêu Linh Khí / 2 điểm Thông Thạo triệt tiêu lôi lực — giảm mạnh sát thương HP.</small>
             </button>
             <button type="button" class="option-btn ${bId === "quy-tu" ? "is-favored" : ""}" data-trib-act="nghich-kiep">
-              <strong>🩸 Nghịch Kiếp ${bId === "quy-tu" ? "(Lợi Quỷ Tu ★)" : ""}</strong>
+              <strong>✧ Nghịch Kiếp ${bId === "quy-tu" ? "(Lợi Quỷ Tu ★)" : ""}</strong>
               <br><small>Chủ động nhận +8 Quỷ / +6 Dị Hóa để tăng mạnh tỉ lệ vượt đạo lôi (+35% ổn định).</small>
             </button>
             <button type="button" class="option-btn ${helperId ? "" : "is-locked"}" data-trib-act="item" ${helperId ? "" : "disabled"}>
-              <strong>✨ Dùng Đan / Phù Trợ Kiếp ${helperId ? `(${escHtml(getItemNameById(helperId))})` : "(Không có)"}</strong>
+              <strong>✦ Dùng Đan / Phù Trợ Kiếp ${helperId ? `(${escHtml(getItemNameById(helperId))})` : "(Không có)"}</strong>
               <br><small>${helperId ? "Tiêu 1 món • +42% Trấn Áp chắc chắn, hồi 15% HP & giảm -10 Ô Nhiễm." : "Cần Thanh Tâm Đan / Tịnh Tâm Hương / Hộ Thân Đan / Hộ Mạch Linh Đan."}</small>
             </button>
           </div>

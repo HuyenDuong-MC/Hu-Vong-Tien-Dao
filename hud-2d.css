@@ -65,12 +65,12 @@ body.hv-fullscreen-map.hv-event-drawer-open #event-panel{
 body.hv-fullscreen-map.hv-event-drawer-open #event-panel .event-meta,
 body.hv-fullscreen-map.hv-event-drawer-open #event-panel #event-title,
 body.hv-fullscreen-map.hv-event-drawer-open #event-panel #event-desc{
-  padding-right:48px!important;box-sizing:border-box;
+  padding-right:54px!important;box-sizing:border-box;
 }
 body.hv-fullscreen-map.hv-event-drawer-open #stage-action-bar{
   position:fixed!important;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));
   bottom:max(8px,env(safe-area-inset-bottom));z-index:63;
-  background:rgba(17,19,21,0.96)!important;border:1.5px solid #5e5343!important;border-radius:10px;padding:6px 10px!important;
+  background:rgba(17,19,21,0.96)!important;border:1.5px solid #3a3d40!important;border-radius:10px;padding:6px 10px!important;
   transition:opacity .15s ease;
 }
 body.hv-minigame-open #stage-action-bar{
@@ -78,17 +78,18 @@ body.hv-minigame-open #stage-action-bar{
 }
 .hv-drawer-close{
   position:sticky;top:0;float:right;margin:-32px 0 6px 8px;z-index:5;
-  min-width:32px;min-height:32px;border:1px solid #7c6e58;border-radius:6px;
-  background:#1b181b;color:#efe3c8;font-weight:700;font-size:14px;cursor:pointer;pointer-events:auto;
+  min-width:40px;min-height:40px;border:1px solid #3a3d40;border-radius:6px;
+  background:#181c1f;color:#e5e0d5;font-weight:700;font-size:15px;cursor:pointer;pointer-events:auto;
+  touch-action:manipulation;
 }
 .hv-drawer-close.hv-drawer-close-inline{
   position:static;float:none;margin:0;flex-shrink:0;
 }
 .hv-drawer-close.hv-drawer-close-event{
-  position:absolute;top:10px;right:10px;float:none;margin:0;z-index:8;
+  position:absolute;top:8px;right:8px;float:none;margin:0;z-index:8;
 }
 body:not(.hv-fullscreen-map) .hv-drawer-close{display:none}
-.hv-drawer-close:hover{border-color:#b5302a;color:#fff}
+.hv-drawer-close:hover{border-color:#9b2c2a;color:#ece8df}
 
 /* === FLOATING CONTEXTUAL #hv-pm-act (Ẩn tuyệt đối khi Hub Tổng hoặc Drawer chọn ải mở) === */
 .hv-pm-wrap.hv-hud2d-on .hv-pm-act{
@@ -614,8 +615,15 @@ body.hv-single-shell .section-tabs{display:none!important}
   cursor:pointer;pointer-events:auto;touch-action:manipulation;
 }
 .hv-hub-head-actions .hv-hud-close{
-  position:static;transform:none;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;
+  position:relative;transform:none;width:40px;height:40px;min-width:40px;min-height:40px;
+  padding:4px;box-sizing:border-box;background:transparent;border:0;
+  display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;
 }
+.hv-hub-head-actions .hv-hud-close::before{
+  content:"";position:absolute;inset:4px;border-radius:6px;
+  background:#121416;border:1.5px solid #383e42;z-index:-1;
+}
+.hv-hub-head-actions .hv-hud-close:hover::before{border-color:#9b2c2a}
 /* Lõi đỏ tươi đệm ngang rộng để 100% chữ tiêu đề 10 tab nằm trọn trong vùng đỏ, không đụng khói đen 2 đầu */
 .hv-hub-head-title{
   display:inline-flex;align-items:center;justify-content:center;
@@ -636,7 +644,9 @@ body.hv-single-shell .section-tabs{display:none!important}
 /* === NÉN GỌN MÀN NGANG THẤP (Chrome Android landscape 280–430px) === */
 @media (max-height: 430px) {
   .hv-hub-head{min-height:32px;padding:2px 84px}
-  .hv-hub-fs-btn,.hv-hub-head-actions .hv-hud-close{width:30px;height:30px;min-width:30px;min-height:30px;font-size:13px}
+  .hv-hub-fs-btn{width:30px;height:30px;min-width:30px;min-height:30px;font-size:13px}
+  .hv-hub-head-actions .hv-hud-close{width:40px;height:40px;min-width:40px;min-height:40px;font-size:13px;margin:-4px -2px}
+  .hv-hub-head-actions .hv-hud-close::before{inset:5px}
   .hv-hub-head-title{min-height:26px;padding:2px 54px;font-size:11.5px}
   .hv-hub-rail{width:112px;padding:3px 4px;gap:2px;overflow-y:auto}
   .hv-hub-tab{padding:3px 6px;font-size:10.5px;gap:5px;line-height:1.15}
@@ -682,7 +692,9 @@ body.hv-single-shell .section-tabs{display:none!important}
 }
 @media (max-height: 320px) {
   .hv-hub-head{min-height:28px;padding:1px 78px}
-  .hv-hub-fs-btn,.hv-hub-head-actions .hv-hud-close{width:26px;height:26px;min-width:26px;min-height:26px;font-size:12px}
+  .hv-hub-fs-btn{width:26px;height:26px;min-width:26px;min-height:26px;font-size:12px}
+  .hv-hub-head-actions .hv-hud-close{width:40px;height:40px;min-width:40px;min-height:40px;font-size:12px;margin:-6px -2px}
+  .hv-hub-head-actions .hv-hud-close::before{inset:7px}
   .hv-hub-head-title{min-height:24px;padding:1px 48px;font-size:11px}
   .hv-hub-rail{width:104px;padding:2px 3px;gap:1.5px}
   .hv-hub-tab{padding:2px 5px;font-size:9.5px;gap:4px;line-height:1.1}
@@ -900,6 +912,37 @@ body.hv-fullscreen-map.hv-event-drawer-open #stage-action-bar{
 .hv-boss-parry-btn{
   touch-action:manipulation;
 }
+
+/* Lô 7-MG.2: Đồng bộ đá mực lạnh & nâng hitbox >= 40px cho 6 cụm minigame */
+body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn{
+  background:#181c1f!important;background-image:none!important;
+  border:1px solid #3a3d40!important;color:#e5e0d5!important;
+  min-height:44px;box-shadow:none!important;
+}
+body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn:hover:not(:disabled),
+body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn:active:not(:disabled){
+  border-color:#9b2c2a!important;background:#221a1b!important;color:#ece8df!important;
+}
+.hv-hub-embedded-panes .hv-alch-beat-btn{
+  background:#9b2c2a!important;background-image:none!important;
+  color:#ece8df!important;border:1.5px solid #b84a46!important;
+  min-height:44px;font-weight:800;
+}
+.hv-hub-embedded-panes .hv-alch-beat-btn:hover:not(:disabled),
+.hv-hub-embedded-panes .hv-alch-beat-btn:active:not(:disabled){
+  background:#b03533!important;border-color:#d46a66!important;color:#ffffff!important;
+}
+.hv-hub-embedded-panes [data-flame-beat],
+.hv-hub-embedded-panes [data-flame-cancel]{
+  min-height:40px!important;min-width:88px;padding:8px 14px!important;
+}
+.hv-hub-embedded-panes [data-flame-beat]{
+  background:#9b2c2a!important;border:1.5px solid #b84a46!important;color:#ece8df!important;font-weight:800;
+}
+.hv-hub-embedded-panes [data-flame-cancel]{
+  background:#181c1f!important;border:1px solid #3a3d40!important;color:#cbc6ba!important;
+}
+
 
 
 

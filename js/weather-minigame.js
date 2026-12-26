@@ -246,11 +246,11 @@ const LOI_MINIGAME = (() => {
       hostEl.innerHTML = `
         <div class="loi-minigame-banner">
           <div class="loi-minigame-banner-text">
-            <strong>⛈️ Cơ Duyên Lôi Vũ: Đón Tia Thiên Lôi</strong>
+            <strong>◈ Cơ Duyên Lôi Vũ: Đón Tia Thiên Lôi</strong>
             <small>${cd > 0 ? `Lôi khí đang tích tụ lại — sẵn sàng sau ${cd} lượt.` : bonusNote}</small>
           </div>
           <button type="button" class="loi-minigame-start-btn" data-loi-start="1" ${cd > 0 ? "disabled" : ""}>
-            ${cd > 0 ? `Chờ ${cd} lượt` : "⚡ Đón Thiên Lôi"}
+            ${cd > 0 ? `Chờ ${cd} lượt` : "Đón Thiên Lôi"}
           </button>
         </div>
       `;
@@ -264,15 +264,15 @@ const LOI_MINIGAME = (() => {
       hostEl.innerHTML = `
         <div class="loi-minigame-card">
           <div class="loi-minigame-title">
-            <span>⚡ HỨNG LÔI DỊCH — CHẠM ĐÚNG VÙNG SÁNG</span>
-            <small>Phím Space / Chạm nút</small>
+            <span>◈ HỨNG LÔI DỊCH — CHẠM ĐÚNG VÙNG NGỌC</span>
+            <small>Space / Chạm nút</small>
           </div>
           <div class="loi-track-wrap" id="loi-mg-track">
             <div class="loi-sweet-zone" style="left:${(sweetStart * 100).toFixed(1)}%;width:${(sweetWidth * 100).toFixed(1)}%;"></div>
             <div class="loi-cursor" id="loi-mg-cursor" style="transform:translateX(0px);"></div>
           </div>
           <div class="loi-minigame-actions">
-            <button type="button" class="loi-catch-btn" data-loi-catch="1">⚡ HỨNG LÔI NGAY!</button>
+            <button type="button" class="loi-catch-btn" data-loi-catch="1">HỨNG LÔI NGAY</button>
             <button type="button" class="loi-cancel-btn" data-loi-cancel="1">Thôi</button>
           </div>
         </div>

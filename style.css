@@ -2566,9 +2566,9 @@ body.feedback-boss #event-panel {
 
 .hv-flame-encounter,
 .hv-flame-mg-box {
-  background: linear-gradient(135deg, rgba(127, 29, 29, 0.36), rgba(30, 27, 75, 0.42));
-  border: 1px solid rgba(248, 113, 113, 0.55);
-  box-shadow: 0 0 14px rgba(248, 113, 113, 0.14);
+  background: #141719;
+  border: 1px solid #3a3d40;
+  box-shadow: none;
 }
 
 .hv-flame-list {
@@ -2584,18 +2584,18 @@ body.feedback-boss #event-panel {
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: rgba(15, 23, 42, 0.62);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #181c1f;
+  border: 1px solid #3a3d40;
   font-size: 0.76rem;
 }
 
 .hv-flame-mg-track {
   position: relative;
-  height: 18px;
+  height: 20px;
   margin-top: 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: #0e1012;
+  border: 1px solid #3a3d40;
   overflow: hidden;
 }
 
@@ -2603,9 +2603,9 @@ body.feedback-boss #event-panel {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.32), rgba(249, 115, 22, 0.55), rgba(251, 191, 36, 0.32));
-  border-left: 1px solid rgba(253, 224, 71, 0.9);
-  border-right: 1px solid rgba(253, 224, 71, 0.9);
+  background: rgba(91, 158, 150, 0.45);
+  border-left: 1px solid #5b9e96;
+  border-right: 1px solid #5b9e96;
 }
 
 .hv-flame-mg-cursor {
@@ -2615,8 +2615,8 @@ body.feedback-boss #event-panel {
   width: 6px;
   margin-left: -3px;
   border-radius: 3px;
-  background: #fef08a;
-  box-shadow: 0 0 10px rgba(253, 224, 71, 0.95);
+  background: #cbc6ba;
+  box-shadow: 0 0 8px rgba(203, 198, 186, 0.7);
   will-change: left;
 }
 
@@ -2624,8 +2624,16 @@ body.feedback-boss #event-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 10px 8px;
+  margin-top: 10px;
+}
+
+.hv-flame-mg-actions [data-flame-beat],
+.hv-flame-mg-actions [data-flame-cancel] {
+  min-height: 40px;
+  min-width: 88px;
+  padding: 8px 14px;
+  touch-action: manipulation;
 }
 
 .hv-alch-metrics .is-lightning {
@@ -3291,16 +3299,16 @@ body.feedback-boss #event-panel {
   cursor: pointer;
 }
 
-/* Cơ chế 1: Khung đỏ Sát Chiêu Boss [PHÁ CHIÊU] hitbox lớn cho mobile */
+/* Cơ chế 1: Khung Sát Chiêu Boss [PHÁ CHIÊU] — Đá Mực Lạnh */
 .hv-boss-parry-box {
-  padding: 9px 10px;
-  border-radius: 9px;
-  border: 2px solid rgba(239, 68, 68, 0.92);
-  background: rgba(127, 29, 29, 0.72);
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #9b2c2a;
+  background: #141719;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+  gap: 7px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
 }
 
 .hv-boss-parry-head,
@@ -3309,7 +3317,7 @@ body.feedback-boss #event-panel {
   align-items: center;
   justify-content: space-between;
   font-size: 0.78rem;
-  color: #fef2f2;
+  color: #e5e0d5;
 }
 
 .hv-boss-parry-track,
@@ -3317,14 +3325,14 @@ body.feedback-boss #event-panel {
   position: relative;
   height: 16px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 1px solid rgba(254, 202, 202, 0.55);
+  background: #0e1012;
+  border: 1px solid #3a3d40;
   overflow: hidden;
 }
 
 .hv-boss-parry-fill {
   height: 100%;
-  background: linear-gradient(90deg, #ef4444, #f97316, #fde047);
+  background: linear-gradient(90deg, #7a211f, #9b2c2a, #c27874);
   will-change: width;
 }
 
@@ -3332,35 +3340,42 @@ body.feedback-boss #event-panel {
 .hv-alch-beat-btn {
   min-height: 44px;
   padding: 10px 14px;
-  border-radius: 9px;
-  border: 2px solid rgba(254, 240, 138, 0.9);
-  background: linear-gradient(135deg, #dc2626, #ea580c);
-  color: #fff;
+  border-radius: 7px;
+  border: 1.5px solid #b84a46;
+  background: #9b2c2a;
+  color: #ece8df;
   font-weight: 800;
   font-size: 0.84rem;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-/* Cơ chế 2: Nhịp Điều Hỏa */
+.hv-boss-parry-btn:hover:not(:disabled),
+.hv-alch-beat-btn:hover:not(:disabled) {
+  background: #b03533;
+  border-color: #d46a66;
+  color: #ffffff;
+}
+
+/* Cơ chế 2: Nhịp Điều Hỏa (Đá Mực Lạnh) */
 .hv-alch-beat-box {
   margin-top: 8px;
-  padding: 9px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(251, 146, 60, 0.75);
-  background: rgba(67, 20, 7, 0.65);
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #3a3d40;
+  background: #141719;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .hv-alch-beat-zone {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(52, 211, 153, 0.42);
-  border-left: 1px solid #34d399;
-  border-right: 1px solid #34d399;
+  background: rgba(91, 158, 150, 0.45);
+  border-left: 1px solid #5b9e96;
+  border-right: 1px solid #5b9e96;
 }
 
 .hv-alch-beat-cursor {
@@ -3370,19 +3385,21 @@ body.feedback-boss #event-panel {
   width: 6px;
   margin-left: -3px;
   border-radius: 3px;
-  background: #fef08a;
-  box-shadow: 0 0 10px rgba(253, 224, 71, 0.95);
+  background: #cbc6ba;
+  box-shadow: 0 0 8px rgba(203, 198, 186, 0.7);
   will-change: left;
 }
 
 .hv-alch-beat-btn {
-  background: linear-gradient(135deg, #7a211f, #9b2c2a);
-  color: #0f172a;
+  background: #9b2c2a;
+  border-color: #b84a46;
+  color: #ece8df;
 }
 
 .hv-trib-stances .option-btn.is-favored {
-  border-color: rgba(250, 204, 21, 0.78);
-  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.25);
+  border-color: #5b9e96;
+  background: #162223;
+  box-shadow: none;
 }
 
 /* =========================================================================

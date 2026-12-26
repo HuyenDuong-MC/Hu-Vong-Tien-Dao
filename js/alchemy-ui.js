@@ -133,6 +133,12 @@
         if (startMgBtn && !startMgBtn.disabled && typeof global.FLAMES_SYSTEM !== "undefined") {
           global.FLAMES_SYSTEM.startMinigame(startMgBtn.dataset.flameStartMg || null, state, logFn);
           this.render(state);
+          if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(() => {
+              const box = panel.querySelector(".hv-flame-mg-box");
+              if (box && typeof box.scrollIntoView === "function") box.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+          }
           return;
         }
         if (ev.target.closest("[data-flame-beat]") && typeof global.FLAMES_SYSTEM !== "undefined") {
@@ -195,6 +201,12 @@
               }
             });
             this.render(state);
+            if (typeof requestAnimationFrame === "function") {
+              requestAnimationFrame(() => {
+                const box = panel.querySelector(".hv-alch-beat-box");
+                if (box && typeof box.scrollIntoView === "function") box.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
+            }
             return;
           }
           global.ALCHEMY_SYSTEM.brewPill(state, this._selectedLine, this._selectedTierIdx, logFn, this._selectedHerbId || null);
@@ -262,8 +274,8 @@
               <div class="hv-flame-title-row">
                 ${this._flameIcon(mg.flameId, 30)}
                 <div>
-                  <div><strong>🔥 Đang Chịu Nhiệt Thu Phục: ${this._esc(mg.flameName)}</strong> ${this._badge(mg.flameTier)}</div>
-                  <div class="hv-alch-sub">Nhịp chuẩn: <b>${mg.hits}/${mg.beatsRequired}</b> • Hụt nhịp: <b style="color:#fca5a5;">${mg.misses}/${mg.maxMisses}</b> (hụt sẽ trừ HP &amp; tổn thương Ngũ Tạng)</div>
+                  <div><strong>◈ Đang Chịu Nhiệt Thu Phục: ${this._esc(mg.flameName)}</strong> ${this._badge(mg.flameTier)}</div>
+                  <div class="hv-alch-sub">Nhịp chuẩn: <b>${mg.hits}/${mg.beatsRequired}</b> • Hụt nhịp: <b style="color:#c27874;">${mg.misses}/${mg.maxMisses}</b> (hụt sẽ trừ HP &amp; tổn thương Ngũ Tạng)</div>
                 </div>
               </div>
             </div>
@@ -273,7 +285,7 @@
             </div>
             <div class="hv-alch-sub" style="margin-top:6px;">${this._esc(mg.lastMsg)}</div>
             <div class="hv-flame-mg-actions">
-              <button type="button" class="cloud-btn is-sm is-primary" data-flame-beat="1" ${state.isDead ? "disabled" : ""}>🔥 Áp Chế Nhịp Hỏa</button>
+              <button type="button" class="cloud-btn is-sm is-primary" data-flame-beat="1" ${state.isDead ? "disabled" : ""}>◈ Áp Chế Nhịp Hỏa</button>
               <button type="button" class="collapse-toggle-btn" data-flame-cancel="1">Tạm Dừng</button>
             </div>
           </div>
@@ -463,14 +475,14 @@
         ? `
           <div class="hv-alch-beat-box">
             <div class="hv-alch-beat-head">
-              <strong>🔥 NHỊP ĐIỀU HỎA (Địa+): Canh vùng ổn định!</strong>
+              <strong>◈ NHỊP ĐIỀU HỎA (Địa+): Canh vùng ổn định!</strong>
               <span class="hv-alch-beat-timer">${beatSt.remaining.toFixed(1)}s</span>
             </div>
             <div class="hv-alch-beat-track">
               <div class="hv-alch-beat-zone" style="left:${beatSt.zoneStart * 100}%;width:${(beatSt.zoneEnd - beatSt.zoneStart) * 100}%"></div>
               <div class="hv-alch-beat-cursor" style="left:${(beatSt.cursor * 100).toFixed(1)}%"></div>
             </div>
-            <button type="button" class="hv-alch-beat-btn" data-alch-beat-hit="1">🔥 ĐIỀU HỎA NGAY (-50% Đan Độc • +15% Đan Văn)</button>
+            <button type="button" class="hv-alch-beat-btn" data-alch-beat-hit="1">◈ ĐIỀU HỎA NGAY (-50% Đan Độc · +15% Đan Văn)</button>
           </div>
         `
         : "";

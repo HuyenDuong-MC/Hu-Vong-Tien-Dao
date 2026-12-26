@@ -147,14 +147,14 @@
     return `
         <div class="hv-boss-parry-box">
           <div class="hv-boss-parry-head">
-            <span>🚨 <strong>${esc(parry.foeName)}</strong> GỒNG SÁT CHIÊU!</span>
+            <span>◈ <strong>${esc(parry.foeName)}</strong> GỒNG SÁT CHIÊU</span>
             <strong class="hv-boss-parry-timer">${parry.remaining.toFixed(1)}s</strong>
           </div>
           <div class="hv-boss-parry-track">
             <div class="hv-boss-parry-fill" style="width:${(parry.pct * 100).toFixed(1)}%"></div>
           </div>
           <button type="button" class="hv-boss-parry-btn" data-diff-act="boss-parry">
-            ⚡ PHÁ CHIÊU NGAY (Chặn 80% • Phản 20% • Choáng 1 nhịp)
+            [PHÁ CHIÊU] Chặn 80% · Phản 20% · Choáng 1 nhịp
           </button>
         </div>
       `;

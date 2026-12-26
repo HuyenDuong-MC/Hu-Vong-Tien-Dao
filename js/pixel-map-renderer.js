@@ -628,6 +628,7 @@ if(evPanel&&!evPanel.querySelector("#hv-drawer-close-event")){
 var eb=document.createElement("button");
 eb.type="button";eb.id="hv-drawer-close-event";eb.className="hv-drawer-close hv-drawer-close-event";eb.setAttribute("aria-label","Ẩn bảng sự kiện về bản đồ");eb.textContent="✕";
 evPanel.insertBefore(eb,evPanel.firstChild);
+listen(eb,"pointerdown",function(ev){ev.stopPropagation();});
 listen(eb,"click",function(){
 var st=getSt();
 var mg=st&&st.activeMinigame&&typeof st.activeMinigame==="object"?st.activeMinigame:null;

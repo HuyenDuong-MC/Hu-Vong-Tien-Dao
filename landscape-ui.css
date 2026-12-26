@@ -97,7 +97,7 @@ body {
   color: #cbd5e1;
 }
 
-/* --- Minigame Hứng Lôi Dịch (Thanh Nhịp Ngang) --- */
+/* --- Minigame Hứng Lôi Dịch (Thanh Nhịp Ngang — Đá Mực Lạnh) --- */
 .loi-minigame-host {
   margin: 6px 0 8px;
 }
@@ -108,37 +108,44 @@ body {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: linear-gradient(90deg, rgba(14, 42, 68, 0.88), rgba(24, 30, 52, 0.92));
-  border: 1px solid rgba(56, 189, 248, 0.65);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.18);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #141719;
+  border: 1px solid #3a3d40;
+  box-shadow: none;
 }
 
 .loi-minigame-banner-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 0.76rem;
-  color: #e0f2fe;
+  font-size: 0.78rem;
+  color: #e5e0d5;
 }
 
 .loi-minigame-banner-text small {
-  color: #bae6fd;
-  font-size: 0.68rem;
+  color: #cbc6ba;
+  font-size: 0.7rem;
 }
 
 .loi-minigame-start-btn {
-  padding: 7px 12px;
-  border-radius: 8px;
-  border: 1px solid #38bdf8;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: #ffffff;
+  min-height: 40px;
+  min-width: 64px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #5b9e96;
+  background: #182325;
+  color: #ece8df;
   font-weight: 800;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
+}
+
+.loi-minigame-start-btn:hover:not(:disabled) {
+  border-color: #7abfb7;
+  background: #1e2d30;
 }
 
 .loi-minigame-start-btn:disabled {
@@ -148,10 +155,10 @@ body {
 
 .loi-minigame-card {
   padding: 10px 12px;
-  border-radius: 11px;
-  background: radial-gradient(circle at 50% 0%, rgba(14, 58, 96, 0.9), rgba(10, 14, 24, 0.98));
-  border: 1px solid rgba(56, 189, 248, 0.8);
-  box-shadow: 0 0 22px rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  background: #141719;
+  border: 1px solid #3a3d40;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -162,17 +169,22 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 800;
-  color: #fde68a;
+  color: #e5e0d5;
+}
+
+.loi-minigame-title small {
+  color: #cbc6ba;
+  font-weight: 600;
 }
 
 .loi-track-wrap {
   position: relative;
-  height: 30px;
+  height: 28px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #0e1012;
+  border: 1px solid #3a3d40;
   overflow: hidden;
 }
 
@@ -181,9 +193,9 @@ body {
   top: 2px;
   bottom: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.35), rgba(250, 204, 21, 0.8), rgba(56, 189, 248, 0.35));
-  border: 1px solid rgba(254, 240, 138, 0.9);
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+  background: rgba(91, 158, 150, 0.48);
+  border: 1px solid #5b9e96;
+  box-shadow: none;
 }
 
 .loi-cursor {
@@ -191,11 +203,11 @@ body {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 14px;
-  margin-left: -7px;
+  width: 10px;
+  margin-left: -5px;
   border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 0 14px #38bdf8, 0 0 6px #fef08a;
+  background: #cbc6ba;
+  box-shadow: 0 0 8px rgba(203, 198, 186, 0.65);
   will-change: transform;
 }
 
@@ -207,25 +219,34 @@ body {
 
 .loi-catch-btn {
   flex: 1;
+  min-height: 44px;
+  min-width: 64px;
   padding: 10px 14px;
-  border-radius: 9px;
-  border: 1px solid #facc15;
-  background: linear-gradient(135deg, #ca8a04, #ea580c);
-  color: #ffffff;
-  font-size: 0.88rem;
+  border-radius: 6px;
+  border: 1.5px solid #b84a46;
+  background: #9b2c2a;
+  color: #ece8df;
+  font-size: 0.86rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   cursor: pointer;
   touch-action: manipulation;
 }
 
+.loi-catch-btn:hover:not(:disabled) {
+  background: #b03533;
+}
+
 .loi-cancel-btn {
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 59, 0.85);
-  color: #cbd5e1;
+  min-height: 44px;
+  min-width: 64px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid #3a3d40;
+  background: #181c1f;
+  color: #cbc6ba;
   font-size: 0.78rem;
+  font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
 }
