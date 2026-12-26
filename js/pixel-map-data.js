@@ -82,14 +82,142 @@ lights:[
 {x:0.711,y:0.485,r:0.055,color:"255,158,72",alpha:0.28,kind:"brazier"}
 ]
 };
+var LAYERED_ZONE_CONFIGS={
+"vong-the-bien-gioi":{
+id:"vong-the-bien-gioi",
+name:"Vọng Thê Biên Giới",
+isLayered:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/vong-the-bien-gioi/ground.webp",
+structures:"assets/maps/vong-the-bien-gioi/structures.webp"
+},
+spawn:{nx:0.76,ny:0.65,facing:"up"},
+palette:PALETTES["vong-the-bien-gioi"],
+fog:{color:"172,190,198",alpha:0.09},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.53,ny:0.85,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.75,ny:0.52,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.30,ny:0.86,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.34,ny:0.44,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Vọng Thê Biên Giới",nx:0.60,ny:0.59,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.18,ny:0.37,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.83,ny:0.42,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.48,ny:0.58,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"vt-sky-north",kind:"wall",pts:[[0,0],[1,0],[1,0.20],[0,0.20]]},
+{id:"vt-chasm-mid",kind:"water",pts:[[0.44,0.34],[0.62,0.34],[0.61,0.52],[0.45,0.52]]},
+{id:"vt-chasm-south",kind:"water",pts:[[0.10,0.56],[0.46,0.58],[0.47,0.77],[0.09,0.76]]},
+{id:"vt-cliff-east",kind:"wall",pts:[[0.89,0.20],[1,0.20],[1,1],[0.80,1],[0.81,0.77],[0.89,0.74]]},
+{id:"vt-west-edge",kind:"wall",pts:[[0,0.20],[0.10,0.20],[0.10,1],[0,1]]},
+{id:"vt-tents-nw",kind:"wall",pts:[[0.15,0.21],[0.41,0.21],[0.41,0.33],[0.15,0.32]]},
+{id:"vt-bottom-ridge",kind:"wall",pts:[[0.10,0.94],[0.79,0.94],[0.79,1],[0.10,1]]}
+],
+lights:[
+{x:0.308,y:0.325,r:0.048,color:"255,152,66",alpha:0.26,kind:"brazier"},
+{x:0.391,y:0.535,r:0.046,color:"255,152,66",alpha:0.24,kind:"brazier"},
+{x:0.445,y:0.485,r:0.044,color:"255,152,66",alpha:0.22,kind:"brazier"},
+{x:0.238,y:0.725,r:0.036,color:"255,176,92",alpha:0.20,kind:"lantern"},
+{x:0.334,y:0.865,r:0.036,color:"255,176,92",alpha:0.20,kind:"lantern"},
+{x:0.530,y:0.840,r:0.065,color:"110,225,212",alpha:0.20,kind:"gate"}
+]
+},
+"hu-anh-tram-lam":{
+id:"hu-anh-tram-lam",
+name:"Hư Ảnh Trầm Lâm",
+isLayered:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/hu-anh-tram-lam/ground.webp",
+structures:"assets/maps/hu-anh-tram-lam/structures.webp"
+},
+spawn:{nx:0.51,ny:0.57,facing:"up"},
+palette:PALETTES["hu-anh-tram-lam"],
+fog:{color:"146,184,168",alpha:0.10},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.70,ny:0.39,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.51,ny:0.47,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.31,ny:0.39,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.25,ny:0.82,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Hư Ảnh Trầm Lâm",nx:0.78,ny:0.34,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.77,ny:0.81,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.23,ny:0.35,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.64,ny:0.69,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"ha-forest-north",kind:"wall",pts:[[0,0],[1,0],[1,0.22],[0,0.22]]},
+{id:"ha-shrine-nw",kind:"wall",pts:[[0,0.22],[0.27,0.22],[0.27,0.31],[0.16,0.31],[0.16,0.66],[0,0.66]]},
+{id:"ha-phonebooth",kind:"wall",pts:[[0,0.66],[0.18,0.66],[0.18,0.85],[0,0.85]]},
+{id:"ha-stream-west",kind:"water",pts:[[0.16,0.47],[0.41,0.49],[0.38,0.63],[0.16,0.62]]},
+{id:"ha-stream-north",kind:"water",pts:[[0.41,0.22],[0.60,0.22],[0.59,0.41],[0.42,0.40]]},
+{id:"ha-stream-south",kind:"water",pts:[[0.38,0.77],[0.61,0.76],[0.61,1],[0.36,1]]},
+{id:"ha-stream-east",kind:"water",pts:[[0.69,0.47],[1,0.47],[1,0.72],[0.69,0.70]]},
+{id:"ha-forest-east",kind:"wall",pts:[[0.90,0.22],[1,0.22],[1,1],[0.90,1]]}
+],
+lights:[
+{x:0.573,y:0.438,r:0.046,color:"168,238,184",alpha:0.26,kind:"lantern"},
+{x:0.258,y:0.865,r:0.044,color:"196,238,162",alpha:0.24,kind:"lantern"},
+{x:0.855,y:0.425,r:0.080,color:"105,228,206",alpha:0.24,kind:"gate"},
+{x:0.700,y:0.385,r:0.060,color:"120,226,204",alpha:0.18,kind:"gate"}
+]
+},
+"u-minh-co-trach":{
+id:"u-minh-co-trach",
+name:"U Minh Cổ Trạch",
+isLayered:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/u-minh-co-trach/ground.webp",
+structures:"assets/maps/u-minh-co-trach/structures.webp"
+},
+spawn:{nx:0.38,ny:0.68,facing:"up"},
+palette:PALETTES["u-minh-co-trach"],
+fog:{color:"142,178,176",alpha:0.10},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.56,ny:0.57,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.67,ny:0.44,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.23,ny:0.78,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.80,ny:0.33,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • U Minh Cổ Trạch",nx:0.52,ny:0.33,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.16,ny:0.48,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.74,ny:0.83,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.28,ny:0.51,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"um-mansion-north",kind:"wall",pts:[[0.22,0],[0.64,0],[0.64,0.28],[0.22,0.28]]},
+{id:"um-marsh-nw",kind:"water",pts:[[0,0],[0.22,0],[0.22,0.35],[0,0.35]]},
+{id:"um-canal-mid",kind:"water",pts:[[0.28,0.29],[0.49,0.29],[0.49,0.44],[0.28,0.44]]},
+{id:"um-house-sw",kind:"wall",pts:[[0.20,0.58],[0.31,0.58],[0.31,0.70],[0.20,0.70]]},
+{id:"um-house-center",kind:"wall",pts:[[0.41,0.45],[0.52,0.45],[0.52,0.55],[0.41,0.55]]},
+{id:"um-house-south",kind:"wall",pts:[[0.46,0.65],[0.57,0.65],[0.57,0.76],[0.46,0.76]]},
+{id:"um-marsh-south",kind:"water",pts:[[0.33,0.81],[0.64,0.81],[0.64,1],[0.33,1]]},
+{id:"um-marsh-east",kind:"water",pts:[[0.66,0.49],[1,0.49],[1,0.73],[0.66,0.72]]},
+{id:"um-pavilion-ne",kind:"wall",pts:[[0.86,0],[1,0],[1,0.48],[0.86,0.48]]}
+],
+lights:[
+{x:0.309,y:0.772,r:0.042,color:"235,92,74",alpha:0.26,kind:"lantern"},
+{x:0.802,y:0.185,r:0.044,color:"235,92,74",alpha:0.24,kind:"lantern"},
+{x:0.908,y:0.205,r:0.044,color:"235,92,74",alpha:0.24,kind:"lantern"},
+{x:0.560,y:0.565,r:0.068,color:"105,212,196",alpha:0.20,kind:"gate"}
+]
+}
+};
 function getZone(zoneId){
 var id=String(zoneId||SAFE_HUB_ID);
 if(id===SAFE_HUB_ID)return SAFE_HUB_MAP;
+if(LAYERED_ZONE_CONFIGS[id])return LAYERED_ZONE_CONFIGS[id];
 var zones=typeof global.getMapZones==="function"?global.getMapZones():[];
 var meta=zones.find(function(z){return z&&z.id===id;});
 var ents=BASE_ENTITIES.map(function(e){var c={id:e.id,kind:e.kind,name:e.name,x:e.x,y:e.y,hint:e.hint};if(e.minTaint!=null)c.minTaint=e.minTaint;if(e.kind==="foe"&&meta)c.name="Dị Ảnh • "+meta.name;return c;});
 return{id:id,name:meta?meta.name:"Vọng Thê Biên Giới",w:BASE_GRID[0].length,h:BASE_GRID.length,grid:BASE_GRID,spawn:{x:8,y:8,facing:"up"},palette:PALETTES[id]||PALETTES["default"],entities:ents};
 }
 function isSafeHub(zoneId){return String(zoneId||"")===SAFE_HUB_ID;}
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone};
+global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone};
 })(typeof window!=="undefined"?window:globalThis);

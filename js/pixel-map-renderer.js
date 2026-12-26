@@ -34,8 +34,8 @@ function loadLayerImage(url){
 if(!url||typeof Image==="undefined")return{img:null,status:"error"};
 if(layerCache.has(url))return layerCache.get(url);
 var entry={img:new Image(),status:"loading",url:url};
-entry.img.onload=function(){entry.status="ready";if(rt.mounted&&rt.zone)renderFrame(getSt(),false);};
-entry.img.onerror=function(){entry.status="error";if(rt.mounted&&rt.zone)renderFrame(getSt(),false);};
+entry.img.onload=function(){entry.status="ready";if(rt.mounted&&rt.zone&&!rt.rafId)renderFrame(getSt(),false);};
+entry.img.onerror=function(){entry.status="error";if(rt.mounted&&rt.zone&&!rt.rafId)renderFrame(getSt(),false);};
 entry.img.src=url;
 layerCache.set(url,entry);
 return entry;
@@ -300,17 +300,66 @@ ctx.beginPath();ctx.arc(lx,ly,lr*pulse,0,Math.PI*2);ctx.fill();
 }
 ctx.restore();
 }
-function drawLayeredFogPuffs(ctx,tr,t){
+function drawLayeredFogPuffs(ctx,z,tr,t){
+var fc=(z&&z.fog&&z.fog.color)||"170,192,202";
+var fa=(z&&z.fog&&z.fog.alpha)||0.10;
 ctx.save();
 for(var i=0;i<5;i++){
 var fx=((i*340+t*(14+i*3))%(tr.ww+360))-180;
 var fy=(i<2?tr.wh*(0.06+i*0.05):tr.wh*(0.84+(i-2)*0.05))+Math.sin(t*0.7+i)*10;
 var fr=160+i*24;
 var fg=ctx.createRadialGradient(fx,fy,10,fx,fy,fr);
-fg.addColorStop(0,"rgba(170,192,202,0.10)");
-fg.addColorStop(1,"rgba(170,192,202,0)");
+fg.addColorStop(0,"rgba("+fc+","+fa+")");
+fg.addColorStop(1,"rgba("+fc+",0)");
 ctx.fillStyle=fg;ctx.beginPath();ctx.arc(fx,fy,fr,0,Math.PI*2);ctx.fill();
 }
+ctx.restore();
+}
+function drawLayeredEnt(ctx,e,z,t,st){
+var spec=ENTITY_SPRITES[e.kind];
+if(!spec)return;
+var ec=global.PIXEL_MAP_ENGINE.getEntityCenter(e,z);
+var footX=ec.x,footY=ec.y;
+var phase=entityPhase(e);
+var isFloating=Boolean(spec.floatSpeed);
+var bobY=isFloating?(Math.sin(t*spec.floatSpeed+phase)*4.5):0;
+var shScale=isFloating?(1-bobY*0.025):1;
+var done=e.kind==="leyline"&&Boolean(st&&st.leylineScoutDoneForEntry);
+var entry=loadLayerImage(spec.url);
+ctx.save();
+if(spec.aura&&!done){
+var auraA=0.12+0.11*(0.5+0.5*Math.sin(t*3.1+phase));
+var auraR=spec.shRx*2.4;
+var g=ctx.createRadialGradient(footX,footY,3,footX,footY,auraR);
+g.addColorStop(0,"rgba(116,198,190,"+auraA.toFixed(3)+")");
+g.addColorStop(1,"rgba(116,198,190,0)");
+ctx.fillStyle=g;
+ctx.beginPath();ctx.ellipse(footX,footY,auraR,spec.shRy*2.5,0,0,Math.PI*2);ctx.fill();
+}
+ctx.fillStyle="rgba(8,10,12,0.44)";
+ctx.beginPath();ctx.ellipse(footX,footY,spec.shRx*1.55*shScale,spec.shRy*1.55*shScale,0,0,Math.PI*2);ctx.fill();
+if(entry&&entry.status==="ready"&&entry.img&&entry.img.naturalHeight>0){
+ctx.imageSmoothingEnabled=true;
+if(done)ctx.globalAlpha=0.72;
+var targetH=spec.h*1.65;
+var sc=targetH/entry.img.naturalHeight,dw=entry.img.naturalWidth*sc,dh=targetH;
+ctx.drawImage(entry.img,footX-dw*spec.anchorX,footY-dh*spec.anchorY+bobY,dw,dh);
+}
+ctx.restore();
+}
+function drawLayeredWeatherTint(ctx,tr,st){
+if(typeof WEATHER_SYSTEM==="undefined"||typeof WEATHER_SYSTEM.getCurrent!=="function")return;
+var w=WEATHER_SYSTEM.getCurrent(st);
+var wid=String((w&&w.id)||"");
+var tint="";
+if(wid==="huyet-nguyet")tint="rgba(145,28,36,0.10)";
+else if(wid==="suong-xam")tint="rgba(128,150,160,0.08)";
+else if(wid==="loi-bao"||wid==="bao-loi")tint="rgba(46,74,102,0.10)";
+else if(wid==="am-tram")tint="rgba(22,30,38,0.06)";
+if(!tint)return;
+ctx.save();
+ctx.fillStyle=tint;
+ctx.fillRect(0,0,tr.ww,tr.wh);
 ctx.restore();
 }
 function drawLayeredVignette(ctx,tr){
@@ -364,20 +413,45 @@ ctx.translate(tr.ox,tr.oy);
 ctx.scale(tr.scale,tr.scale);
 var gEnt=loadLayerImage(z.layers&&z.layers.ground);
 var sEnt=loadLayerImage(z.layers&&z.layers.structures);
+var structsOver=!z.safeHub;
 if(gEnt.status==="ready")ctx.drawImage(gEnt.img,0,0,tr.ww,tr.wh);
 else drawLayeredFallback(ctx,z,tr);
-if(sEnt.status==="ready")ctx.drawImage(sEnt.img,0,0,tr.ww,tr.wh);
+if(!structsOver&&sEnt.status==="ready")ctx.drawImage(sEnt.img,0,0,tr.ww,tr.wh);
+// 1) Ánh sáng & sương nền vẽ TRƯỚC nhân vật/thực thể để không làm bệch sáng sprite
 drawLayeredLights(ctx,z,tr,t);
-drawLayeredFogPuffs(ctx,tr,t);
+drawLayeredFogPuffs(ctx,z,tr,t);
 for(var i=0;i<rt.trail.length;i++){var trl=rt.trail[i];ctx.fillStyle=trl.blood?"#9e2432":"#9bb0be";ctx.globalAlpha=Math.max(0,trl.life/2.2)*0.45;ctx.fillRect(trl.x-4,trl.y-2,8,5);}ctx.globalAlpha=1;
 for(var r=rt.ripples.length-1;r>=0;r--){var rp=rt.ripples[r];rp.life-=0.03;if(rp.life<=0){rt.ripples.splice(r,1);continue;}ctx.strokeStyle="#7fd1c9";ctx.globalAlpha=rp.life;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(rp.x,rp.y,(1-rp.life)*26+6,0,Math.PI*2);ctx.stroke();}ctx.globalAlpha=1;
 drawDustPool(ctx,0,0);
+// 2) Y-sort nhân vật + thực thể theo tọa độ y đáy chân
+var visEnts=global.PIXEL_MAP_ENGINE.getVisibleEntities(z,st,rt.pos);
+var yList=[];
+for(var ei=0;ei<visEnts.length;ei++){
+var ent=visEnts[ei];
+if(!ENTITY_SPRITES[ent.kind])continue;
+var ec=global.PIXEL_MAP_ENGINE.getEntityCenter(ent,z);
+yList.push({t:"e",id:ent.id,y:ec.y,e:ent});
+}
+var pFootY=rt.pos.y+16+12*1.65;
+yList.push({t:"p",id:"player",y:pFootY});
+yList.sort(function(a,b){return a.y-b.y;});
+rt.lastRenderOrder=yList.map(function(it){return{t:it.t,id:it.id,y:Math.round(it.y)};});
+for(var yi=0;yi<yList.length;yi++){
+if(yList[yi].t==="p"){
 ctx.save();ctx.translate(rt.pos.x+16,rt.pos.y+16);ctx.scale(1.65,1.65);ctx.translate(-16,-16);
 ctx.imageSmoothingEnabled=false;
 drawPlayer(ctx,{x:0,y:0,facing:rt.pos.facing},0,0,t,rt.walkPhase,moving);
 ctx.restore();
+}else{
+drawLayeredEnt(ctx,yList[yi].e,z,t,st);
+}
+}
 ctx.imageSmoothingEnabled=true;
+// 3) Lớp che mái/vòm cổng (structures) vẽ SAU player + entities
+if(structsOver&&sEnt.status==="ready")ctx.drawImage(sEnt.img,0,0,tr.ww,tr.wh);
+// 4) Vignette mép + tint thời tiết nhẹ (<= 0.12)
 drawLayeredVignette(ctx,tr);
+drawLayeredWeatherTint(ctx,tr,st);
 if(rt.debugOverlay)drawLayeredDebug(ctx,z,tr);
 ctx.restore();
 }
