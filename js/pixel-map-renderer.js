@@ -413,7 +413,7 @@ ctx.translate(tr.ox,tr.oy);
 ctx.scale(tr.scale,tr.scale);
 var gEnt=loadLayerImage(z.layers&&z.layers.ground);
 var sEnt=loadLayerImage(z.layers&&z.layers.structures);
-var structsOver=!z.safeHub;
+var structsOver=z.structuresAbove!==false;
 if(gEnt.status==="ready")ctx.drawImage(gEnt.img,0,0,tr.ww,tr.wh);
 else drawLayeredFallback(ctx,z,tr);
 if(!structsOver&&sEnt.status==="ready")ctx.drawImage(sEnt.img,0,0,tr.ww,tr.wh);

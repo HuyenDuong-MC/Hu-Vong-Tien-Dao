@@ -23,6 +23,8 @@ var PALETTES={
 "hu-anh-tram-lam":{g0:"#17201b",g1:"#212c24",p0:"#2d3a30",p1:"#232e26",w0:"#0e1410",w1:"#364638",tr:"#15261b",wa:"#13201e",fo:"#7f998a",ac:"#9ee0a8"},
 "u-minh-co-trach":{g0:"#171e20",g1:"#1f282a",p0:"#2f3b3b",p1:"#242f30",w0:"#0e1315",w1:"#3a4848",tr:"#1a2422",wa:"#101b1c",fo:"#7b9391",ac:"#67c9b0"},
 "quy-khoc-co-tran":{g0:"#20171a",g1:"#2b1e23",p0:"#422b32",p1:"#302026",w0:"#140d10",w1:"#52353d",tr:"#28171c",wa:"#1f1116",fo:"#a57a83",ac:"#e05b70"},
+"suong-xam-co-thanh":{g0:"#1c2024",g1:"#262c31",p0:"#3b4248",p1:"#2c3238",w0:"#111519",w1:"#475058",tr:"#1d2522",wa:"#151e24",fo:"#9aa5ae",ac:"#8ec7c2"},
+"co-thien-di-tich":{g0:"#1b1e22",g1:"#252a30",p0:"#3a4046",p1:"#2b3036",w0:"#111418",w1:"#4b525a",tr:"#1f2622",wa:"#141c24",fo:"#9ba6ac",ac:"#d8b97c"},
 "huyet-nguyet-te-dan":{g0:"#241619",g1:"#311c21",p0:"#4a2830",p1:"#361d24",w0:"#160c0f",w1:"#5d323b",tr:"#2b151a",wa:"#290f16",fo:"#c1707c",ac:"#ff5e6c"},
 "hoang-tuyen-do-khau":{g0:"#221f17",g1:"#2e291d",p0:"#433b28",p1:"#332c1f",w0:"#15120d",w1:"#544930",tr:"#282315",wa:"#3a2d15",fo:"#b8a472",ac:"#e6c36b"},
 "vo-gian-hu-hai":{g0:"#181a24",g1:"#202330",p0:"#31364a",p1:"#25293a",w0:"#0d0e16",w1:"#404660",tr:"#1a1e2e",wa:"#101424",fo:"#8790b8",ac:"#9d8cff"},
@@ -45,6 +47,7 @@ name:"Hành Trấn Biên Giới",
 safeHub:true,
 chaosTier:0,
 isLayered:true,
+structuresAbove:false,
 layoutVersion:1,
 worldAspect:16/9,
 worldSize:{w:1600,h:900},
@@ -87,6 +90,7 @@ var LAYERED_ZONE_CONFIGS={
 id:"vong-the-bien-gioi",
 name:"Vọng Thê Biên Giới",
 isLayered:true,
+structuresAbove:true,
 layoutVersion:2,
 worldAspect:16/9,
 worldSize:{w:1600,h:900},
@@ -129,6 +133,7 @@ lights:[
 id:"hu-anh-tram-lam",
 name:"Hư Ảnh Trầm Lâm",
 isLayered:true,
+structuresAbove:true,
 layoutVersion:2,
 worldAspect:16/9,
 worldSize:{w:1600,h:900},
@@ -170,6 +175,7 @@ lights:[
 id:"u-minh-co-trach",
 name:"U Minh Cổ Trạch",
 isLayered:true,
+structuresAbove:true,
 layoutVersion:2,
 worldAspect:16/9,
 worldSize:{w:1600,h:900},
@@ -206,6 +212,182 @@ lights:[
 {x:0.802,y:0.185,r:0.044,color:"235,92,74",alpha:0.24,kind:"lantern"},
 {x:0.908,y:0.205,r:0.044,color:"235,92,74",alpha:0.24,kind:"lantern"},
 {x:0.560,y:0.565,r:0.068,color:"105,212,196",alpha:0.20,kind:"gate"}
+]
+},
+"quy-khoc-co-tran":{
+id:"quy-khoc-co-tran",
+name:"Quỷ Khốc Cổ Trận",
+isLayered:true,
+structuresAbove:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/quy-khoc-co-tran/ground.webp",
+structures:"assets/maps/quy-khoc-co-tran/structures.webp"
+},
+spawn:{nx:0.50,ny:0.52,facing:"up"},
+palette:PALETTES["quy-khoc-co-tran"],
+fog:{color:"168,148,154",alpha:0.10},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.25,ny:0.77,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.51,ny:0.45,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.37,ny:0.64,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.78,ny:0.24,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Quỷ Khốc Cổ Trận",nx:0.62,ny:0.51,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.13,ny:0.24,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.76,ny:0.68,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.41,ny:0.36,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"qk-sky-north",kind:"wall",pts:[[0,0],[1,0],[1,0.16],[0,0.16]]},
+{id:"qk-cliff-west",kind:"wall",pts:[[0,0.16],[0.04,0.16],[0.04,0.34],[0.18,0.34],[0.18,0.44],[0.11,0.52],[0.11,0.64],[0,0.64]]},
+{id:"qk-guardhouse-sw",kind:"wall",pts:[[0,0.64],[0.19,0.64],[0.19,0.86],[0,0.86]]},
+{id:"qk-cliff-south",kind:"wall",pts:[[0.36,0.85],[0.86,0.78],[1,0.68],[1,1],[0.34,1]]},
+{id:"qk-overpass-mid",kind:"wall",pts:[[0.43,0.16],[0.55,0.16],[0.60,0.39],[0.52,0.41],[0.47,0.31],[0.42,0.23]]},
+{id:"qk-overpass-east",kind:"wall",pts:[[0.67,0.45],[0.81,0.39],[1,0.39],[1,0.57],[0.82,0.57],[0.67,0.57]]},
+{id:"qk-puddle-west",kind:"water",pts:[[0.24,0.46],[0.38,0.47],[0.37,0.56],[0.24,0.55]]},
+{id:"qk-puddle-south",kind:"water",pts:[[0.52,0.66],[0.65,0.66],[0.65,0.77],[0.53,0.77]]},
+{id:"qk-pillar-nw",kind:"wall",pts:[[0.22,0.28],[0.28,0.28],[0.28,0.39],[0.22,0.39]]},
+{id:"qk-pillar-w",kind:"wall",pts:[[0.18,0.48],[0.23,0.48],[0.23,0.60],[0.18,0.60]]},
+{id:"qk-pillar-sw",kind:"wall",pts:[[0.42,0.71],[0.48,0.71],[0.48,0.84],[0.42,0.84]]},
+{id:"qk-pillar-se",kind:"wall",pts:[[0.81,0.58],[0.88,0.58],[0.88,0.68],[0.81,0.68]]},
+{id:"qk-altar-ne-edge",kind:"wall",pts:[[0.89,0.16],[1,0.16],[1,0.39],[0.89,0.39]]}
+],
+lights:[
+{x:0.668,y:0.268,r:0.044,color:"255,152,72",alpha:0.24,kind:"brazier"},
+{x:0.775,y:0.348,r:0.044,color:"255,152,72",alpha:0.24,kind:"brazier"},
+{x:0.525,y:0.835,r:0.042,color:"255,148,78",alpha:0.22,kind:"brazier"},
+{x:0.250,y:0.765,r:0.068,color:"224,96,118",alpha:0.20,kind:"gate"}
+]
+},
+"suong-xam-co-thanh":{
+id:"suong-xam-co-thanh",
+name:"Sương Xám Cổ Thành",
+isLayered:true,
+structuresAbove:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/suong-xam-co-thanh/ground.webp",
+structures:"assets/maps/suong-xam-co-thanh/structures.webp"
+},
+spawn:{nx:0.54,ny:0.58,facing:"up"},
+palette:PALETTES["suong-xam-co-thanh"],
+fog:{color:"168,180,186",alpha:0.11},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.50,ny:0.80,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.45,ny:0.46,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.65,ny:0.52,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.21,ny:0.72,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Sương Xám Cổ Thành",nx:0.37,ny:0.32,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.81,ny:0.40,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.19,ny:0.58,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.41,ny:0.65,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"sx-north-wall",kind:"wall",pts:[[0,0],[1,0],[1,0.26],[0.42,0.26],[0.42,0.28],[0.34,0.28],[0.34,0.26],[0,0.26]]},
+{id:"sx-apartments-mid",kind:"wall",pts:[[0.42,0.26],[0.88,0.26],[0.88,0.35],[0.66,0.45],[0.57,0.48],[0.50,0.42],[0.42,0.34]]},
+{id:"sx-houses-nw",kind:"wall",pts:[[0,0.26],[0.31,0.26],[0.31,0.42],[0.22,0.52],[0,0.52]]},
+{id:"sx-house-mid-left",kind:"wall",pts:[[0.24,0.40],[0.41,0.40],[0.41,0.61],[0.25,0.62]]},
+{id:"sx-house-sw",kind:"wall",pts:[[0,0.52],[0.15,0.52],[0.15,0.72],[0,0.72]]},
+{id:"sx-wall-sw",kind:"wall",pts:[[0.08,0.84],[0.45,0.84],[0.45,1],[0.08,1]]},
+{id:"sx-wall-se-rubble",kind:"wall",pts:[[0.55,0.75],[0.78,0.64],[1,0.52],[1,1],[0.55,1]]},
+{id:"sx-ruin-east",kind:"wall",pts:[[0.73,0.48],[0.92,0.44],[0.96,0.55],[0.75,0.64]]},
+{id:"sx-house-far-east",kind:"wall",pts:[[0.89,0.31],[1,0.31],[1,0.52],[0.91,0.46]]}
+],
+lights:[
+{x:0.228,y:0.415,r:0.036,color:"245,108,82",alpha:0.24,kind:"lantern"},
+{x:0.418,y:0.455,r:0.036,color:"245,108,82",alpha:0.22,kind:"lantern"},
+{x:0.612,y:0.365,r:0.036,color:"245,108,82",alpha:0.22,kind:"lantern"},
+{x:0.889,y:0.425,r:0.038,color:"245,108,82",alpha:0.24,kind:"lantern"},
+{x:0.500,y:0.790,r:0.068,color:"142,199,194",alpha:0.20,kind:"gate"}
+]
+},
+"co-thien-di-tich":{
+id:"co-thien-di-tich",
+name:"Cổ Thiên Di Tích",
+isLayered:true,
+structuresAbove:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/co-thien-di-tich/ground.webp",
+structures:"assets/maps/co-thien-di-tich/structures.webp"
+},
+spawn:{nx:0.50,ny:0.47,facing:"up"},
+palette:PALETTES["co-thien-di-tich"],
+fog:{color:"172,188,192",alpha:0.10},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.16,ny:0.76,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.50,ny:0.39,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.37,ny:0.52,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.70,ny:0.27,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Cổ Thiên Di Tích",nx:0.62,ny:0.47,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.80,ny:0.74,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.27,ny:0.70,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.54,ny:0.56,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"ct-sky-nw",kind:"wall",pts:[[0,0],[0.68,0],[0.68,0.24],[0.58,0.31],[0.42,0.31],[0.28,0.39],[0,0.39]]},
+{id:"ct-armillary",kind:"wall",pts:[[0.25,0.12],[0.43,0.12],[0.43,0.39],[0.25,0.39]]},
+{id:"ct-cliff-west",kind:"wall",pts:[[0,0.39],[0.29,0.39],[0.29,0.58],[0.15,0.62],[0,0.62]]},
+{id:"ct-pavilion-ne",kind:"wall",pts:[[0.68,0],[1,0],[1,0.32],[0.76,0.32],[0.70,0.23],[0.68,0.18]]},
+{id:"ct-overpass-east",kind:"wall",pts:[[0.71,0.32],[1,0.32],[1,0.66],[0.78,0.66],[0.70,0.55],[0.70,0.38]]},
+{id:"ct-abyss-south",kind:"water",pts:[[0.23,0.82],[0.40,0.67],[0.61,0.67],[0.72,0.79],[0.72,1],[0.20,1]]},
+{id:"ct-edge-se",kind:"wall",pts:[[0.89,0.66],[1,0.66],[1,1],[0.72,1],[0.72,0.84],[0.89,0.82]]},
+{id:"ct-cliff-sw",kind:"wall",pts:[[0,0.78],[0.09,0.78],[0.09,1],[0,1]]}
+],
+lights:[
+{x:0.345,y:0.220,r:0.072,color:"224,186,104",alpha:0.22,kind:"lantern"},
+{x:0.500,y:0.460,r:0.075,color:"148,214,202",alpha:0.16,kind:"gate"},
+{x:0.688,y:0.165,r:0.038,color:"245,108,82",alpha:0.22,kind:"lantern"},
+{x:0.160,y:0.755,r:0.065,color:"168,218,198",alpha:0.20,kind:"gate"}
+]
+},
+"hoang-tuyen-do-khau":{
+id:"hoang-tuyen-do-khau",
+name:"Hoàng Tuyền Độ Khẩu",
+isLayered:true,
+structuresAbove:true,
+layoutVersion:2,
+worldAspect:16/9,
+worldSize:{w:1600,h:900},
+layers:{
+ground:"assets/maps/hoang-tuyen-do-khau/ground.webp",
+structures:"assets/maps/hoang-tuyen-do-khau/structures.webp"
+},
+spawn:{nx:0.34,ny:0.68,facing:"up"},
+palette:PALETTES["hoang-tuyen-do-khau"],
+fog:{color:"152,168,162",alpha:0.11},
+entities:[
+{id:"portal-main",kind:"portal",name:"Cổng Trận Pháp",nx:0.13,ny:0.80,radius:0.065,hint:"Mở danh sách đổi khu"},
+{id:"bia-dia-mach",kind:"leyline",name:"Bia Địa Mạch",nx:0.66,ny:0.46,radius:0.06,hint:"Thăm dò địa mạch lượt này"},
+{id:"thuong-nhan",kind:"shop",name:"Thương Nhân Sương Xám",nx:0.44,ny:0.72,radius:0.058,hint:"Ghé Thương Hội NPC"},
+{id:"duoc-vien",kind:"garden",name:"Dược Lư Cổ",nx:0.88,ny:0.24,radius:0.058,hint:"Ghé Động Phủ / Dược Viên"},
+{id:"tan-hon",kind:"foe",name:"Dị Ảnh • Hoàng Tuyền Độ Khẩu",nx:0.26,ny:0.46,radius:0.062,hint:"Chạm để vào ải giao chiến"},
+{id:"mach-an-1",kind:"hidden",name:"Mạch Ẩn Tụ Linh",nx:0.53,ny:0.27,radius:0.055,hint:"Dò mạch ẩn nhận cơ duyên"},
+{id:"mach-an-2",kind:"hidden",name:"Tàn Ấn Cổ Bia",nx:0.74,ny:0.42,radius:0.055,hint:"Dò tàn ấn tìm linh vật"},
+{id:"quy-rinh",kind:"ghost",name:"Bóng Quỷ Dị Rình Rập",nx:0.25,ny:0.74,minTaint:50,radius:0.06,hint:"Quỷ dị trỗi dậy khi ô nhiễm >= 50"}
+],
+colliders:[
+{id:"ht-river-north",kind:"water",pts:[[0,0],[0.70,0],[0.70,0.22],[0.54,0.22],[0.45,0.16],[0.40,0.21],[0.46,0.29],[0.38,0.34],[0.15,0.31],[0.09,0.38],[0,0.38]]},
+{id:"ht-river-between-piers",kind:"water",pts:[[0.22,0.34],[0.40,0.22],[0.56,0.36],[0.40,0.46]]},
+{id:"ht-river-sw",kind:"water",pts:[[0,0.38],[0.10,0.38],[0.31,0.58],[0.22,0.68],[0,0.68]]},
+{id:"ht-pavilion-kiosk",kind:"wall",pts:[[0.40,0.47],[0.58,0.47],[0.65,0.60],[0.65,0.72],[0.52,0.72],[0.40,0.62]]},
+{id:"ht-drain-river-south",kind:"water",pts:[[0.38,0.82],[0.76,0.64],[0.88,0.76],[1,0.76],[1,1],[0.32,1]]},
+{id:"ht-asphalt-se",kind:"wall",pts:[[0.74,0.54],[1,0.54],[1,0.78],[0.74,0.68]]},
+{id:"ht-willow-sw",kind:"wall",pts:[[0.28,0.84],[0.43,0.84],[0.43,1],[0.28,1]]},
+{id:"ht-graves-north",kind:"wall",pts:[[0.70,0],[0.96,0],[0.96,0.14],[0.84,0.20],[0.70,0.26]]},
+{id:"ht-graves-east",kind:"wall",pts:[[0.85,0.35],[1,0.28],[1,0.54],[0.82,0.54]]}
+],
+lights:[
+{x:0.410,y:0.482,r:0.036,color:"242,96,74",alpha:0.24,kind:"lantern"},
+{x:0.568,y:0.515,r:0.036,color:"242,96,74",alpha:0.24,kind:"lantern"},
+{x:0.504,y:0.635,r:0.038,color:"242,96,74",alpha:0.24,kind:"lantern"},
+{x:0.130,y:0.795,r:0.068,color:"230,195,107",alpha:0.20,kind:"gate"}
 ]
 }
 };
