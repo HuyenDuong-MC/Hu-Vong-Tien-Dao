@@ -7,7 +7,7 @@
 .hv-hud2d button,.hv-hud2d select{pointer-events:auto;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent!important;outline:none}
 
 /* === FULL-SCREEN MAP MODE (Tab Vượt Ải + HUD 2D bật) === */
-body.hv-fullscreen-map{overflow:hidden;background:#121413;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html:has(body.hv-fullscreen-map),body.hv-fullscreen-map{overflow:hidden;background:#000!important;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.hv-fullscreen-map .hv-topbar,
 body.hv-fullscreen-map .section-tabs,
 body.hv-fullscreen-map .hv-col-left,
@@ -18,16 +18,15 @@ body.hv-fullscreen-map #hv-rotate-hint,
 body.hv-fullscreen-map .hv-footer{display:none!important}
 body.hv-fullscreen-map .hv-workspace,
 body.hv-fullscreen-map .hv-col-center,
-body.hv-fullscreen-map #pane-stage{position:fixed!important;inset:0!important;width:100vw!important;width:100dvw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:#121413!important;overflow:hidden!important;z-index:40;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+body.hv-fullscreen-map #pane-stage{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:#000!important;overflow:hidden!important;z-index:40;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 body.hv-fullscreen-map #pane-stage > *:not(.hv-pm-wrap):not(#world-map-panel):not(#event-panel):not(#stage-action-bar){display:none!important}
 body.hv-fullscreen-map #world-map-panel{position:static!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 body.hv-fullscreen-map #world-map-panel > .collapsible-header-row{display:none!important}
-body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on{position:fixed!important;inset:0!important;width:100vw!important;width:100dvw!important;height:100vh!important;height:100dvh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#121413!important;display:flex!important;align-items:center;justify-content:center;overflow:hidden;z-index:42;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on .hv-pm-stage{position:relative;width:100%!important;height:100%!important;margin:0;padding:0!important;border:0;border-radius:0;background:#121413;display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#000!important;display:flex!important;align-items:center;justify-content:center;overflow:hidden;z-index:42;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on .hv-pm-stage{position:relative;width:100%!important;height:100%!important;margin:0;padding:0!important;border:0;border-radius:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on .hv-pm-canvas{max-width:100dvw;max-height:100dvh;width:100%;height:auto;display:block;margin:0 auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on .hv-pm-canvas.is-layered{width:min(100dvw,calc(100dvh * 16 / 9));max-height:100dvh;aspect-ratio:16/9;background:#121413}
-/* Trên màn siêu ngang (20:9 như 915x412), neo cụm HUD gọn quanh khung bản đồ 16:9 thay vì tách xa ra dải đen */
-body.hv-fullscreen-map .hv-hud2d{max-width:min(100dvw,calc(100dvh * 16 / 9 + 64px));margin:0 auto}
+body.hv-fullscreen-map .hv-pm-wrap.hv-hud2d-on .hv-pm-canvas.is-layered{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;background:#000}
+body.hv-fullscreen-map .hv-hud2d{width:100%;height:100%;max-width:none;margin:0;overflow:hidden}
 
 /* === SOLID INK DRAWERS (KHÔNG backdrop-filter) === */
 body.hv-fullscreen-map #map-zone-collapsible-body.is-collapsed{display:none!important}
@@ -571,6 +570,8 @@ body.hv-single-shell .section-tabs{display:none!important}
 }
 .hv-status-card.is-red{border-left-color:#9b2c2a}
 .hv-status-card.is-jade{border-left-color:#5b9e96}
+.hv-status-card.is-quy{border-left-color:var(--hv-quy-hi,#9b74bd)}
+.hv-status-card.is-di{border-left-color:var(--hv-di-hi,#cf9c46)}
 .hv-status-card.is-muted{border-left-color:#69645a}
 .hv-status-k{font-size:10px;color:#a8afb5;letter-spacing:.2px}
 .hv-status-v{font-family:"Noto Serif",Georgia,serif;font-size:13px;font-weight:700;color:#f2ece0}

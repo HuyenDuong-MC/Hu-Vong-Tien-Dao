@@ -65,7 +65,7 @@
     return UI_SPR.items[(s.idx - 4 + 3) % 3];
   }
 
-  // Nửa trái đỏ = Dị Hóa (mutTaint), nửa phải xanh = Quỷ Hóa (ghostTaint)
+  // Nửa trái hổ phách = Dị Hóa (mutTaint), nửa phải tím âm trầm = Quỷ Hóa (ghostTaint)
   function taintRingSvg(ghostPct, mutPct, cls) {
     var mFrac = Math.max(0, Math.min(100, mutPct)) / 100;
     var gFrac = Math.max(0, Math.min(100, ghostPct)) / 100;
@@ -74,8 +74,10 @@
     var gDash = (gFrac * halfLen).toFixed(1);
     return '<svg viewBox="0 0 64 64" class="' + cls + '" aria-hidden="true">' +
       '<circle cx="32" cy="32" r="29" fill="none" stroke="rgba(203,198,186,0.20)" stroke-width="3.2"/>' +
-      '<path d="M32 3 A29 29 0 0 0 32 61" fill="none" stroke="#c93a35" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="' + mDash + ' ' + halfLen + '"/>' +
-      '<path d="M32 3 A29 29 0 0 1 32 61" fill="none" stroke="#5b9e96" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="' + gDash + ' ' + halfLen + '"/>' +
+      '<path class="hv-taint-arc-di" d="M32 3 A29 29 0 0 0 32 61" fill="none" stroke="var(--hv-di-hi, #cf9c46)" stroke-width="3.6" stroke-linecap="butt" stroke-dasharray="' + mDash + ' ' + halfLen + '"/>' +
+      '<path class="hv-taint-arc-quy" d="M32 3 A29 29 0 0 1 32 61" fill="none" stroke="var(--hv-quy-hi, #9b74bd)" stroke-width="3.6" stroke-linecap="butt" stroke-dasharray="' + gDash + ' ' + halfLen + '"/>' +
+      '<line x1="32" y1="0.8" x2="32" y2="5.2" stroke="rgba(0,0,0,0.65)" stroke-width="1.2"/>' +
+      '<line x1="32" y1="58.8" x2="32" y2="63.2" stroke="rgba(0,0,0,0.65)" stroke-width="1.2"/>' +
       "</svg>";
   }
 
@@ -488,8 +490,8 @@
       var cards = [
         { k: "Sinh Lực", v: Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 0), tone: "is-red" },
         { k: "Minh Tâm", v: Math.floor(s.mind || 0) + "%", tone: "is-jade" },
-        { k: "Quỷ Hóa", v: Math.floor(s.ghostTaint || 0) + "%", tone: "is-jade" },
-        { k: "Dị Hóa", v: Math.floor(s.mutTaint || 0) + "%", tone: "is-red" },
+        { k: "Quỷ Hóa", v: Math.floor(s.ghostTaint || 0) + "%", tone: "is-quy" },
+        { k: "Dị Hóa", v: Math.floor(s.mutTaint || 0) + "%", tone: "is-di" },
         { k: "Hắc Triều / Suy Tàn", v: Math.round((s.decayRatio || 0) * 100) + "%", tone: "is-muted" }
       ];
       return '<div class="hv-hud-sec hv-status-wrap">' +

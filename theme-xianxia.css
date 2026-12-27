@@ -211,10 +211,10 @@ body {
   background: linear-gradient(90deg, #a16207 0%, #eab308 65%, #fef08a 100%);
 }
 .fill.ghost-taint {
-  background: linear-gradient(90deg, #581c87 0%, #9333ea 65%, #d8b4fe 100%);
+  background: linear-gradient(90deg, var(--hv-quy-base, #5d4178) 0%, var(--hv-quy-hi, #9b74bd) 100%);
 }
 .fill.mut-taint {
-  background: linear-gradient(90deg, #14532d 0%, #22c55e 65%, #86efac 100%);
+  background: linear-gradient(90deg, var(--hv-di-base, #8a6120) 0%, var(--hv-di-hi, #cf9c46) 100%);
 }
 .fill.foe {
   background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 65%, #fb7185 100%);

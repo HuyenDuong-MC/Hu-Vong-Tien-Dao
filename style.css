@@ -11,8 +11,12 @@
   --hp-color: #e05252;
   --sanity-color: #4f8ef7;
   --xp-color: #d99b26;
-  --ghost-color: #a855f7;
-  --mut-color: #22c55e;
+  --hv-quy-base: #5d4178;
+  --hv-quy-hi: #9b74bd;
+  --hv-di-base: #8a6120;
+  --hv-di-hi: #cf9c46;
+  --ghost-color: var(--hv-quy-hi);
+  --mut-color: var(--hv-di-hi);
 }
 
 * {

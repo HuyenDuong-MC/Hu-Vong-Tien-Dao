@@ -24,7 +24,7 @@ hidden:{url:"assets/sprites/entities/hidden.png",anchorX:0.5,anchorY:0.86,h:34,s
 };
 var DUST_MAX=12;
 var ATTACK_DUR=0.22;
-var rt={mounted:false,wrap:null,stage:null,canvas:null,ctx:null,hudName:null,hudPos:null,lockEl:null,hintEl:null,actBtn:null,zone:null,pos:null,camX:0,camY:0,walkPhase:0,walkTime:0,attackTimer:0,animFrame:"idle",leanRad:0,lastFaceSign:1,turnSquash:0,dustPool:[],dustCd:0,mapDrawerObs:null,trail:[],ripples:[],tapTarget:null,stuckSec:0,keys:{},pad:{up:false,down:false,left:false,right:false},rafId:null,lastMs:0,elapsed:0,lastSaveAt:0,wasMoving:false,listeners:[],activeMapId:null,lastGameZoneId:null,inSafeHub:true,debugOverlay:false,lastGroundW:0};
+var rt={mounted:false,wrap:null,stage:null,canvas:null,ctx:null,hudName:null,hudPos:null,lockEl:null,hintEl:null,actBtn:null,zone:null,pos:null,camX:0,camY:0,camSnap:true,lastTransform:null,walkPhase:0,walkTime:0,attackTimer:0,animFrame:"idle",leanRad:0,lastFaceSign:1,turnSquash:0,dustPool:[],dustCd:0,mapDrawerObs:null,trail:[],ripples:[],tapTarget:null,stuckSec:0,keys:{},pad:{up:false,down:false,left:false,right:false},rafId:null,lastMs:0,elapsed:0,lastSaveAt:0,wasMoving:false,listeners:[],activeMapId:null,lastGameZoneId:null,inSafeHub:true,debugOverlay:false,lastGroundW:0};
 function preloadPlayerSprites(){
 if(!PLAYER_SPRITES_ENABLED)return;
 Object.keys(PLAYER_FRAMES).forEach(function(k){loadLayerImage(PLAYER_FRAMES[k].url);});
@@ -287,11 +287,44 @@ if(rt.canvas.width!==tw||rt.canvas.height!==th){rt.canvas.width=tw;rt.canvas.hei
 if(rt.canvas.width!==VIEW_W||rt.canvas.height!==VIEW_H){rt.canvas.width=VIEW_W;rt.canvas.height=VIEW_H;}
 }
 }
-function getLayeredTransform(z,cw,ch){
+function getLayeredTransform(z,viewW,viewH){
 var ww=(z&&z.worldSize&&z.worldSize.w)||1600,wh=(z&&z.worldSize&&z.worldSize.h)||900;
-var scale=Math.min(cw/ww,ch/wh);
-var ox=(cw-ww*scale)*0.5,oy=(ch-wh*scale)*0.5;
-return{ww:ww,wh:wh,scale:scale,ox:ox,oy:oy};
+var vw=Math.max(1,Number(viewW)||448),vh=Math.max(1,Number(viewH)||288);
+var zoom=Math.max(1,Number(z&&z.cameraZoom)||1);
+var scale=Math.max(vw/ww,vh/wh)*zoom;
+var visW=vw/scale,visH=vh/scale;
+var maxCamX=Math.max(0,ww-visW),maxCamY=Math.max(0,wh-visH);
+return{ww:ww,wh:wh,viewW:vw,viewH:vh,zoom:zoom,scale:scale,scaleX:scale,scaleY:scale,visW:visW,visH:visH,maxCamX:maxCamX,maxCamY:maxCamY};
+}
+function updateLayeredCamera(z,tr,dt){
+if(!rt.pos||!tr)return;
+var targetX=Math.max(0,Math.min(tr.maxCamX,(rt.pos.x+16)-tr.visW*0.5));
+var targetY=Math.max(0,Math.min(tr.maxCamY,(rt.pos.y+16)-tr.visH*0.5));
+if(rt.camSnap||!(dt>0)){
+rt.camX=targetX;
+rt.camY=targetY;
+rt.camSnap=false;
+}else{
+var alpha=1-Math.exp(-8.5*dt);
+rt.camX=Math.max(0,Math.min(tr.maxCamX,rt.camX+(targetX-rt.camX)*alpha));
+rt.camY=Math.max(0,Math.min(tr.maxCamY,rt.camY+(targetY-rt.camY)*alpha));
+}
+}
+function worldToScreen(wx,wy){
+if(!rt.canvas||!rt.zone)return null;
+var r=rt.canvas.getBoundingClientRect();
+if(!r.width||!r.height)return null;
+if(rt.zone.isLayered){
+var tr=getLayeredTransform(rt.zone,r.width,r.height);
+var cx=Math.max(0,Math.min(tr.maxCamX,Number(rt.camX)||0));
+var cy=Math.max(0,Math.min(tr.maxCamY,Number(rt.camY)||0));
+var sx=(wx-cx)*tr.scale;
+var sy=(wy-cy)*tr.scale;
+return{x:sx,y:sy,clientX:r.left+sx,clientY:r.top+sy,scale:tr.scale,scaleX:tr.scale,scaleY:tr.scale};
+}
+var sx2=((wx-(Number(rt.camX)||0))/VIEW_W)*r.width;
+var sy2=((wy-(Number(rt.camY)||0))/VIEW_H)*r.height;
+return{x:sx2,y:sy2,clientX:r.left+sx2,clientY:r.top+sy2,scale:r.width/VIEW_W,scaleX:r.width/VIEW_W,scaleY:r.height/VIEW_H};
 }
 function screenToWorld(clientX,clientY){
 if(!rt.canvas||!rt.zone)return null;
@@ -299,8 +332,10 @@ var r=rt.canvas.getBoundingClientRect();
 if(!r.width||!r.height)return null;
 if(rt.zone.isLayered){
 var tr=getLayeredTransform(rt.zone,r.width,r.height);
-var wx=(clientX-r.left-tr.ox)/tr.scale;
-var wy=(clientY-r.top-tr.oy)/tr.scale;
+var cx=Math.max(0,Math.min(tr.maxCamX,Number(rt.camX)||0));
+var cy=Math.max(0,Math.min(tr.maxCamY,Number(rt.camY)||0));
+var wx=(clientX-r.left)/tr.scale+cx;
+var wy=(clientY-r.top)/tr.scale+cy;
 return{x:Math.max(0,Math.min(tr.ww,wx)),y:Math.max(0,Math.min(tr.wh,wy))};
 }
 return{x:((clientX-r.left)/r.width)*VIEW_W+rt.camX,y:((clientY-r.top)/r.height)*VIEW_H+rt.camY};
@@ -394,14 +429,14 @@ ctx.fillStyle=tint;
 ctx.fillRect(0,0,tr.ww,tr.wh);
 ctx.restore();
 }
-function drawLayeredVignette(ctx,tr){
+function drawLayeredVignette(ctx,vw,vh){
 ctx.save();
-var cx=tr.ww*0.5,cy=tr.wh*0.5,rad=Math.hypot(tr.ww,tr.wh)*0.56;
+var cx=vw*0.5,cy=vh*0.5,rad=Math.hypot(vw,vh)*0.56;
 var vig=ctx.createRadialGradient(cx,cy,rad*0.48,cx,cy,rad);
 vig.addColorStop(0,"rgba(12,17,22,0)");
 vig.addColorStop(0.76,"rgba(14,20,26,0.14)");
 vig.addColorStop(1,"rgba(10,14,19,0.48)");
-ctx.fillStyle=vig;ctx.fillRect(0,0,tr.ww,tr.wh);
+ctx.fillStyle=vig;ctx.fillRect(0,0,vw,vh);
 ctx.restore();
 }
 function drawLayeredDebug(ctx,z,tr){
@@ -439,11 +474,13 @@ ensureCanvasSize(z);
 var cw=rt.canvas.width,ch=rt.canvas.height,t=rt.elapsed;
 var stepDt=Number.isFinite(dt)&&dt>0?dt:0;
 var tr=getLayeredTransform(z,cw,ch);
+updateLayeredCamera(z,tr,stepDt);
+rt.lastTransform={scale:tr.scale,scaleX:tr.scaleX,scaleY:tr.scaleY,ww:tr.ww,wh:tr.wh,viewW:cw,viewH:ch,visW:tr.visW,visH:tr.visH,maxCamX:tr.maxCamX,maxCamY:tr.maxCamY,camX:rt.camX,camY:rt.camY};
 ctx.save();
 ctx.imageSmoothingEnabled=true;
-ctx.fillStyle="#080b0f";ctx.fillRect(0,0,cw,ch);
-ctx.translate(tr.ox,tr.oy);
+ctx.fillStyle="#000000";ctx.fillRect(0,0,cw,ch);
 ctx.scale(tr.scale,tr.scale);
+ctx.translate(-rt.camX,-rt.camY);
 var gEnt=loadLayerImage(z.layers&&z.layers.ground,z.id);
 var sEnt=loadLayerImage(z.layers&&z.layers.structures,z.id);
 var structsOver=z.structuresAbove!==false;
@@ -482,11 +519,12 @@ drawLayeredEnt(ctx,yList[yi].e,z,t,st);
 ctx.imageSmoothingEnabled=true;
 // 3) Lớp che mái/vòm cổng (structures) vẽ SAU player + entities
 if(structsOver&&sEnt.status==="ready")ctx.drawImage(sEnt.img,0,0,tr.ww,tr.wh);
-// 4) Vignette mép + tint thời tiết nhẹ (<= 0.12)
-drawLayeredVignette(ctx,tr);
+// 4) Tint thời tiết nhẹ (<= 0.12) & debug
 drawLayeredWeatherTint(ctx,tr,st);
 if(rt.debugOverlay)drawLayeredDebug(ctx,z,tr);
 ctx.restore();
+// 5) Vignette kẹp chặt trong khung canvas
+drawLayeredVignette(ctx,cw,ch);
 }
 function renderFrame(st,moving,dt){
 if(!rt.ctx||!rt.zone||!rt.pos)return;
@@ -625,7 +663,7 @@ rt.activeMapId=gameZid;
 closeMapDrawer();
 }
 var zid=rt.inSafeHub?safeId:(rt.activeMapId||gameZid);
-if(!rt.zone||rt.zone.id!==zid){rt.zone=global.PIXEL_MAP_DATA.getZone(zid);rt.trail=[];rt.dustPool=[];rt.tapTarget=null;rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}else if(!rt.pos){rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}
+if(!rt.zone||rt.zone.id!==zid){rt.zone=global.PIXEL_MAP_DATA.getZone(zid);rt.trail=[];rt.dustPool=[];rt.tapTarget=null;rt.camSnap=true;rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}else if(!rt.pos){rt.camSnap=true;rt.pos=global.PIXEL_MAP_ENGINE.ensurePos(st,rt.zone);}
 if(rt.canvas)rt.canvas.classList.toggle("is-layered",Boolean(rt.zone&&rt.zone.isLayered));
 }
 function ensureDrawerCloseButtons(){
@@ -767,9 +805,11 @@ listen(rt.actBtn,"click",function(){interactNearby();});
 listen(window,"keydown",function(ev){if(ev.target&&(ev.target.tagName==="INPUT"||ev.target.tagName==="TEXTAREA"||ev.target.tagName==="SELECT"))return;if(global.PIXEL_MAP_ENGINE.isHudOverlayOpen())return;if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD"].includes(ev.code)){rt.keys[ev.code]=true;if(rt.mounted&&!global.PIXEL_MAP_ENGINE.isLocked(getSt()))startLoop();}else if(ev.code==="KeyE"){interactNearby();}});
 listen(window,"keyup",function(ev){rt.keys[ev.code]=false;});
 listen(document,"visibilitychange",function(){if(document.hidden){clearKeys();stopLoop();}else sync(getSt());});
+listen(window,"resize",handleResize);
+listen(window,"orientationchange",handleResize);
 }
 function triggerAttackAnim(){rt.attackTimer=ATTACK_DUR;if(rt.mounted){renderFrame(getSt(),false);startLoop();}}
-function destroy(){stopLoop();disconnectMapDrawerObserver();if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-map-drawer-open");for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.stage=null;rt.canvas=null;rt.ctx=null;rt.stickEl=null;rt.stickKnob=null;rt.keys={};rt.tapTarget=null;rt.attackTimer=0;rt.walkTime=0;rt.leanRad=0;rt.turnSquash=0;rt.dustPool=[];rt.dustCd=0;rt.animFrame="idle";resetStick();rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
+function destroy(){stopLoop();disconnectMapDrawerObserver();if(typeof document!=="undefined"&&document.body)document.body.classList.remove("hv-map-drawer-open");for(var i=0;i<rt.listeners.length;i++){var a=rt.listeners[i];if(a[0]&&a[0].removeEventListener)a[0].removeEventListener(a[1],a[2],a[3]);}rt.listeners=[];if(rt.wrap&&rt.wrap.parentNode)rt.wrap.parentNode.removeChild(rt.wrap);rt.mounted=false;rt.wrap=null;rt.stage=null;rt.canvas=null;rt.ctx=null;rt.stickEl=null;rt.stickKnob=null;rt.keys={};rt.tapTarget=null;rt.attackTimer=0;rt.walkTime=0;rt.leanRad=0;rt.turnSquash=0;rt.dustPool=[];rt.dustCd=0;rt.animFrame="idle";rt.camSnap=true;rt.lastTransform=null;resetStick();rt.fogNodes=null;rt.fogCanvas=null;rt.fogImg=null;rt.fogZoneId=null;}
 function init(){destroy();if(typeof document==="undefined"||!global.PIXEL_MAP_DATA||!global.PIXEL_MAP_ENGINE)return false;if(!mountDom())return false;rt.mounted=true;preloadPlayerSprites();preloadEntitySprites();bindAll();setLegacyDPadHidden(true);sync(getSt());if(global.HUD2D_CONTROLLER&&global.HUD2D_CONTROLLER.attach)global.HUD2D_CONTROLLER.attach();return true;}
 function sync(st){if(!rt.mounted){init();if(!rt.mounted)return;}syncZone(st);var lock=global.PIXEL_MAP_ENGINE.isLocked(st);renderFrame(st,false);updateHud(st,lock);pushHudSnapshot(st,0);if(!lock)startLoop();else stopLoop();}
 function setZone(zoneId){
@@ -781,7 +821,7 @@ rt.inSafeHub=false;
 rt.activeMapId=targetId;
 rt.lastGameZoneId=targetId;
 if(st&&typeof st==="object")st.pixelMapSafeHub=false;
-rt.zone=null;rt.pos=null;
+rt.zone=null;rt.pos=null;rt.camSnap=true;
 closeMapDrawer();
 sync(st);
 return true;
@@ -795,13 +835,13 @@ if(st&&typeof st==="object"){
 st.pixelMapSafeHub=true;
 st.pixelMapPos=null;
 }
-rt.zone=null;rt.pos=null;
+rt.zone=null;rt.pos=null;rt.camSnap=true;
 closeMapDrawer();
 sync(st);
 if(st)saveSt(st);
 return true;
 }
-function handleResize(){if(rt.mounted)renderFrame(getSt(),false);}
+function handleResize(){rt.camSnap=true;if(rt.mounted)renderFrame(getSt(),false);}
 function setDebugOverlay(on){rt.debugOverlay=Boolean(on);if(rt.mounted)renderFrame(getSt(),false);}
 function getEntitySpriteStatus(){
 var out={};
@@ -811,5 +851,5 @@ out[k]={url:ENTITY_SPRITES[k].url,status:e?e.status:"missing",naturalWidth:e&&e.
 });
 return out;
 }
-global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
+global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,worldToScreen:worldToScreen,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
 })(typeof window!=="undefined"?window:globalThis);
