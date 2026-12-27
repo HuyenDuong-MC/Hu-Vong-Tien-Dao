@@ -25,6 +25,7 @@
   var S = {
     attached: false,
     tab: "profile",
+    compassOpen: false,
     cd: new Array(SLOT_COUNT).fill(0),
     cdMax: new Array(SLOT_COUNT).fill(1),
     marks: [], // [{ id, label, tone, reveal 0..1 }]
@@ -50,6 +51,9 @@
 
   function sanitize(snap) {
     snap = snap || {};
+    var oc = snap.outerCoord && typeof snap.outerCoord === "object"
+      ? { cx: Math.trunc(num(snap.outerCoord.cx, 0)), cy: Math.trunc(num(snap.outerCoord.cy, 0)) }
+      : { cx: 0, cy: 0 };
     return {
       hp: Math.max(0, num(snap.hp, 0)),
       maxHp: Math.max(1, num(snap.maxHp, 100)),
@@ -59,7 +63,9 @@
       mutTaint: clamp(num(snap.mutTaint, 0), 0, 100),
       compassDeg: ((num(snap.compassDeg, 0) % 360) + 360) % 360,
       weatherList: Array.isArray(snap.weatherList) ? snap.weatherList.slice(0, 4) : [],
-      charName: String(snap.charName || "")
+      charName: String(snap.charName || ""),
+      outerCoord: oc,
+      zoneName: String(snap.zoneName || "")
     };
   }
 
@@ -369,6 +375,64 @@
     return { realmName: realmName, xp: xp, xpReq: xpReq, statsLeft: statsLeft, statsRight: statsRight, equipped6: equipped6 };
   }
 
+  function buildCompassView(g) {
+    if (!S.compassOpen) return null;
+    var rd = global.OUTER_RING_DATA, rg = global.OUTER_RING_GEN;
+    if (!rd || !rg || !g) return null;
+    var radius = (rd.RING_CONFIG && rd.RING_CONFIG.radius) || 6;
+    var seed = Number(g.worldSeed) || 1;
+    var cur = (global.PIXEL_MAP && typeof global.PIXEL_MAP.getOuterCoord === "function" ? global.PIXEL_MAP.getOuterCoord() : null)
+      || g.outerPos || { cx: 0, cy: 0 };
+    var curCx = Math.trunc(num(cur.cx, 0)), curCy = Math.trunc(num(cur.cy, 0));
+    var disc = new Set(Array.isArray(g.discoveredCoords) ? g.discoveredCoords : ["0,0"]);
+    disc.add("0,0");
+    disc.add(curCx + "," + curCy);
+    var isQt = typeof rg.isQuyTuPath === "function" ? rg.isQuyTuPath(g) : Boolean(g.branchId === "quy-tu");
+    var nowMs = Date.now();
+    var cells = [];
+    var landmarks = [];
+    for (var cy = -radius; cy <= radius; cy++) {
+      for (var cx = -radius; cx <= radius; cx++) {
+        var key = cx + "," + cy;
+        var lm = rd.getLandmarkAt(cx, cy);
+        var isDisc = disc.has(key);
+        var isCur = cx === curCx && cy === curCy;
+        var isOrigin = cx === 0 && cy === 0;
+        var inDetect = isDisc || Math.max(Math.abs(cx - curCx), Math.abs(cy - curCy)) <= 2;
+        var hasLinhDi = false;
+        if (!lm && inDetect) {
+          var ch = rg.generateChunk(seed, cx, cy);
+          if (ch && rg.getVisibleLinhDiNodes(ch, isQt, g.clearedChunks, nowMs).length > 0) {
+            hasLinhDi = true;
+          }
+        }
+        cells.push({
+          cx: cx, cy: cy, key: key,
+          isOrigin: isOrigin,
+          isCurrent: isCur,
+          isDiscovered: isDisc,
+          isLandmark: Boolean(lm),
+          landmarkName: lm ? lm.name : "",
+          minFloor: lm ? (lm.minFloor || 0) : 0,
+          canTravel: Boolean(lm && isDisc && !isCur),
+          hasLinhDi: hasLinhDi
+        });
+        if (lm && isDisc) {
+          landmarks.push({ cx: cx, cy: cy, name: lm.name, minFloor: lm.minFloor || 0, isCurrent: isCur });
+        }
+      }
+    }
+    return {
+      radius: radius,
+      size: radius * 2 + 1,
+      curCx: curCx,
+      curCy: curCy,
+      isQuyTu: isQt,
+      cells: cells,
+      landmarks: landmarks
+    };
+  }
+
   function buildView() {
     var slots = [];
     for (var i = 0; i < SLOT_COUNT; i++) slots.push(slotView(i));
@@ -386,6 +450,8 @@
       skillOptions: listCandidates("skill"),
       consumableOptions: listCandidates("consumable"),
       overlayOpen: runtime.hudOverlayOpen,
+      compassOpen: S.compassOpen,
+      compassView: buildCompassView(g),
       isFullscreen: isFullscreen(),
       fsSupported: isFullscreenSupported(),
       titleId: resolveTitleLabel(g) || null
@@ -758,6 +824,53 @@
     }
   }
 
+  function setCompassOpen(open) {
+    open = Boolean(open);
+    if (S.compassOpen === open) return open;
+    if (open) {
+      var reason = getMapOpenGuardReason(st());
+      if (reason) {
+        showMapGuardToast(reason);
+        return false;
+      }
+      if (runtime.hudOverlayOpen) setOverlay(false);
+      if (global.PIXEL_MAP && typeof global.PIXEL_MAP.clearKeys === "function") global.PIXEL_MAP.clearKeys();
+    }
+    S.compassOpen = open;
+    runtime.compassOpen = open;
+    if (typeof document !== "undefined" && document.body) {
+      document.body.classList.toggle("hv-compass-open", open);
+    }
+    render();
+    return open;
+  }
+
+  function toggleCompassGrid() {
+    return setCompassOpen(!S.compassOpen);
+  }
+
+  function compassTravel(cx, cy) {
+    var g = st();
+    var reason = getMapOpenGuardReason(g);
+    if (reason) {
+      showMapGuardToast(reason);
+      return false;
+    }
+    var rd = global.OUTER_RING_DATA;
+    var lm = rd && typeof rd.getLandmarkAt === "function" ? rd.getLandmarkAt(cx, cy) : null;
+    if (!lm) return false;
+    var disc = Array.isArray(g && g.discoveredCoords) ? g.discoveredCoords : ["0,0"];
+    var key = Math.trunc(cx) + "," + Math.trunc(cy);
+    if (key !== "0,0" && disc.indexOf(key) === -1) return false;
+    setCompassOpen(false);
+    if (global.PIXEL_MAP && typeof global.PIXEL_MAP.travelToCoord === "function") {
+      var ok = global.PIXEL_MAP.travelToCoord(lm.cx, lm.cy, { instant: true });
+      if (ok && typeof addLog === "function") addLog("[La Bàn] Dịch chuyển nhanh tới " + lm.name + " [" + lm.cx + ", " + lm.cy + "].");
+      return ok;
+    }
+    return false;
+  }
+
   function attach() {
     var PM = global.PIXEL_MAP, UI = global.HUD2D_UI;
     var wrap = PM && PM.getWrap ? PM.getWrap() : null;
@@ -770,7 +883,10 @@
       onTab: setTab,
       onToggleOverlay: toggleOverlay,
       onCloseOverlay: function () { setOverlay(false); },
-      onToggleMap: toggleMapDrawer,
+      onToggleMap: toggleCompassGrid,
+      onCloseCompass: function () { setCompassOpen(false); },
+      onCompassTravel: compassTravel,
+      onOpenZoneList: function () { setCompassOpen(false); toggleMapDrawer(); },
       onToggleFullscreen: function () { toggleFullscreen(false); },
       onOpenLoiMinigame: openLoiMinigame,
       onAssign: assignSlot,
@@ -793,6 +909,7 @@
     listen(global, "keydown", function (ev) {
       if (isTyping(ev) || ev.repeat) return;
       if (ev.code === "KeyP") { toggleOverlay(); ev.preventDefault(); }
+      else if (ev.code === "Escape" && S.compassOpen) setCompassOpen(false);
       else if (ev.code === "Escape" && runtime.hudOverlayOpen) setOverlay(false);
       else if (/^Digit[1-7]$/.test(ev.code)) onUseSlot(Number(ev.code.slice(5)) - 1);
     });
@@ -817,11 +934,13 @@
     if (mapToastTimer) { clearTimeout(mapToastTimer); mapToastTimer = null; }
     clearListeners();
     runtime.hudOverlayOpen = false;
+    runtime.compassOpen = false;
+    S.compassOpen = false;
     if (global.PIXEL_MAP && typeof global.PIXEL_MAP.disconnectMapDrawerObserver === "function") {
       global.PIXEL_MAP.disconnectMapDrawerObserver();
     }
     if (typeof document !== "undefined" && document.body) {
-      document.body.classList.remove("hv-fullscreen-map", "hv-hub-open", "hv-map-drawer-open");
+      document.body.classList.remove("hv-fullscreen-map", "hv-hub-open", "hv-map-drawer-open", "hv-compass-open");
     }
     if (global.HUD2D_UI) global.HUD2D_UI.destroy();
     if (global.PIXEL_MAP && global.PIXEL_MAP.setLegacyDPadHidden) global.PIXEL_MAP.setLegacyDPadHidden(false);
@@ -833,6 +952,8 @@
   global.HUD2D_CONTROLLER = {
     attach: attach, detach: detach, flush: flush, onUseSlot: onUseSlot,
     setTab: setTab, setOverlay: setOverlay, toggleOverlay: toggleOverlay, toggleMapDrawer: toggleMapDrawer,
+    setCompassOpen: setCompassOpen, toggleCompassGrid: toggleCompassGrid, compassTravel: compassTravel,
+    isCompassOpen: function () { return Boolean(S.compassOpen); },
     toggleFullscreen: toggleFullscreen, isFullscreen: isFullscreen,
     openHubTab: openHubTab, assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
     isAttached: function () { return S.attached; },

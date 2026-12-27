@@ -717,5 +717,57 @@ var ents=BASE_ENTITIES.map(function(e){var c={id:e.id,kind:e.kind,name:e.name,x:
 return{id:id,name:meta?meta.name:"Vọng Thê Biên Giới",w:BASE_GRID[0].length,h:BASE_GRID.length,grid:BASE_GRID,spawn:{x:8,y:8,facing:"up"},palette:PALETTES[id]||PALETTES["default"],entities:ents};
 }
 function isSafeHub(zoneId){return String(zoneId||"")===SAFE_HUB_ID;}
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone};
+function getChunkZone(worldSeed,cx,cy){
+var gen=global.OUTER_RING_GEN;
+if(!gen||typeof gen.generateChunk!=="function")return getZone(SAFE_HUB_ID);
+var chunk=gen.generateChunk(worldSeed,cx,cy);
+if(!chunk)return null;
+if(chunk.isLandmark){
+var base=getZone(chunk.zoneId);
+var cloned=Object.assign({},base,{
+outerCoord:{cx:chunk.cx,cy:chunk.cy},
+exitEdges:chunk.exitEdges,
+isWildChunk:false,
+minFloor:chunk.minFloor||0,
+chunkData:chunk
+});
+return cloned;
+}
+var ents=[];
+if(Array.isArray(chunk.mobSpawns)){
+for(var i=0;i<chunk.mobSpawns.length;i++)ents.push(Object.assign({},chunk.mobSpawns[i]));
+}
+if(Array.isArray(chunk.pois)){
+for(var j=0;j<chunk.pois.length;j++)ents.push(Object.assign({},chunk.pois[j]));
+}
+if(chunk.linhDiCandidate){
+ents.push(Object.assign({},chunk.linhDiCandidate));
+}
+return{
+id:"wild:"+chunk.key,
+name:chunk.name,
+isLayered:true,
+isWildChunk:true,
+structuresAbove:false,
+layoutVersion:1,
+worldAspect:16/9,
+worldSize:{w:chunk.worldSize.w,h:chunk.worldSize.h},
+spawn:{nx:0.5,ny:0.5,facing:"up"},
+palette:chunk.palette,
+secondaryPalette:chunk.secondaryPalette||null,
+biomeId:chunk.biomeId,
+secondaryBiomeId:chunk.secondaryBiomeId||null,
+blendWeight:chunk.blendWeight||0,
+fog:chunk.fog,
+outerCoord:{cx:chunk.cx,cy:chunk.cy},
+exitEdges:chunk.exitEdges,
+minFloor:chunk.minFloor||1,
+props:chunk.props||[],
+colliders:chunk.colliders||[],
+entities:ents,
+lights:[],
+chunkData:chunk
+};
+}
+global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone};
 })(typeof window!=="undefined"?window:globalThis);

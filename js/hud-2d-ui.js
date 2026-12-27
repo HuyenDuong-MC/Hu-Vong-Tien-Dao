@@ -69,15 +69,15 @@
   function taintRingSvg(ghostPct, mutPct, cls) {
     var mFrac = Math.max(0, Math.min(100, mutPct)) / 100;
     var gFrac = Math.max(0, Math.min(100, ghostPct)) / 100;
-    var halfLen = 91.1; // pi * 29
+    var halfLen = 89.54; // pi * 28.5
     var mDash = (mFrac * halfLen).toFixed(1);
     var gDash = (gFrac * halfLen).toFixed(1);
     return '<svg viewBox="0 0 64 64" class="' + cls + '" aria-hidden="true">' +
-      '<circle cx="32" cy="32" r="29" fill="none" stroke="rgba(203,198,186,0.20)" stroke-width="3.2"/>' +
-      '<path class="hv-taint-arc-di" d="M32 3 A29 29 0 0 0 32 61" fill="none" stroke="var(--hv-di-hi, #cf9c46)" stroke-width="3.6" stroke-linecap="butt" stroke-dasharray="' + mDash + ' ' + halfLen + '"/>' +
-      '<path class="hv-taint-arc-quy" d="M32 3 A29 29 0 0 1 32 61" fill="none" stroke="var(--hv-quy-hi, #9b74bd)" stroke-width="3.6" stroke-linecap="butt" stroke-dasharray="' + gDash + ' ' + halfLen + '"/>' +
-      '<line x1="32" y1="0.8" x2="32" y2="5.2" stroke="rgba(0,0,0,0.65)" stroke-width="1.2"/>' +
-      '<line x1="32" y1="58.8" x2="32" y2="63.2" stroke="rgba(0,0,0,0.65)" stroke-width="1.2"/>' +
+      '<circle cx="32" cy="32" r="28.5" fill="none" stroke="rgba(203,198,186,0.22)" stroke-width="3.6"/>' +
+      '<path class="hv-taint-arc-di" d="M32 3.5 A28.5 28.5 0 0 0 32 60.5" fill="none" stroke="var(--hv-di-hi, #cf9c46)" stroke-width="4.5" stroke-linecap="butt" stroke-dasharray="' + mDash + ' ' + halfLen + '"/>' +
+      '<path class="hv-taint-arc-quy" d="M32 3.5 A28.5 28.5 0 0 1 32 60.5" fill="none" stroke="var(--hv-quy-hi, #9b74bd)" stroke-width="4.5" stroke-linecap="butt" stroke-dasharray="' + gDash + ' ' + halfLen + '"/>' +
+      '<line x1="32" y1="0.8" x2="32" y2="5.6" stroke="rgba(0,0,0,0.72)" stroke-width="1.3"/>' +
+      '<line x1="32" y1="58.4" x2="32" y2="63.2" stroke="rgba(0,0,0,0.72)" stroke-width="1.3"/>' +
       "</svg>";
   }
 
@@ -110,6 +110,7 @@
           '<img src="' + UI_SPR.compass + '" class="hv-compass-img" data-el="compass" alt="" draggable="false">' +
         "</button>" +
       "</div>" +
+      '<div class="hv-hud-coord-pill" data-el="coordPill" title="Tọa độ Vòng Ngoài">[0, 0] • Hành Trấn Biên Giới</div>' +
       '<button type="button" class="hv-hud-fs-btn" data-act="fullscreen" data-el="mapFsBtn" aria-label="Toàn màn hình" aria-pressed="false" title="Toàn màn hình">' + fsIconSvg(false) + "</button>" +
       '<div class="hv-hud-bl">' +
         '<div class="hv-hud-yy" data-el="yy" title="Dị Hóa / Quỷ Hóa">' +
@@ -126,6 +127,7 @@
           '<img src="' + UI_SPR.bag + '" class="hv-bag-img" alt="" draggable="false">' +
         "</button>" +
       "</div>" +
+      '<div class="hv-compass-overlay" data-el="compassModal" hidden></div>' +
       '<div class="hv-hud-overlay" data-el="overlay" hidden>' +
         '<div class="hv-hub-frame">' +
           '<div class="hv-hub-head">' +
@@ -156,7 +158,7 @@
     listen(root, "click", onClick);
     listen(root, "change", onChange);
     listen(root, "pointerdown", function (ev) {
-      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn, .hv-hud-fs-btn, .hv-hud-wico.is-loi-btn") : null;
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".hv-hud-compass-btn, .hv-hud-fs-btn, .hv-hud-wico.is-loi-btn, .hv-compass-overlay") : null;
       if (btn && ui.root && ui.root.contains(btn)) ev.stopPropagation();
     });
     // Preload Hub backgrounds để mở Hub Tổng không bị trễ trên mạng 4G
@@ -171,6 +173,7 @@
     ui.lastProfileSig = "";
     ui.lastWeatherSig = null;
     ui.lastGardenSig = "";
+    ui.lastCompassSig = "";
     return root;
   }
 
@@ -181,6 +184,18 @@
     if (act === "map") {
       ev.stopPropagation();
       if (ui.api.onToggleMap) ui.api.onToggleMap();
+    }
+    else if (act === "compass-close") {
+      ev.stopPropagation();
+      if (ui.api.onCloseCompass) ui.api.onCloseCompass();
+    }
+    else if (act === "compass-travel") {
+      ev.stopPropagation();
+      if (ui.api.onCompassTravel) ui.api.onCompassTravel(Number(t.dataset.cx), Number(t.dataset.cy));
+    }
+    else if (act === "open-zone-list") {
+      ev.stopPropagation();
+      if (ui.api.onOpenZoneList) ui.api.onOpenZoneList();
     }
     else if (act === "fullscreen") {
       ev.stopPropagation();
@@ -309,6 +324,12 @@
         ui.els.hubFsBtn.innerHTML = fsIconSvg(fsState);
         ui.els.hubFsBtn.setAttribute("aria-pressed", fsPressed);
       }
+    }
+
+    if (ui.els.coordPill) {
+      var oc = s.outerCoord || { cx: 0, cy: 0 };
+      var coordTxt = "[" + oc.cx + ", " + oc.cy + "]" + (s.zoneName ? " • " + s.zoneName : "");
+      if (ui.els.coordPill.textContent !== coordTxt) ui.els.coordPill.textContent = coordTxt;
     }
 
     ui.root.classList.toggle("is-tainted", s.ghostTaint >= 50 || s.mutTaint >= 50);
@@ -640,10 +661,67 @@
     }
   }
 
+  function renderCompass(v) {
+    var el = ui.els.compassModal;
+    if (!el) return;
+    var open = Boolean(v.compassOpen && v.compassView);
+    el.hidden = !open;
+    if (!open) { ui.lastCompassSig = ""; return; }
+    var cv = v.compassView;
+    var sig = cv.curCx + "," + cv.curCy + "|" + (cv.isQuyTu ? 1 : 0) + "|" + cv.landmarks.map(function (l) { return l.cx + "," + l.cy; }).join(";") + "|" + cv.cells.filter(function (c) { return c.hasLinhDi; }).map(function (c) { return c.key; }).join(",");
+    if (sig === ui.lastCompassSig) return;
+    ui.lastCompassSig = sig;
+    var cellsHtml = cv.cells.map(function (c) {
+      var cls = "hv-cp-cell";
+      if (c.isOrigin) cls += " is-origin";
+      if (c.isCurrent) cls += " is-current";
+      if (c.isDiscovered) cls += " is-disc";
+      if (c.isLandmark && c.isDiscovered) cls += " is-lm";
+      if (c.hasLinhDi) cls += " is-ld";
+      var ttl = "[" + c.cx + ", " + c.cy + "]" + (c.isLandmark && c.isDiscovered ? " • " + c.landmarkName : "") + (c.hasLinhDi ? " • Linh Dị" : "");
+      var inner = c.isCurrent ? '<i class="hv-cp-cur"></i>' : (c.isLandmark && c.isDiscovered ? '<i class="hv-cp-lm"></i>' : "");
+      if (c.hasLinhDi) inner += '<i class="hv-cp-ld"></i>';
+      if (c.canTravel) {
+        return '<button type="button" class="' + cls + ' is-tp" data-act="compass-travel" data-cx="' + c.cx + '" data-cy="' + c.cy + '" title="Dịch chuyển: ' + esc(ttl) + '" aria-label="Dịch chuyển tới ' + esc(c.landmarkName) + '">' + inner + "</button>";
+      }
+      return '<span class="' + cls + '" title="' + esc(ttl) + '">' + inner + "</span>";
+    }).join("");
+    var lmHtml = cv.landmarks.map(function (l) {
+      if (l.isCurrent) {
+        return '<span class="hv-cp-lm-chip is-here">' + esc(l.name) + ' <small>[' + l.cx + "," + l.cy + "]</small></span>";
+      }
+      return '<button type="button" class="hv-cp-lm-chip" data-act="compass-travel" data-cx="' + l.cx + '" data-cy="' + l.cy + '">⛩ ' + esc(l.name) + ' <small>[' + l.cx + "," + l.cy + "]</small></button>";
+    }).join("");
+    el.innerHTML =
+      '<div class="hv-compass-card" role="dialog" aria-label="La Bàn Vòng Ngoài">' +
+        '<div class="hv-compass-head">' +
+          '<div class="hv-compass-title"><strong>LA BÀN VÒNG NGOÀI</strong><span>[' + cv.curCx + ", " + cv.curCy + "] · Bán kính " + cv.radius + "</span></div>" +
+          '<div class="hv-compass-head-acts">' +
+            '<button type="button" class="hv-cp-list-btn" data-act="open-zone-list">Danh sách Ải</button>' +
+            '<button type="button" class="hv-cp-close-btn" data-act="compass-close" aria-label="Đóng La Bàn">✕</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="hv-compass-body">' +
+          '<div class="hv-compass-grid" style="--cp-n:' + cv.size + '">' + cellsHtml + "</div>" +
+          '<div class="hv-compass-side">' +
+            '<div class="hv-cp-legend">' +
+              '<span><i class="hv-cp-dot is-cur"></i>Vị trí</span>' +
+              '<span><i class="hv-cp-dot is-orig"></i>Hành Trấn (0,0)</span>' +
+              '<span><i class="hv-cp-dot is-lm"></i>Điểm Mốc</span>' +
+              '<span><i class="hv-cp-dot is-ld"></i>Linh Dị' + (cv.isQuyTu ? " (Quỷ Tu)" : "") + "</span>" +
+            "</div>" +
+            '<div class="hv-cp-lm-title">Điểm Mốc đã khám phá (chạm dịch chuyển)</div>' +
+            '<div class="hv-cp-lm-list">' + lmHtml + "</div>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
+  }
+
   function update(v) {
     if (!ui.root || !v) return;
     renderTop(v);
     renderSlots(v);
+    renderCompass(v);
     renderOverlay(v);
   }
 

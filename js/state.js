@@ -139,6 +139,10 @@ function createInitialState() {
     zoneIndex: 0,
     pixelMapPos: null,
     pixelMapSafeHub: true,
+    worldSeed: 0,
+    outerPos: { cx: 0, cy: 0 },
+    discoveredCoords: ["0,0"],
+    clearedChunks: {},
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -294,6 +298,9 @@ function spendActionResource(key, state = gameState, now = Date.now()) {
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
+    if (typeof OUTER_RING_GEN !== "undefined" && typeof OUTER_RING_GEN.pruneClearedChunks === "function") {
+      state.clearedChunks = OUTER_RING_GEN.pruneClearedChunks(state.clearedChunks, Date.now());
+    }
     const compact = {
       ...state,
       save_epoch: state.save_epoch || SAVE_EPOCH,
@@ -342,6 +349,85 @@ function normalizeHudState(merged, parsed) {
   return merged;
 }
 
+function normalizeOuterRingState(state, parsed) {
+  if (!state || typeof state !== "object") return state;
+  const ringData = typeof OUTER_RING_DATA !== "undefined" ? OUTER_RING_DATA : null;
+  const ringGen = typeof OUTER_RING_GEN !== "undefined" ? OUTER_RING_GEN : null;
+  const radius = (ringData && ringData.RING_CONFIG && ringData.RING_CONFIG.radius) || 6;
+  const rawSeed = Number(state.worldSeed);
+  if (Number.isFinite(rawSeed) && rawSeed >= 1) {
+    state.worldSeed = Math.floor(rawSeed);
+  } else {
+    const src = (state.cloudMeta && state.cloudMeta.userId)
+      || (typeof state.characterName === "string" && state.characterName.trim())
+      || String(state.cultivationEnergyAt || state.staminaAt || Date.now());
+    if (ringGen && typeof ringGen.deriveWorldSeed === "function") {
+      state.worldSeed = ringGen.deriveWorldSeed(src);
+    } else {
+      let h = 2166136261 >>> 0;
+      const s = String(src);
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      state.worldSeed = (h % 2147483000) + 1;
+    }
+  }
+  const rawPos = (parsed && parsed.outerPos && typeof parsed.outerPos === "object")
+    ? parsed.outerPos
+    : (state.outerPos && typeof state.outerPos === "object" ? state.outerPos : null);
+  let cx = 0, cy = 0;
+  if (rawPos && Number.isFinite(Number(rawPos.cx)) && Number.isFinite(Number(rawPos.cy))) {
+    cx = clamp(Math.trunc(Number(rawPos.cx)), -radius, radius);
+    cy = clamp(Math.trunc(Number(rawPos.cy)), -radius, radius);
+  } else if (state.pixelMapSafeHub === false && state.pixelMapPos && typeof state.pixelMapPos.zoneId === "string" && ringData && typeof ringData.getLandmarkByZoneId === "function") {
+    const lm = ringData.getLandmarkByZoneId(state.pixelMapPos.zoneId);
+    if (lm) { cx = lm.cx; cy = lm.cy; }
+  }
+  state.outerPos = { cx, cy };
+
+  const discSet = new Set(["0,0", cx + "," + cy]);
+  const rawDisc = Array.isArray(parsed && parsed.discoveredCoords)
+    ? parsed.discoveredCoords
+    : (Array.isArray(state.discoveredCoords) ? state.discoveredCoords : []);
+  for (let i = 0; i < rawDisc.length; i++) {
+    const k = rawDisc[i];
+    if (typeof k === "string" && /^-?\d+,-?\d+$/.test(k.trim())) {
+      const parts = k.trim().split(",");
+      const dx = Math.trunc(Number(parts[0])), dy = Math.trunc(Number(parts[1]));
+      if (Math.abs(dx) <= radius && Math.abs(dy) <= radius) discSet.add(dx + "," + dy);
+    }
+  }
+  // Ánh xạ tọa độ Điểm Mốc tương ứng với các zoneId cũ người chơi đã từng tới
+  if (ringData && typeof ringData.getLandmarkByZoneId === "function") {
+    const legacyZones = [];
+    if (state.zoneStates && typeof state.zoneStates === "object") {
+      Object.keys(state.zoneStates).forEach((zid) => legacyZones.push(zid));
+    }
+    if (state.pixelMapPos && typeof state.pixelMapPos.zoneId === "string") {
+      legacyZones.push(state.pixelMapPos.zoneId);
+    }
+    for (let i = 0; i < legacyZones.length; i++) {
+      const lm = ringData.getLandmarkByZoneId(legacyZones[i]);
+      if (lm) discSet.add(lm.cx + "," + lm.cy);
+    }
+  }
+  state.discoveredCoords = Array.from(discSet);
+
+  const rawCleared = (parsed && parsed.clearedChunks && typeof parsed.clearedChunks === "object" && !Array.isArray(parsed.clearedChunks))
+    ? parsed.clearedChunks
+    : (state.clearedChunks && typeof state.clearedChunks === "object" && !Array.isArray(state.clearedChunks) ? state.clearedChunks : {});
+  const nowMs = Date.now();
+  if (ringGen && typeof ringGen.pruneClearedChunks === "function") {
+    state.clearedChunks = ringGen.pruneClearedChunks(rawCleared, nowMs);
+  } else {
+    const cleaned = {};
+    Object.keys(rawCleared).forEach((k) => {
+      const exp = Number(rawCleared[k]);
+      if (Number.isFinite(exp) && exp > nowMs) cleaned[k] = Math.floor(exp);
+    });
+    state.clearedChunks = cleaned;
+  }
+  return state;
+}
+
 function applySafeStateFallbacks(state) {
   if (!state || typeof state !== "object") return state;
   if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.normalize === "function") {
@@ -363,6 +449,7 @@ function applySafeStateFallbacks(state) {
   if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
     state.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(state.linhDien);
   }
+  normalizeOuterRingState(state, null);
   if (typeof clampLegacyBreakthrough === "function") {
     clampLegacyBreakthrough(state);
   }
@@ -462,6 +549,7 @@ function loadGameState() {
     merged.pixelMapSafeHub = typeof parsed.pixelMapSafeHub === "boolean"
       ? parsed.pixelMapSafeHub
       : (!merged.pixelMapPos || merged.pixelMapPos.zoneId === _safeHubId);
+    normalizeOuterRingState(merged, parsed);
     if (
       merged.nguyenAnhChoice == null &&
       merged.branchId === "luyen-khi" &&
