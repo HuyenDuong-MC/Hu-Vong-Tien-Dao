@@ -700,6 +700,8 @@ body.hv-lite-ui .realm-node.is-current {
   .hv-trib-logs { max-height: 44px; overflow-y: auto; padding: 5px 8px; font-size: 0.66rem; }
 }
 
+.hv-trib-desc-short { display: none; }
+
 @media (max-height: 320px) {
   .hv-trib-overlay { padding: 4px 8px; }
   .hv-trib-card { max-height: 97dvh; gap: 4px; padding: 6px 8px; }
@@ -725,6 +727,8 @@ body.hv-lite-ui .realm-node.is-current {
     line-height: 1.2;
     color: #b6b2a8;
   }
+  .hv-trib-desc-full { display: none; }
+  .hv-trib-desc-short { display: inline; }
   .hv-trib-stances .option-btn[data-trib-act="item"] { min-height: 40px !important; }
   .hv-trib-logs { display: none; }
 }

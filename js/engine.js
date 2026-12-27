@@ -1919,9 +1919,10 @@ function performBreakthrough(bypassTribulation = false) {
       gameState.branchCore = gameState.branchMaxCore;
     }
     addLog(`Đột phá thành công! Tiến vào ${nextRealm.name} • Tầng ${nextRealm.floor}, nhận +${awardedAttrPoints} điểm thuộc tính.`);
+    const hasThangCapLoader = typeof THANG_CAP_FX !== "undefined" || (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && Array.isArray(HV_FX_SCRIPTS.THANG_CAP));
     const willPlayMajorCutscene =
       nextRealm.floor > realm.floor &&
-      typeof THANG_CAP_FX !== "undefined" &&
+      hasThangCapLoader &&
       (!Array.isArray(gameState.thangCapSeen) || !gameState.thangCapSeen.includes(nextRealm.floor));
     if (!willPlayMajorCutscene && typeof triggerGameFeedback === "function") {
       triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
@@ -1937,7 +1938,7 @@ function performBreakthrough(bypassTribulation = false) {
     }
     // Lên ĐẠI CẢNH mới LẦN ĐẦU: chiếu cảnh thăng cấp toàn màn hình theo nhánh
     // (Luyện Khí đã hấp thu Dị Hóa = bản Đạo Quỷ). Mỗi đại cảnh chỉ chiếu một lần.
-    if (nextRealm.floor > realm.floor && typeof THANG_CAP_FX !== "undefined") {
+    if (nextRealm.floor > realm.floor && hasThangCapLoader) {
       if (!Array.isArray(gameState.thangCapSeen)) gameState.thangCapSeen = [];
       if (!gameState.thangCapSeen.includes(nextRealm.floor)) {
         gameState.thangCapSeen.push(nextRealm.floor);
@@ -1966,7 +1967,7 @@ function performBreakthrough(bypassTribulation = false) {
         const rewardHealPct = isKimDanFloor ? (Number(lkSig.kimDanTribulationHealPct) || 0.40) : 0;
         const rewardPerfectHealPct = isKimDanFloor ? (Number(lkSig.kimDanPerfectHealPct) || 0.55) : 0;
         const passGrade = nextRealm.floor === 4 ? kimDanGrade : (gameState.kimDanGrade || "default");
-        THANG_CAP_FX.play({
+        const playOpts = {
           branchId: gameState.branchId,
           daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
           rootName: gameState.root?.name || "",
@@ -2041,7 +2042,28 @@ function performBreakthrough(bypassTribulation = false) {
             if (typeof render === "function") render();
           },
           onDone: () => { if (typeof render === "function") render(); }
-        });
+        };
+        const fallbackBreakthroughFx = () => {
+          if (typeof triggerGameFeedback === "function") {
+            triggerGameFeedback("breakthrough", `Đột phá thành công • ${nextRealm.name} • Tầng ${nextRealm.floor} • +${awardedAttrPoints} điểm`);
+          }
+          if (typeof render === "function") render();
+        };
+        if (typeof THANG_CAP_FX !== "undefined" && typeof THANG_CAP_FX.play === "function") {
+          THANG_CAP_FX.play(playOpts);
+        } else if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.THANG_CAP) {
+          loadFxScriptsOnce(HV_FX_SCRIPTS.THANG_CAP)
+            .then(() => {
+              if (typeof THANG_CAP_FX !== "undefined" && typeof THANG_CAP_FX.play === "function") {
+                THANG_CAP_FX.play(playOpts);
+              } else {
+                fallbackBreakthroughFx();
+              }
+            })
+            .catch(() => { fallbackBreakthroughFx(); });
+        } else {
+          fallbackBreakthroughFx();
+        }
       }
     }
   }
@@ -2968,15 +2990,43 @@ function chooseScenarioOption(optionIndex) {
       syncTaintThresholds();
       if (typeof saveGameState === "function") saveGameState(gameState);
     };
-    // Quỷ có hiệu ứng riêng: chiếu cảnh đoán sai / đoán đúng ~3 giây (chặn thao tác) rồi mới xử lý kết quả.
-    if (def && def.hasFx && typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playResult === "function") {
-      if (QUY_NHAN_OVERLAY.busy) return;
-      QUY_NHAN_OVERLAY.playResult(Boolean(opt.correct), () => {
+    // Quỷ có hiệu ứng riêng: lazy-load rồi chiếu cảnh đoán sai / đoán đúng ~3 giây (chặn thao tác) rồi mới xử lý kết quả.
+    if (def && def.hasFx) {
+      const runRuleWithFx = () => {
         if (gameState.isDead || gameState.activeScenario !== scenario) return;
-        resolveRule();
-        if (typeof render === "function") render();
-      });
-      return;
+        if (typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playResult === "function") {
+          if (QUY_NHAN_OVERLAY.busy) return;
+          QUY_NHAN_OVERLAY.playResult(Boolean(opt.correct), () => {
+            if (gameState.isDead || gameState.activeScenario !== scenario) return;
+            resolveRule();
+            if (typeof render === "function") render();
+          });
+        } else {
+          resolveRule();
+          if (typeof render === "function") render();
+        }
+      };
+      if (typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playResult === "function") {
+        if (QUY_NHAN_OVERLAY.busy) return;
+        runRuleWithFx();
+        return;
+      }
+      if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.QUY_NHAN) {
+        if (scenario._fxPending) return;
+        scenario._fxPending = true;
+        loadFxScriptsOnce(HV_FX_SCRIPTS.QUY_NHAN)
+          .then(() => {
+            scenario._fxPending = false;
+            runRuleWithFx();
+          })
+          .catch(() => {
+            scenario._fxPending = false;
+            if (gameState.isDead || gameState.activeScenario !== scenario) return;
+            resolveRule();
+            if (typeof render === "function") render();
+          });
+        return;
+      }
     }
     resolveRule();
     return;

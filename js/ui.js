@@ -1249,12 +1249,25 @@ function render() {
     // Quỷ Nhãn: hiệu ứng TOÀN MÀN HÌNH (js/quy-nhan-overlay.js). Canvas nhỏ cũ trong khung sự kiện luôn ẩn.
     const fxCanvas = document.getElementById("quy-nhan-fx-canvas");
     if (fxCanvas) fxCanvas.hidden = true;
-    if (typeof QUY_NHAN_OVERLAY === "undefined") return;
     const def = scenario && scenario.kind === "quy-di-rule-choice" && typeof getQuyDiDef === "function"
       ? getQuyDiDef(scenario.quyDiId)
       : null;
-    if (def && def.hasFx) QUY_NHAN_OVERLAY.show(scenario.id);
-    else QUY_NHAN_OVERLAY.hide();
+    if (def && def.hasFx) {
+      if (typeof QUY_NHAN_OVERLAY !== "undefined") {
+        QUY_NHAN_OVERLAY.show(scenario.id);
+      } else if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.QUY_NHAN) {
+        const expectedId = scenario.id;
+        loadFxScriptsOnce(HV_FX_SCRIPTS.QUY_NHAN)
+          .then(() => {
+            if (typeof QUY_NHAN_OVERLAY !== "undefined" && gameState && gameState.activeScenario && gameState.activeScenario.id === expectedId) {
+              QUY_NHAN_OVERLAY.show(expectedId);
+            }
+          })
+          .catch(() => {});
+      }
+    } else if (typeof QUY_NHAN_OVERLAY !== "undefined") {
+      QUY_NHAN_OVERLAY.hide();
+    }
   }
   if (!gameState.activeScenario) renderQuyDiEncounterFx(null);
 

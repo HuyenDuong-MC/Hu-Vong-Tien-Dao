@@ -832,6 +832,75 @@ function bootstrapGameState() {
   return gameState;
 }
 
+const HV_FX_SCRIPTS = {
+  QUY_NHAN: [
+    "js/quy-nhan-fx.js?v=1.8.20",
+    "js/quy-nhan-overlay.js?v=1.8.20"
+  ],
+  THANG_CAP: [
+    "js/thang-cap-fx.js?v=2.7.0",
+    "js/thang-cap-hybrid-core.js?v=2.7.5",
+    "js/thang-cap-luyen-khi-v7.js?v=1.9.7",
+    "js/thang-cap-luyen-khi-high.js?v=2.7.5",
+    "js/thang-cap-scenes-gemini.js?v=1.8.20"
+  ]
+};
+
+const _hvFxLoaded = new Set();
+const _hvFxInFlight = new Map();
+
+function _loadSingleFxScript(src, timeoutMs) {
+  if (_hvFxLoaded.has(src)) return Promise.resolve();
+  if (_hvFxInFlight.has(src)) return _hvFxInFlight.get(src);
+  if (typeof document === "undefined") {
+    return Promise.reject(new Error("Document unavailable for FX script: " + src));
+  }
+  const waitMs = Number.isFinite(Number(timeoutMs)) && Number(timeoutMs) > 0 ? Number(timeoutMs) : 4500;
+  const p = new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = src;
+    el.async = false;
+    let settled = false;
+    const cleanupAndReject = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (el.parentNode) el.parentNode.removeChild(el);
+      _hvFxInFlight.delete(src);
+      reject(err);
+    };
+    const timer = setTimeout(() => {
+      cleanupAndReject(new Error("FX script load timeout: " + src));
+    }, waitMs);
+    el.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      _hvFxInFlight.delete(src);
+      _hvFxLoaded.add(src);
+      resolve();
+    };
+    el.onerror = () => {
+      cleanupAndReject(new Error("FX script load error: " + src));
+    };
+    (document.body || document.head || document.documentElement).appendChild(el);
+  });
+  _hvFxInFlight.set(src, p);
+  return p;
+}
+
+function loadFxScriptsOnce(list, timeoutMs = 4500) {
+  const urls = Array.isArray(list) ? list.filter((u) => typeof u === "string" && u) : (typeof list === "string" && list ? [list] : []);
+  let chain = Promise.resolve();
+  for (const src of urls) {
+    chain = chain.then(() => _loadSingleFxScript(src, timeoutMs));
+  }
+  return chain;
+}
+
 if (typeof window !== "undefined") {
   window.bootstrapGameState = bootstrapGameState;
+  window.HV_FX_SCRIPTS = HV_FX_SCRIPTS;
+  window.loadFxScriptsOnce = loadFxScriptsOnce;
 }
+

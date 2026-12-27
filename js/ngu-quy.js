@@ -318,14 +318,34 @@ function performUseNguQuySkill(quyDiId) {
     return;
   }
   if (result.fatal) {
+    let deathFinished = false;
     const finishDeath = () => {
+      if (deathFinished) return;
+      deathFinished = true;
       if (typeof killPlayer === "function") killPlayer("Quỷ giam sống lại hoàn toàn");
       if (typeof render === "function") render();
     };
-    // Phục Tô chạm 100%: chiếu cảnh sống lại toàn màn hình rồi mới hiện log tử vong.
+    // Phục Tô chạm 100%: lazy-load và chiếu cảnh sống lại toàn màn hình rồi mới hiện log tử vong; lỗi mạng/timeout bỏ qua nhẹ nhàng.
     const fatalDef = typeof getQuyDiDef === "function" ? getQuyDiDef(quyDiId) : null;
-    if (fatalDef && fatalDef.hasFx && typeof QUY_NHAN_OVERLAY!=="undefined"&&typeof QUY_NHAN_OVERLAY.playRevival==="function") QUY_NHAN_OVERLAY.playRevival(finishDeath);
-    else finishDeath();
+    if (fatalDef && fatalDef.hasFx) {
+      if (typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playRevival === "function") {
+        QUY_NHAN_OVERLAY.playRevival(finishDeath);
+      } else if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.QUY_NHAN) {
+        loadFxScriptsOnce(HV_FX_SCRIPTS.QUY_NHAN)
+          .then(() => {
+            if (typeof QUY_NHAN_OVERLAY !== "undefined" && typeof QUY_NHAN_OVERLAY.playRevival === "function") {
+              QUY_NHAN_OVERLAY.playRevival(finishDeath);
+            } else {
+              finishDeath();
+            }
+          })
+          .catch(() => { finishDeath(); });
+      } else {
+        finishDeath();
+      }
+    } else {
+      finishDeath();
+    }
     return;
   }
   if (typeof syncAndCheckDeath === "function" && syncAndCheckDeath()) return;

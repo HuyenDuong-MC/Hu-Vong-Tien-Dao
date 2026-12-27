@@ -329,15 +329,15 @@
           <div class="option-list hv-trib-stances">
             <button type="button" class="option-btn ${bId === "luyen-the" ? "is-favored" : ""}" data-trib-act="nganh-khang">
               <strong>◈ Ngạnh Kháng ${bId === "luyen-the" ? "(Lợi Thể Tu ★)" : ""}</strong>
-              <br><small>Lấy HP/Thủ đỡ thẳng đạo lôi — Thể Tu giảm 40% lôi thương &amp; +18% tỉ lệ qua.</small>
+              <br><small><span class="hv-trib-desc-full">Lấy HP/Thủ đỡ thẳng đạo lôi — Thể Tu giảm 40% lôi thương &amp; +18% tỉ lệ qua.</span><span class="hv-trib-desc-short">Đỡ thẳng • -40% Thể Tu, +18% qua</span></small>
             </button>
             <button type="button" class="option-btn ${(bId === "luyen-khi" || bId === "kiem-tu") ? "is-favored" : ""}" data-trib-act="hoa-khi">
               <strong>❖ Hóa Khí ${(bId === "luyen-khi" || bId === "kiem-tu") ? "(Lợi Luyện Khí / Kiếm Tu ★)" : ""}</strong>
-              <br><small>Tiêu Linh Khí / 2 điểm Thông Thạo triệt tiêu lôi lực — giảm mạnh sát thương HP.</small>
+              <br><small><span class="hv-trib-desc-full">Tiêu Linh Khí / 2 điểm Thông Thạo triệt tiêu lôi lực — giảm mạnh sát thương HP.</span><span class="hv-trib-desc-short">Triệt lôi • -2 Thông Thạo, giảm HP</span></small>
             </button>
             <button type="button" class="option-btn ${bId === "quy-tu" ? "is-favored" : ""}" data-trib-act="nghich-kiep">
               <strong>✧ Nghịch Kiếp ${bId === "quy-tu" ? "(Lợi Quỷ Tu ★)" : ""}</strong>
-              <br><small>Chủ động nhận +8 Quỷ / +6 Dị Hóa để tăng mạnh tỉ lệ vượt đạo lôi (+35% ổn định).</small>
+              <br><small><span class="hv-trib-desc-full">Chủ động nhận +8 Quỷ / +6 Dị Hóa để tăng mạnh tỉ lệ vượt đạo lôi (+35% ổn định).</span><span class="hv-trib-desc-short">+8 Quỷ / +6 Dị • +35% ổn định</span></small>
             </button>
             <button type="button" class="option-btn ${helperId ? "" : "is-locked"}" data-trib-act="item" ${helperId ? "" : "disabled"}>
               <strong>✦ Dùng Đan / Phù Trợ Kiếp ${helperId ? `(${escHtml(getItemNameById(helperId))})` : "(Không có)"}</strong>

@@ -338,18 +338,26 @@
           return;
         }
         const node = ev.target.closest("[data-replay-floor]");
-        if (!node || typeof THANG_CAP_FX === "undefined" || typeof gameState === "undefined") return;
+        if (!node || typeof gameState === "undefined") return;
         const fl = Number(node.dataset.replayFloor || 2);
-        THANG_CAP_FX.play({
-          branchId: gameState.branchId,
-          daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
-          rootName: gameState.root?.name || "",
-          ghostTaint: Number(gameState.ghostTaint) || 0,
-          mutTaint: Number(gameState.mutTaint) || 0,
-          floor: fl,
-          danGrade: gameState.kimDanGrade || "default",
-          previewOnly: true
-        });
+        const playReplay = () => {
+          if (typeof THANG_CAP_FX === "undefined" || typeof THANG_CAP_FX.play !== "function") return;
+          THANG_CAP_FX.play({
+            branchId: gameState.branchId,
+            daoQuy: gameState.branchId === "luyen-khi" && gameState.nguyenAnhChoice === "absorb",
+            rootName: gameState.root?.name || "",
+            ghostTaint: Number(gameState.ghostTaint) || 0,
+            mutTaint: Number(gameState.mutTaint) || 0,
+            floor: fl,
+            danGrade: gameState.kimDanGrade || "default",
+            previewOnly: true
+          });
+        };
+        if (typeof THANG_CAP_FX !== "undefined" && typeof THANG_CAP_FX.play === "function") {
+          playReplay();
+        } else if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.THANG_CAP) {
+          loadFxScriptsOnce(HV_FX_SCRIPTS.THANG_CAP).then(playReplay).catch(() => {});
+        }
       });
     }
   }
