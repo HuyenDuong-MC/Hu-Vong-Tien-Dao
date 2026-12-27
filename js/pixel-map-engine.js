@@ -3,6 +3,11 @@
 var TS=32,SPEED=112,HIT={w:18,h:16,ox:7,oy:12};
 var FACES=["up","down","left","right"];
 var claimed=new Set();
+var pendingWildMob=null;
+function setPendingWildMob(obj){pendingWildMob=obj?Object.assign({},obj):null;}
+function getPendingWildMob(){return pendingWildMob;}
+function markPendingWildMobVictory(){if(pendingWildMob)pendingWildMob.victory=true;}
+function clearPendingWildMob(){pendingWildMob=null;}
 function _f(v,d){var n=Number(v);return v!=null&&v!==""&&Number.isFinite(n)?n:d;}
 function isLocked(st){
 if(!st||!st.started)return"Chưa nhập đạo";
@@ -38,10 +43,10 @@ return inside;
 function inOpenEdgeGate(z,nx,ny){
 if(!z||!z.outerCoord||!z.exitEdges)return false;
 var e=z.exitEdges;
-if(e.E&&nx>=0.86&&ny>=0.42&&ny<=0.62)return true;
-if(e.W&&nx<=0.14&&ny>=0.42&&ny<=0.62)return true;
-if(e.N&&ny<=0.18&&nx>=0.42&&nx<=0.58)return true;
-if(e.S&&ny>=0.82&&nx>=0.42&&nx<=0.58)return true;
+if(e.E&&nx>=0.84&&ny>=0.40&&ny<=0.62)return true;
+if(e.W&&nx<=0.16&&ny>=0.40&&ny<=0.62)return true;
+if(e.N&&ny<=0.20&&nx>=0.40&&nx<=0.60)return true;
+if(e.S&&ny>=0.80&&nx>=0.40&&nx<=0.60)return true;
 return false;
 }
 function canOccupy(z,px,py){
@@ -168,7 +173,7 @@ if(typeof global.createStageEntryScenario==="function"){
 var zones=typeof global.getMapZones==="function"?global.getMapZones():[];
 var baseZone=zones.find(function(zm){return zm&&zm.id===z.biomeId;})||(typeof global.getCurrentMapZone==="function"?global.getCurrentMapZone(st):null)||{id:z.biomeId||"vong-the-bien-gioi",name:z.name||"Vùng Hoang",minFloor:z.minFloor||1,foePower:1};
 var scaledZone=Object.assign({},baseZone,{name:e.name+" • "+(z.name||baseZone.name),foePower:Number(((baseZone.foePower||1)*(e.tierMod||1)).toFixed(2))});
-st._pendingWildMobClear={id:e.id,chunkKey:e.chunkKey,ttlSec:(global.OUTER_RING_DATA&&global.OUTER_RING_DATA.RING_CONFIG&&global.OUTER_RING_DATA.RING_CONFIG.chunkRespawnSec)||900,hadCombat:false};
+setPendingWildMob({id:e.id,chunkKey:e.chunkKey,ttlSec:(global.OUTER_RING_DATA&&global.OUTER_RING_DATA.RING_CONFIG&&global.OUTER_RING_DATA.RING_CONFIG.chunkRespawnSec)||900,victory:false});
 st.activeScenario=global.createStageEntryScenario(scaledZone);
 log("[Vòng Ngoài] Chạm trán "+e.name+" (Bậc ×"+Number(e.tierMod||1).toFixed(2)+")!");
 if(typeof global.saveGameState==="function")global.saveGameState(st);
@@ -226,7 +231,7 @@ return true;
 }
 return false;
 }
-function isHudOverlayOpen(){var h=global.HUD2D_RUNTIME;return Boolean(h&&(h.hudOverlayOpen||h.compassOpen));}
+function isHudOverlayOpen(){var h=global.HUD2D_RUNTIME;var ld=Boolean(global.PIXEL_MAP&&typeof global.PIXEL_MAP.isLinhDiModalOpen==="function"&&global.PIXEL_MAP.isLinhDiModalOpen());return Boolean((h&&(h.hudOverlayOpen||h.compassOpen))||ld);}
 var FOG_MEM=0.4,FOG_IN_SEC=0.35,FOG_OUT_SEC=2;
 function buildFogNodes(rt,z){
 var nodes=[];
@@ -339,5 +344,5 @@ return{moved:moved,lockedReason:"",interacted:false,edgeTransition:edgeRes&&!edg
 }
 function worldToScreen(wx,wy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.worldToScreen==="function"?global.PIXEL_MAP.worldToScreen(wx,wy):null;}
 function screenToWorld(sx,sy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.screenToWorld==="function"?global.PIXEL_MAP.screenToWorld(sx,sy):null;}
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
 })(typeof window!=="undefined"?window:globalThis);

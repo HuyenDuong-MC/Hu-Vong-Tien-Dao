@@ -375,6 +375,8 @@ body.hv-map-drawer-open #hv-pm-act,
 .hv-hub-bagua-lbl{display:flex;justify-content:space-between;width:100%;font-size:10px;color:#cbc6ba}
 .hv-hub-bagua-lbl b.is-red{color:#d95b54}
 .hv-hub-bagua-lbl b.is-jade{color:#5b9e96}
+.hv-hub-bagua-lbl b.is-di{color:var(--hv-di-hi,#cf9c46)}
+.hv-hub-bagua-lbl b.is-quy{color:var(--hv-quy-hi,#9b74bd)}
 .hv-hub-qbox{border:1.5px solid #2b3034;border-radius:8px;background:#0e0f11;padding:7px}
 .hv-hub-qhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:11px;color:#cbc6ba;font-weight:700}
 .hv-hub-qedit{padding:2px 7px;border:1px solid #3c4348;border-radius:4px;background:#1a1e21;color:#efe8dc;font-size:10px}

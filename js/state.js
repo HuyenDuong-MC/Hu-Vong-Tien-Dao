@@ -306,6 +306,7 @@ function saveGameState(state = gameState) {
       save_epoch: state.save_epoch || SAVE_EPOCH,
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
+    delete compact._pendingWildMobClear;
     // Chống mất save ngoài ý muốn: nếu save đang lưu là ván đã bắt đầu mà sắp bị ghi đè bằng
     // ván trống (started=false), giữ lại bản cũ vào khóa backup trước khi ghi.
     // (Làm Lại chủ động đã xóa key trước nên không kích hoạt backup này.)
@@ -349,6 +350,12 @@ function normalizeHudState(merged, parsed) {
   return merged;
 }
 
+function safeStateNum(value, fallback = 0, min = -Infinity, max = Infinity) {
+  if (value == null || value === "") return clamp(fallback, min, max);
+  const n = Number(value);
+  return Number.isFinite(n) ? clamp(n, min, max) : clamp(fallback, min, max);
+}
+
 function normalizeOuterRingState(state, parsed) {
   if (!state || typeof state !== "object") return state;
   const ringData = typeof OUTER_RING_DATA !== "undefined" ? OUTER_RING_DATA : null;
@@ -360,7 +367,9 @@ function normalizeOuterRingState(state, parsed) {
   } else {
     const src = (state.cloudMeta && state.cloudMeta.userId)
       || (typeof state.characterName === "string" && state.characterName.trim())
-      || String(state.cultivationEnergyAt || state.staminaAt || Date.now());
+      || (state.cultivationEnergyAt ? String(state.cultivationEnergyAt) : "")
+      || (state.staminaAt ? String(state.staminaAt) : "")
+      || ("hvtd-seed-" + String(state.branchId || "luyen-khi") + "-" + Math.max(0, Math.floor(Number(state.realmIndex) || 0)));
     if (ringGen && typeof ringGen.deriveWorldSeed === "function") {
       state.worldSeed = ringGen.deriveWorldSeed(src);
     } else {
@@ -486,6 +495,10 @@ function loadGameState() {
       lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
       logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
     };
+    delete merged._pendingWildMobClear;
+    if (merged.activeScenario && typeof merged.activeScenario === "object") {
+      delete merged.activeScenario._fxPending;
+    }
 
     merged.statReqExemptItems = Array.isArray(parsed.statReqExemptItems)
       ? parsed.statReqExemptItems.filter((id) => typeof id === "string")
@@ -570,14 +583,15 @@ function loadGameState() {
       clampLegacyBreakthrough(merged);
     }
 
-    merged.ghostTaint = clamp(Number(merged.ghostTaint || 0), 0, 100);
-    merged.mutTaint = clamp(Number(merged.mutTaint || 0), 0, 100);
-    merged.maxHp = Math.max(50, Number(merged.maxHp || 100));
-    merged.hp = clamp(Number(merged.hp ?? merged.maxHp), 0, merged.maxHp);
-    merged.maxSanity = Math.max(50, Number(merged.maxSanity || 100));
-    merged.sanity = clamp(Number(merged.sanity ?? merged.maxSanity), 0, merged.maxSanity);
-    merged.branchMaxCore = Math.max(10, Number(merged.branchMaxCore || 80));
-    merged.branchCore = clamp(Number(merged.branchCore ?? merged.branchMaxCore), 0, merged.branchMaxCore);
+    merged.ghostTaint = safeStateNum(merged.ghostTaint, 0, 0, 100);
+    merged.mutTaint = safeStateNum(merged.mutTaint, 0, 0, 100);
+    merged.maxHp = safeStateNum(merged.maxHp, 100, 50, 1e9);
+    merged.hp = safeStateNum(merged.hp, merged.maxHp, 0, merged.maxHp);
+    merged.maxSanity = safeStateNum(merged.maxSanity, 100, 50, 1e9);
+    merged.sanity = safeStateNum(merged.sanity, merged.maxSanity, 0, merged.maxSanity);
+    merged.branchMaxCore = safeStateNum(merged.branchMaxCore, 80, 10, 1e9);
+    merged.branchCore = safeStateNum(merged.branchCore, merged.branchMaxCore, 0, merged.branchMaxCore);
+    merged.xp = safeStateNum(merged.xp, 0, 0, 1e12);
     merged.organDamage = typeof sanitizeOrganDamage === "function"
       ? sanitizeOrganDamage(merged.organDamage)
       : (merged.organDamage && typeof merged.organDamage === "object" && !Array.isArray(merged.organDamage)
@@ -927,9 +941,9 @@ const HV_FX_SCRIPTS = {
   ],
   THANG_CAP: [
     "js/thang-cap-fx.js?v=2.7.0",
-    "js/thang-cap-hybrid-core.js?v=2.7.5",
+    "js/thang-cap-hybrid-core.js?v=9.1.1",
     "js/thang-cap-luyen-khi-v7.js?v=1.9.7",
-    "js/thang-cap-luyen-khi-high.js?v=2.7.5",
+    "js/thang-cap-luyen-khi-high.js?v=9.1.1",
     "js/thang-cap-scenes-gemini.js?v=1.8.20"
   ]
 };

@@ -1955,4 +1955,8 @@ if (typeof window !== "undefined") {
       document.removeEventListener("visibilitychange", _onDaoGuiCombatVisibility);
     }
   };
+  window.addEventListener("pagehide", () => {
+    if (typeof window.destroyActionResourceTimer === "function") window.destroyActionResourceTimer();
+    if (typeof window.destroyDaoGuiCombatTimer === "function") window.destroyDaoGuiCombatTimer();
+  }, { once: true });
 }

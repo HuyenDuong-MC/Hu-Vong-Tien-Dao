@@ -641,10 +641,14 @@ const CLOUD_SERVICE = {
   validateLocalOverwriteAllowed(state = gameState, cloudSaveData = null, cloudRevision = this._serverRevision) {
     const expectedEpoch = typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : "";
     const stateEpoch = typeof state?.save_epoch === "string" ? state.save_epoch.trim() : "";
-    const storedEpoch =
-      typeof localStorage !== "undefined" && typeof SAVE_EPOCH_KEY !== "undefined"
-        ? localStorage.getItem(SAVE_EPOCH_KEY)
-        : expectedEpoch;
+    let storedEpoch = expectedEpoch;
+    if (typeof localStorage !== "undefined" && typeof SAVE_EPOCH_KEY !== "undefined") {
+      try {
+        storedEpoch = localStorage.getItem(SAVE_EPOCH_KEY);
+      } catch (_) {
+        storedEpoch = expectedEpoch;
+      }
+    }
     // (a) Local save phải khớp SAVE_EPOCH
     if (expectedEpoch && (stateEpoch !== expectedEpoch || storedEpoch !== expectedEpoch)) {
       return {
@@ -783,7 +787,10 @@ const CLOUD_SERVICE = {
           }
         } catch (_) {}
       }
-      const loaded = wroteLocal && typeof loadGameState === "function" ? loadGameState() : mergedRaw;
+      const fallbackBase = typeof createInitialState === "function" ? { ...createInitialState(), ...mergedRaw } : mergedRaw;
+      const loaded = wroteLocal && typeof loadGameState === "function"
+        ? loadGameState()
+        : (typeof applySafeStateFallbacks === "function" ? applySafeStateFallbacks(fallbackBase) : fallbackBase);
       next = {
         ...loaded,
         cloudMeta: {

@@ -595,7 +595,7 @@
       MUSIC_PLAYER.syncCombatBgm(st);
     }
     if (typeof logFn === "function") {
-      logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương Ngũ Tạng 3 phút (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
+      logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương (3p) (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
     }
     const saveFn = getSaveFn();
     if (saveFn) saveFn(st);
@@ -623,7 +623,7 @@
     if (typeof ECONOMY_HELPERS !== "undefined") ECONOMY_HELPERS.addLinhThach(st, -cost);
     else st.linhThach = Math.max(0, Math.floor(Number(st.linhThach || 0)) - cost);
     st.injuryUntil = 0;
-    if (typeof logFn === "function") logFn(`✨ [Chữa Trọng Thương] Tốn ${cost} Linh Thạch Hạ hóa giải hoàn toàn Trọng Thương Ngũ Tạng!`);
+    if (typeof logFn === "function") logFn(`✨ [Chữa Trọng Thương] Tốn ${cost} Linh Thạch Hạ hóa giải hoàn toàn Trọng Thương (3p)!`);
     const saveFn = getSaveFn();
     if (saveFn) saveFn(st);
     return true;
@@ -727,10 +727,10 @@
     const notes = [];
     const now = Math.floor(Number(nowMs) || Date.now());
 
-    // 1. Giải Trọng Thương Ngũ Tạng
+    // 1. Giải Trọng Thương (3p)
     if (patch?.cureInjury && st.injuryUntil > now) {
       st.injuryUntil = 0;
-      notes.push("Hóa giải Trọng Thương Ngũ Tạng");
+      notes.push("Hóa giải Trọng Thương (3p)");
     }
 
     // 2. Hồi % HP phụ trợ cho các đan cũ chỉ hồi phẳng nhỏ (chặn cứng khi đã chết hoặc HP <= 0)
@@ -974,7 +974,7 @@
       st.injuryUntil = Math.floor(Number(nowMs) || Date.now()) + (getCfg()?.COMBAT_PENALTIES?.injuryDurationMs || 180000);
     }
     if (typeof log === "function") {
-      log(`💥 [HỤT PHÁ CHIÊU] Trúng trọn sát chiêu của ${foeName}: -${dmg} HP (65% HP tối đa) + Trọng Thương Ngũ Tạng!`);
+      log(`💥 [HỤT PHÁ CHIÊU] Trúng trọn sát chiêu của ${foeName}: -${dmg} HP (65% HP tối đa) + Trọng Thương (3p)!`);
     }
     const killed = applyFatalHpDamage(st, dmg, `Hụt Phá Chiêu — bị sát chiêu của ${foeName} đánh tử vong.`, log);
     if (!killed) {

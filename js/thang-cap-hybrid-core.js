@@ -1360,7 +1360,7 @@
       closeBtn.type = "button";
       closeBtn.textContent = "✕ Đóng";
       closeBtn.title = "Đóng chế độ xem trước (ESC)";
-      closeBtn.style.cssText = "position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:35;padding:6px 12px;border-radius:999px;background:rgba(12,15,24,0.88);border:1px solid rgba(246,207,107,0.55);color:#fef3c7;font:700 11.5px/1.1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);";
+      closeBtn.style.cssText = "position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:35;padding:6px 12px;border-radius:999px;background:rgba(12,15,24,0.92);border:1px solid rgba(246,207,107,0.55);color:#fef3c7;font:700 11.5px/1.1 system-ui,sans-serif;cursor:pointer;";
       closeBtn.addEventListener("pointerdown", (ev) => {
         ev.stopPropagation();
       });

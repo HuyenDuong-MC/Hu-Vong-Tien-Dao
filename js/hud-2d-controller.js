@@ -33,7 +33,9 @@
     listeners: [],
     ldTimer: null,
     ldSelectedSeed: "thanh-tam-thao",
-    ldNotice: ""
+    ldNotice: "",
+    compassCacheKey: "",
+    compassCacheVal: null
   };
 
   function listen(t, ev, fn, o) {
@@ -328,17 +330,22 @@
     var derived = g && typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.getDerived === "function"
       ? ATTR_SYSTEM.getDerived(g) : null;
     var a = (g && g.attrs) || {};
+    var raw = (derived && derived.raw) || a;
+    var effSucManh = num(raw.sucManh, num(a.sucManh, 9));
+    var effCanCot = num(raw.canCot, num(a.canCot, 10));
+    var baseAtk = 14 + Math.round(effSucManh * 0.75 + effCanCot * 0.35);
+    var critPct = Math.round(num(derived && derived.critChance, 0.05) * 100);
     var statsLeft = [
       { iconImg: "assets/ui/icons/stat-hp.png", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
-      { iconImg: "assets/ui/icons/stat-atk.png", label: "Công Kích", val: Math.round(num(derived && derived.atk, 10)) },
-      { iconImg: "assets/ui/icons/stat-talisman.png", label: "Tốc Độ", val: Math.round(num(derived && derived.speed, 10)) },
-      { iconImg: "assets/ui/icons/stat-qi.png", label: "Bạo Kích", val: Math.round(num(derived && derived.critChance, 5)) + "%" }
+      { iconImg: "assets/ui/icons/stat-atk.png", label: "Công Kích", val: baseAtk },
+      { iconImg: "assets/ui/icons/stat-talisman.png", label: "Tốc Độ", val: Math.round(num(raw.tocDo, num(a.tocDo, 11))) },
+      { iconImg: "assets/ui/icons/stat-qi.png", label: "Bạo Kích", val: critPct + "%" }
     ];
     var statsRight = [
-      { iconImg: "assets/ui/icons/stat-fire.png", label: "Thể Chất", val: Math.round(num(a.theChat, 10)) },
-      { iconImg: "assets/ui/icons/stat-water.png", label: "Trí Tuệ", val: Math.round(num(a.triTue, 10)) },
-      { iconImg: "assets/ui/icons/stat-cloud.png", label: "Minh Tâm", val: Math.round(num(a.minhTam, 10)) },
-      { iconImg: "assets/ui/icons/stat-def.png", label: "Phúc Duyên", val: Math.round(num(a.phucDuyen, 10)) }
+      { iconImg: "assets/ui/icons/stat-fire.png", label: "Căn Cốt", val: Math.round(effCanCot) },
+      { iconImg: "assets/ui/icons/stat-water.png", label: "Trí Tuệ", val: Math.round(num(raw.triTue, num(a.triTue, 11))) },
+      { iconImg: "assets/ui/icons/stat-cloud.png", label: "Minh Tâm", val: Math.round(num(raw.minhTam, num(a.minhTam, 100))) },
+      { iconImg: "assets/ui/icons/stat-def.png", label: "May Mắn", val: Math.round(num(raw.mayMan, num(a.mayMan, 10))) }
     ];
     var eq = (g && g.equipped) || {};
     var allItems = typeof getUiSmAndItems === "function" ? getUiSmAndItems() : [];
@@ -384,11 +391,28 @@
     var cur = (global.PIXEL_MAP && typeof global.PIXEL_MAP.getOuterCoord === "function" ? global.PIXEL_MAP.getOuterCoord() : null)
       || g.outerPos || { cx: 0, cy: 0 };
     var curCx = Math.trunc(num(cur.cx, 0)), curCy = Math.trunc(num(cur.cy, 0));
-    var disc = new Set(Array.isArray(g.discoveredCoords) ? g.discoveredCoords : ["0,0"]);
-    disc.add("0,0");
-    disc.add(curCx + "," + curCy);
+    var discArr = Array.isArray(g.discoveredCoords) ? g.discoveredCoords : ["0,0"];
     var isQt = typeof rg.isQuyTuPath === "function" ? rg.isQuyTuPath(g) : Boolean(g.branchId === "quy-tu");
     var nowMs = Date.now();
+    var cc = g.clearedChunks && typeof g.clearedChunks === "object" ? g.clearedChunks : null;
+    var clearedSig = "";
+    if (cc) {
+      var activeCleared = [];
+      var cKeys = Object.keys(cc);
+      for (var ci = 0; ci < cKeys.length; ci++) {
+        var ck = cKeys[ci];
+        var exp = Number(cc[ck]);
+        if (Number.isFinite(exp) && exp > nowMs) activeCleared.push(ck + ":" + exp);
+      }
+      activeCleared.sort();
+      clearedSig = activeCleared.join(",");
+    }
+    var cacheKey = seed + "|" + curCx + "," + curCy + "|" + (isQt ? 1 : 0) + "|" + discArr.length + "|" + discArr.join(";") + "|" + clearedSig;
+    if (cacheKey === S.compassCacheKey && S.compassCacheVal) return S.compassCacheVal;
+
+    var disc = new Set(discArr);
+    disc.add("0,0");
+    disc.add(curCx + "," + curCy);
     var cells = [];
     var landmarks = [];
     for (var cy = -radius; cy <= radius; cy++) {
@@ -422,7 +446,7 @@
         }
       }
     }
-    return {
+    var view = {
       radius: radius,
       size: radius * 2 + 1,
       curCx: curCx,
@@ -431,6 +455,9 @@
       cells: cells,
       landmarks: landmarks
     };
+    S.compassCacheKey = cacheKey;
+    S.compassCacheVal = view;
+    return view;
   }
 
   function buildView() {
@@ -936,6 +963,8 @@
     runtime.hudOverlayOpen = false;
     runtime.compassOpen = false;
     S.compassOpen = false;
+    S.compassCacheKey = "";
+    S.compassCacheVal = null;
     if (global.PIXEL_MAP && typeof global.PIXEL_MAP.disconnectMapDrawerObserver === "function") {
       global.PIXEL_MAP.disconnectMapDrawerObserver();
     }

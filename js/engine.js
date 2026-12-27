@@ -1010,15 +1010,23 @@ function scalePlayerDamage(dmg) {
     }
   }
   const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus + mindDmgBonus;
-  const organMult = typeof ORGAN_SYSTEM !== "undefined" ? ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing : 1;
+  const organMult = typeof ORGAN_SYSTEM !== "undefined" ? safeFiniteNum(ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing, 1) : 1;
   const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
-  const diffAtkMult = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getEffectiveStats === "function")
-    ? Number(DIFFICULTY_SYSTEM.getEffectiveStats(gameState).atkMult || 1)
-    : 1;
+  const diffStats = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getEffectiveStats === "function")
+    ? DIFFICULTY_SYSTEM.getEffectiveStats(gameState)
+    : null;
+  const diffAtkMult = diffStats ? safeFiniteNum(diffStats.atkMult, 1) : 1;
+  const injuryPenalty = diffStats ? safeFiniteNum(diffStats.injuryPenalty, 0) : 0;
+  let injuryCombinedMult = organMult * diffAtkMult;
+  if (organMult < 1 && injuryPenalty > 0) {
+    const injuryMult = Math.max(0.01, 1 - injuryPenalty);
+    const nonInjuryDiffAtk = diffAtkMult / injuryMult;
+    injuryCombinedMult = nonInjuryDiffAtk * Math.min(organMult, injuryMult);
+  }
   const supMult = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getSuppressionStatus === "function" && gameState.currentFoe)
     ? Number(DIFFICULTY_SYSTEM.getSuppressionStatus(gameState, gameState.currentFoe).dmgDealtMult || 1)
     : 1;
-  const scaled = safeFiniteNum(dmg, 1) * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * organMult * weatherDmgMult * diffAtkMult * supMult;
+  const scaled = safeFiniteNum(dmg, 1) * getFloorScale(getCombatRules().playerDmgScalePerFloor) * eqMult * weatherDmgMult * injuryCombinedMult * supMult;
   return Number.isFinite(scaled) ? Math.max(1, Math.round(scaled)) : 1;
 }
 
@@ -1555,6 +1563,9 @@ function damageCurrentFoe(dmg, opts = {}) {
       }
     }
     gameState.currentFoe = null;
+    if (typeof PIXEL_MAP_ENGINE !== "undefined" && typeof PIXEL_MAP_ENGINE.markPendingWildMobVictory === "function") {
+      PIXEL_MAP_ENGINE.markPendingWildMobVictory();
+    }
     gameState.burnTicks = 0;
     syncCombatBgmSafe(gameState);
     gameState.hienTeStance = 0;
@@ -3012,15 +3023,15 @@ function chooseScenarioOption(optionIndex) {
         return;
       }
       if (typeof loadFxScriptsOnce === "function" && typeof HV_FX_SCRIPTS !== "undefined" && HV_FX_SCRIPTS.QUY_NHAN) {
-        if (scenario._fxPending) return;
-        scenario._fxPending = true;
+        if (window._hvQuyNhanFxPending) return;
+        window._hvQuyNhanFxPending = true;
         loadFxScriptsOnce(HV_FX_SCRIPTS.QUY_NHAN)
           .then(() => {
-            scenario._fxPending = false;
+            window._hvQuyNhanFxPending = false;
             runRuleWithFx();
           })
           .catch(() => {
-            scenario._fxPending = false;
+            window._hvQuyNhanFxPending = false;
             if (gameState.isDead || gameState.activeScenario !== scenario) return;
             resolveRule();
             if (typeof render === "function") render();

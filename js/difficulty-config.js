@@ -262,7 +262,7 @@
 
   // 8) Bảng kiểm toán & vá 100% Đan Dược (móc chuẩn vào injuryUntil, pillToxicity, meridianInstability, activePillBuffs)
   const PILL_PATCH_MAP = Object.freeze({
-    // Nhóm Trị Thương / Điều Tạng -> giải Trọng Thương Ngũ Tạng (injuryUntil)
+    // Nhóm Trị Thương / Điều Tạng -> giải Trọng Thương (3p) (injuryUntil)
     "tieu-duong-tang-dan": Object.freeze({ cureInjury: true, toxicityImmune: true, toxicityReduce: 10, hpGainPctExtra: 0.12 }),
     "dai-duong-tang-dan":  Object.freeze({ cureInjury: true, toxicityImmune: true, toxicityReduce: 20, hpGainPctExtra: 0.25 }),
     "vp-ho-mach-linh-dan": Object.freeze({ cureInjury: true, toxicityReduce: 12 }),

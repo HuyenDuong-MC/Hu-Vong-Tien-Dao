@@ -394,7 +394,7 @@
   CORE.registerScene("dao-quy-hoa-than", {
     isDaoQuyScene: true,
     videoUrl: "assets/cutscenes/dao-quy-hoa-than.mp4",
-    fallbackArtUrl: "assets/cutscenes/dao-quy-hoa-than-fallback-art.webp",
+    fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-hoa-than-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
     videoDur: 8.8,
@@ -602,7 +602,7 @@
   CORE.registerScene("dao-quy-luyen-hu", {
     isDaoQuyScene: true,
     videoUrl: "assets/cutscenes/dao-quy-luyen-hu.mp4",
-    fallbackArtUrl: "assets/cutscenes/dao-quy-luyen-hu-fallback-art.webp",
+    fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-luyen-hu-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
     videoDur: 8.9,
@@ -799,7 +799,7 @@
   CORE.registerScene("dao-quy-dai-thua", {
     isDaoQuyScene: true,
     videoUrl: "assets/cutscenes/dao-quy-dai-thua.mp4",
-    fallbackArtUrl: "assets/cutscenes/dao-quy-dai-thua-fallback-art.webp",
+    fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-dai-thua-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
     videoDur: 9.0,
@@ -895,7 +895,7 @@
   // =========================================================================
   CORE.registerScene("do-kiep", {
     videoUrl: "assets/cutscenes/do-kiep.mp4",
-    fallbackArtUrl: "assets/cutscenes/do-kiep-fallback-art.webp",
+    fallbackArtUrl: "", // planned: assets/cutscenes/do-kiep-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
     videoDur: 9.4,
@@ -1001,7 +1001,7 @@
   CORE.registerScene("dao-quy-do-kiep", {
     isDaoQuyScene: true,
     videoUrl: "assets/cutscenes/dao-quy-do-kiep.mp4",
-    fallbackArtUrl: "assets/cutscenes/dao-quy-do-kiep-fallback-art.webp",
+    fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-do-kiep-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
     videoDur: 9.4,

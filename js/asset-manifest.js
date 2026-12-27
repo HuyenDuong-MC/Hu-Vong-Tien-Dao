@@ -10,6 +10,7 @@
     flames: Object.freeze({
       "u-minh-quy-hoa": {
         path: "assets/flames/u-minh-quy-hoa.webp",
+        available: false,
         emoji: "👻",
         color: "#818cf8",
         bg: "rgba(49, 46, 129, 0.45)",
@@ -17,6 +18,7 @@
       },
       "huyet-diem-thi-tam": {
         path: "assets/flames/huyet-diem-thi-tam.webp",
+        available: false,
         emoji: "🩸",
         color: "#f87171",
         bg: "rgba(153, 27, 27, 0.48)",
@@ -24,6 +26,7 @@
       },
       "hu-vong-lanh-hoa": {
         path: "assets/flames/hu-vong-lanh-hoa.webp",
+        available: false,
         emoji: "❄️",
         color: "#38bdf8",
         bg: "rgba(12, 74, 110, 0.48)",
@@ -31,6 +34,7 @@
       },
       "chu-tuoc-tan-viem": {
         path: "assets/flames/chu-tuoc-tan-viem.webp",
+        available: false,
         emoji: "🔥",
         color: "#fb923c",
         bg: "rgba(154, 52, 18, 0.48)",
@@ -38,6 +42,7 @@
       },
       "hon-don-thanh-hoa": {
         path: "assets/flames/hon-don-thanh-hoa.webp",
+        available: false,
         emoji: "✴️",
         color: "#fde047",
         bg: "rgba(133, 77, 14, 0.52)",
@@ -59,12 +64,13 @@
 
   function getPath(group, key) {
     const entry = getEntry(group, key);
-    return entry ? entry.path : "";
+    return (entry && entry.available !== false) ? entry.path : "";
   }
 
   function renderIconHtml(group, key, opts = {}) {
     const entry = getEntry(group, key) || {
       path: "",
+      available: false,
       emoji: "🔥",
       color: "#fb923c",
       bg: "rgba(154, 52, 18, 0.4)",
@@ -73,10 +79,11 @@
     const size = Math.max(18, Math.floor(Number(opts.size) || 28));
     const cls = opts.className ? ` ${esc(opts.className)}` : "";
     const fallbackStyle = `width:${size}px;height:${size}px;color:${entry.color};background:${entry.bg};border:1px solid ${entry.color};`;
-    const imgHtml = entry.path
+    const hasImg = Boolean(entry.path && entry.available !== false);
+    const imgHtml = hasImg
       ? `<img class="hv-asset-img" src="${esc(entry.path)}" alt="${esc(entry.label)}" width="${size}" height="${size}" loading="lazy" decoding="async" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';" />`
       : "";
-    const fbDisplay = entry.path ? "display:none;" : "display:inline-flex;";
+    const fbDisplay = hasImg ? "display:none;" : "display:inline-flex;";
     return `<span class="hv-asset-thumb${cls}" style="width:${size}px;height:${size}px;">${imgHtml}<span class="hv-asset-fallback" style="${fbDisplay}${fallbackStyle}" aria-hidden="true">${entry.emoji}</span></span>`;
   }
 

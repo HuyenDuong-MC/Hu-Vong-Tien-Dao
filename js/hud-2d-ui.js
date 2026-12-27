@@ -438,7 +438,7 @@
       '<div class="hv-hub-sidecol">' +
         '<div class="hv-hub-bagua">' +
           '<div class="hv-hub-bagua-ring"><img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' + taintRingSvg(gt, mt, "hv-bagua-svg") + "</div>" +
-          '<div class="hv-hub-bagua-lbl"><span>Dị Hóa <b class="is-red">' + mt + '%</b></span><span>Quỷ Hóa <b class="is-jade">' + gt + "%</b></span></div>" +
+          '<div class="hv-hub-bagua-lbl"><span>Dị Hóa <b class="is-di">' + mt + '%</b></span><span>Quỷ Hóa <b class="is-quy">' + gt + "%</b></span></div>" +
         "</div>" +
         '<div class="hv-hub-qbox">' +
           '<div class="hv-hub-qhead"><span>Ô Nhanh (6)</span><button type="button" class="hv-hub-qedit" data-act="tab" data-tab="slots">Gán</button></div>' +
