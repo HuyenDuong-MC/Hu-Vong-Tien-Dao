@@ -342,15 +342,42 @@ function normalizeHudState(merged, parsed) {
   return merged;
 }
 
+function applySafeStateFallbacks(state) {
+  if (!state || typeof state !== "object") return state;
+  if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.normalize === "function") {
+    WEATHER_SYSTEM.normalize(state);
+  } else if (!state.weather || typeof state.weather !== "object") {
+    state.weather = { id: "am-tram", turnsLeft: 7, changedAt: Date.now(), forcedByItem: false };
+  }
+  state.organDamage = typeof sanitizeOrganDamage === "function"
+    ? sanitizeOrganDamage(state.organDamage)
+    : (state.organDamage && typeof state.organDamage === "object" && !Array.isArray(state.organDamage)
+      ? state.organDamage
+      : { tam: 0, can: 0, ty: 0, phe: 0, than: 0 });
+  state.organCollapsedFlags = state.organCollapsedFlags && typeof state.organCollapsedFlags === "object" && !Array.isArray(state.organCollapsedFlags)
+    ? state.organCollapsedFlags
+    : {};
+  state.nguQuy = typeof sanitizeNguQuy === "function"
+    ? sanitizeNguQuy(state.nguQuy)
+    : (Array.isArray(state.nguQuy) ? state.nguQuy : []);
+  if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
+    state.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(state.linhDien);
+  }
+  if (typeof clampLegacyBreakthrough === "function") {
+    clampLegacyBreakthrough(state);
+  }
+  return state;
+}
+
 function loadGameState() {
   const base = createInitialState();
-  if (typeof localStorage === "undefined") return base;
-  if (enforceSaveEpochWipe()) return base;
+  if (typeof localStorage === "undefined") return applySafeStateFallbacks(base);
+  if (enforceSaveEpochWipe()) return applySafeStateFallbacks(base);
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) return base;
+    if (!raw) return applySafeStateFallbacks(base);
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return base;
+    if (!parsed || typeof parsed !== "object") return applySafeStateFallbacks(base);
 
     const merged = {
       ...base,
@@ -387,7 +414,11 @@ function loadGameState() {
     merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
     if (!Array.isArray(merged.thangCapSeen)) merged.thangCapSeen = [];
     if (!Array.isArray(merged.thongHuyetDone)) merged.thongHuyetDone = [];
-    if (typeof WEATHER_SYSTEM !== "undefined") WEATHER_SYSTEM.normalize(merged);
+    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.normalize === "function") {
+      WEATHER_SYSTEM.normalize(merged);
+    } else if (!merged.weather || typeof merged.weather !== "object") {
+      merged.weather = { id: "am-tram", turnsLeft: 7, changedAt: Date.now(), forcedByItem: false };
+    }
     merged.loiMinigameCooldown = Math.max(0, Math.floor(Number(merged.loiMinigameCooldown) || 0));
     merged.quickSlots = Array.isArray(parsed.quickSlots) ? [0, 1, 2].map((i) => typeof parsed.quickSlots[i] === "string" ? parsed.quickSlots[i] : null) : [null, null, null];
     if (![null, "default", "nhan-dao", "dia-dao", "thien-dao", "quy-di", "me-vong"].includes(merged.kimDanGrade)) {
@@ -459,7 +490,11 @@ function loadGameState() {
     merged.sanity = clamp(Number(merged.sanity ?? merged.maxSanity), 0, merged.maxSanity);
     merged.branchMaxCore = Math.max(10, Number(merged.branchMaxCore || 80));
     merged.branchCore = clamp(Number(merged.branchCore ?? merged.branchMaxCore), 0, merged.branchMaxCore);
-    merged.organDamage = typeof sanitizeOrganDamage === "function" ? sanitizeOrganDamage(merged.organDamage) : merged.organDamage;
+    merged.organDamage = typeof sanitizeOrganDamage === "function"
+      ? sanitizeOrganDamage(merged.organDamage)
+      : (merged.organDamage && typeof merged.organDamage === "object" && !Array.isArray(merged.organDamage)
+        ? merged.organDamage
+        : { tam: 0, can: 0, ty: 0, phe: 0, than: 0 });
     merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
     merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
     merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
@@ -730,7 +765,7 @@ function loadGameState() {
       if (raw) localStorage.setItem(SAVE_CORRUPT_KEY, raw);
     } catch (_) {}
     if (typeof console !== "undefined") console.error("[loadGameState] save lỗi, đã giữ bản gốc ở", SAVE_CORRUPT_KEY, err);
-    return base;
+    return applySafeStateFallbacks(base);
   }
 }
 
@@ -786,4 +821,17 @@ function clearSavedGameState() {
   } catch (_) {}
 }
 
-gameState = loadGameState();
+function bootstrapGameState() {
+  const loaded = loadGameState();
+  if (gameState && typeof gameState === "object") {
+    Object.keys(gameState).forEach((k) => delete gameState[k]);
+    Object.assign(gameState, loaded);
+  } else {
+    gameState = loaded;
+  }
+  return gameState;
+}
+
+if (typeof window !== "undefined") {
+  window.bootstrapGameState = bootstrapGameState;
+}

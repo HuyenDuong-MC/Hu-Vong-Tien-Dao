@@ -344,18 +344,14 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof document !== "undefined") {
+  let maskRegenTimerId = null;
   const startMaskRegenClock = () => {
     if (typeof DAOGUI_CONFIG!=="undefined"&&DAOGUI_CONFIG?.itemIds?.mask&&gameState&&isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) {
       gameState.maskTickAt = Date.now();
     }
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMaskRegenClock, { once: true });
-  else startMaskRegenClock();
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") startMaskRegenClock();
-  });
-  window.setInterval(() => {
-    if (document.visibilityState !== "visible" || !gameState || gameState.isDead || Number(gameState.hp) <= 0) return;
+  const tickMaskRegen = () => {
+    if (document.hidden || document.visibilityState !== "visible" || !gameState || gameState.isDead || Number(gameState.hp) <= 0) return;
     if (typeof DAOGUI_CONFIG==="undefined"||!DAOGUI_CONFIG?.itemIds?.mask||!isDaoGuiItemEquipped(DAOGUI_CONFIG.itemIds.mask)) return;
     const now = Date.now();
     if (!Number(gameState.maskTickAt || 0)) gameState.maskTickAt = now;
@@ -364,5 +360,34 @@ if (typeof document !== "undefined") {
     gameState.maskTickAt = now;
     if (typeof saveGameState === "function") saveGameState(gameState);
     if (typeof render === "function") render();
-  }, 1000);
+  };
+  const stopMaskRegenTimer = () => {
+    if (maskRegenTimerId != null && typeof window !== "undefined") {
+      window.clearInterval(maskRegenTimerId);
+      maskRegenTimerId = null;
+    }
+  };
+  const startMaskRegenTimer = () => {
+    if (maskRegenTimerId != null || document.hidden || typeof window === "undefined") return;
+    maskRegenTimerId = window.setInterval(tickMaskRegen, 1000);
+  };
+  const onMaskVisibilityChange = () => {
+    if (document.hidden) {
+      stopMaskRegenTimer();
+    } else if (document.visibilityState === "visible") {
+      startMaskRegenClock();
+      startMaskRegenTimer();
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startMaskRegenClock, { once: true });
+  else startMaskRegenClock();
+  document.addEventListener("visibilitychange", onMaskVisibilityChange);
+  startMaskRegenTimer();
+  if (typeof window !== "undefined" && window.EQUIPMENT_SYSTEM) {
+    window.EQUIPMENT_SYSTEM.stopMaskRegenTimer = stopMaskRegenTimer;
+    window.EQUIPMENT_SYSTEM.destroy = () => {
+      stopMaskRegenTimer();
+      document.removeEventListener("visibilitychange", onMaskVisibilityChange);
+    };
+  }
 }

@@ -1614,12 +1614,43 @@ document.addEventListener("DOMContentLoaded", () => {
   render();
 });
 
+let _actionResourceTimerId = null;
+function tickActionResourceTimer() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  const changed = refreshActionResources(gameState);
+  if (changed && typeof saveGameState === "function") saveGameState(gameState);
+  renderActionResources();
+}
+function stopActionResourceTimer() {
+  if (_actionResourceTimerId != null && typeof window !== "undefined") {
+    window.clearInterval(_actionResourceTimerId);
+    _actionResourceTimerId = null;
+  }
+}
+function startActionResourceTimer() {
+  if (_actionResourceTimerId != null || typeof window === "undefined") return;
+  if (typeof document !== "undefined" && document.hidden) return;
+  _actionResourceTimerId = window.setInterval(tickActionResourceTimer, 1000);
+}
 if (typeof window !== "undefined") {
-  window.setInterval(() => {
-    const changed = refreshActionResources(gameState);
-    if (changed && typeof saveGameState === "function") saveGameState(gameState);
-    renderActionResources();
-  }, 1000);
+  const _onActionResourceVisibility = () => {
+    if (document.hidden) stopActionResourceTimer();
+    else {
+      tickActionResourceTimer();
+      startActionResourceTimer();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", _onActionResourceVisibility);
+  }
+  startActionResourceTimer();
+  window.stopActionResourceTimer = stopActionResourceTimer;
+  window.destroyActionResourceTimer = () => {
+    stopActionResourceTimer();
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", _onActionResourceVisibility);
+    }
+  };
 }
 
 function renderDeathRestartBanner() {
@@ -1876,4 +1907,39 @@ function renderStageActionBar(containerEl, state) {
   });
 }
 
-if (typeof window !== "undefined") window.setInterval(updateDaoGuiCombatButtonTimers, 1000);
+let _daoguiCombatTimerId = null;
+function tickDaoGuiCombatTimer() {
+  if (typeof document !== "undefined" && document.hidden) return;
+  updateDaoGuiCombatButtonTimers();
+}
+function stopDaoGuiCombatTimer() {
+  if (_daoguiCombatTimerId != null && typeof window !== "undefined") {
+    window.clearInterval(_daoguiCombatTimerId);
+    _daoguiCombatTimerId = null;
+  }
+}
+function startDaoGuiCombatTimer() {
+  if (_daoguiCombatTimerId != null || typeof window === "undefined") return;
+  if (typeof document !== "undefined" && document.hidden) return;
+  _daoguiCombatTimerId = window.setInterval(tickDaoGuiCombatTimer, 1000);
+}
+if (typeof window !== "undefined") {
+  const _onDaoGuiCombatVisibility = () => {
+    if (document.hidden) stopDaoGuiCombatTimer();
+    else {
+      tickDaoGuiCombatTimer();
+      startDaoGuiCombatTimer();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", _onDaoGuiCombatVisibility);
+  }
+  startDaoGuiCombatTimer();
+  window.stopDaoGuiCombatTimer = stopDaoGuiCombatTimer;
+  window.destroyDaoGuiCombatTimer = () => {
+    stopDaoGuiCombatTimer();
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", _onDaoGuiCombatVisibility);
+    }
+  };
+}

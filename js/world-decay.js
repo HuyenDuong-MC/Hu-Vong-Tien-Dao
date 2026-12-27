@@ -268,11 +268,25 @@ if (typeof window !== "undefined") {
       WORLD_DECAY.render(gameState);
     }
   };
-  window.addEventListener("storage", (ev) => {
+  const onWorldDecayStorage = (ev) => {
     if (ev.key === WORLD_DECAY_STORAGE_KEY) syncWorldDecayAcrossTabs();
-  });
-  window.addEventListener("pageshow", syncWorldDecayAcrossTabs);
-  document.addEventListener("visibilitychange", () => {
+  };
+  const onWorldDecayPageshow = () => {
+    syncWorldDecayAcrossTabs();
+  };
+  const onWorldDecayVisibilityChange = () => {
     if (document.visibilityState === "visible") syncWorldDecayAcrossTabs();
-  });
+  };
+  window.addEventListener("storage", onWorldDecayStorage);
+  window.addEventListener("pageshow", onWorldDecayPageshow);
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onWorldDecayVisibilityChange);
+  }
+  WORLD_DECAY.destroy = () => {
+    window.removeEventListener("storage", onWorldDecayStorage);
+    window.removeEventListener("pageshow", onWorldDecayPageshow);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onWorldDecayVisibilityChange);
+    }
+  };
 }
