@@ -162,7 +162,7 @@
         waves: [1.95, 3.15, 4.35],
         approachDur: 0.94,
         parryWindow: 0.27,
-        hintText: "🩸 Nhật thực nuốt đan • Chạm đúng nhịp chắn 3 đợt Sát Lôi! 🩸"
+        hintText: "◆ Nhật thực nuốt đan • Chạm đúng nhịp chắn 3 đợt Sát Lôi! ◆"
       }
     },
     "me-vong": {

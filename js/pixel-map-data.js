@@ -56,8 +56,8 @@ layoutVersion:1,
 worldAspect:16/9,
 worldSize:{w:1600,h:900},
 layers:{
-ground:"assets/maps/hanh-tran-bien-gioi/ground.png",
-structures:"assets/maps/hanh-tran-bien-gioi/structures.png"
+ground:"assets/maps/hanh-tran-bien-gioi/ground.webp",
+structures:"assets/maps/hanh-tran-bien-gioi/structures.webp"
 },
 spawn:{nx:0.51,ny:0.61,facing:"up"},
 palette:PALETTES["vong-the-bien-gioi"],

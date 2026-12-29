@@ -85,7 +85,7 @@
     "hut-hon": Object.freeze({
       id: "hut-hon",
       name: "Hút Hồn",
-      badge: "🩸 Hút Hồn",
+      badge: "◆ Hút Hồn",
       lifesteal: 0.15,
       ghostAdd: 4,
       mutAdd: 3,
@@ -216,7 +216,7 @@
       "nghich-kiep": Object.freeze({
         id: "nghich-kiep",
         name: "Nghịch Kiếp",
-        icon: "🩸",
+        icon: "◆",
         favoredBranches: Object.freeze(["quy-tu"]),
         basePassChance: 0.84,
         favoredPassBonus: 0.12,

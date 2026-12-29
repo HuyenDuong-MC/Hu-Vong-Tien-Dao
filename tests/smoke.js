@@ -1,0 +1,536 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * tests/smoke.js — Bộ Smoke Test thuần Node (0 npm deps) cho Hư Võng Tiên Đạo v9.9.0.
+ * Chạy: node tests/smoke.js
+ */
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.resolve(__dirname, "..");
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  [PASS] ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`  [FAIL] ${name}\n         ${err && err.stack ? err.stack.split("\n").slice(0, 4).join("\n         ") : err}`);
+  }
+}
+
+function makeMockStorage() {
+  const store = new Map();
+  return {
+    get length() { return store.size; },
+    key(i) { return Array.from(store.keys())[i] ?? null; },
+    getItem(k) { return store.has(String(k)) ? store.get(String(k)) : null; },
+    setItem(k, v) { store.set(String(k), String(v)); },
+    removeItem(k) { store.delete(String(k)); },
+    clear() { store.clear(); },
+    _keys() { return Array.from(store.keys()); }
+  };
+}
+
+function createBrowserSandbox(customStorage) {
+  const localStorage = customStorage || makeMockStorage();
+  const sessionStorage = makeMockStorage();
+  const noop = () => {};
+  const makeEl = (tag) => ({
+    tagName: String(tag || "DIV").toUpperCase(),
+    id: "",
+    className: "",
+    style: {},
+    dataset: {},
+    hidden: false,
+    textContent: "",
+    innerHTML: "",
+    children: [],
+    classList: {
+      _s: new Set(),
+      add(...xs) { xs.forEach((x) => this._s.add(x)); },
+      remove(...xs) { xs.forEach((x) => this._s.delete(x)); },
+      toggle(x, f) { if (f === undefined) { if (this._s.has(x)) this._s.delete(x); else this._s.add(x); } else if (f) this._s.add(x); else this._s.delete(x); },
+      contains(x) { return this._s.has(x); }
+    },
+    addEventListener: noop,
+    removeEventListener: noop,
+    setAttribute: noop,
+    getAttribute: () => null,
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild: noop,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getContext: () => null
+  });
+
+  const body = makeEl("body");
+  const document = {
+    hidden: false,
+    body,
+    head: makeEl("head"),
+    documentElement: makeEl("html"),
+    createElement: makeEl,
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: noop,
+    removeEventListener: noop
+  };
+
+  const sandbox = {
+    console,
+    Math,
+    Date,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Set,
+    WeakMap,
+    WeakSet,
+    RegExp,
+    Error,
+    TypeError,
+    Promise,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    encodeURIComponent,
+    decodeURIComponent,
+    localStorage,
+    sessionStorage,
+    document,
+    navigator: { userAgent: "node-smoke" },
+    location: { href: "http://localhost/", pathname: "/", search: "", hash: "", reload: noop },
+    performance: { now: () => Date.now() },
+    setTimeout: () => 0,
+    clearTimeout: noop,
+    setInterval: () => 0,
+    clearInterval: noop,
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: noop,
+    addEventListener: noop,
+    removeEventListener: noop,
+    dispatchEvent: noop,
+    CustomEvent: function CustomEvent(t, d) { this.type = t; this.detail = d && d.detail; }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+
+  const ctx = vm.createContext(sandbox);
+  const scriptsToLoad = [
+    "js/hv-utils.js",
+    "js/data.js",
+    "js/tier-config.js",
+    "js/asset-manifest.js",
+    "js/flames-data.js",
+    "js/mind-methods-catalog-160.js",
+    "js/difficulty-config.js",
+    "js/foe-art.js",
+    "js/outer-ring-data.js",
+    "js/outer-ring-gen.js",
+    "js/state.js",
+    "js/world-decay.js",
+    "js/organ-damage.js",
+    "js/ngu-quy.js",
+    "js/mob-data.js",
+    "js/linh-di-data.js",
+    "js/linh-di-engine.js",
+    "js/domain-map-data.js",
+    "js/cultivation.js",
+    "js/monsters.js",
+    "js/events.js",
+    "js/items.js",
+    "js/alchemy-data.js",
+    "js/herb-data.js",
+    "js/eldritch.js",
+    "js/eldritch-rules.js",
+    "js/crafting.js",
+    "js/content-pack-v23.js",
+    "js/content-pack-v28.js",
+    "js/mind-methods-system.js",
+    "js/difficulty-system.js",
+    "js/attr-system.js",
+    "js/manuals-system.js",
+    "js/economy-config.js",
+    "js/garden-system.js",
+    "js/flames-system.js",
+    "js/alchemy-system.js",
+    "js/shop-npc.js",
+    "js/secret-realm.js",
+    "js/tribulation.js",
+    "js/sparring.js",
+    "js/loot.js",
+    "js/map.js",
+    "js/wild-chunk-data.js",
+    "js/pixel-map-data.js",
+    "js/pixel-map-engine.js",
+    "js/weather-engine.js",
+    "js/linh-dien-data.js",
+    "js/linh-dien-engine.js",
+    "js/weather.js",
+    "js/equipment-system.js",
+    "js/kim-dan-pham.js",
+    "js/engine.js",
+    "js/titles-config.js",
+    "js/supabase-config.js",
+    "js/cloud-service.js"
+  ];
+
+  for (const rel of scriptsToLoad) {
+    const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  return { ctx, sandbox, localStorage };
+}
+
+console.log("=== Hư Võng Tiên Đạo v9.9.0 — Smoke Test Suite ===\n");
+
+// 1. Syntax check all js/*.js
+test("1. node --check toàn bộ js/*.js", () => {
+  const jsFiles = fs.readdirSync(path.join(ROOT, "js"))
+    .filter((f) => f.endsWith(".js"))
+    .sort();
+  assert(jsFiles.length >= 50, `Expected >=50 js files, got ${jsFiles.length}`);
+  for (const f of jsFiles) {
+    execFileSync(process.execPath, ["--check", path.join(ROOT, "js", f)], { stdio: "pipe" });
+  }
+});
+
+const env = createBrowserSandbox();
+const { ctx, sandbox, localStorage } = env;
+
+// 2. HV_UTILS.escHtml
+test("2. HV_UTILS.escHtml escape đầy đủ ký tự HTML nguy hiểm", () => {
+  assert(sandbox.HV_UTILS && typeof sandbox.HV_UTILS.escHtml === "function");
+  const out = sandbox.HV_UTILS.escHtml(`<img src="x" onerror='alert(1)&'>`);
+  assert.strictEqual(out, "&lt;img src=&quot;x&quot; onerror=&#39;alert(1)&amp;&#39;&gt;");
+  assert.strictEqual(sandbox.HV_UTILS.escHtml(null), "");
+  assert.strictEqual(sandbox.HV_UTILS.escHtml(undefined), "");
+});
+
+// 3. createInitialState + sanitize + enforceSaveEpochWipe preserves sb-* + WILD_POIS_CAP === 169 + save_epoch RAM
+test("3. State init/sanitize, WILD_POIS_CAP===169, save_epoch RAM & enforceSaveEpochWipe giữ khóa sb-*", () => {
+  assert.strictEqual(vm.runInContext("WILD_POIS_CAP", ctx), 169);
+
+  // Test enforceSaveEpochWipe preserves sb-* keys while clearing legacy game saves
+  const stMock = makeMockStorage();
+  stMock.setItem("sb-tdesnfsomscgynbglkwt-auth-token", JSON.stringify({ access_token: "keep-me" }));
+  stMock.setItem("tu_tien_hu_vong_save_v1", JSON.stringify({ initialized: true, hp: 50 }));
+  stMock.setItem("hvtd_save_epoch", "old-epoch-v0");
+  const env2 = createBrowserSandbox(stMock);
+  assert.strictEqual(stMock.getItem("sb-tdesnfsomscgynbglkwt-auth-token"), JSON.stringify({ access_token: "keep-me" }), "sb-* key MUST be preserved");
+  assert.strictEqual(stMock.getItem("tu_tien_hu_vong_save_v1"), null, "legacy save should be wiped on epoch mismatch");
+  assert.strictEqual(stMock.getItem("hvtd_save_epoch"), vm.runInContext("SAVE_EPOCH", env2.ctx));
+
+  // Legacy save with matching hvtd_save_epoch but missing save_epoch field in JSON
+  const epoch = vm.runInContext("SAVE_EPOCH", ctx);
+  localStorage.setItem("hvtd_save_epoch", epoch);
+  const base = vm.runInContext("createInitialState()", ctx);
+  assert.strictEqual(base.sparringSanityCooldownUntil, 0);
+  assert.strictEqual(base.pendingShrineAmbush, null);
+  delete base.save_epoch;
+  base.initialized = true;
+  base.hp = 88;
+  base.maxHp = 120;
+  base.dangGiaiShield = 99999; // Should clamp after maxHp sanitization
+  base.inventory = ["dan-tuvi-pham", null, 123, { bad: true }, "dan-ho-menh-pham"];
+  base.wildPois = {};
+  for (let i = 0; i < 154; i++) {
+    const cx = (i % 13) - 6;
+    const cy = Math.floor(i / 13) - 6;
+    base.wildPois[`${cx},${cy}`] = { poiDone: true, lanternLitAt: 0, lanternCycle: 0 };
+  }
+  localStorage.setItem("tu_tien_hu_vong_save_v1", JSON.stringify(base));
+  const loaded = vm.runInContext("loadGameState()", ctx);
+  assert.strictEqual(loaded.save_epoch, epoch, "missing save_epoch must fall back to SAVE_EPOCH when epoch marker matches");
+  assert.strictEqual(Object.keys(loaded.wildPois).length, 154, "all 154 poiDone entries must survive sanitizeWildPoisMap");
+  assert(loaded.dangGiaiShield <= loaded.maxHp, `dangGiaiShield (${loaded.dangGiaiShield}) must be clamped <= maxHp (${loaded.maxHp})`);
+  assert.deepStrictEqual(Array.from(loaded.inventory), ["dan-tuvi-pham", "dan-ho-menh-pham"], "corrupt inventory elements stripped, valid strings preserved");
+
+  // saveGameState syncs save_epoch back onto RAM object
+  const ramObj = vm.runInContext("createInitialState()", ctx);
+  delete ramObj.save_epoch;
+  ramObj.initialized = true;
+  ctx._tmpRam = ramObj;
+  vm.runInContext("saveGameState(_tmpRam)", ctx);
+  assert.strictEqual(ramObj.save_epoch, epoch, "saveGameState must backfill state.save_epoch on RAM object");
+});
+
+// 4. Outer ring generator determinism, R=6, safeHub
+test("4. outer-ring-gen/hash2D tất định, bán kính R=6, safeHub tại (0,0)", () => {
+  const rd = sandbox.OUTER_RING_DATA;
+  const rg = sandbox.OUTER_RING_GEN;
+  assert(rd && rg, "OUTER_RING_DATA & OUTER_RING_GEN must exist");
+  assert.strictEqual(rd.RING_CONFIG.radius, 6);
+  assert.strictEqual(rg.isInBounds(6, -6), true);
+  assert.strictEqual(rg.isInBounds(7, 0), false);
+  const hubLm = rd.getLandmarkAt(0, 0);
+  assert(hubLm && hubLm.zoneId === "hanh-tran-bien-gioi", "coord (0,0) must be hanh-tran-bien-gioi safeHub");
+
+  const c1 = rg.generateChunk(123456, 2, -3, { playerFloor: 3 });
+  const c2 = rg.generateChunk(123456, 2, -3, { playerFloor: 3 });
+  assert.strictEqual(JSON.stringify(c1), JSON.stringify(c2), "generateChunk must be deterministic");
+  assert.strictEqual(rg.hash2D(123456, 2, -3, "edge"), rg.hash2D(123456, 2, -3, "edge"));
+  assert.strictEqual(sandbox.PIXEL_MAP_DATA.edgeHash(123456, 2, -3, "N"), sandbox.PIXEL_MAP_DATA.edgeHash(123456, 2, -3, "N"));
+});
+
+// 5. State transitions: stealth / shelter / lantern + mieu-do pendingShrineAmbush
+test("5. State transition stealth / shelter / lantern & Miếu Đổ ambush persistence", () => {
+  const eng = sandbox.PIXEL_MAP_ENGINE;
+  const pmd = sandbox.PIXEL_MAP_DATA;
+  assert(eng && pmd);
+  const st = vm.runInContext("gameState = createInitialState(); gameState.initialized = true; gameState.linhThach = 100; gameState.sanity = 60; gameState;", ctx);
+
+  // Pick a wild chunk deterministically
+  const zone = pmd.getChunkZone(st.worldSeed || 123456, 2, 1);
+  assert(zone && zone.isWildChunk === true, "non-landmark outer coord must return isWildChunk === true");
+
+  // Shelter & stealth transitions under mieu-do / bui-lau
+  const fakeZone = Object.assign({}, zone, {
+    poiAnchors: [
+      { id: "poi-mieu", slug: "mieu-do", nx: 0.5, ny: 0.5 },
+      { id: "poi-den", slug: "den-dau", nx: 0.3, ny: 0.3 }
+    ],
+    props: [
+      { id: "poi-mieu", slug: "mieu-do", nx: 0.5, ny: 0.5, scale: 1 },
+      { id: "cover-bui", slug: "bui-lau", nx: 0.5, ny: 0.5, scale: 1 }
+    ],
+    worldSize: { w: 1000, h: 1000 }
+  });
+  const posAtCenter = { x: 500 - 16, y: 500 - 16 };
+  const shelterRain = eng.isShelteredUnderShrine(fakeZone, posAtCenter, { id: "rain" });
+  const shelterClear = eng.isShelteredUnderShrine(fakeZone, posAtCenter, { id: "overcast" });
+  assert.strictEqual(shelterRain.sheltered, true, "standing under mieu-do in rain must shelter");
+  assert.strictEqual(shelterClear.sheltered, false, "overcast weather must not trigger rain shelter");
+
+  const stealthOn = eng.getWildStealthState(fakeZone, posAtCenter, { id: "fog" });
+  assert.strictEqual(stealthOn.active, true, "standing inside bui-lau must activate stealth");
+
+  // Lantern lighting
+  ctx._fakeZone = fakeZone;
+  const litRes = vm.runInContext("resolveWildPoiInteraction('den-dau', '2,1', _fakeZone, { hit: true })", ctx);
+  assert.strictEqual(litRes.ok, true, "lighting den-dau with enough linhThach must succeed");
+  assert.strictEqual(vm.runInContext("isWildLanternLit(gameState, '2,1')", ctx), true, "lantern must register as lit");
+});
+
+// 6. Stats, breakthrough 2-layer Mind Methods, computeBasicAttackPower
+test("6. Chỉ số thuộc tính, Đột Phá 2 lớp Tâm Pháp & computeBasicAttackPower", () => {
+  const st = vm.runInContext(`
+    gameState = createInitialState();
+    gameState.initialized = true;
+    gameState.branchId = "luyen-khi";
+    gameState.realmIndex = 1;
+    gameState.xp = 99999;
+    gameState;
+  `, ctx);
+  const atk = vm.runInContext("computeBasicAttackPower(gameState)", ctx);
+  assert(Number.isFinite(atk) && atk > 0, `computeBasicAttackPower must return positive finite number, got ${atk}`);
+
+  // 2-layer Mind Methods gate
+  const mm = sandbox.MIND_METHODS_SYSTEM;
+  assert(mm && typeof mm.checkBreakthroughGate === "function");
+  const gateLocked = mm.checkBreakthroughGate(st, 2);
+  assert(gateLocked && typeof gateLocked.ok === "boolean", "checkBreakthroughGate must return { ok: boolean }");
+  assert.strictEqual(gateLocked.ok, false, "unlearned Mind Methods must block Layer 1 breakthrough gate");
+});
+
+// 7. Scope & P0/P1 regressions: ELDRITCH_RULES_SYSTEM._attrWrapped, NGU_QUY_SYSTEM, WEATHER_SYSTEM, LINH_DIEN, SPARRING, CLOUD_SERVICE, ORGAN_SYSTEM
+test("7. Khôi phục ELDRITCH_RULES_SYSTEM._attrWrapped, scope NGU_QUY/WEATHER, LINH_DIEN, SPARRING, buildSyncPayload, ORGAN_SYSTEM", () => {
+  // P0 #3: ELDRITCH_RULES_SYSTEM._attrWrapped === true
+  const wrapped = vm.runInContext("Boolean(ELDRITCH_RULES_SYSTEM && ELDRITCH_RULES_SYSTEM.scaleTaintGain && ELDRITCH_RULES_SYSTEM.scaleTaintGain._attrWrapped)", ctx);
+  assert.strictEqual(wrapped, true, "ELDRITCH_RULES_SYSTEM.scaleTaintGain._attrWrapped MUST be true");
+
+  // P1 #12: GARDEN_SYSTEM reads lexical WEATHER_SYSTEM (even when state.weather is unset, falls back to WEATHER_SYSTEM.getCurrent)
+  const wBonus = vm.runInContext(`
+    gameState.weather = { id: "loi-vu", turnsLeft: 5, changedAt: Date.now(), forcedByItem: false };
+    GARDEN_SYSTEM.getWeatherGardenBonus(gameState);
+  `, ctx);
+  assert.strictEqual(wBonus.extraTick, 1, "GARDEN_SYSTEM must see WEATHER_SYSTEM loi-vu (+1 extraTick)");
+  // Also test without state.weather to prove lexical WEATHER_SYSTEM lookup works directly!
+  const wLex = vm.runInContext(`
+    (function () {
+      const orig = WEATHER_SYSTEM.getCurrent;
+      WEATHER_SYSTEM.getCurrent = () => ({ id: "loi-vu" });
+      try {
+        return GARDEN_SYSTEM.getWeatherGardenBonus({ weather: null });
+      } finally {
+        WEATHER_SYSTEM.getCurrent = orig;
+      }
+    })()
+  `, ctx);
+  assert.strictEqual(wLex.extraTick, 1, "GARDEN_SYSTEM must read lexical WEATHER_SYSTEM.getCurrent when state.weather is null");
+
+  // P1 #6: PIXEL_MAP_ENGINE reaches lexical NGU_QUY_SYSTEM on ghost trigger
+  const ghostHit = vm.runInContext(`
+    (function () {
+      let called = false;
+      const orig = NGU_QUY_SYSTEM.maybeTriggerEncounter;
+      NGU_QUY_SYSTEM.maybeTriggerEncounter = function () { called = true; return { triggered: true }; };
+      try {
+        gameState.started = true;
+        gameState.branchId = "quy-tu";
+        gameState.isDead = false;
+        gameState.currentFoe = null;
+        gameState.activeScenario = null;
+        PIXEL_MAP_ENGINE.interact({ id: "g1", kind: "ghost", name: "Quỷ Ảnh" }, { id: "vong-the-bien-gioi", name: "Vọng Thê" }, gameState);
+      } finally {
+        NGU_QUY_SYSTEM.maybeTriggerEncounter = orig;
+      }
+      return called;
+    })()
+  `, ctx);
+  assert.strictEqual(ghostHit, true, "PIXEL_MAP_ENGINE ghost trigger must reach lexical NGU_QUY_SYSTEM");
+
+  // P1 #9: LINH_DIEN_ENGINE uses WORLD_DECAY.getDecay(), ECONOMY_HELPERS, syncTaintThresholds
+  const ldOk = vm.runInContext(`
+    (function () {
+      const st = createInitialState();
+      st.started = true;
+      st.linhThach = 5000;
+      LINH_DIEN_ENGINE.ensureLinhDien(st);
+      const beforeLt = st.linhThach;
+      const unlockRes = LINH_DIEN_ENGINE.unlockPlot(st, 3);
+      return Boolean(unlockRes && unlockRes.ok && st.linhThach < beforeLt);
+    })()
+  `, ctx);
+  assert.strictEqual(ldOk, true, "LINH_DIEN_ENGINE.unlockPlot must deduct via ECONOMY_HELPERS");
+
+  // P0 #1 & P1 #7: Sparring blocks permanent-effect items (dan-tuvi-pham) & blocks self-spar
+  const sparCheck = vm.runInContext(`
+    (function () {
+      gameState = createInitialState();
+      gameState.started = true;
+      gameState.cloudMeta = { userId: "u1" };
+      gameState.inventory = ["dan-tuvi-pham"];
+      gameState.xp = 10;
+      const selfRes = SPARRING_SYSTEM.start({ user_id: "u1", dao_hao: "Me", branch: "luyen-khi", realm_score: 100, combat_power: 200 }, gameState);
+      const okStart = SPARRING_SYSTEM.start({ user_id: "u2", dao_hao: "Rival", branch: "luyen-khi", realm_score: 100, combat_power: 200 }, gameState);
+      useSmOrItem("dan-tuvi-pham");
+      const xpAfter = gameState.xp;
+      const invAfter = gameState.inventory.length;
+      SPARRING_SYSTEM.finish("flee", gameState);
+      return { selfBlocked: selfRes === false, started: okStart === true, xpUnchanged: xpAfter === 10, itemKept: invAfter === 1 };
+    })()
+  `, ctx);
+  assert.strictEqual(sparCheck.selfBlocked, true, "self-sparring must be blocked");
+  assert.strictEqual(sparCheck.started, true, "sparring against rival must start");
+  assert.strictEqual(sparCheck.xpUnchanged, true, "dan-tuvi-pham must not grant XP in sparring");
+  assert.strictEqual(sparCheck.itemKept, true, "dan-tuvi-pham must not be consumed in sparring");
+
+  // P1 #8: CLOUD_SERVICE.buildSyncPayload does not mutate live gameState & strips transient fields
+  const syncCheck = vm.runInContext(`
+    (function () {
+      const st = createInitialState();
+      st.started = true;
+      st._pendingWildMobClear = { coordKey: "1,1", mobId: "m1" };
+      st.activeScenario = { id: "s1", _fxPending: true };
+      const payload = CLOUD_SERVICE.buildSyncPayload(st);
+      return {
+        liveKeptPending: Boolean(st._pendingWildMobClear),
+        liveKeptFx: Boolean(st.activeScenario && st.activeScenario._fxPending),
+        payloadStrippedPending: !("_pendingWildMobClear" in payload),
+        payloadStrippedFx: !(payload.activeScenario && "_fxPending" in payload.activeScenario)
+      };
+    })()
+  `, ctx);
+  assert.strictEqual(syncCheck.liveKeptPending, true, "buildSyncPayload must NOT mutate live _pendingWildMobClear");
+  assert.strictEqual(syncCheck.liveKeptFx, true, "buildSyncPayload must NOT mutate live activeScenario._fxPending");
+  assert.strictEqual(syncCheck.payloadStrippedPending, true, "payload must strip _pendingWildMobClear");
+  assert.strictEqual(syncCheck.payloadStrippedFx, true, "payload must strip activeScenario._fxPending");
+
+  // P0 #4: performLinhDiAction routes organDamageDelta through ORGAN_SYSTEM.addDamage
+  const organCheck = vm.runInContext(`
+    (function () {
+      gameState = createInitialState();
+      gameState.initialized = true;
+      gameState.organDamage = { tam: 95, can: 0, ty: 0, phe: 95, than: 0 };
+      gameState.organCollapsedFlags = {};
+      ORGAN_SYSTEM.addDamage(gameState, { tam: 10, phe: 10 });
+      return {
+        collapsedTam: Boolean(gameState.organCollapsedFlags.tam),
+        collapsedPhe: Boolean(gameState.organCollapsedFlags.phe),
+        hasActive: ORGAN_SYSTEM.hasActiveCollapse(gameState)
+      };
+    })()
+  `, ctx);
+  assert.strictEqual(organCheck.collapsedTam, true);
+  assert.strictEqual(organCheck.collapsedPhe, true);
+  assert.strictEqual(organCheck.hasActive, true);
+});
+
+// 8. Asset paths check (pixel-map-data.js, wild-chunk-data.js, domain-map-data.js, asset-manifest.js, thang-cap-*.js .mp4)
+test("8. Đường dẫn asset không gãy (gồm hanh-tran-bien-gioi/*.webp) & 0 file .mp4 thiếu", () => {
+  const hub = sandbox.PIXEL_MAP_DATA.getZone(sandbox.PIXEL_MAP_DATA.SAFE_HUB_ID);
+  assert(hub && hub.layers, "SAFE_HUB_ID zone must define layers");
+  assert.strictEqual(hub.layers.ground, "assets/maps/hanh-tran-bien-gioi/ground.webp");
+  assert.strictEqual(hub.layers.structures, "assets/maps/hanh-tran-bien-gioi/structures.webp");
+
+  const assetRegex = /["'](assets\/[A-Za-z0-9_./-]+\.(?:webp|png|jpg|jpeg|svg|mp4|mp3|ogg|wav))["']/g;
+  const filesToScan = [
+    "js/pixel-map-data.js",
+    "js/wild-chunk-data.js",
+    "js/domain-map-data.js",
+    "js/thang-cap-luyen-khi-high.js",
+    "js/thang-cap-luyen-khi-v7.js"
+  ];
+  const missing = [];
+  for (const rel of filesToScan) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const stripped = src.replace(/\/\/[^\n]*/g, "");
+    let m;
+    while ((m = assetRegex.exec(stripped)) !== null) {
+      const assetRel = m[1];
+      if (!fs.existsSync(path.join(ROOT, assetRel))) {
+        missing.push(`${rel} -> ${assetRel}`);
+      }
+    }
+  }
+  const manifestFlames = sandbox.ASSET_MANIFEST && sandbox.ASSET_MANIFEST.GROUPS && sandbox.ASSET_MANIFEST.GROUPS.flames;
+  if (manifestFlames) {
+    for (const [k, entry] of Object.entries(manifestFlames)) {
+      if (entry && entry.available !== false && entry.path && !fs.existsSync(path.join(ROOT, entry.path))) {
+        missing.push(`asset-manifest.js (${k}) -> ${entry.path}`);
+      }
+    }
+  }
+  assert.deepStrictEqual(missing, [], `Missing assets found:\n${missing.join("\n")}`);
+});
+
+// 9. Zero risky emojis & zero backdrop-filter: blur
+test("9. Không còn glyph lỗi Android (⛩/🪷/🪨/🪦/🪞/🥷/🩸) & 0 backdrop-filter: blur", () => {
+  const riskyRe = /(?:⛩|🪷|🪨|🪦|🪞|🥷|🩸)/u;
+  const blurRe = /backdrop-filter\s*:\s*blur/i;
+  const files = [
+    "index.html",
+    "admin.html",
+    ...fs.readdirSync(ROOT).filter((f) => f.endsWith(".css")),
+    ...fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`)
+  ];
+  const badGlyphs = [];
+  const badBlur = [];
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    if (riskyRe.test(src)) badGlyphs.push(rel);
+    if (blurRe.test(src)) badBlur.push(rel);
+  }
+  assert.deepStrictEqual(badGlyphs, [], `Risky glyphs found in: ${badGlyphs.join(", ")}`);
+  assert.deepStrictEqual(badBlur, [], `backdrop-filter: blur found in: ${badBlur.join(", ")}`);
+});
+
+console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
+process.exit(failed > 0 ? 1 : 0);

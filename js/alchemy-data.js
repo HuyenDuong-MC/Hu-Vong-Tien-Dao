@@ -206,7 +206,7 @@
     tinhHon: {
       id: "tinh-hon",
       name: "Tịnh Hồn Đan",
-      icon: "🪷",
+      icon: "✦",
       tag: "Đan Dược • Tẩy Ô Nhiễm",
       names: [
         "An Thần Phàm Hoàn", "Thanh Tâm Hạ Đan", "Tịnh Ý Trung Đan", "Định Hồn Thượng Đan",

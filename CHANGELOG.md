@@ -1,5 +1,33 @@
 # CHANGELOG — Hư Võng Tiên Đạo
 
+## [v9.9.0 — Lô 9H + 9I + 9J: Bảo Mật Supabase, Vá Toàn Bộ P0/P1/P2 Client & Dọn Nền] (2026-12-29)
+
+### 1. Lô 9H — Bảo mật Supabase (`supabase/supabase_security_hotfix_v981.sql`)
+- Khóa triệt để lỗ hổng `SECURITY DEFINER` / `anon` execute: `REVOKE ALL FROM PUBLIC, anon, authenticated` cho `_econ_assert_trader`, `_econ_expire_stale`, `_econ_is_soulbound`, `_econ_remove_one_item`, `is_hvtd_admin` và đủ 5 hàm trigger `SECURITY DEFINER`; giới hạn 10 RPC nghiệp vụ chỉ cho `authenticated`.
+- Gia cố `sync_player_save`: bỏ sàn `GREATEST(...)` trong tốc độ nhảy bậc, thêm ngưỡng kích thước 256 KB (`PAYLOAD_TOO_LARGE` không auto-ban), kiểm độ dài & định dạng chuỗi số (`<= 18` ký tự, chặn số thập phân thành `INVALID_PAYLOAD`), kiểm delta `combatPower` hợp lý, whitelist `branch` + `CHECK` constraint trên `leaderboard`, chặn ghi khi `is_banned`, dọn `fallen_leaderboard` khi auto-ban, xử lý `last_sync_at IS NULL` & `unique_violation`, sửa lọc cột `title_rules` (`is_manual_only`, `required_branch`/`req_branch`, `requires_dao_gui`/`req_daogui`).
+- Tạo bảng chuẩn `public.item_catalog` (seed 293 vật phẩm từ nguồn game) giúp `market_list_item` & `trade_create_offer` tự xác thực giá trần/sàn & metadata phía server; thêm kiểm `is_banned` cho `mail_claim_all` & `market_cancel_listing`.
+- Vá lỗi cột `42703` trong `mark_player_dead_leaderboard` & `sync_leaderboard_alive_guard`; lọc `is_banned` & `exclude_from_leaderboard` trong `get_fallen_leaderboard` / `get_leaderboard`; lọc `is_active` và ẩn metadata `is_secret` trong `get_public_titles`; tối ưu toàn bộ RLS policy dùng `(select auth.uid())` và ẩn `user_id` khỏi `anon`.
+- Di chuyển `supabase_market_v26.sql` và `supabase_admin_exempt_v251.sql` vào `supabase/`.
+
+### 2. Lô 9I — Vá 5 P0 + 10 P1 phía Client
+- **P0:** Chặn dùng vật phẩm hiệu ứng vĩnh viễn (`xpGain`, `freeAttrPoints`, `organHeal`, `worldDecayReduce`, `resetAllocatedAttrs`, `summonWeather`) khi đang *Tỷ Thí Hư Ảnh*; giữ `save_epoch` an toàn trên RAM & save cũ trùng epoch (tuyệt đối không xóa `sb-*`); khôi phục Minh Tâm kháng Ô Nhiễm (`ELDRITCH_RULES_SYSTEM._attrWrapped === true`); nối `performLinhDiAction` qua `ORGAN_SYSTEM.addDamage()`; nâng `WILD_POIS_CAP` lên `169` (đủ trọn lưới `13×13`).
+- **P1:** Sửa truy cập lexical `NGU_QUY_SYSTEM` (`pixel-map-engine.js`) & `WEATHER_SYSTEM` (`garden-system.js`); thêm cooldown 10 phút hồi Minh Tâm Tỷ Thí (`sparringSanityCooldownUntil`) & chặn tự tỷ thí; tách clone trong `buildSyncPayload()` sạch biến tạm không đột biến `gameState`; nối `linh-dien-engine.js` với `WORLD_DECAY.getDecay()`, `ECONOMY_HELPERS`, `syncTaintThresholds()`; đóng lỗ hổng F5 né `Oán Thi Miếu Hoang` bằng `pendingShrineAmbush`; dùng `getStateSafe()` trong `difficulty-system.js`; dọn 5 `videoUrl` `.mp4` thiếu gây 404 ở T6–T9; sửa dòng 309 `js/ngu-quy.js` dùng `computeBasicAttackPower(gameState)`; đồng bộ `?v=9.9.0`.
+
+### 3. Lô 9J — Deploy Hygiene, Tài Nguyên, `hv-utils.js`, P2 & Tự Kiểm
+- Thêm `.vercelignore` & cập nhật `.git/info/exclude`; xóa 13 ảnh PNG thừa không tham chiếu và chuyển `assets/maps/hanh-tran-bien-gioi/{ground,structures}.png` sang `.webp` (giảm ~3.51 MB dung lượng `assets/`).
+- Tập trung `HV_UTILS.escHtml` vào `js/hv-utils.js`, gộp các bản copy rời rạc và xác nhận toàn bộ dữ liệu server trong `innerHTML` đều được escape.
+- Áp dụng P2 #16–#20: dùng `ECONOMY_HELPERS` trong `performLinhDiAction`, thay toàn bộ glyph dễ lỗi Android (`⛩`, `🪷`, `🪨`, `🪦`, `🪞`, `🥷`, `🩸`) sang ký tự BMP (`◈`, `✦`, `❖`, `◆`), thêm `visibilitychange` & `destroy()` cho `weather.js`, giới hạn `featheredGroundCache <= 8` & giải phóng buffer canvas khi evict, chỉnh thứ tự clamp `dangGiaiShield` và hợp nhất `sanitizeLoadedState` cho cả local & cloud fallback.
+- Bổ sung `tests/smoke.js` (0 npm deps), `scripts/bump-version.js`, cập nhật `README.md` & `CHANGELOG.md`.
+
+---
+
+## [v4.0 → v9.8 — Tổng Hợp Chuỗi Lô Nâng Cấp Bản Đồ 2D, Thủy Mặc & Vòng Ngoài]
+- **v4.x – v7.x (Thủy Mặc v3, HUD 2D, Linh Điền & Động Phủ):** Thiết kế lại giao diện tông mực–giấy cũ (`theme-thuymac-v3.css`), bổ sung Linh Điền trồng linh thảo tự vận hành (`linh-dien-data/engine.js`), hoàn thiện Dị Hỏa, Luyện Đan & bố cục ngang 2–3 cột tối ưu di động.
+- **v8.x (Suy Tàn Thế Giới, Võ Đài Chiến Đấu & Ngự Quỷ):** Tích hợp `world-decay.js`, nâng cấp Võ Đài chiến đấu 2D (`combat-stage.js`) và mở rộng hệ thống Độ Kiếp/Cutscene Hybrid T6–T9 (`thang-cap-hybrid-core.js`, `thang-cap-luyen-khi-high.js`).
+- **v9.0 – v9.8 (Bản Đồ 2D Toàn Màn Hình, Vòng Ngoài `13×13` & 3 Bí Cảnh):** Ra mắt Safe Hub `Hành Trấn Biên Giới`, bản đồ thủ tục Vòng Ngoài `R = 6` (`outer-ring-gen.js`, `wild-chunk-data.js`), thời tiết cục bộ & Hắc Triều (`weather-engine.js`), 3 Bí Cảnh Đặc Biệt (`domain-map-data.js`), hệ thống Ẩn Thân / Trú Mưa Miếu Đổ / Dẫn Hồn Đăng (`pixel-map-engine.js`, `pixel-map-renderer.js`) và bộ HUD 2D không `backdrop-filter: blur`.
+
+---
+
 ## [v3.1.3 — Đại Cập Nhật Địa Ngục & Reset Save] (2026-12-22)
 
 ### 1. Hệ thống 160 Tâm Pháp, Thông Thạo 5 mốc & Cổng Đột Phá 2 lớp

@@ -48,12 +48,10 @@
   }
 
   function escHtml(v) {
+    if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
     return String(v ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   // =========================================================================
@@ -681,7 +679,7 @@
           : `<span class="cs-chip is-danger">${foeObj.specialTrait.label}</span>`);
       }
       if (foeObj.skipNextRetaliation) chips.push(`<span class="cs-chip is-warn">⚡ Choáng (mất lượt phản kích)</span>`);
-      if (foeObj.daoguiMutation) chips.push(`<span class="cs-chip is-danger">🩸 Dị Biến Kiếm Cốt (-3%/lượt)</span>`);
+      if (foeObj.daoguiMutation) chips.push(`<span class="cs-chip is-danger">◆ Dị Biến Kiếm Cốt (-3%/lượt)</span>`);
       if (Number(foeObj.fleeFails || 0) > 0) chips.push(`<span class="cs-chip">Chặn đường ×${foeObj.fleeFails}</span>`);
       foeChips.innerHTML = chips.join("");
     }
@@ -727,7 +725,7 @@
         const sName = rescue.item.name.replace(/^(VP|SM):\s*/i, "");
         rescueBtn.hidden = false;
         rescueBtn.dataset.csUse = rescue.item.id;
-        rescueBtn.textContent = `🩸 Cứu: ${sName} (×${rescue.count})`;
+        rescueBtn.textContent = `◆ Cứu: ${sName} (×${rescue.count})`;
       } else {
         rescueBtn.hidden = true;
         rescueBtn.dataset.csUse = "";
@@ -796,7 +794,7 @@
       }
       if (state.hienTeStance) {
         const stTxt = state.hienTeStance === "triNhuan" ? "Trí Nhuận Ngũ Hành" : `Hiến Tế ${state.hienTeStance}%`;
-        chips.push(`<span class="cs-chip is-warn">🩸 ${stTxt}</span>`);
+        chips.push(`<span class="cs-chip is-warn">◆ ${stTxt}</span>`);
       }
       if (Number(state.devouredTurnsLeft || 0) > 0) {
         chips.push(`<span class="cs-chip is-danger">⚠ Thôn Phệ (${state.devouredTurnsLeft} lượt)</span>`);

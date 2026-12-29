@@ -677,7 +677,7 @@
     state.mutTaint=clampNum(_alFin(state.mutTaint,0)+_alFin(ec.mutCost,15),0,100);
 
     state.inventory.push(entry.furnace.id);
-    log(`🩸 [Đúc Lò Cực Ác Thành Công] Hiến tế ác vật đúc thành [${entry.furnace.name}] (${entry.furnace.tier})! (-${hpLoss} HP, +${ec.ghostCost} Quỷ Hóa, +${ec.mutCost} Dị Hóa)`);
+    log(`◆ [Đúc Lò Cực Ác Thành Công] Hiến tế ác vật đúc thành [${entry.furnace.name}] (${entry.furnace.tier})! (-${hpLoss} HP, +${ec.ghostCost} Quỷ Hóa, +${ec.mutCost} Dị Hóa)`);
     if (typeof global.syncTaintThresholds === "function") global.syncTaintThresholds();
     if (typeof global.triggerGameFeedback === "function") {
       global.triggerGameFeedback("loot", `Đúc thành [${entry.furnace.name}]!`);

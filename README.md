@@ -3,7 +3,7 @@
 
 > *"Một dự án web game do công ty trách nhiệm hữu hạn một mình tự biên tự diễn, tự code tự gánh."*
 
-**Phiên bản hiện tại:** `v1.9.2` | **Trạng thái:** Đang phát triển & hoàn thiện
+**Phiên bản hiện tại:** `v9.9.0` | **Trạng thái:** Đang phát triển & hoàn thiện
 
 **Tác giả:** `HuyenDuong` (`HuyenDuong-MC`)
 
@@ -11,11 +11,31 @@
 
 ## ◈ Tổng Quan Thiên Địa
 
-**Hư Võng Tiên Đạo** là tựa game web kết hợp yếu tố tu luyện, khám phá địa mạch, ứng phó dị biến khu vực và các minigame tương tác trực tiếp trên trình duyệt — được xây dựng và tinh chỉnh liên tục ngay trên môi trường di động.
+**Hư Võng Tiên Đạo** là web game tu tiên quái đàm thuần tĩnh (Vanilla HTML/CSS/JS, 0 bundler / 0 runtime npm deps) kết hợp bản đồ 2D Vòng Ngoài `13×13` (`R = 6`) + Safe Hub `Hành Trấn Biên Giới` + 3 Bí Cảnh Đặc Biệt, hệ thống 160 Tâm Pháp Chủ Tu 2 lớp, Đúc Lò & Luyện Đan, Linh Điền, Ngũ Tạng Hư Tổn, Ngự Quỷ và tầng Cloud/Chợ/BXH vận hành trên **Supabase** + **Vercel**.
 
 ---
 
-## ❖ Nhật Ký Cập Nhật
+## ❖ Kiến Trúc & Vận Hành (`v9.9.0`)
+
+- **Ứng dụng người chơi (`index.html`):** Nạp `js/hv-utils.js` (helper chung `HV_UTILS.escHtml`) đầu tiên, tiếp nối bởi lớp dữ liệu (`data.js`, `items.js`, `outer-ring-*.js`, `wild-chunk-data.js`, `pixel-map-data.js`...), lõi mô phỏng (`state.js`, `engine.js`, `pixel-map-engine.js`, `pixel-map-renderer.js`, `attr-system.js`, `mind-methods-system.js`, `linh-dien-engine.js`, `difficulty-system.js`, `sparring.js`...) và tầng Cloud/Chợ (`cloud-service.js`, `cloud-ui.js`, `market-service.js`, `market-ui.js`). Các module cutscene (`thang-cap-*.js`, `quy-nhan-*.js`) nạp lazy qua `HV_FX_SCRIPTS`.
+- **Bảng Quản Trị (`admin.html` + `js/admin-dashboard.js`):** Quản lý hồ sơ tu sĩ, danh hiệu, Giftcode, gửi thư đính kèm vật phẩm và xem trước cutscene thăng cấp (chỉ dành cho tài khoản đạt `is_hvtd_admin()` phía Supabase, toàn bộ thao tác đi qua RPC).
+- **Cơ sở dữ liệu (`supabase/`):** Lưu trữ toàn bộ SQL migration & hotfix bảo mật (bao gồm `supabase/supabase_security_hotfix_v981.sql`, `supabase_market_v26.sql`, `supabase_admin_exempt_v251.sql`).
+- **Chạy local & Smoke Test (0 npm deps):**
+  ```bash
+  # Phục vụ tĩnh local
+  python3 -m http.server 4173
+  # Kiểm cú pháp & logic lõi thuần Node
+  node tests/smoke.js
+  ```
+- **Quy tắc chống cache `?v=`:** Mọi file `.js`/`.css` chỉnh sửa đều cần nâng đồng bộ query `?v=` trong `index.html`, `admin.html` và `HV_FX_SCRIPTS` (`js/state.js`). Dùng script sẵn có:
+  ```bash
+  node scripts/bump-version.js --version=9.9.0
+  ```
+- **Deploy Hygiene (`.vercelignore`):** Tự động loại trừ `supabase/`, `*.sql`, `tests/`, `scripts/`, `playwright-report/`, `test-results/`, `graphify-out/`, `.graphify/` khỏi gói deploy Vercel để giữ gọn production và không công khai mã nguồn migration SQL.
+
+---
+
+## ❖ Nhật Ký Cập Nhật (xem thêm `CHANGELOG.md` cho mốc v3.1.3 → v9.9.0)
 
 ## V1.9.2 — Hoàn thiện CSS tab Hồ Sơ, gọn cột trái & hỗ trợ toàn màn hình
 

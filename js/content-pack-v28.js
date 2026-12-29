@@ -168,7 +168,7 @@
       xp: 2.05,
       origin: "Thi Sơn Huyết Hải • Thủ Vực",
       markDropChance: 0.45,
-      specialTrait: { id: "blood-domain", label: "🩸 Huyết Vực (-40% Hồi HP • +3 Dị Hóa)", healReducePct: 0.40, mutOnHit: 3 },
+      specialTrait: { id: "blood-domain", label: "◆ Huyết Vực (-40% Hồi HP • +3 Dị Hóa)", healReducePct: 0.40, mutOnHit: 3 },
       lootPool: ["vp-cuu-chuyen-ho-dao-dan", "vp-pha-hu-loi-sat-phu", "vp-cuu-menh-huyet-ngoc"]
     },
     {
@@ -184,7 +184,7 @@
       xp: 2.15,
       origin: "Phục Tô Thần Miếu • Thủ Vực",
       markDropChance: 0.45,
-      specialTrait: { id: "mirror-curse", label: "🪞 Nghịch Kính (MT < 50% phản 15% ST)", reflectSanityBelow: 0.50, reflectPct: 0.15 },
+      specialTrait: { id: "mirror-curse", label: "❖ Nghịch Kính (MT < 50% phản 15% ST)", reflectSanityBelow: 0.50, reflectPct: 0.15 },
       lootPool: ["vp-thanh-hu-tinh-tang-dan", "vp-tinh-the-linh-lo", "vp-pha-hu-loi-sat-phu"]
     },
     {

@@ -186,7 +186,7 @@
   }
 
   var HUB_TABS = [
-    { id: "profile", label: "Hồ Sơ", ico: "🥷", kind: "hub", group: 1 },
+    { id: "profile", label: "Hồ Sơ", ico: "◈", kind: "hub", group: 1 },
     { id: "cultivate", label: "Tu Luyện", ico: "🧘", iconImg: "assets/ui/icons/ic-cultivate.png", kind: "hub", group: 1 },
     { id: "dongphu", label: "Động Phủ", ico: "⛰", iconImg: "assets/ui/icons/ic-dongphu.png", kind: "hub", group: 1 },
     { id: "garden", label: "Linh Điền", ico: "🌱", iconImg: "assets/ui/icons/ic-herb.png", kind: "hub", group: 1 },

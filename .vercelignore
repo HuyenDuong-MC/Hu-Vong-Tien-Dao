@@ -1,0 +1,8 @@
+supabase/
+*.sql
+tests/
+scripts/
+playwright-report/
+test-results/
+graphify-out/
+.graphify/

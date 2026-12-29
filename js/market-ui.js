@@ -17,6 +17,7 @@
     _boundRoot: null,
 
     _esc(v) {
+      if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
       return String(v ?? "")
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -221,7 +222,7 @@
           return `
             <div class="hv-shop-row">
               <div class="hv-shop-info">
-                <div class="hv-shop-name">🪨 ${this._esc(val.name)} <span class="hv-rar-tag">Sơ cấp · Đúc Lò</span></div>
+                <div class="hv-shop-name">❖ ${this._esc(val.name)} <span class="hv-rar-tag">Sơ cấp · Đúc Lò</span></div>
                 <div class="hv-shop-desc">Nguồn: ${this._esc(m.sourceHint)}</div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace-mat="${this._esc(m.id)}" ${canBuy ? "" : "disabled"}>💠 ${this._esc(this._fmtPrice(price))}</button>
@@ -233,7 +234,7 @@
             <section class="event-panel cloud-card">
               <div class="section-label">🏺 Quầy Lò Luyện Đan (Phàm → Thượng • Tỷ lệ nhỏ xuất hiện Linh Phẩm)</div>
               <div class="hv-shop-list">${fRows}</div>
-              ${basicMatRows ? `<div class="section-label" style="margin-top:10px;">🪨 Nguyên Liệu Đúc Lò Sơ Cấp (Lõi hiếm chỉ rớt Boss)</div><div class="hv-shop-list">${basicMatRows}</div>` : ""}
+              ${basicMatRows ? `<div class="section-label" style="margin-top:10px;">❖ Nguyên Liệu Đúc Lò Sơ Cấp (Lõi hiếm chỉ rớt Boss)</div><div class="hv-shop-list">${basicMatRows}</div>` : ""}
             </section>
           `;
         }
@@ -276,7 +277,7 @@
         const canBuy = !disabledAll && !shop.blackMarketBought && lt >= Number(shop.blackMarketPrice || 300);
         bmHtml = `
           <section class="event-panel cloud-card hv-bm-card">
-            <div class="section-label">🩸 Quầy Cấm Chợ Đen Hắc Triều (Đang Mở!)</div>
+            <div class="section-label">◆ Quầy Cấm Chợ Đen Hắc Triều (Đang Mở!)</div>
             <p class="cloud-muted" style="margin:4px 0 8px;">Mở khi Suy Tàn ≥ 30% hoặc gặp thời tiết dị tượng • Mua hàng cấm cộng +${ECONOMY_CONFIG.blackMarketTaintCost.ghost} Quỷ Hóa &amp; +${ECONOMY_CONFIG.blackMarketTaintCost.mut} Dị Hóa.</p>
             <div class="hv-shop-row ${shop.blackMarketBought ? "is-sold" : ""}">
               <div class="hv-shop-info">
@@ -290,7 +291,7 @@
       } else {
         bmHtml = `
           <section class="event-panel cloud-card">
-            <div class="section-label" style="margin-bottom:4px;">🩸 Quầy Cấm Chợ Đen (Đang Đóng)</div>
+            <div class="section-label" style="margin-bottom:4px;">◆ Quầy Cấm Chợ Đen (Đang Đóng)</div>
             <div class="cloud-muted">Sẽ tự mở khi Suy Tàn Thế Giới ≥ 30% hoặc trong thời tiết Lôi Vũ / Huyết Nguyệt / Âm Sương.</div>
           </section>
         `;

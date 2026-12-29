@@ -19,7 +19,7 @@
       "huyet-diem-thi-tam": {
         path: "assets/flames/huyet-diem-thi-tam.webp",
         available: false,
-        emoji: "🩸",
+        emoji: "◆",
         color: "#f87171",
         bg: "rgba(153, 27, 27, 0.48)",
         label: "Huyết Diễm Thi Tâm"
@@ -52,9 +52,12 @@
   });
 
   function esc(v) {
+    if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") {
+      return global.HV_UTILS.escHtml(v);
+    }
     return String(v ?? "")
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function getEntry(group, key) {

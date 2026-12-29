@@ -11,6 +11,7 @@ function getProfileEquippedTitleHtml(state) {
 }
 
 function escapeProfileText(value) {
+  if (typeof HV_UTILS !== "undefined" && typeof HV_UTILS.escHtml === "function") return HV_UTILS.escHtml(value);
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
     "<": "&lt;",

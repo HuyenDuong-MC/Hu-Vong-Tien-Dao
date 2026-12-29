@@ -14,6 +14,7 @@
     _selectedHerbId: "",
 
     _esc(v) {
+      if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
       return String(v ?? "")
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -451,7 +452,7 @@
       const lineBtns = [
         { key: "tuVi", label: "✨ Tu Vi Đan" },
         { key: "hoMenh", label: "❤️ Hộ Mệnh Đan" },
-        { key: "tinhHon", label: "🪷 Tịnh Hồn Đan" }
+        { key: "tinhHon", label: "✦ Tịnh Hồn Đan" }
       ].map((ln) => `<button type="button" class="choice-chip ${this._selectedLine === ln.key ? "is-selected" : ""}" data-alch-line="${ln.key}">${ln.label}</button>`).join("");
 
       const tierOpts = tiers.map((tName, idx) => {
@@ -533,7 +534,7 @@
               <div class="hv-evil-row hv-furnace-card ${u.overCap ? "is-over-cap" : ""}">
                 ${u.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(u.lockReason)}">🔒</span>` : ""}
                 <div class="hv-evil-info">
-                  <div>🩸 <strong>${this._esc(rec.furnace.name)}</strong> ${this._badge(rec.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(rec.furnace.tier)} · Bậc ${u.gradeNumber}</span></div>
+                  <div>◆ <strong>${this._esc(rec.furnace.name)}</strong> ${this._badge(rec.furnace.tier)} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(rec.furnace.tier)} · Bậc ${u.gradeNumber}</span></div>
                   <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu trang bị: ${this._esc(u.unlockRealmName)} • Chế từ Tầng ${ec.minFloor}+</div>
                   <div class="hv-alch-sub">Cần: ${rec.availNormal}/${ec.reqNormal} món thường + 💠 ${this._esc(this._fmtLt(ec.linhThach))}</div>
                   <div class="hv-evil-mat-list">${matItemsHtml}</div>
@@ -586,7 +587,7 @@
           ${previewHtml}
 
           <div class="hv-alch-subbar">
-            <button type="button" class="collapse-toggle-btn" data-alch-evil-toggle="1">${this._evilOpen ? "Ẩn" : "Mở"} 🩸 Đúc Lò Cực Ác (Linh → Siêu Thoát)</button>
+            <button type="button" class="collapse-toggle-btn" data-alch-evil-toggle="1">${this._evilOpen ? "Ẩn" : "Mở"} ◆ Đúc Lò Cực Ác (Linh → Siêu Thoát)</button>
             <button type="button" class="collapse-toggle-btn" data-alch-cap-toggle="1">${this._capTrackerOpen ? "Ẩn" : "Xem"} 🏺 Giới Hạn Drop Thiên+ (tối đa 2 lần)</button>
           </div>
           ${evilListHtml}

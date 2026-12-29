@@ -6,6 +6,7 @@
   var ui = { root: null, els: {}, api: null, listeners: [], reparented: [], lastTab: null, lastSig: "", lastSlotTabSig: "", lastProfileSig: "", lastWeatherSig: "" };
 
   function esc(s) {
+    if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(s);
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
@@ -690,7 +691,7 @@
       if (l.isCurrent) {
         return '<span class="hv-cp-lm-chip is-here">' + esc(l.name) + ' <small>[' + l.cx + "," + l.cy + "]</small></span>";
       }
-      return '<button type="button" class="hv-cp-lm-chip" data-act="compass-travel" data-cx="' + l.cx + '" data-cy="' + l.cy + '">⛩ ' + esc(l.name) + ' <small>[' + l.cx + "," + l.cy + "]</small></button>";
+      return '<button type="button" class="hv-cp-lm-chip" data-act="compass-travel" data-cx="' + l.cx + '" data-cy="' + l.cy + '">◈ ' + esc(l.name) + ' <small>[' + l.cx + "," + l.cy + "]</small></button>";
     }).join("");
     el.innerHTML =
       '<div class="hv-compass-card" role="dialog" aria-label="La Bàn Vòng Ngoài">' +

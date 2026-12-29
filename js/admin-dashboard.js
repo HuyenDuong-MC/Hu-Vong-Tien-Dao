@@ -271,12 +271,11 @@
   ];
 
   const $ = (sel) => document.querySelector(sel);
-  const esc = (s) => String(s == null ? "" : s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  const esc = (s) => (window.HV_UTILS && typeof window.HV_UTILS.escHtml === "function")
+    ? window.HV_UTILS.escHtml(s)
+    : String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const normText = (s) => String(s || "")
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 

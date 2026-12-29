@@ -28,7 +28,7 @@ const WEATHER_DATA = {
   "huyet-vu": {
     id: "huyet-vu",
     name: "Huyết Vụ",
-    icon: "🩸",
+    icon: "◆",
     minTurns: 6,
     maxTurns: 8,
     summary: "+15% tỉ lệ rơi đồ • Thắng trận +2 Quỷ Hóa.",
@@ -91,6 +91,8 @@ const WEATHER_SYSTEM = (() => {
   let flashAlpha = 0;
   let nextFlashAt = 0;
   let lastFrameAt = 0;
+  let resizeBound = false;
+  let visibilityBound = false;
 
   function randInt(min, max) {
     return min + Math.floor(Math.random() * (max - min + 1));
@@ -224,14 +226,56 @@ const WEATHER_SYSTEM = (() => {
   }
 
   // --- Hiệu ứng nền Canvas 2D siêu nhẹ (< 36 vệt, tự nghỉ khi không cần) ---
+  function bindVisibility() {
+    if (visibilityBound || typeof document === "undefined") return;
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    visibilityBound = true;
+  }
+
   function ensureCanvas() {
+    bindVisibility();
     if (canvas && ctx) return true;
     canvas = document.getElementById("weather-ambient-canvas");
     if (!canvas) return false;
     ctx = canvas.getContext("2d");
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    if (!resizeBound && typeof window !== "undefined") {
+      window.addEventListener("resize", resizeCanvas);
+      resizeBound = true;
+    }
     return Boolean(ctx);
+  }
+
+  function onVisibilityChange() {
+    if (typeof document === "undefined") return;
+    if (document.hidden) {
+      stopAmbient();
+      return;
+    }
+    if (!fxEnabled || activeWeatherId === "am-tram" || isFullscreenMapActive()) return;
+    if (!ensureCanvas()) return;
+    canvas.style.display = "";
+    if (!particles.length) seedParticles(activeWeatherId);
+    if (!rafId) {
+      lastFrameAt = performance.now();
+      nextFlashAt = lastFrameAt + 2500;
+      rafId = requestAnimationFrame(stepAmbient);
+    }
+  }
+
+  function destroy() {
+    stopAmbient();
+    if (resizeBound && typeof window !== "undefined") {
+      window.removeEventListener("resize", resizeCanvas);
+      resizeBound = false;
+    }
+    if (visibilityBound && typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      visibilityBound = false;
+    }
+    particles = [];
+    ctx = null;
+    canvas = null;
   }
 
   function resizeCanvas() {
@@ -267,7 +311,7 @@ const WEATHER_SYSTEM = (() => {
   }
 
   function isOverlayBlocking() {
-    if (document.hidden || isFullscreenMapActive()) return true;
+    if ((typeof document !== "undefined" && document.hidden) || isFullscreenMapActive()) return true;
     const tc = document.getElementById("tcfx-stage");
     if (tc && tc.classList.contains("show")) return true;
     const qn = document.getElementById("quy-nhan-overlay");
@@ -285,7 +329,7 @@ const WEATHER_SYSTEM = (() => {
   }
 
   function stepAmbient(now) {
-    if (isFullscreenMapActive()) {
+    if (isFullscreenMapActive() || (typeof document !== "undefined" && document.hidden)) {
       stopAmbient();
       return;
     }
@@ -352,7 +396,8 @@ const WEATHER_SYSTEM = (() => {
     const cur = getCurrent(state);
     const changed = cur.id !== activeWeatherId;
     activeWeatherId = cur.id;
-    if (!fxEnabled || activeWeatherId === "am-tram" || isFullscreenMapActive()) {
+    bindVisibility();
+    if (!fxEnabled || activeWeatherId === "am-tram" || isFullscreenMapActive() || (typeof document !== "undefined" && document.hidden)) {
       stopAmbient();
       if (isFullscreenMapActive()) {
         const c = canvas || document.getElementById("weather-ambient-canvas");
@@ -392,6 +437,7 @@ const WEATHER_SYSTEM = (() => {
     onZoneChange,
     syncAmbient,
     stopAmbient,
+    destroy,
     isAmbientRunning: () => Boolean(rafId),
     isFxEnabled,
     toggleFx

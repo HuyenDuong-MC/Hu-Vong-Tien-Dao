@@ -37,11 +37,10 @@
   }
 
   function esc(v) {
+    if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
     return String(v == null ? "" : v)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function fmtMinSec(ms) {
@@ -281,7 +280,7 @@
 
       // 1. Banner mảnh Huyết Nguyệt
       const bmHtml = bm.active
-        ? `<div class="hv-blood-moon-banner is-active">🩸 <strong>HUYẾT NGUYỆT ĐANG LÊN</strong> (${fmtMinSec(bm.remainingMs)}) • Quái +50% Công, Ô Nhiễm tăng — Đổi lại <b>×2 Tàn Quyển &amp; Lõi Lò Hiếm</b>!</div>`
+        ? `<div class="hv-blood-moon-banner is-active">◆ <strong>HUYẾT NGUYỆT ĐANG LÊN</strong> (${fmtMinSec(bm.remainingMs)}) • Quái +50% Công, Ô Nhiễm tăng — Đổi lại <b>×2 Tàn Quyển &amp; Lõi Lò Hiếm</b>!</div>`
         : `<div class="hv-blood-moon-banner">🌙 Huyết Nguyệt kế tiếp sau ${fmtMinSec(bm.nextInMs)} (5p / 30p thực)</div>`;
 
       // 2. Khung đỏ Sát Chiêu Boss [PHÁ CHIÊU] hitbox lớn cho mobile (chỉ gắn trong strip khi Võ Đài không mở)
@@ -299,7 +298,7 @@
         const healCost = sys.getHealInjuryCost(st);
         chips.push(`
           <span class="hv-vital-chip is-danger">
-            🩸 Trọng Thương (${fmtMinSec(eff.injuryRemainingMs)} · -30% chỉ số)
+            ◆ Trọng Thương (${fmtMinSec(eff.injuryRemainingMs)} · -30% chỉ số)
             <button type="button" class="hv-vital-mini-btn" data-diff-act="heal-injury">Chữa (${healCost} Hạ)</button>
           </span>
         `);
