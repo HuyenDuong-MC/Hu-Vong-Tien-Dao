@@ -140,7 +140,7 @@
       activeCount += 1;
       const easeOut = 1 - (1 - p) * (1 - p);
       const curX = item.x + item.vx * easeOut;
-      const curY = item.y - rise * easeOut;
+      const curY = Math.max(item.minY || 44, item.y - rise * easeOut);
       const alpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
       const scale = p < 0.16 ? (0.86 + (p / 0.16) * 0.22) : (1.08 - Math.min(0.1, (p - 0.16) * 0.24));
       item.el.style.opacity = alpha.toFixed(3);
@@ -179,7 +179,14 @@
       slot.elapsed = 0;
       slot.dur = kind === "xp" ? COMBAT_UI_CONFIG.floatDurationSec * 1.15 : COMBAT_UI_CONFIG.floatDurationSec;
       slot.x = rect.left + rect.width * 0.5 + ox;
-      slot.y = Math.max(36, rect.top + 14 + oy);
+      const topbar = typeof document !== "undefined" ? document.querySelector("#hv-combat-stage .cs-topbar") : null;
+      const topFloor = topbar && !topbar.hidden ? Math.ceil(topbar.getBoundingClientRect().bottom) : 0;
+      const minFloorY = Math.max(rect.top + 26, topFloor + 26);
+      const minStartY = minFloorY + 18;
+      const idealY = rect.top + Math.min(62, Math.max(44, rect.height * 0.48)) + oy;
+      const maxSafeY = Math.max(minStartY, Math.floor(rect.bottom - 8));
+      slot.minY = minFloorY;
+      slot.y = Math.min(maxSafeY, Math.max(minStartY, idealY));
       slot.vx = ox * 0.20;
 
       slot.el.className = `hv-float-txt kind-${kind}`;
@@ -191,6 +198,20 @@
       if (!fxState.rafId) {
         fxState.lastTs = performance.now();
         fxState.rafId = requestAnimationFrame(stepFloatPool);
+      }
+    },
+
+    clear() {
+      if (fxState.rafId) {
+        cancelAnimationFrame(fxState.rafId);
+        fxState.rafId = 0;
+      }
+      fxState.lastTs = 0;
+      for (let i = 0; i < fxState.pool.length; i++) {
+        const item = fxState.pool[i];
+        item.active = false;
+        item.elapsed = 0;
+        if (item.el) item.el.style.display = "none";
       }
     },
 
@@ -356,6 +377,22 @@
               </article>
             </div>
 
+            <div id="cs-mob-telegraph" class="cs-mob-telegraph" hidden>
+              <div class="cs-tg-head">
+                <span id="cs-tg-label" class="cs-tg-label">⚡ Báo Đòn</span>
+                <span id="cs-tg-hint" class="cs-tg-hint">Bấm trúng vùng sáng để Phá Chiêu</span>
+              </div>
+              <div class="cs-tg-row">
+                <div class="cs-tg-track">
+                  <div id="cs-tg-window" class="cs-tg-window"></div>
+                  <div id="cs-tg-cursor" class="cs-tg-cursor"></div>
+                </div>
+                <button type="button" id="cs-tg-btn" class="cs-tg-btn" data-cs-telegraph-parry="1">Phá Chiêu / Né</button>
+              </div>
+            </div>
+
+            <div id="cs-linhdi-ledger" class="cs-linhdi-ledger" hidden></div>
+
             <div id="cs-feed" class="cs-feed" aria-live="polite"></div>
           </div>
 
@@ -423,6 +460,18 @@
         const dgBtn = ev.target.closest("button[data-cs-daogui]");
         if (dgBtn && !dgBtn.disabled && typeof useDaoguiCombatAction === "function") {
           useDaoguiCombatAction(dgBtn.dataset.csDaogui);
+          return;
+        }
+
+        const tgBtn = ev.target.closest("button[data-cs-telegraph-parry]");
+        if (tgBtn && !tgBtn.disabled) {
+          COMBAT_STAGE.triggerMobTelegraphParry();
+          return;
+        }
+
+        const ldBtn = ev.target.closest("button[data-cs-linhdi]");
+        if (ldBtn && !ldBtn.disabled && typeof performLinhDiAction === "function") {
+          performLinhDiAction(ldBtn.dataset.csLinhdi);
           return;
         }
 
@@ -704,7 +753,7 @@
         html += `
           <div class="cs-meter">
             <div class="cs-meter-row"><span>Đạo Tâm</span><strong>${coreCur}/${coreMax}</strong></div>
-            <div class="cs-meter-bar"><div class="cs-meter-fill" style="width:${corePct.toFixed(1)}%;background:#a855f7"></div></div>
+            <div class="cs-meter-bar"><div class="cs-meter-fill fill dao-tam" style="width:${corePct.toFixed(1)}%"></div></div>
           </div>
         `;
       }
@@ -746,16 +795,24 @@
       pChips.innerHTML = chips.join("");
     }
 
-    // 4. Dải Nhật Kí Trận (3 dòng mới nhất)
+    // 4. Dải Nhật Kí Trận (tách riêng theo từng trận, không lẫn log trận cũ hay nhắc tân thủ)
     const feedEl = document.getElementById("cs-feed");
     if (feedEl) {
-      const logs = Array.isArray(state.logs) ? state.logs.slice(0, COMBAT_UI_CONFIG.maxBattleLogs) : [];
+      let logs = [];
+      if (Array.isArray(state.logs) && state.logs.length) {
+        const anchor = stageState.logSnapshotHead;
+        const cutIdx = anchor != null ? state.logs.indexOf(anchor) : -1;
+        const fresh = cutIdx === -1 ? state.logs : state.logs.slice(0, cutIdx);
+        logs = fresh
+          .filter((l) => typeof l === "string" && !l.includes("Chọn Nhánh Chủ Tu"))
+          .slice(0, COMBAT_UI_CONFIG.maxBattleLogs);
+      }
       feedEl.innerHTML = logs.length
         ? logs.map((line) => {
             const cls = typeof classifyLogEntry === "function" ? classifyLogEntry(line) : "";
             return `<div class="cs-feed-line ${cls}">${line}</div>`;
           }).join("")
-        : `<div class="cs-feed-line">Đang trong trạng thái giao chiến...</div>`;
+        : `<div class="cs-feed-line">Chạm trán ${escHtml(foeObj.name || "Yêu Tà")} — hãy chọn chiêu thức!</div>`;
     }
 
     // 5. Thanh 3 Ô Dùng Nhanh
@@ -872,10 +929,304 @@
     }
   }
 
+  const mobTgState = {
+    active: false,
+    foe: null,
+    progress: 0,
+    chargeSec: 1.8,
+    windowStart: 0.62,
+    windowEnd: 0.88,
+    label: "Đòn Nặng",
+    rafId: 0,
+    lastTs: 0,
+    onResolve: null,
+    visBound: false
+  };
+
+  function onTelegraphVisChange() {
+    if (document.hidden) {
+      mobTgState.lastTs = 0;
+    } else if (mobTgState.active) {
+      mobTgState.lastTs = performance.now();
+    }
+  }
+
+  function updateMobTelegraphDom() {
+    const box = document.getElementById("cs-mob-telegraph");
+    if (!box) return;
+    box.hidden = !mobTgState.active;
+    if (!mobTgState.active) return;
+    const lbl = document.getElementById("cs-tg-label");
+    const win = document.getElementById("cs-tg-window");
+    const cur = document.getElementById("cs-tg-cursor");
+    const btn = document.getElementById("cs-tg-btn");
+    if (lbl) lbl.textContent = "⚡ " + mobTgState.label;
+    if (win) {
+      win.style.left = (mobTgState.windowStart * 100).toFixed(1) + "%";
+      win.style.width = ((mobTgState.windowEnd - mobTgState.windowStart) * 100).toFixed(1) + "%";
+    }
+    if (cur) cur.style.left = Math.min(100, Math.max(0, mobTgState.progress * 100)).toFixed(1) + "%";
+    const inWin = mobTgState.progress >= mobTgState.windowStart && mobTgState.progress <= mobTgState.windowEnd;
+    if (btn) btn.classList.toggle("is-window", inWin);
+  }
+
+  function cancelMobTelegraph() {
+    if (mobTgState.rafId) {
+      cancelAnimationFrame(mobTgState.rafId);
+      mobTgState.rafId = 0;
+    }
+    mobTgState.active = false;
+    mobTgState.foe = null;
+    mobTgState.onResolve = null;
+    mobTgState.progress = 0;
+    mobTgState.lastTs = 0;
+    updateMobTelegraphDom();
+  }
+
+  function finishMobTelegraph(parried) {
+    const cb = mobTgState.onResolve;
+    const prog = mobTgState.progress;
+    cancelMobTelegraph();
+    if (typeof cb === "function") cb({ parried: Boolean(parried), progress: prog });
+  }
+
+  function stepMobTelegraph(now) {
+    if (!mobTgState.active) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      mobTgState.lastTs = 0;
+      mobTgState.rafId = requestAnimationFrame(stepMobTelegraph);
+      return;
+    }
+    const dt = mobTgState.lastTs > 0 ? Math.min(0.05, Math.max(0, (now - mobTgState.lastTs) / 1000)) : 0;
+    mobTgState.lastTs = now;
+    mobTgState.progress += dt / Math.max(0.4, mobTgState.chargeSec);
+    if (mobTgState.progress >= 1) {
+      finishMobTelegraph(false);
+      return;
+    }
+    updateMobTelegraphDom();
+    mobTgState.rafId = requestAnimationFrame(stepMobTelegraph);
+  }
+
+  function renderLinhDiStage(state, enc) {
+    const root = stageState.rootEl;
+    if (!root || !enc) return;
+    root.classList.add("is-linh-di");
+    const tgEl = document.getElementById("cs-mob-telegraph");
+    if (tgEl) tgEl.hidden = true;
+    const foeHpBar = document.getElementById("cs-foe-hp-bar");
+    const foeHpHead = foeHpBar && foeHpBar.previousElementSibling;
+    const foeAtk = document.getElementById("cs-foe-atk");
+    const foeHpFill = document.getElementById("cs-foe-hp-fill");
+    const foeHpText = document.getElementById("cs-foe-hp-text");
+    const foeName = document.getElementById("cs-foe-name");
+    const foeSub = document.getElementById("cs-foe-sub");
+    const foeBadge = document.getElementById("cs-foe-badge");
+    const foeCard = document.getElementById("cs-foe-card");
+    const foeChips = document.getElementById("cs-foe-chips");
+    const foeVictoryStrip = document.getElementById("cs-foe-victory-strip");
+    const metaEl = document.getElementById("cs-top-meta");
+
+    const supPct = Math.max(0, Math.min(100, Math.round((enc.suppression / Math.max(1, enc.suppressTarget || 100)) * 100)));
+    if (metaEl) {
+      metaEl.innerHTML = `<span class="cs-pill is-linhdi">◈ CHẠM TRÁN LINH DỊ</span><span class="cs-pill">Lượt ${enc.turn}</span>` +
+        (enc.isQuyTu ? `<span class="cs-pill is-linhdi">Nhánh Quỷ Tu</span>` : `<span class="cs-pill">Khảo sát / Phong Ấn</span>`);
+    }
+    if (foeCard) foeCard.className = "cs-fighter cs-tier-quydi is-linhdi-card";
+    if (foeName) foeName.textContent = enc.name || "Lệ Quỷ";
+    if (foeSub) foeSub.textContent = enc.loreLine || "Hiện tượng Linh Dị Vòng Ngoài";
+    if (foeBadge) {
+      foeBadge.hidden = false;
+      foeBadge.className = "cs-tier-badge is-quydi";
+      foeBadge.textContent = "LINH DỊ";
+    }
+    if (foeVictoryStrip) foeVictoryStrip.hidden = true;
+    if (foeAtk) foeAtk.hidden = true;
+    if (foeHpHead && foeHpHead.firstElementChild) foeHpHead.firstElementChild.textContent = "Áp Chế Quy Luật";
+    if (foeHpFill) {
+      foeHpFill.className = "cs-hp-fill is-linhdi";
+      foeHpFill.style.width = supPct + "%";
+    }
+    if (foeHpText) foeHpText.textContent = `Áp Chế ${supPct}% (${enc.suppression}/${enc.suppressTarget})`;
+    if (foeChips) {
+      const chips = [];
+      if (enc.ruleType === "motion_sense") {
+        chips.push(enc.guardReady
+          ? `<span class="cs-chip is-buff">👁 Đứng im — Quỷ Nhãn tạm mù</span>`
+          : `<span class="cs-chip is-warn">👁 Con mắt đỏ đang dò chuyển động!</span>`);
+      } else if (enc.ruleType === "knock_three") {
+        chips.push(enc.knockActive
+          ? `<span class="cs-chip is-warn">🚪 Cốc... cốc... cốc! (Đừng đáp lời)</span>`
+          : `<span class="cs-chip is-buff">🕯 Tiếng gõ tạm lắng</span>`);
+      } else if (enc.ruleType === "shadow_no_repeat") {
+        if (enc.darkPhaseActive) chips.push(`<span class="cs-chip is-warn">🌑 Pha tối — tránh chồng bóng!</span>`);
+        if (enc.lastAction) {
+          const ldActNames = { probeRule: "Quan Sát", guardWait: "Hạ Khí", sealTemp: "Phong Ấn", retreat: "Rút Lui", resistGhost: "Đối Kháng", containGhost: "Giam Giữ" };
+          chips.push(`<span class="cs-chip is-warn">✂ Lượt trước: ${escHtml(ldActNames[enc.lastAction] || enc.lastAction)}</span>`);
+        }
+      }
+      if (enc.guardReady && enc.ruleType !== "motion_sense") chips.push(`<span class="cs-chip is-buff">✦ Đã Hạ Khí</span>`);
+      if (enc.tempMaxHpClip > 0) chips.push(`<span class="cs-chip is-warn">Xén maxHP tạm -${enc.tempMaxHpClip}</span>`);
+      foeChips.innerHTML = chips.join("");
+    }
+
+    // Cập nhật thẻ bản thân (khí huyết, minh tâm, quỷ/dị hóa)
+    const pName = document.getElementById("cs-player-name");
+    const pSub = document.getElementById("cs-player-sub");
+    const pHpFill = document.getElementById("cs-player-hp-fill");
+    const pHpText = document.getElementById("cs-player-hp-text");
+    const pSubbars = document.getElementById("cs-player-subbars");
+    const pMax = Math.max(1, Number(state.maxHp || 100) - Number(enc.tempMaxHpClip || 0));
+    const pCur = Math.max(0, Math.min(pMax, Math.ceil(Number(state.hp || 0))));
+    const pPct = Math.max(0, Math.min(100, (pCur / pMax) * 100));
+    if (pName) pName.textContent = typeof getDisplayCharacterName === "function" ? getDisplayCharacterName(state) : (state.characterName || "Đạo Hữu");
+    if (pSub) pSub.textContent = enc.isQuyTu ? "Quỷ Tu Chủ Tu" : "Tu Sĩ Vòng Ngoài";
+    if (pHpFill) pHpFill.style.width = pPct.toFixed(1) + "%";
+    if (pHpText) pHpText.textContent = `${pCur} / ${pMax}`;
+    if (pSubbars) {
+      const sMax = Math.max(1, Number(state.maxSanity || 100));
+      const sCur = Math.max(0, Math.floor(Number(state.sanity || 0)));
+      const sPct = Math.max(0, Math.min(100, (sCur / sMax) * 100));
+      const gVal = Math.max(0, Math.min(100, Math.round(Number(state.ghostTaint || 0))));
+      const mVal = Math.max(0, Math.min(100, Math.round(Number(state.mutTaint || 0))));
+      pSubbars.innerHTML = `
+        <div class="cs-meter"><div class="cs-meter-row"><span>Minh Tâm</span><strong>${sCur}/${sMax}</strong></div><div class="cs-meter-bar"><div class="cs-meter-fill fill sanity" style="width:${sPct.toFixed(1)}%"></div></div></div>
+        <div class="cs-meter"><div class="cs-meter-row"><span>Quỷ Hóa</span><strong>${gVal}/100</strong></div><div class="cs-meter-bar"><div class="cs-meter-fill fill ghost-taint" style="width:${gVal}%"></div></div></div>
+        <div class="cs-meter"><div class="cs-meter-row"><span>Dị Hóa</span><strong>${mVal}/100</strong></div><div class="cs-meter-bar"><div class="cs-meter-fill fill mut-taint" style="width:${mVal}%"></div></div></div>
+      `;
+    }
+
+    // Sổ Ghi Quy Luật
+    const ledger = document.getElementById("cs-linhdi-ledger");
+    if (ledger) {
+      ledger.hidden = false;
+      const def = enc.def;
+      const unlocked = (def && Array.isArray(def.clueSteps)) ? def.clueSteps.slice(0, enc.knownStep) : [];
+      const cluesHtml = unlocked.length
+        ? unlocked.map((c, idx) => `<div class="cs-ld-clue"><b>Manh mối ${idx + 1}:</b> ${escHtml(c)}</div>`).join("")
+        : `<div class="cs-ld-clue is-unknown">Chưa rõ quy luật — bấm <b>Quan Sát</b> để dò tìm dấu vết.</div>`;
+      ledger.innerHTML = `<div class="cs-ld-head"><span>📖 SỔ GHI QUY LUẬT • ${escHtml(enc.name)}</span><span>${unlocked.length}/${(def && def.clueSteps && def.clueSteps.length) || 2}</span></div>${cluesHtml}`;
+    }
+
+    // Nút hành động Linh Dị (khóa Đối Kháng & Giam Giữ cho đúng nhánh quy-tu)
+    const actionsEl = document.getElementById("cs-actions");
+    if (actionsEl) {
+      const isQt = typeof OUTER_RING_GEN !== "undefined" && typeof OUTER_RING_GEN.isQuyTuPath === "function"
+        ? OUTER_RING_GEN.isQuyTuPath(state)
+        : Boolean(state && state.branchId === "quy-tu");
+      const sealItem = typeof LINH_DI_ENGINE !== "undefined" && typeof LINH_DI_ENGINE.findAvailableSealItem === "function"
+        ? LINH_DI_ENGINE.findAvailableSealItem(enc.def, state) : null;
+      const sealNames = { "tran-ma-phu": "Trấn Ma Phù", "vp-thanh-tam-phu": "Thanh Tâm Phù" };
+      const sc = (enc.def && enc.def.sealCost) || {};
+      const sealSub = sealItem ? `Dùng 1 ${sealNames[sealItem] || sealItem}` : `${sc.fallbackSanity || 12} Minh Tâm + ${sc.fallbackLinhThach || 25} LT`;
+      const probeCost = (enc.def && enc.def.backlashCost && enc.def.backlashCost.sanityPerProbe) || 6;
+      let btns = `
+        <button type="button" class="cs-act-btn is-linhdi-probe" data-cs-linhdi="probeRule">
+          <span class="cs-act-title">👁 Quan Sát</span>
+          <span class="cs-act-sub">-${probeCost} Minh Tâm • Mở quy luật</span>
+        </button>
+        <button type="button" class="cs-act-btn is-linhdi-guard" data-cs-linhdi="guardWait">
+          <span class="cs-act-title">🛡 Thủ / Hạ Khí</span>
+          <span class="cs-act-sub">Hóa giải nhịp quy luật</span>
+        </button>
+        <button type="button" class="cs-act-btn is-linhdi-seal" data-cs-linhdi="sealTemp">
+          <span class="cs-act-title">封印 Phong Ấn Tạm</span>
+          <span class="cs-act-sub">${escHtml(sealSub)}</span>
+        </button>
+        <button type="button" class="cs-act-btn" data-cs-linhdi="retreat">
+          <span class="cs-act-title">↩ Rút Lui</span>
+          <span class="cs-act-sub">Khớp luật = thoát êm</span>
+        </button>
+      `;
+      if (isQt) {
+        const canContain = enc.suppression >= (enc.suppressTarget || 100);
+        const gtResist = (enc.def && enc.def.backlashCost && enc.def.backlashCost.ghostTaintPerResist) || 8;
+        btns += `
+          <button type="button" class="cs-act-btn is-ghost" data-cs-linhdi="resistGhost">
+            <span class="cs-act-title">❖ Đối Kháng</span>
+            <span class="cs-act-sub">+Áp Chế • +${gtResist} Quỷ Hóa</span>
+          </button>
+          <button type="button" class="cs-act-btn is-linhdi-contain" data-cs-linhdi="containGhost" ${canContain ? "" : "disabled"}>
+            <span class="cs-act-title">⛓ Giam Giữ</span>
+            <span class="cs-act-sub">${canContain ? "Thu vào Ngự Quỷ" : `Cần Áp Chế ${enc.suppressTarget || 100}%`}</span>
+          </button>
+        `;
+      }
+      actionsEl.innerHTML = btns;
+    }
+
+    const feedEl = document.getElementById("cs-feed");
+    if (feedEl) {
+      const feedLines = Array.isArray(stageState.battleFeed) && stageState.battleFeed.length
+        ? stageState.battleFeed.slice(0, COMBAT_UI_CONFIG.maxBattleLogs)
+        : [`◈ [Linh Dị] Đối diện «${enc.name}» — ${enc.loreLine || ""}`];
+      feedEl.innerHTML = feedLines.map((l) => `<div class="cs-feed-line">${escHtml(l)}</div>`).join("");
+    }
+  }
+
   const COMBAT_STAGE = {
     config: COMBAT_UI_CONFIG,
 
+    clearPopups() {
+      UI_FX.clear();
+    },
+
+    resetBattleFeed(initialLine) {
+      stageState.battleFeed = initialLine ? [String(initialLine)] : [];
+    },
+
+    pushBattleFeed(line) {
+      if (!line) return;
+      if (!Array.isArray(stageState.battleFeed)) stageState.battleFeed = [];
+      stageState.battleFeed.unshift(String(line));
+      if (stageState.battleFeed.length > 6) stageState.battleFeed.length = 6;
+    },
+
+    startMobTelegraph(foe, opts) {
+      if (!foe || !foe.telegraph) return false;
+      cancelMobTelegraph();
+      if (!mobTgState.visBound && typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onTelegraphVisChange);
+        mobTgState.visBound = true;
+      }
+      const tg = foe.telegraph;
+      mobTgState.active = true;
+      mobTgState.foe = foe;
+      mobTgState.progress = 0;
+      mobTgState.chargeSec = Math.max(0.6, Number(tg.chargeSec) || 1.8);
+      mobTgState.windowStart = Math.max(0.1, Math.min(0.85, Number(tg.windowStart) || 0.62));
+      mobTgState.windowEnd = Math.max(mobTgState.windowStart + 0.1, Math.min(0.98, Number(tg.windowEnd) || 0.88));
+      mobTgState.label = tg.label || "Đòn Nặng";
+      mobTgState.onResolve = (opts && typeof opts.onResolve === "function") ? opts.onResolve : null;
+      mobTgState.lastTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      updateMobTelegraphDom();
+      if (typeof requestAnimationFrame === "function") {
+        mobTgState.rafId = requestAnimationFrame(stepMobTelegraph);
+      }
+      return true;
+    },
+
+    triggerMobTelegraphParry() {
+      if (!mobTgState.active) return false;
+      const inWin = mobTgState.progress >= mobTgState.windowStart && mobTgState.progress <= mobTgState.windowEnd;
+      finishMobTelegraph(inWin);
+      return inWin;
+    },
+
+    cancelMobTelegraph: cancelMobTelegraph,
+    isMobTelegraphActive() { return Boolean(mobTgState.active); },
+    getMobTelegraphState() {
+      return {
+        active: mobTgState.active,
+        progress: mobTgState.progress,
+        windowStart: mobTgState.windowStart,
+        windowEnd: mobTgState.windowEnd,
+        label: mobTgState.label
+      };
+    },
+
     onFoeDefeated(foe, rewardXp) {
+      cancelMobTelegraph();
       if (!foe || stageState.minimized) return;
       clearVictoryHold();
       stageState.lastFoeSnap = { ...foe, hp: 0 };
@@ -889,6 +1240,8 @@
     },
 
     onFleeSuccess() {
+      cancelMobTelegraph();
+      UI_FX.clear();
       stageState.fledThisTurn = true;
       clearVictoryHold();
     },
@@ -908,20 +1261,64 @@
 
       // Tử vong hoặc chưa bắt đầu: đóng lập tức để không che màn Tử Vong / Nhập Đạo
       if (!s.started || s.isDead || Number(s.hp) <= 0) {
+        cancelMobTelegraph();
+        UI_FX.clear();
         clearVictoryHold();
         stageState.lastFoeRef = null;
+        stageState.lastLinhDiRef = null;
         stageState.lastFoeSnap = null;
+        stageState.battleFeed = [];
+        stageState.logSnapshotHead = null;
         stageState.minimized = false;
         stageState.bagOpen = false;
         stageState.fledThisTurn = false;
+        root.classList.remove("is-linh-di");
         root.hidden = true;
         reopen.hidden = true;
         syncStageParryOverlaySafe(s);
         return;
       }
 
+      // Lô 9C: Chế độ chạm trán Linh Dị (encounterType: "linh-di")
+      const activeLd = typeof getActiveLinhDiEncounter === "function" ? getActiveLinhDiEncounter() : null;
+      if (activeLd && !activeLd.finished) {
+        if (activeLd.nodeId !== stageState.lastLinhDiRef) {
+          UI_FX.clear();
+          stageState.minimized = false;
+          stageState.bagOpen = false;
+          stageState.lastLinhDiRef = activeLd.nodeId;
+        }
+        cancelMobTelegraph();
+        if (stageState.minimized) {
+          UI_FX.clear();
+          root.classList.remove("is-linh-di");
+          root.hidden = true;
+          reopen.textContent = `◈ ${activeLd.name || "Linh Dị"} • Mở lại`;
+          reopen.hidden = false;
+          syncStageParryOverlaySafe(s);
+          return;
+        }
+        reopen.hidden = true;
+        root.hidden = false;
+        renderLinhDiStage(s, activeLd);
+        syncStageParryOverlaySafe(s);
+        return;
+      }
+      stageState.lastLinhDiRef = null;
+      root.classList.remove("is-linh-di");
+      const ledgerEl = document.getElementById("cs-linhdi-ledger");
+      if (ledgerEl) ledgerEl.hidden = true;
+      const foeHpFillReset = document.getElementById("cs-foe-hp-fill");
+      if (foeHpFillReset) foeHpFillReset.className = "cs-hp-fill is-foe";
+      const foeHpBarEl = document.getElementById("cs-foe-hp-bar");
+      if (foeHpBarEl && foeHpBarEl.previousElementSibling && foeHpBarEl.previousElementSibling.firstElementChild) {
+        foeHpBarEl.previousElementSibling.firstElementChild.textContent = "Sinh Lực Địch";
+      }
+
       // Đang có biến cố / minigame xen ngang giữa trận (vd: Rút Xương Sống Rèn Kiếm): tạm ẩn lớp phủ
       if (s.activeScenario || s.activeMinigame || s.activeTribulation) {
+        cancelMobTelegraph();
+        UI_FX.clear();
         root.hidden = true;
         reopen.hidden = true;
         syncStageParryOverlaySafe(s);
@@ -931,8 +1328,12 @@
       // Đang giao chiến
       if (s.currentFoe) {
         if (s.currentFoe !== stageState.lastFoeRef) {
+          cancelMobTelegraph();
+          UI_FX.clear();
           clearVictoryHold();
           stageState.lastFoeRef = s.currentFoe;
+          stageState.battleFeed = [];
+          stageState.logSnapshotHead = Array.isArray(s.logs) && s.logs.length ? s.logs[0] : null;
           stageState.minimized = false;
           stageState.bagOpen = false;
           stageState.fledThisTurn = false;
@@ -940,6 +1341,8 @@
         stageState.lastFoeSnap = { ...s.currentFoe };
 
         if (stageState.minimized) {
+          cancelMobTelegraph();
+          UI_FX.clear();
           root.hidden = true;
           const fMax = Math.max(1, Number(s.currentFoe.maxHp || s.currentFoe.hp || 1));
           const fPct = Math.round((Math.max(0, Number(s.currentFoe.hp || 0)) / fMax) * 100);
@@ -952,6 +1355,7 @@
         reopen.hidden = true;
         root.hidden = false;
         renderStageContent(s, s.currentFoe, false);
+        updateMobTelegraphDom();
         syncStageParryOverlaySafe(s);
         return;
       }
@@ -966,9 +1370,14 @@
       }
 
       // Hết trận
+      cancelMobTelegraph();
+      UI_FX.clear();
       clearVictoryHold();
       stageState.lastFoeRef = null;
+      stageState.lastLinhDiRef = null;
       stageState.lastFoeSnap = null;
+      stageState.battleFeed = [];
+      stageState.logSnapshotHead = null;
       stageState.minimized = false;
       stageState.bagOpen = false;
       stageState.fledThisTurn = false;
@@ -1013,11 +1422,20 @@
     },
 
     destroy() {
-      clearVictoryHold();
-      if (fxState.rafId) {
-        cancelAnimationFrame(fxState.rafId);
-        fxState.rafId = 0;
+      cancelMobTelegraph();
+      UI_FX.clear();
+      if (mobTgState.visBound && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onTelegraphVisChange);
+        mobTgState.visBound = false;
       }
+      clearVictoryHold();
+      stageState.lastFoeRef = null;
+      stageState.lastLinhDiRef = null;
+      stageState.lastFoeSnap = null;
+      stageState.battleFeed = [];
+      stageState.logSnapshotHead = null;
+      stageState.minimized = false;
+      stageState.bagOpen = false;
       if (stageState.rootEl) { stageState.rootEl.remove(); stageState.rootEl = null; }
       if (stageState.reopenEl) { stageState.reopenEl.remove(); stageState.reopenEl = null; }
       if (fxState.layerEl) { fxState.layerEl.remove(); fxState.layerEl = null; }

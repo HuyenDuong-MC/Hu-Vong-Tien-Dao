@@ -534,21 +534,22 @@ var imgUrl=(e.hasCustomAsset===true&&e.assetPath)?e.assetPath:spec.url;
 var entry=loadLayerImage(imgUrl);
 ctx.save();
 if(e.kind==="linh_di"){
-// Vòng ấn tím âm tách biệt rõ khỏi quái thường
-var ringPulse=0.72+0.28*Math.sin(t*4.2+phase);
-ctx.strokeStyle="rgba(155,116,189,"+(0.78*ringPulse).toFixed(3)+")";
-ctx.lineWidth=2.5;
-ctx.beginPath();ctx.ellipse(footX,footY,34*ringPulse,13*ringPulse,0,0,Math.PI*2);ctx.stroke();
-ctx.strokeStyle="rgba(210,180,238,"+(0.42*ringPulse).toFixed(3)+")";
-ctx.lineWidth=1.2;
-ctx.setLineDash([6,5]);
-ctx.beginPath();ctx.ellipse(footX,footY,44,17,0,t*0.9,t*0.9+Math.PI*2);ctx.stroke();
+// Vòng ấn tím âm tương phản cao tách biệt rõ khỏi foe.png trên màn điện thoại
+var ringPulse=0.76+0.24*Math.sin(t*4.8+phase);
+ctx.strokeStyle="rgba(176,132,216,"+(0.92*ringPulse).toFixed(3)+")";
+ctx.lineWidth=3.2;
+ctx.beginPath();ctx.ellipse(footX,footY,38*ringPulse,15*ringPulse,0,0,Math.PI*2);ctx.stroke();
+ctx.strokeStyle="rgba(226,196,248,"+(0.68*ringPulse).toFixed(3)+")";
+ctx.lineWidth=1.8;
+ctx.setLineDash([7,5]);
+ctx.beginPath();ctx.ellipse(footX,footY,49,19,0,t*1.2,t*1.2+Math.PI*2);ctx.stroke();
 ctx.setLineDash([]);
-var ldGrd=ctx.createRadialGradient(footX,footY,4,footX,footY,44);
-ldGrd.addColorStop(0,"rgba(155,116,189,0.30)");
+var ldGrd=ctx.createRadialGradient(footX,footY,5,footX,footY,50);
+ldGrd.addColorStop(0,"rgba(168,120,212,0.44)");
+ldGrd.addColorStop(0.6,"rgba(130,84,178,0.18)");
 ldGrd.addColorStop(1,"rgba(155,116,189,0)");
 ctx.fillStyle=ldGrd;
-ctx.beginPath();ctx.ellipse(footX,footY,44,18,0,0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.ellipse(footX,footY,50,21,0,0,Math.PI*2);ctx.fill();
 }else if(e.kind==="wild_mob"&&e.tint){
 ctx.fillStyle=e.tint;
 ctx.globalAlpha=0.22;
@@ -843,6 +844,8 @@ rt.pos=entryDir?spawnAtEntryDir(z,entryDir):global.PIXEL_MAP_ENGINE.getSpawnPos(
 st.pixelMapPos={zoneId:z.id,x:Math.round(rt.pos.x),y:Math.round(rt.pos.y),facing:rt.pos.facing,layoutVersion:z.layoutVersion||1};
 if(rt.canvas)rt.canvas.classList.toggle("is-layered",Boolean(rt.zone&&rt.zone.isLayered));
 closeLinhDiDialog();
+if(global.COMBAT_STAGE&&typeof global.COMBAT_STAGE.cancelMobTelegraph==="function")global.COMBAT_STAGE.cancelMobTelegraph();
+if(typeof global.closeLinhDiEncounter==="function")global.closeLinhDiEncounter({silent:true});
 closeMapDrawer();
 saveSt(st);
 return true;
@@ -905,15 +908,20 @@ box.className="hv-linhdi-modal";
 box.setAttribute("role","dialog");
 box.setAttribute("aria-label","Hiện tượng Linh Dị");
 var coordTxt=z&&z.outerCoord?("["+z.outerCoord.cx+", "+z.outerCoord.cy+"]"):"";
+var resolvedDef=global.LINH_DI_DATA&&typeof global.LINH_DI_DATA.resolveLinhDiForNode==="function"
+  ?global.LINH_DI_DATA.resolveLinhDiForNode(node,z&&z.biomeId):null;
+var titleTxt=(resolvedDef&&resolvedDef.name)||node.name||"Dị Tượng Vô Danh";
+var descTxt=(resolvedDef&&resolvedDef.loreLine)||"Khí tức âm trầm rỉ ra từ vết nứt sương mù. Đối diện để khảo sát quy luật hoặc phong ấn.";
 box.innerHTML="<div class=\"hv-linhdi-card\">"+
 "<div class=\"hv-linhdi-head\"><span class=\"hv-linhdi-tag\">HIỆN TƯỢNG LINH DỊ</span><span class=\"hv-linhdi-coord\">"+coordTxt+"</span></div>"+
 "<h3 class=\"hv-linhdi-title\"></h3>"+
-"<p class=\"hv-linhdi-desc\">Khí tức âm trầm rỉ ra từ vết nứt sương mù. Dấu vết này có thể ghi nhận làm manh mối dị tượng.</p>"+
+"<p class=\"hv-linhdi-desc\"></p>"+
 "<div class=\"hv-linhdi-actions\">"+
-"<button type=\"button\" class=\"hv-linhdi-btn is-primary\" data-ld-act=\"inspect\">Khảo sát dấu vết / Ghi nhận</button>"+
+"<button type=\"button\" class=\"hv-linhdi-btn is-primary\" data-ld-act=\"inspect\">Đối diện / Khảo sát</button>"+
 "<button type=\"button\" class=\"hv-linhdi-btn\" data-ld-act=\"retreat\">Rút lui</button>"+
 "</div></div>";
-box.querySelector(".hv-linhdi-title").textContent=node.name||"Dị Tượng Vô Danh";
+box.querySelector(".hv-linhdi-title").textContent=titleTxt;
+box.querySelector(".hv-linhdi-desc").textContent=descTxt;
 box.addEventListener("pointerdown",function(ev){ev.stopPropagation();});
 box.addEventListener("click",function(ev){
 ev.stopPropagation();
@@ -921,22 +929,13 @@ var btn=ev.target&&ev.target.closest?ev.target.closest("[data-ld-act]"):null;
 if(!btn)return;
 var act=btn.getAttribute("data-ld-act");
 if(act==="inspect"){
-var ttlSec=(global.OUTER_RING_DATA&&global.OUTER_RING_DATA.RING_CONFIG&&global.OUTER_RING_DATA.RING_CONFIG.clearedTtlSec)||3600;
-if(!st.clearedChunks||typeof st.clearedChunks!=="object")st.clearedChunks={};
-st.clearedChunks[node.id]=Date.now()+ttlSec*1000;
-st.sanity=Math.min(Math.max(1,Number(st.maxSanity)||100),Math.max(0,Number(st.sanity)||0)+4);
-var log=getLog();
-if(typeof log==="function")log("◈ [Linh Dị] Đã khảo sát & ghi nhận dấu vết «"+(node.name||"Linh Dị")+"» tại "+coordTxt+" (+4 Minh Tâm).");
-if(typeof global.onLinhDiEncounter==="function"){
-try{global.onLinhDiEncounter({node:node,chunk:z&&z.chunkData||null,state:st});}catch(_){}
-}
-saveSt(st);
 closeLinhDiDialog();
-if(typeof global.render==="function")global.render();
-renderFrame(st,false,0);
+if(typeof global.onLinhDiEncounter==="function"){
+global.onLinhDiEncounter({node:node,chunk:z&&z.chunkData||null,biomeId:z&&z.biomeId||"",state:st});
+}
 }else if(act==="retreat"){
 var log2=getLog();
-if(typeof log2==="function")log2("[Linh Dị] Tạm rút lui khỏi «"+(node.name||"Linh Dị")+"».");
+if(typeof log2==="function")log2("[Linh Dị] Tạm rút lui khỏi «"+titleTxt+"».");
 closeLinhDiDialog();
 }
 });

@@ -492,6 +492,10 @@ body.hv-lite-ui #hv-corruption-vignette {
   background: linear-gradient(90deg, #325e59, #5b9e96);
 }
 
+.cs-meter-fill.fill.dao-tam {
+  background: linear-gradient(90deg, #355e6e, #66a0b4);
+}
+
 .cs-meter-fill.fill.ghost-taint {
   background: linear-gradient(90deg, var(--hv-quy-base, #5d4178), var(--hv-quy-hi, #9b74bd));
 }
@@ -845,3 +849,158 @@ body.hv-lite-ui #hv-corruption-vignette {
   .cs-act-title { font-size: 0.72rem; }
   .cs-act-sub { font-size: 0.6rem; }
 }
+
+/* === LÔ 9C: NHỊP PHÁ CHIÊU (TELEGRAPH) & CHẾ ĐỘ LINH DỊ (0 backdrop-filter) === */
+.cs-mob-telegraph {
+  background: #171419;
+  border: 1.5px solid #9b2c2a;
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cs-mob-telegraph[hidden] { display: none !important; }
+.cs-tg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+.cs-tg-label { font-weight: 800; color: #f3c8be; }
+.cs-tg-hint { font-size: 0.66rem; color: #b5adb8; }
+.cs-tg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-tg-track {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  border-radius: 999px;
+  background: #0d0f13;
+  border: 1px solid #3c3a42;
+  overflow: hidden;
+}
+.cs-tg-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(91, 158, 150, 0.48);
+  border-left: 1.5px solid #88dfd4;
+  border-right: 1.5px solid #88dfd4;
+}
+.cs-tg-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  margin-left: -2px;
+  background: #f5e6cc;
+  box-shadow: 0 0 6px rgba(245, 230, 204, 0.9);
+}
+.cs-tg-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: 1.5px solid #7f4c48;
+  background: #2b1819;
+  color: #f4ebe4;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cs-tg-btn.is-window {
+  border-color: #88dfd4;
+  background: #1c3a37;
+  color: #ecfffa;
+}
+
+#hv-combat-stage.is-linh-di .cs-shell {
+  border: 1.5px solid var(--hv-quy-hi, #9b74bd);
+  border-radius: 10px;
+  padding: 6px;
+  background: rgba(16, 13, 21, 0.96);
+}
+#hv-combat-stage.is-linh-di .cs-quickbar,
+#hv-combat-stage.is-linh-di #cs-quick-row {
+  display: none !important;
+}
+#hv-combat-stage.is-linh-di .cs-arena {
+  overflow-y: auto;
+  gap: 6px;
+}
+#hv-combat-stage.is-linh-di .cs-versus {
+  flex-shrink: 0;
+}
+.cs-pill.is-linhdi {
+  border-color: var(--hv-quy-hi, #9b74bd);
+  background: rgba(66, 42, 92, 0.62);
+  color: #efe3fa;
+}
+.cs-hp-fill.is-linhdi {
+  background: linear-gradient(90deg, var(--hv-quy-base, #5d4178), var(--hv-quy-hi, #9b74bd));
+}
+.cs-linhdi-ledger {
+  flex-shrink: 0;
+  background: #14121a;
+  border: 1px solid rgba(155, 116, 189, 0.55);
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cs-linhdi-ledger[hidden] { display: none !important; }
+.cs-ld-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #c9a7e6;
+}
+.cs-ld-clue {
+  font-size: 0.73rem;
+  line-height: 1.35;
+  color: #e4dcf0;
+}
+.cs-ld-clue.is-unknown { color: #a79db6; font-style: italic; }
+.cs-act-btn.is-linhdi-probe { border-color: #5b9e96; background: #162426; }
+.cs-act-btn.is-linhdi-guard { border-color: #66a0b4; background: #152128; }
+.cs-act-btn.is-linhdi-seal { border-color: #cf9c46; background: #262015; }
+.cs-act-btn.is-linhdi-contain { border-color: var(--hv-quy-hi, #9b74bd); background: #291c36; }
+
+#hv-combat-stage.is-linh-di .cs-feed {
+  flex: 0 0 auto;
+  min-height: 30px;
+  max-height: 58px;
+  overflow-y: auto;
+  padding: 5px 9px;
+}
+#hv-combat-stage.is-linh-di .cs-feed-line {
+  line-height: 1.32;
+}
+@media (max-width: 520px) {
+  #hv-combat-stage.is-linh-di .cs-fighter { padding: 8px 10px; gap: 5px; }
+  #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 44px; padding: 6px 8px; }
+  #hv-combat-stage.is-linh-di .cs-feed { max-height: 64px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .cs-mob-telegraph { padding: 4px 8px; gap: 3px; }
+  .cs-tg-btn { min-height: 40px; padding: 4px 10px; font-size: 0.68rem; }
+  .cs-linhdi-ledger { padding: 4px 8px; gap: 2px; }
+  .cs-ld-clue { font-size: 0.66rem; }
+  #hv-combat-stage.is-linh-di .cs-fighter { padding: 5px 8px; gap: 3px; }
+  #hv-combat-stage.is-linh-di .cs-fighter-sub { display: none; }
+  #hv-combat-stage.is-linh-di .cs-feed { display: none; }
+  #hv-combat-stage.is-linh-di .cs-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 36px; padding: 3px 4px; }
+  #hv-combat-stage.is-linh-di .cs-act-sub { display: none; }
+}
+

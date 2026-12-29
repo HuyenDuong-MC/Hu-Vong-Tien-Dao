@@ -476,6 +476,10 @@ function killPlayer(reason) {
   cleanupDifficultySafe();
   cancelLoiMinigameSafe();
   cancelFlamesMinigameSafe(gameState);
+  if (typeof PIXEL_MAP_ENGINE !== "undefined" && typeof PIXEL_MAP_ENGINE.clearPendingWildMob === "function") {
+    PIXEL_MAP_ENGINE.clearPendingWildMob();
+  }
+  if (typeof closeLinhDiEncounter === "function") closeLinhDiEncounter({ silent: true });
   if (typeof resetDaoGuiCharacterState === "function") resetDaoGuiCharacterState(gameState);
   gameState.kiemKhi = 0;
   gameState.secretRealm = null;
@@ -1103,14 +1107,71 @@ function safeApplyIncomingDamage(rawDmg, sourceLabel = "Biến cố") {
   return applyIncomingDamageWithDaoGuiShield(amt, sourceLabel, addLog).hpDamage;
 }
 
+function resolveMobTelegraphHit(foe, hitResult) {
+  if (!foe || gameState.currentFoe !== foe || gameState.isDead || Number(gameState.hp) <= 0) return;
+  const tg = foe.telegraph || { label: "Đòn Nặng", dmgMult: 1.65, staggerTurns: 1 };
+  const baseAtk = Math.max(4, Number(foe.atk || 10));
+  if (hitResult && hitResult.parried) {
+    const reduced = Math.max(1, Math.round(baseAtk * 0.28));
+    gameState.hp = Math.max(0, Number(gameState.hp || 0) - reduced);
+    foe.staggerTurns = Math.max(1, Number(tg.staggerTurns || 1));
+    addLog(`✦ [Phá Chiêu] Ngắt nhịp «${tg.label}» của ${foe.name}! Chỉ chịu -${reduced} HP, địch khựng ${foe.staggerTurns} lượt.`);
+    if (typeof UI_FX !== "undefined") {
+      UI_FX.pop("foe", `KHỰNG ${foe.staggerTurns} LƯỢT`, "stun");
+      UI_FX.pop("player", `-${reduced}`, "dmg");
+    }
+  } else {
+    const heavyDmg = Math.max(4, Math.round(baseAtk * Number(tg.dmgMult || 1.65)));
+    gameState.hp = Math.max(0, Number(gameState.hp || 0) - heavyDmg);
+    addLog(`⚠ [${tg.label}] Không kịp phá chiêu! Trúng đòn nặng -${heavyDmg} HP.`);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("player", `-${heavyDmg} NẶNG`, "crit");
+  }
+  if (Number(gameState.hp) <= 0) {
+    killPlayer(`Bị ${foe.name} hạ gục bởi ${tg.label}.`);
+    return;
+  }
+  if (typeof syncTaintThresholds === "function") syncTaintThresholds();
+  if (typeof saveGameState === "function") saveGameState(gameState);
+  if (typeof render === "function") render();
+}
+
 function foeRetaliate() {
   const foe = gameState.currentFoe;
   if (!foe || foe.hp <= 0 || gameState.isDead || Number(gameState.hp) <= 0) return 0;
+  if (Number(foe.staggerTurns || 0) > 0) {
+    foe.staggerTurns -= 1;
+    addLog(`${foe.name} đang khựng sau đòn Phá Chiêu, bỏ lỡ lần phản kích.`);
+    if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "KHỰNG", "stun");
+    return 0;
+  }
   if (foe.skipNextRetaliation) {
     foe.skipNextRetaliation = false;
     addLog(`${foe.name} choáng váng, bỏ lỡ lần phản kích.`);
     if (typeof UI_FX !== "undefined") UI_FX.pop("foe", "CHOÁNG", "stun");
     return 0;
+  }
+
+  // Lô 9C: Nhịp Phá Chiêu (telegraph theo dt) cho quái PvE thường/vòng ngoài
+  if (
+    !foe.isQuyDi &&
+    !foe.isSparring &&
+    typeof COMBAT_STAGE !== "undefined" &&
+    typeof COMBAT_STAGE.startMobTelegraph === "function" &&
+    !COMBAT_STAGE.isMobTelegraphActive?.()
+  ) {
+    if (!foe.telegraph && typeof MOB_DATA !== "undefined" && typeof MOB_DATA.getMobProfileForBiome === "function") {
+      const zNow = typeof getCurrentMapZone === "function" ? getCurrentMapZone(gameState) : null;
+      const wDecay = typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.getDecay === "function" ? WORLD_DECAY.getDecay() : Number(gameState.worldDecay || 0);
+      const prof = MOB_DATA.getMobProfileForBiome((zNow && zNow.id) || "vong-the-bien-gioi", 1, wDecay);
+      if (prof && prof.telegraph) foe.telegraph = prof.telegraph;
+    }
+    foe._telegraphTurns = (Number(foe._telegraphTurns) || 0) + 1;
+    if (foe.telegraph && foe._telegraphTurns % 2 === 1) {
+      COMBAT_STAGE.startMobTelegraph(foe, {
+        onResolve: (hitResult) => resolveMobTelegraphHit(foe, hitResult)
+      });
+      return 0;
+    }
   }
 
   // v3.1.3 Cơ chế 1 — Sát Chiêu Boss (khung đỏ 1.5s–2.0s cho người chơi bấm [PHÁ CHIÊU])
@@ -1340,6 +1401,9 @@ function performFlee() {
     gameState.kiemKhi = 0;
     addLog(`Rút lui thành công khỏi ${foe.name} (${pct}%) — hoảng loạn mất ${actualSanCost} Minh Tâm.`);
     gameState.currentFoe = null;
+    if (typeof PIXEL_MAP_ENGINE !== "undefined" && typeof PIXEL_MAP_ENGINE.clearPendingWildMob === "function") {
+      PIXEL_MAP_ENGINE.clearPendingWildMob();
+    }
     syncCombatBgmSafe(gameState);
     if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.onFleeSuccess === "function") {
       COMBAT_STAGE.onFleeSuccess();
@@ -2503,11 +2567,15 @@ function performNormalAttack() {
     return;
   }
 
-  const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
-  const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
-  const sStr = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(str) : str;
-  const sBody = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(body) : body;
-  const baseDmg = 14 + Math.round(sStr * 0.75 + sBody * 0.35);
+  const baseDmg = typeof computeBasicAttackPower === "function"
+    ? computeBasicAttackPower(gameState)
+    : (() => {
+        const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
+        const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
+        const sStr = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(str) : str;
+        const sBody = typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(body) : body;
+        return 14 + Math.round(sStr * 0.75 + sBody * 0.35);
+      })();
   const outMult =
     typeof ELDRITCH_RULES_SYSTEM !== "undefined"
       ? ELDRITCH_RULES_SYSTEM.getOutGoingDamageMult(gameState, false)
@@ -2594,7 +2662,9 @@ function spawnFoeForCurrentRealm(forceOverleveled = false) {
       }
       return Number.isFinite(value) ? value : 0;
     };
-    const baseDamage = Math.max(1, 14 + Math.round(getBaseAttr("sucManh") * 0.75 + getBaseAttr("canCot") * 0.35));
+    const baseDamage = typeof computeBasicAttackPower === "function"
+      ? computeBasicAttackPower(gameState, { sucManh: getBaseAttr("sucManh"), canCot: getBaseAttr("canCot"), raw: true })
+      : Math.max(1, 14 + Math.round(getBaseAttr("sucManh") * 0.75 + getBaseAttr("canCot") * 0.35));
     const baseHp = Math.max(50, getBaseAttr("khiHuyet"));
     const adjustment = combat.dynamicAdjustment || {};
     const expectedDmgRaw = Number(adjustment.expectedDamage?.[floor - 1] ?? adjustment.expectedDamage?.at(-1) ?? 459);
@@ -3217,3 +3287,161 @@ function chooseScenarioOption(optionIndex) {
   }
   syncTaintThresholds();
 }
+
+// === LÔ 9C: BỘ ĐIỀU KHIỂN CHẠM TRÁN LINH DỊ (encounterType: "linh-di") ===
+let _activeLinhDiEncounter = null;
+
+function getActiveLinhDiEncounter() {
+  return _activeLinhDiEncounter;
+}
+
+function closeLinhDiEncounter(opts) {
+  _activeLinhDiEncounter = null;
+  if (!(opts && opts.silent)) {
+    if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
+      COMBAT_STAGE.sync(gameState);
+    }
+    if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
+      PIXEL_MAP.sync(gameState);
+    }
+  }
+}
+
+function startLinhDiEncounter(payload) {
+  if (!gameState || gameState.isDead || Number(gameState.hp) <= 0) return false;
+  if (typeof LINH_DI_ENGINE === "undefined" || typeof LINH_DI_ENGINE.createLinhDiEncounter !== "function") return false;
+  if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
+    LINH_DI_DATA.registerIntoNguQuyPool(typeof window !== "undefined" ? window : globalThis);
+  }
+  const p = payload && typeof payload === "object" ? payload : {};
+  const enc = LINH_DI_ENGINE.createLinhDiEncounter({
+    linhDiId: p.linhDiId || (p.node && (p.node.linhDiId || p.node.id)) || "",
+    node: p.node || null,
+    chunk: p.chunk || null,
+    biomeId: p.biomeId || (p.chunk && p.chunk.biomeId) || "",
+    state: gameState
+  });
+  _activeLinhDiEncounter = enc;
+  if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.closeLinhDiDialog === "function") {
+    PIXEL_MAP.closeLinhDiDialog();
+  }
+  const introLine = `◈ [Linh Dị] Đối diện «${enc.name}» — ${enc.loreLine}`;
+  addLog(introLine);
+  if (typeof COMBAT_STAGE !== "undefined") {
+    if (typeof COMBAT_STAGE.clearPopups === "function") COMBAT_STAGE.clearPopups();
+    if (typeof COMBAT_STAGE.resetBattleFeed === "function") COMBAT_STAGE.resetBattleFeed(introLine);
+    if (typeof COMBAT_STAGE.sync === "function") COMBAT_STAGE.sync(gameState);
+  }
+  return true;
+}
+
+function performLinhDiAction(action) {
+  if (!_activeLinhDiEncounter || !gameState || gameState.isDead) return null;
+  if (typeof LINH_DI_ENGINE === "undefined" || typeof LINH_DI_ENGINE.stepLinhDiAction !== "function") return null;
+  const res = LINH_DI_ENGINE.stepLinhDiAction(_activeLinhDiEncounter, action, gameState);
+  if (res.outcome === "blocked" || res.outcome === "insufficient_resource" || res.outcome === "not_ready" || res.outcome === "slots_full") {
+    if (Array.isArray(res.logs)) {
+      res.logs.forEach((line) => {
+        addLog(line);
+        if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.pushBattleFeed === "function") {
+          COMBAT_STAGE.pushBattleFeed(line);
+        }
+      });
+    }
+    if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") COMBAT_STAGE.sync(gameState);
+    return res;
+  }
+  const d = res.stateDelta || {};
+  const maxHp = Math.max(50, Number(gameState.maxHp || 100));
+  const effMaxHp = Math.max(20, maxHp - Number(res.encounter.tempMaxHpClip || 0));
+  if (d.hpDelta) {
+    gameState.hp = clamp(Number(gameState.hp || 0) + d.hpDelta, 0, effMaxHp);
+  } else if (Number(gameState.hp || 0) > effMaxHp) {
+    gameState.hp = effMaxHp;
+  }
+  if (d.sanityDelta) {
+    const maxSan = Math.max(50, Number(gameState.maxSanity || 100));
+    gameState.sanity = clamp(Number(gameState.sanity || 0) + d.sanityDelta, 0, maxSan);
+  }
+  if (d.ghostTaintDelta) {
+    gameState.ghostTaint = clamp(Number(gameState.ghostTaint || 0) + d.ghostTaintDelta, 0, 100);
+  }
+  if (d.mutTaintDelta) {
+    gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + d.mutTaintDelta, 0, 100);
+  }
+  if (d.linhThachDelta) {
+    gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0) + d.linhThachDelta));
+  }
+  if (d.consumeItemId && Array.isArray(gameState.inventory)) {
+    const idx = gameState.inventory.indexOf(d.consumeItemId);
+    if (idx !== -1) gameState.inventory.splice(idx, 1);
+  }
+  if (d.organDamageDelta && typeof d.organDamageDelta === "object") {
+    if (!gameState.organDamage || typeof gameState.organDamage !== "object") {
+      gameState.organDamage = { tam: 0, can: 0, ty: 0, phe: 0, than: 0 };
+    }
+    Object.keys(d.organDamageDelta).forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(gameState.organDamage, k)) {
+        gameState.organDamage[k] = clamp(Number(gameState.organDamage[k] || 0) + Number(d.organDamageDelta[k] || 0), 0, 100);
+      }
+    });
+  }
+  if (d.knownRuleStep && d.knownRuleStep.id) {
+    if (!gameState.knownRules || typeof gameState.knownRules !== "object") gameState.knownRules = {};
+    const prev = Number(gameState.knownRules[d.knownRuleStep.id] || 0);
+    gameState.knownRules[d.knownRuleStep.id] = Math.max(prev, Number(d.knownRuleStep.step || 0));
+  }
+  if (d.containNguQuyEntry && d.containNguQuyEntry.id) {
+    if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
+      LINH_DI_DATA.registerIntoNguQuyPool(typeof window !== "undefined" ? window : globalThis);
+    }
+    if (!Array.isArray(gameState.nguQuy)) gameState.nguQuy = [];
+    const exists = gameState.nguQuy.some((e) => e && e.id === d.containNguQuyEntry.id);
+    if (!exists && gameState.nguQuy.length < 5) {
+      const initRev = Number.isFinite(Number(d.containNguQuyEntry.revival))
+        ? Math.max(0, Math.min(100, Math.round(Number(d.containNguQuyEntry.revival))))
+        : 0;
+      gameState.nguQuy.push({ id: d.containNguQuyEntry.id, revival: initRev });
+    }
+  }
+  if (Array.isArray(res.logs)) {
+    res.logs.forEach((line) => {
+      addLog(line);
+      if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.pushBattleFeed === "function") {
+        COMBAT_STAGE.pushBattleFeed(line);
+      }
+    });
+  }
+  if (res.shouldClearChunk === true && res.encounter && res.encounter.nodeId) {
+    const ttlSec = (typeof OUTER_RING_DATA !== "undefined" && OUTER_RING_DATA.RING_CONFIG && OUTER_RING_DATA.RING_CONFIG.clearedTtlSec) || 3600;
+    if (!gameState.clearedChunks || typeof gameState.clearedChunks !== "object") gameState.clearedChunks = {};
+    gameState.clearedChunks[res.encounter.nodeId] = Date.now() + ttlSec * 1000;
+  }
+  if (Number(gameState.hp || 0) <= 0) {
+    _activeLinhDiEncounter = null;
+    killPlayer(`Bị Linh Dị «${res.encounter.name}» phản phệ đến tử vong.`);
+    return res;
+  }
+  _activeLinhDiEncounter = res.encounter.finished ? null : res.encounter;
+  if (typeof syncTaintThresholds === "function") syncTaintThresholds();
+  if (typeof saveGameState === "function") saveGameState(gameState);
+  if (typeof render === "function") render();
+  if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
+    COMBAT_STAGE.sync(gameState);
+  }
+  if (res.encounter.finished && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
+    PIXEL_MAP.sync(gameState);
+  }
+  return res;
+}
+
+if (typeof window !== "undefined") {
+  window.onLinhDiEncounter = function (payload) {
+    return startLinhDiEncounter(payload);
+  };
+  window.startLinhDiEncounter = startLinhDiEncounter;
+  window.performLinhDiAction = performLinhDiAction;
+  window.getActiveLinhDiEncounter = getActiveLinhDiEncounter;
+  window.closeLinhDiEncounter = closeLinhDiEncounter;
+}
+

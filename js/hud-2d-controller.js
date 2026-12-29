@@ -333,7 +333,9 @@
     var raw = (derived && derived.raw) || a;
     var effSucManh = num(raw.sucManh, num(a.sucManh, 9));
     var effCanCot = num(raw.canCot, num(a.canCot, 10));
-    var baseAtk = 14 + Math.round(effSucManh * 0.75 + effCanCot * 0.35);
+    var baseAtk = typeof computeBasicAttackPower === "function"
+      ? computeBasicAttackPower(g)
+      : (14 + Math.round(effSucManh * 0.75 + effCanCot * 0.35));
     var critPct = Math.round(num(derived && derived.critChance, 0.05) * 100);
     var statsLeft = [
       { iconImg: "assets/ui/icons/stat-hp.png", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
@@ -344,7 +346,7 @@
     var statsRight = [
       { iconImg: "assets/ui/icons/stat-fire.png", label: "Căn Cốt", val: Math.round(effCanCot) },
       { iconImg: "assets/ui/icons/stat-water.png", label: "Trí Tuệ", val: Math.round(num(raw.triTue, num(a.triTue, 11))) },
-      { iconImg: "assets/ui/icons/stat-cloud.png", label: "Minh Tâm", val: Math.round(num(raw.minhTam, num(a.minhTam, 100))) },
+      { iconImg: "assets/ui/icons/stat-cloud.png", label: "Định Lực", val: Math.round(num(raw.minhTam, num(a.minhTam, 100))) },
       { iconImg: "assets/ui/icons/stat-def.png", label: "May Mắn", val: Math.round(num(raw.mayMan, num(a.mayMan, 10))) }
     ];
     var eq = (g && g.equipped) || {};

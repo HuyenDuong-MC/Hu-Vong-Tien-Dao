@@ -81,6 +81,11 @@
     };
   }
 
+  var LD_QUY_NHAN = makeLinhDi("quy-nhan", "Quỷ Nhãn", "assets/sprites/linhdi/quy-nhan.png", "#b84b5c", 1.08, "phase_flicker");
+  var LD_QUY_GO_CUA = makeLinhDi("quy-go-cua", "Quỷ Gõ Cửa", "assets/sprites/linhdi/quy-go-cua.png", "#9b74bd", 1.1, "phase_flicker");
+  var LD_VO_DAU = makeLinhDi("vo-dau-quy-anh", "Vô Đầu Quỷ Ảnh", "assets/sprites/linhdi/vo-dau-quy-anh.png", "#8e6eb3", 1.1, "phase_flicker");
+  var SHARED_LINH_DI_POOL = [LD_QUY_NHAN, LD_QUY_GO_CUA, LD_VO_DAU];
+
   // 14 hồ sơ địa mạo vòng ngoài (tái sử dụng bảng màu & sương từ pixel-map-data.js)
   var BIOME_PROFILES = {
     "vong-the-bien-gioi": {
@@ -95,10 +100,7 @@
         makeMob("vt-tan-hon", "Tàn Hồn Biên Ải", "assets/sprites/mobs/vt-tan-hon.png", "#7b8f9c", 0.98, "breathe"),
         makeMob("vt-suong-lang", "Sương Lang Hoang", "assets/sprites/mobs/vt-suong-lang.png", "#687b88", 1.04, "prowl")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-vong-the-o", "Ô Giấy Vọng Thê", "assets/sprites/linhdi/ld-vong-the-o.png", "#9b74bd", 1.06, "phase_flicker"),
-        makeLinhDi("ld-bia-khoc", "Cổ Bia Lệ Mực", "assets/sprites/linhdi/ld-bia-khoc.png", "#8d67b0", 1.1, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "hu-anh-tram-lam": {
       zoneId: "hu-anh-tram-lam",
@@ -112,10 +114,7 @@
         makeMob("ha-moc-yeu", "Mộc Ảnh Lang Thang", "assets/sprites/mobs/ha-moc-yeu.png", "#5e806b", 1.02, "breathe"),
         makeMob("ha-tram-vu", "Trầm Lâm Dị Ảnh", "assets/sprites/mobs/ha-tram-vu.png", "#4d6b59", 0.96, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-du-co-thu", "Cổ Thụ Treo Chuông", "assets/sprites/linhdi/ld-du-co-thu.png", "#9b74bd", 1.1, "phase_flicker"),
-        makeLinhDi("ld-lam-vu-nhan", "Bóng Người Trong Sương", "assets/sprites/linhdi/ld-lam-vu-nhan.png", "#8864a8", 1.04, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "u-minh-co-trach": {
       zoneId: "u-minh-co-trach",
@@ -129,10 +128,7 @@
         makeMob("um-trach-thi", "Trạch Thi Ngâm Sương", "assets/sprites/mobs/um-trach-thi.png", "#5b7d7a", 1.04, "breathe"),
         makeMob("um-thuy-quy", "Thủy Ảnh U Trạch", "assets/sprites/mobs/um-thuy-quy.png", "#4f6f73", 0.98, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-den-long-co", "Đèn Lồng Trạch Cổ", "assets/sprites/linhdi/ld-den-long-co.png", "#9b74bd", 1.08, "phase_flicker"),
-        makeLinhDi("ld-kieu-suong", "Kiệu Đỏ Bỏ Hoang", "assets/sprites/linhdi/ld-kieu-suong.png", "#a36bb5", 1.12, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "quy-khoc-co-tran": {
       zoneId: "quy-khoc-co-tran",
@@ -146,10 +142,7 @@
         makeMob("qk-co-binh", "Cổ Binh Gãy Kích", "assets/sprites/mobs/qk-co-binh.png", "#8c5763", 1.06, "prowl"),
         makeMob("qk-ai-hon", "Ai Hồn Trận Cũ", "assets/sprites/mobs/qk-ai-hon.png", "#7a4654", 1.0, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-trong-da", "Trống Da Không Người Đánh", "assets/sprites/linhdi/ld-trong-da.png", "#a874c4", 1.1, "phase_flicker"),
-        makeLinhDi("ld-co-ky-rach", "Chiến Kỳ Khóc Đêm", "assets/sprites/linhdi/ld-co-ky-rach.png", "#9b74bd", 1.08, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "suong-xam-co-thanh": {
       zoneId: "suong-xam-co-thanh",
@@ -163,10 +156,7 @@
         makeMob("sx-tuan-da", "Tuần Dạ Vô Diện", "assets/sprites/mobs/sx-tuan-da.png", "#7d8891", 1.05, "prowl"),
         makeMob("sx-tro-anh", "Tro Ảnh Cổ Thành", "assets/sprites/mobs/sx-tro-anh.png", "#68737d", 1.0, "breathe")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-dong-ho-dung", "Tháp Chuông Ngưng Chạy", "assets/sprites/linhdi/ld-dong-ho-dung.png", "#9b74bd", 1.12, "phase_flicker"),
-        makeLinhDi("ld-cua-so-khong", "Khung Cửa Không Tường", "assets/sprites/linhdi/ld-cua-so-khong.png", "#8e6eb3", 1.06, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "co-thien-di-tich": {
       zoneId: "co-thien-di-tich",
@@ -180,10 +170,7 @@
         makeMob("ct-thach-loi", "Thạch Lỗi Hư Ấn", "assets/sprites/mobs/ct-thach-loi.png", "#8c8168", 1.08, "breathe"),
         makeMob("ct-thu-ve", "Thủ Vệ Tàn Điện", "assets/sprites/mobs/ct-thu-ve.png", "#7a7462", 1.04, "prowl")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-bia-khong-chu", "Bia Vô Tự Rỉ Mực", "assets/sprites/linhdi/ld-bia-khong-chu.png", "#a378c7", 1.1, "phase_flicker"),
-        makeLinhDi("ld-guong-dong", "Kính Đồng Phản Ảnh Ngược", "assets/sprites/linhdi/ld-guong-dong.png", "#9b74bd", 1.06, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "huyet-nguyet-te-dan": {
       zoneId: "huyet-nguyet-te-dan",
@@ -197,10 +184,7 @@
         makeMob("hn-te-no", "Tế Nô Huyết Nguyệt", "assets/sprites/mobs/hn-te-no.png", "#a65460", 1.05, "prowl"),
         makeMob("hn-huyet-anh", "Huyết Ảnh Đàn Cổ", "assets/sprites/mobs/hn-huyet-anh.png", "#8f3f4c", 1.02, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-bat-huong-mau", "Lư Hương Rỉ Huyết", "assets/sprites/linhdi/ld-bat-huong-mau.png", "#b06eb8", 1.1, "phase_flicker"),
-        makeLinhDi("ld-bong-te-tu", "Bóng Tế Tự Không Đầu", "assets/sprites/linhdi/ld-bong-te-tu.png", "#9b74bd", 1.12, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "hoang-tuyen-do-khau": {
       zoneId: "hoang-tuyen-do-khau",
@@ -214,10 +198,7 @@
         makeMob("ht-do-phu", "Độ Phu Mù Sương", "assets/sprites/mobs/ht-do-phu.png", "#998553", 1.06, "float"),
         makeMob("ht-vong-khach", "Vong Khách Chờ Đò", "assets/sprites/mobs/ht-vong-khach.png", "#857348", 1.02, "breathe")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-thuyen-giay", "Thuyền Giấy Chở Đèn", "assets/sprites/linhdi/ld-thuyen-giay.png", "#a276bf", 1.1, "phase_flicker"),
-        makeLinhDi("ld-tien-am", "Đồng Tiền Âm Phủ Rơi Vãi", "assets/sprites/linhdi/ld-tien-am.png", "#9b74bd", 1.04, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "vo-gian-hu-hai": {
       zoneId: "vo-gian-hu-hai",
@@ -231,10 +212,7 @@
         makeMob("vg-hu-linh", "Hư Linh Trôi Dạt", "assets/sprites/mobs/vg-hu-linh.png", "#767ea6", 1.06, "float"),
         makeMob("vg-tram-anh", "Trầm Ảnh Vô Gián", "assets/sprites/mobs/vg-tram-anh.png", "#636a91", 1.08, "breathe")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-vet-nut-hu", "Vết Nứt Hư Hải", "assets/sprites/linhdi/ld-vet-nut-hu.png", "#9f78cc", 1.12, "phase_flicker"),
-        makeLinhDi("ld-tieng-vong", "Hồi Âm Không Nguồn", "assets/sprites/linhdi/ld-tieng-vong.png", "#9b74bd", 1.08, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "thi-son-huyet-hai": {
       zoneId: "thi-son-huyet-hai",
@@ -248,10 +226,7 @@
         makeMob("ts-cot-tuong", "Cốt Tướng Thi Sơn", "assets/sprites/mobs/ts-cot-tuong.png", "#a85258", 1.1, "prowl"),
         makeMob("ts-huyet-thi", "Huyết Thi Cuồng Bạo", "assets/sprites/mobs/ts-huyet-thi.png", "#944047", 1.06, "breathe")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-quan-tai-mo", "Quan Tài Đinh Đỏ", "assets/sprites/linhdi/ld-quan-tai-mo.png", "#b06db8", 1.14, "phase_flicker"),
-        makeLinhDi("ld-nui-xuong-tho", "Gò Cốt Tự Thở", "assets/sprites/linhdi/ld-nui-xuong-tho.png", "#9b74bd", 1.1, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "phuc-to-than-mieu": {
       zoneId: "phuc-to-than-mieu",
@@ -265,10 +240,7 @@
         makeMob("pt-than-no", "Thần Nô Phục Tô", "assets/sprites/mobs/pt-than-no.png", "#6d8a7c", 1.1, "breathe"),
         makeMob("pt-tuong-nut", "Tượng Nứt Thần Miếu", "assets/sprites/mobs/pt-tuong-nut.png", "#5e786c", 1.12, "prowl")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-tuong-nhay-mat", "Tượng Đá Chớp Mắt", "assets/sprites/linhdi/ld-tuong-nhay-mat.png", "#9b74bd", 1.14, "phase_flicker"),
-        makeLinhDi("ld-kinh-van-nguoc", "Tràng Phiên Kinh Ngược", "assets/sprites/linhdi/ld-kinh-van-nguoc.png", "#a579c4", 1.08, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "hu-vong-hach-tam": {
       zoneId: "hu-vong-hach-tam",
@@ -282,10 +254,7 @@
         makeMob("hv-vong-ve", "Võng Vệ Hạch Tâm", "assets/sprites/mobs/hv-vong-ve.png", "#708a91", 1.08, "float"),
         makeMob("hv-ti-hon", "Ti Hồn Hư Võng", "assets/sprites/mobs/hv-ti-hon.png", "#5f7982", 1.04, "breathe")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-to-vong-den", "Tơ Võng Mực Đen", "assets/sprites/linhdi/ld-to-vong-den.png", "#9b74bd", 1.12, "phase_flicker"),
-        makeLinhDi("ld-hach-ngung", "Mảnh Hạch Rỉ Khí", "assets/sprites/linhdi/ld-hach-ngung.png", "#936bb8", 1.08, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "vo-thuong-hu-dien": {
       zoneId: "vo-thuong-hu-dien",
@@ -299,10 +268,7 @@
         makeMob("vd-dien-ve", "Điện Vệ Vô Thượng", "assets/sprites/mobs/vd-dien-ve.png", "#88949c", 1.12, "prowl"),
         makeMob("vd-hu-kiem", "Hư Kiếm Tàn Ảnh", "assets/sprites/mobs/vd-hu-kiem.png", "#738088", 1.1, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-ngai-trong", "Ngai Đá Không Chủ", "assets/sprites/linhdi/ld-ngai-trong.png", "#a57bc7", 1.15, "phase_flicker"),
-        makeLinhDi("ld-chuong-hu", "Chuông Hư Vô Âm", "assets/sprites/linhdi/ld-chuong-hu.png", "#9b74bd", 1.1, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     },
     "thien-ngoai-tang-vuc": {
       zoneId: "thien-ngoai-tang-vuc",
@@ -316,10 +282,7 @@
         makeMob("tn-tang-thu", "Táng Thủ Thiên Ngoại", "assets/sprites/mobs/tn-tang-thu.png", "#7f8d91", 1.12, "breathe"),
         makeMob("tn-di-khach", "Dị Khách Bờ Vực", "assets/sprites/mobs/tn-di-khach.png", "#6c7a80", 1.08, "float")
       ],
-      linhDiPool: [
-        makeLinhDi("ld-mo-thien-ngoai", "Mộ Bia Thiên Ngoại", "assets/sprites/linhdi/ld-mo-thien-ngoai.png", "#9b74bd", 1.14, "phase_flicker"),
-        makeLinhDi("ld-tram-xe-hu", "Trạm Dừng Hư Vô", "assets/sprites/linhdi/ld-tram-xe-hu.png", "#a374c4", 1.12, "phase_flicker")
-      ]
+      linhDiPool: SHARED_LINH_DI_POOL
     }
   };
 

@@ -143,6 +143,8 @@ function createInitialState() {
     outerPos: { cx: 0, cy: 0 },
     discoveredCoords: ["0,0"],
     clearedChunks: {},
+    knownRules: {},
+    ghostDomainTier: 0,
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -434,7 +436,43 @@ function normalizeOuterRingState(state, parsed) {
     });
     state.clearedChunks = cleaned;
   }
+  const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
+    ? parsed.knownRules
+    : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});
+  const validRuleIds = (typeof LINH_DI_DATA !== "undefined" && LINH_DI_DATA && LINH_DI_DATA.LINH_DI_BY_ID)
+    ? LINH_DI_DATA.LINH_DI_BY_ID
+    : { "quy-nhan": true, "quy-go-cua": true, "vo-dau-quy-anh": true };
+  const cleanedRules = {};
+  Object.keys(rawKnown).forEach((k) => {
+    if (typeof k !== "string" || !k.trim() || k.length > 64) return;
+    const key = k.trim();
+    if (!Object.prototype.hasOwnProperty.call(validRuleIds, key)) return;
+    const v = rawKnown[k];
+    if (Array.isArray(v)) {
+      cleanedRules[key] = Math.max(0, Math.min(10, v.length));
+    } else if (Number.isFinite(Number(v))) {
+      cleanedRules[key] = Math.max(0, Math.min(10, Math.floor(Number(v))));
+    }
+  });
+  state.knownRules = cleanedRules;
+
+  const rawTier = parsed && parsed.ghostDomainTier != null ? parsed.ghostDomainTier : state.ghostDomainTier;
+  state.ghostDomainTier = Math.floor(safeStateNum(rawTier, 0, 0, 9));
   return state;
+}
+
+function computeBasicAttackPower(state, opts) {
+  const o = opts && typeof opts === "object" ? opts : null;
+  const useSoft = !(o && o.raw === true);
+  const str = o && Number.isFinite(Number(o.sucManh))
+    ? Number(o.sucManh)
+    : (typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", state) : Number(state?.attrs?.sucManh || 0));
+  const body = o && Number.isFinite(Number(o.canCot))
+    ? Number(o.canCot)
+    : (typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", state) : Number(state?.attrs?.canCot || 0));
+  const sStr = useSoft && typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(str) : str;
+  const sBody = useSoft && typeof getSoftScaledAttr === "function" ? getSoftScaledAttr(body) : body;
+  return Math.max(1, 14 + Math.round(sStr * 0.75 + sBody * 0.35));
 }
 
 function applySafeStateFallbacks(state) {
@@ -598,6 +636,9 @@ function loadGameState() {
         ? merged.organDamage
         : { tam: 0, can: 0, ty: 0, phe: 0, than: 0 });
     merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
+    if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
+      LINH_DI_DATA.registerIntoNguQuyPool();
+    }
     merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
     merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
       ? parsed.equippedTitle.trim()
