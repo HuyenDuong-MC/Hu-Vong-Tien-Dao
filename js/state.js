@@ -147,6 +147,9 @@ function createInitialState() {
     ghostDomainTier: 0,
     activeDomain: null,
     domainCluesSeen: {},
+    wildPois: {},
+    wildDecayCycle: 0,
+    wildHacTrieuActive: false,
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -303,6 +306,8 @@ function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
     state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
+    const curWildCycle = getWildDecayCycle(state);
+    state.wildPois = sanitizeWildPoisMap(state.wildPois, curWildCycle);
     const compact = {
       ...state,
       save_epoch: state.save_epoch || SAVE_EPOCH,
@@ -397,6 +402,88 @@ function sanitizeClearedChunksMap(rawCleared, nowMs = Date.now()) {
     wildEntries.length = CLEARED_WILD_CAP;
   }
   wildEntries.forEach((it) => { out[it.key] = it.value; });
+  return out;
+}
+
+const WILD_POIS_CAP = 100;
+
+function getWildDecayCycle(state = gameState) {
+  const st = state && typeof state === "object" ? state : null;
+  let cycle = st && Number.isFinite(Number(st.wildDecayCycle))
+    ? Math.max(0, Math.floor(Number(st.wildDecayCycle)))
+    : 0;
+  let hacTrieuActive = Boolean(st && st.hacTrieu && Number(st.hacTrieu.turnsLeft) > 0);
+  try {
+    if (typeof WORLD_DECAY !== "undefined" && WORLD_DECAY) {
+      if (typeof WORLD_DECAY.getCycle === "function") {
+        const extCycle = Math.floor(Number(WORLD_DECAY.getCycle()));
+        if (Number.isFinite(extCycle) && extCycle >= 0) cycle = Math.max(cycle, extCycle);
+      }
+      const meta = typeof WORLD_DECAY.getMeta === "function" ? WORLD_DECAY.getMeta() : null;
+      if (meta && Number.isFinite(Number(meta.deaths)) && Number(meta.deaths) > 0) {
+        cycle = Math.max(cycle, Math.floor(Number(meta.deaths)));
+      }
+      if (typeof WORLD_DECAY.isHacTrieuActive === "function") {
+        hacTrieuActive = Boolean(WORLD_DECAY.isHacTrieuActive(st));
+      }
+    }
+  } catch (_) {}
+  if (st) {
+    if (hacTrieuActive && !st.wildHacTrieuActive) {
+      cycle += 1;
+      st.wildHacTrieuActive = true;
+    } else if (!hacTrieuActive && st.wildHacTrieuActive) {
+      st.wildHacTrieuActive = false;
+    }
+    st.wildDecayCycle = cycle;
+  }
+  return cycle;
+}
+
+function isWildLanternLit(state, coordKey, currentCycle) {
+  if (!state || typeof state !== "object" || typeof coordKey !== "string") return false;
+  const wp = state.wildPois;
+  if (!wp || typeof wp !== "object" || Array.isArray(wp)) return false;
+  const entry = wp[coordKey];
+  if (!entry || typeof entry !== "object" || entry.litCycle == null || entry.litCycle === "") return false;
+  const lit = Math.floor(Number(entry.litCycle));
+  if (!Number.isFinite(lit) || lit < 0) return false;
+  const cycle = Number.isFinite(Number(currentCycle)) ? Math.max(0, Math.floor(Number(currentCycle))) : getWildDecayCycle(state);
+  return lit === cycle;
+}
+
+function sanitizeWildPoisMap(rawWildPois, currentCycle = 0) {
+  const out = {};
+  if (!rawWildPois || typeof rawWildPois !== "object" || Array.isArray(rawWildPois)) return out;
+  const curCycle = Number.isFinite(Number(currentCycle)) ? Math.max(0, Math.floor(Number(currentCycle))) : 0;
+  const entries = [];
+  Object.keys(rawWildPois).forEach((k) => {
+    if (typeof k !== "string") return;
+    const key = k.trim();
+    if (!key || key.length > 16 || !/^-?\d+,-?\d+$/.test(key)) return;
+    const raw = rawWildPois[k];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
+    const rec = {};
+    if (raw.poiDone === true) rec.poiDone = true;
+    if (raw.litCycle != null && raw.litCycle !== "" && Number.isFinite(Number(raw.litCycle))) {
+      const lc = Math.floor(Number(raw.litCycle));
+      if (lc >= 0) rec.litCycle = lc;
+    }
+    if (!rec.poiDone && rec.litCycle === undefined) return;
+    const upd = Number(raw.updatedAt);
+    rec.updatedAt = Number.isFinite(upd) && upd > 0 ? Math.floor(upd) : 0;
+    const activeLit = rec.litCycle !== undefined && rec.litCycle === curCycle;
+    entries.push({ key, rec, activeLit, updatedAt: rec.updatedAt });
+  });
+  if (entries.length > WILD_POIS_CAP) {
+    entries.sort((a, b) => {
+      if (a.activeLit !== b.activeLit) return a.activeLit ? -1 : 1;
+      if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
+      return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+    });
+    entries.length = WILD_POIS_CAP;
+  }
+  entries.forEach((it) => { out[it.key] = it.rec; });
   return out;
 }
 
@@ -530,6 +617,15 @@ function normalizeOuterRingState(state, parsed) {
     if (seen.length) cleanedClues[dk.trim()] = seen;
   });
   state.domainCluesSeen = cleanedClues;
+
+  const rawWildCycle = parsed && parsed.wildDecayCycle != null ? parsed.wildDecayCycle : state.wildDecayCycle;
+  state.wildDecayCycle = Math.floor(safeStateNum(rawWildCycle, 0, 0, 999999));
+  state.wildHacTrieuActive = Boolean((parsed && parsed.wildHacTrieuActive === true) || state.wildHacTrieuActive === true);
+  const curWildCycle = getWildDecayCycle(state);
+  const rawWildPois = (parsed && parsed.wildPois && typeof parsed.wildPois === "object" && !Array.isArray(parsed.wildPois))
+    ? parsed.wildPois
+    : (state.wildPois && typeof state.wildPois === "object" && !Array.isArray(state.wildPois) ? state.wildPois : {});
+  state.wildPois = sanitizeWildPoisMap(rawWildPois, curWildCycle);
   return state;
 }
 
@@ -1117,5 +1213,9 @@ if (typeof window !== "undefined") {
   window.bootstrapGameState = bootstrapGameState;
   window.HV_FX_SCRIPTS = HV_FX_SCRIPTS;
   window.loadFxScriptsOnce = loadFxScriptsOnce;
+  window.WILD_POIS_CAP = WILD_POIS_CAP;
+  window.getWildDecayCycle = getWildDecayCycle;
+  window.isWildLanternLit = isWildLanternLit;
+  window.sanitizeWildPoisMap = sanitizeWildPoisMap;
 }
 

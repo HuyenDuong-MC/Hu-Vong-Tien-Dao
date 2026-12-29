@@ -1170,6 +1170,23 @@ function foeRetaliate() {
     }
     foe._telegraphTurns = (Number(foe._telegraphTurns) || 0) + 1;
     if (foe.telegraph && foe._telegraphTurns % 2 === 1) {
+      if (foe._ambushWidenTelegraph) {
+        foe._ambushWidenTelegraph = false;
+        const baseTg = foe.telegraph;
+        foe.telegraph = {
+          ...baseTg,
+          windowStart: Math.max(0.18, Number(baseTg.windowStart || 0.62) - 0.12),
+          windowEnd: Math.min(0.95, Number(baseTg.windowEnd || 0.88) + 0.06),
+          chargeSec: Math.max(0.8, Number(baseTg.chargeSec || 1.8) + 0.35)
+        };
+        COMBAT_STAGE.startMobTelegraph(foe, {
+          onResolve: (hitResult) => {
+            foe.telegraph = baseTg;
+            resolveMobTelegraphHit(foe, hitResult);
+          }
+        });
+        return 0;
+      }
       COMBAT_STAGE.startMobTelegraph(foe, {
         onResolve: (hitResult) => resolveMobTelegraphHit(foe, hitResult)
       });
@@ -2998,6 +3015,7 @@ function exploreStage() {
   }
   if (!gameState.isDead && typeof WORLD_DECAY !== "undefined") {
     WORLD_DECAY.onExploreTick(gameState, addLog);
+    if (typeof getWildDecayCycle === "function") getWildDecayCycle(gameState);
   }
   if (!gameState.isDead) {
     tickWeatherTurnSafe(gameState, addLog);
@@ -3471,6 +3489,283 @@ function performLinhDiAction(action) {
   return res;
 }
 
+// === LÔ 9G.3: MÓC GAMEPLAY KHU HOANG DÃ (ẨN THÂN, LÁCH ÊM, ĐÁNH ÚP, MIẾU ĐỔ, BIA NỨT, DẪN HỒN ĐĂNG) ===
+const WILD_STEALTH_CONFIG = {
+  slipSanityCost: 6,
+  slipMinSanity: 10,
+  evadeMs: 7500,
+  lanternCost: 8
+};
+
+const WILD_STELE_LORE = [
+  "«Hắc Triều dâng, Dẫn Hồn Đăng tắt. Ai còn thắp nổi ngọn lửa giữa sương tro mới phân biệt được lối về Hành Trấn.»",
+  "«Mưa lạnh cuốn trôi khí tức người sống. Trú dưới mái miếu đổ giữ được Minh Tâm, nhưng chớ chạm vào đạo ấn đỏ sau bệ thờ.»",
+  "«Trong bụi lau đầm lầy, yêu vật dò theo tiếng bước chân chứ không nhìn rõ hình bóng. Nín thở lách qua, hoặc ra tay phủ đầu trước khi nó kịp tụ thế.»",
+  "«Vành ngoài R=6 không phải tận cùng thiên địa, mà là rìa Sương Hư Vô chặn mọi tu sĩ chưa đủ cảnh giới.»",
+  "«Đá nhảy trên dòng nước đục giữ bước chân khỏi lún bùn; kẻ nóng vội lội thẳng sẽ để lại dấu vết cho thứ dưới sương lần theo.»",
+  "«Cổ nhân dựng chòi gác nhìn về Bạch Cốt Thụ, nhưng đêm thứ bảy ngọn đèn trên chòi tắt phụt không một tiếng kêu.»",
+  "«Gạch cũ ngoại ô Sương Xám còn lưu vết bùa phong ấn — hễ nghe tiếng gõ cửa ba nhịp giữa rừng hoang, tuyệt đối chớ quay đầu.»",
+  "«Kẻ mang Dị Hóa quá nặng dù nấp sau tường gãy vẫn bị hơi tanh của chính mình bán đứng trong cơn Hắc Triều.»"
+];
+
+function _wildPoiHash01(seed, coordKey, salt) {
+  const s = `${Math.floor(Number(seed) || 1)}|${String(coordKey || "0,0")}|${String(salt || "")}`;
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+function startWildMobAmbush(mobEnt, zone, opts = {}) {
+  if (!mobEnt || mobEnt.kind !== "wild_mob" || !zone || !zone.isWildChunk || zone.isSpecialDomain) {
+    return { ok: false, reason: "invalid_target" };
+  }
+  if (!gameState || !gameState.started || gameState.isDead || Number(gameState.hp) <= 0) {
+    return { ok: false, reason: "dead_or_unstarted" };
+  }
+  if ((gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) || gameState.activeMinigame || gameState.activeTribulation || gameState.secretRealm) {
+    return { ok: false, reason: "locked" };
+  }
+  const ttlSec = (typeof OUTER_RING_DATA !== "undefined" && OUTER_RING_DATA.RING_CONFIG && OUTER_RING_DATA.RING_CONFIG.chunkRespawnSec) || 900;
+  if (typeof PIXEL_MAP_ENGINE !== "undefined" && typeof PIXEL_MAP_ENGINE.setPendingWildMob === "function") {
+    PIXEL_MAP_ENGINE.setPendingWildMob({
+      id: mobEnt.id,
+      chunkKey: mobEnt.chunkKey || (zone.outerCoord ? `${zone.outerCoord.cx},${zone.outerCoord.cy}` : ""),
+      ttlSec,
+      victory: false
+    });
+  }
+  gameState.activeScenario = null;
+  const spawned = spawnFoeForCurrentRealm(false);
+  if (!spawned || !gameState.currentFoe) {
+    return { ok: false, reason: "spawn_failed" };
+  }
+  const foe = gameState.currentFoe;
+  if (!foe.isQuyDi) {
+    const tierMod = clamp(Number(mobEnt.tierMod || 1), 0.8, 1.6);
+    if (tierMod !== 1) {
+      foe.maxHp = Math.max(10, Math.round(Number(foe.maxHp || foe.hp || 30) * tierMod));
+      foe.hp = foe.maxHp;
+      foe.atk = Math.max(3, Math.round(Number(foe.atk || 6) * Math.sqrt(tierMod)));
+    }
+    if (mobEnt.name) {
+      foe.wildMobSource = mobEnt.name;
+    }
+    if (opts && opts.stealthed === true) {
+      foe.skipNextRetaliation = true;
+      foe._ambushWidenTelegraph = true;
+      foe._ambushAdvantage = true;
+      addLog(`⚡ [Đánh Úp — Ẩn Thân] Ra tay bất ngờ vào ${foe.name}! Địch khựng phản kích lượt đầu & cửa sổ Phá Chiêu mở rộng.`);
+      if (typeof UI_FX !== "undefined" && typeof UI_FX.pop === "function") {
+        UI_FX.pop("foe", "BỊ ĐÁNH ÚP!", "stun");
+      }
+    } else {
+      addLog(`⚔ [Đánh Úp] Lao thẳng vào giao chiến với ${foe.name}!`);
+    }
+  }
+  if (typeof saveGameState === "function") saveGameState(gameState);
+  if (typeof render === "function") render();
+  if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
+    COMBAT_STAGE.sync(gameState);
+  }
+  return { ok: true, stealthed: Boolean(opts && opts.stealthed === true), foe };
+}
+
+function attemptWildMobSlip(mobEnt, zone, opts = {}) {
+  if (!mobEnt || mobEnt.kind !== "wild_mob" || !zone || !zone.isWildChunk || zone.isSpecialDomain) {
+    return { ok: false, reason: "invalid_target" };
+  }
+  if (!gameState || !gameState.started || gameState.isDead || Number(gameState.hp) <= 0) {
+    return { ok: false, reason: "dead_or_unstarted" };
+  }
+  const curSanity = Number(gameState.sanity || 0);
+  if (curSanity < WILD_STEALTH_CONFIG.slipMinSanity) {
+    addLog(`⚠ [Lách Êm] Minh Tâm gần cạn (${Math.floor(curSanity)}/${WILD_STEALTH_CONFIG.slipMinSanity}), không đủ định lực để lách qua!`);
+    return { ok: false, locked: true, reason: "low_sanity", sanity: curSanity };
+  }
+  const cost = WILD_STEALTH_CONFIG.slipSanityCost;
+  let chance = 0.52;
+  if (opts && opts.stealthSource === "bui-lau") chance += 0.28;
+  else if (opts && opts.stealthSource === "tuong-gay") chance += 0.18;
+  const wMod = Number(opts && opts.weatherStealthMod) || 0;
+  chance = clamp(chance + wMod, 0.25, 0.94);
+
+  gameState.sanity = Math.max(1, curSanity - cost);
+  const roll = (opts && typeof opts.forceRoll === "number") ? opts.forceRoll : Math.random();
+  const success = roll < chance;
+
+  if (success) {
+    const until = Date.now() + WILD_STEALTH_CONFIG.evadeMs;
+    mobEnt._evadedUntil = until;
+    mobEnt._alertUntil = 0;
+    mobEnt._alertTarget = null;
+    if (opts && Number.isFinite(Number(opts.pushDx)) && Number.isFinite(Number(opts.pushDy))) {
+      mobEnt._evadePushNx = clamp(Number(opts.pushDx), -0.09, 0.09);
+      mobEnt._evadePushNy = clamp(Number(opts.pushDy), -0.09, 0.09);
+    }
+    addLog(`🌫 [Lách Êm] Né khỏi tầm mắt ${mobEnt.name} thành công (-${cost} Minh Tâm, tạm tránh giao tranh).`);
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return { ok: true, success: true, chance, cost, evadedUntil: until };
+  }
+
+  addLog(`⚠ [Lách Êm Trượt] Khí tức lộ ra, ${mobEnt.name} quay phắt lại! (-${cost} Minh Tâm)`);
+  if (typeof saveGameState === "function") saveGameState(gameState);
+  if (typeof PIXEL_MAP_ENGINE !== "undefined" && typeof PIXEL_MAP_ENGINE.interact === "function") {
+    PIXEL_MAP_ENGINE.interact(mobEnt, zone, gameState, addLog);
+  } else {
+    startWildMobAmbush(mobEnt, zone, { stealthed: false });
+  }
+  return { ok: true, success: false, chance, cost };
+}
+
+function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
+  if (!zone || !zone.isWildChunk || zone.isSpecialDomain || typeof coordKey !== "string" || !/^-?\d+,-?\d+$/.test(coordKey)) {
+    return { ok: false, reason: "invalid_zone" };
+  }
+  if (!gameState || gameState.isDead || Number(gameState.hp) <= 0) {
+    return { ok: false, reason: "dead" };
+  }
+  const curCycle = typeof getWildDecayCycle === "function" ? getWildDecayCycle(gameState) : 0;
+  if (!gameState.wildPois || typeof gameState.wildPois !== "object" || Array.isArray(gameState.wildPois)) {
+    gameState.wildPois = {};
+  }
+  const prev = (gameState.wildPois[coordKey] && typeof gameState.wildPois[coordKey] === "object")
+    ? gameState.wildPois[coordKey]
+    : {};
+  const floor = typeof getCurrentRealm === "function" ? Math.max(1, Math.floor(Number(getCurrentRealm().floor) || 1)) : 1;
+  const seed = Number(gameState.worldSeed) || 1;
+  const getLT = () => (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.getLinhThach === "function")
+    ? ECONOMY_HELPERS.getLinhThach(gameState)
+    : Math.max(0, Math.floor(Number(gameState.linhThach) || 0));
+  const addLT = (delta) => {
+    if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.addLinhThach === "function") {
+      return ECONOMY_HELPERS.addLinhThach(gameState, delta);
+    }
+    gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0) + delta));
+    return gameState.linhThach;
+  };
+
+  if (poiSlug === "den-dau") {
+    const cost = WILD_STEALTH_CONFIG.lanternCost;
+    const lit = typeof isWildLanternLit === "function"
+      ? isWildLanternLit(gameState, coordKey, curCycle)
+      : (prev.litCycle != null && Math.floor(Number(prev.litCycle)) === curCycle);
+    const have = getLT();
+    if (opts && opts.action === "check") {
+      return { ok: true, slug: "den-dau", lit, cost, have, canAfford: have >= cost, currentCycle: curCycle };
+    }
+    if (lit) {
+      return { ok: false, alreadyLit: true, slug: "den-dau", lit: true, currentCycle: curCycle };
+    }
+    if (have < cost) {
+      addLog(`⚠ [Dẫn Hồn Đăng] Cần ${cost} Linh Thạch để thắp đèn (hiện có ${have}).`);
+      return { ok: false, insufficient: true, slug: "den-dau", cost, have, currentCycle: curCycle };
+    }
+    addLT(-cost);
+    gameState.wildPois[coordKey] = Object.assign({}, prev, { litCycle: curCycle, updatedAt: Date.now() });
+    addLog(`🏮 [Dẫn Hồn Đăng] Đã thắp đèn tại [${coordKey}] (-${cost} Linh Thạch). Quầng sáng ấm đẩy sương đục và thoáng lộ bóng yêu vật quanh đây!`);
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return { ok: true, slug: "den-dau", lit: true, cost, litCycle: curCycle, remainingLinhThach: getLT() };
+  }
+
+  if (poiSlug === "mieu-do") {
+    if (prev.poiDone === true) {
+      return {
+        ok: false,
+        alreadyDone: true,
+        slug: "mieu-do",
+        title: "Miếu Đổ Đã Khảo Sát",
+        desc: "Bàn thờ gỗ mục phủ đầy tro lạnh; dấu vết trong miếu đã được ngươi khảo sát từ trước. Vẫn có thể đứng dưới mái hiên trú mưa."
+      };
+    }
+    const h1 = _wildPoiHash01(seed, coordKey, "mieu_lt");
+    const h2 = _wildPoiHash01(seed, coordKey, "mieu_risk");
+    const h3 = _wildPoiHash01(seed, coordKey, "mieu_kind");
+    const lt = 12 + Math.floor(h1 * 15);
+    const xp = 8 + floor * 5;
+    addLT(lt);
+    gameState.xp = Math.max(0, Number(gameState.xp || 0)) + xp;
+    let extraText = "Ngươi thu gọn mảnh lễ khí cũ trên án thờ rồi lùi ra an toàn.";
+    let redSeal = false;
+    let spawnedMob = null;
+    if (h2 < 0.45) {
+      redSeal = true;
+      if (h3 < 0.55) {
+        gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + 3, 0, 100);
+        extraText = "Bốc trúng một đạo ấn đỏ khô máu sau lư hương: khí tức dị biến thấm vào tay (Dị Hóa +3)!";
+      } else {
+        const poiNx = Number.isFinite(Number(opts.nx)) ? Number(opts.nx) : 0.5;
+        const poiNy = Number.isFinite(Number(opts.ny)) ? Number(opts.ny) : 0.5;
+        const sx = clamp(poiNx + (poiNx < 0.5 ? 0.11 : -0.11), 0.18, 0.82);
+        const sy = clamp(poiNy + 0.09, 0.22, 0.82);
+        const tempMob = {
+          id: `wild_shrine_mob:${coordKey}:${Date.now()}`,
+          kind: "wild_mob",
+          name: "Oán Thi Miếu Hoang",
+          hint: "Chạm để giao chiến",
+          nx: sx,
+          ny: sy,
+          patrolPts: [[sx, sy], [clamp(sx + 0.06, 0.18, 0.82), clamp(sy - 0.04, 0.20, 0.82)]],
+          interactionRadius: 0.042,
+          tierMod: 1.0,
+          chunkKey: coordKey,
+          tint: "#7a2c36",
+          _patrolT: 0
+        };
+        if (Array.isArray(zone.entities)) zone.entities.push(tempMob);
+        spawnedMob = tempMob;
+        extraText = "Tiếng chuông đồng vỡ vang lên — kinh động 1 Oán Thi Miếu Hoang mò tới cạnh cửa miếu!";
+      }
+    }
+    gameState.wildPois[coordKey] = Object.assign({}, prev, { poiDone: true, updatedAt: Date.now() });
+    const desc = `Khảo sát khe bàn thờ tìm thấy +${lt} Linh Thạch, +${xp} Tu Vi. ${extraText}`;
+    addLog(`⛩ [Miếu Đổ] ${desc}`);
+    if (typeof syncTaintThresholds === "function") syncTaintThresholds();
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return { ok: true, slug: "mieu-do", title: "Khảo Sát Miếu Đổ", desc, lt, xp, redSeal, spawnedMob };
+  }
+
+  if (poiSlug === "bia-nut") {
+    if (prev.poiDone === true) {
+      return {
+        ok: false,
+        alreadyDone: true,
+        slug: "bia-nut",
+        title: "Bia Đá Nứt",
+        desc: "Mặt bia rêu phong đã được chép lại văn tự cổ; quanh chân bia không còn vật gì sót lại."
+      };
+    }
+    const h1 = _wildPoiHash01(seed, coordKey, "bia_lore");
+    const h2 = _wildPoiHash01(seed, coordKey, "bia_lt");
+    const h3 = _wildPoiHash01(seed, coordKey, "bia_bonus");
+    const lore = WILD_STELE_LORE[Math.floor(h1 * WILD_STELE_LORE.length) % WILD_STELE_LORE.length];
+    const lt = 10 + Math.floor(h2 * 13);
+    addLT(lt);
+    let bonusLabel = "";
+    if (h3 < 0.45) {
+      gameState.manualFragments = Math.max(0, Math.floor(Number(gameState.manualFragments || 0))) + 1;
+      bonusLabel = "+1 Mảnh Công Pháp";
+    } else {
+      const xp = 6 + floor * 4;
+      gameState.xp = Math.max(0, Number(gameState.xp || 0)) + xp;
+      bonusLabel = `+${xp} Tu Vi`;
+    }
+    gameState.wildPois[coordKey] = Object.assign({}, prev, { poiDone: true, updatedAt: Date.now() });
+    const desc = `${lore}\n\nNhặt được dưới chân bia: +${lt} Linh Thạch, ${bonusLabel}.`;
+    addLog(`🪨 [Bia Nứt] Đọc mảnh ghi chép cổ — nhận +${lt} Linh Thạch, ${bonusLabel}.`);
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return { ok: true, slug: "bia-nut", title: "Bia Cổ Nứt Vỡ", desc, lore, lt, bonusLabel };
+  }
+
+  return { ok: false, reason: "unknown_poi" };
+}
+
 if (typeof window !== "undefined") {
   window.onLinhDiEncounter = function (payloadOrId, extraOpts) {
     return startLinhDiEncounter(payloadOrId, extraOpts);
@@ -3479,5 +3774,9 @@ if (typeof window !== "undefined") {
   window.performLinhDiAction = performLinhDiAction;
   window.getActiveLinhDiEncounter = getActiveLinhDiEncounter;
   window.closeLinhDiEncounter = closeLinhDiEncounter;
+  window.WILD_STEALTH_CONFIG = WILD_STEALTH_CONFIG;
+  window.startWildMobAmbush = startWildMobAmbush;
+  window.attemptWildMobSlip = attemptWildMobSlip;
+  window.resolveWildPoiInteraction = resolveWildPoiInteraction;
 }
 

@@ -1166,3 +1166,128 @@ body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn:active:not(
     max-width:min(220px,54vw);padding:5px 8px;
   }
 }
+
+/* === LÔ 9G.3: ẨN THÂN (#hv-stealth-bar), TRÚ MƯA (#hv-shelter-chip) & DẪN HỒN ĐĂNG (#hv-lantern-timing) (0 backdrop-filter) === */
+.hv-shelter-chip{
+  position:absolute;
+  top:calc(max(8px,env(safe-area-inset-top)) + 58px);
+  right:calc(max(8px,env(safe-area-inset-right)) + 42px);
+  z-index:11;pointer-events:none;
+  padding:3px 8px;border-radius:6px;
+  background:rgba(16,24,24,.90);border:1px solid #4c7d76;
+  color:#d6ebe6;font-size:9.5px;font-weight:700;line-height:1.25;letter-spacing:.2px;
+  white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.72);
+}
+.hv-shelter-chip[hidden]{display:none!important}
+
+.hv-stealth-bar{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(10px + env(safe-area-inset-bottom));
+  z-index:14;pointer-events:auto;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:5px 8px;border-radius:8px;max-width:252px;box-sizing:border-box;
+  background:rgba(14,18,21,.92);border:1px solid #3c474f;
+  box-shadow:0 4px 14px rgba(0,0,0,.82);
+}
+.hv-stealth-bar.is-stealthed{border-color:#5b9e96;background:rgba(13,22,23,.93)}
+.hv-stealth-bar[hidden]{display:none!important}
+.hv-stealth-tag{
+  font-size:9.5px;font-weight:700;color:#b8ccc9;letter-spacing:.25px;
+  white-space:nowrap;line-height:1.2;
+}
+.hv-stealth-bar.is-stealthed .hv-stealth-tag{color:#9fd8cf}
+.hv-stealth-btns{display:flex;align-items:center;gap:6px}
+.hv-stealth-btn{
+  min-height:30px;padding:4px 10px;border-radius:6px;
+  font-size:10.5px;font-weight:700;line-height:1.15;cursor:pointer;
+  touch-action:manipulation;white-space:nowrap;
+  border:1px solid #48545d;background:#1d2429;color:#eae4d8;
+}
+.hv-stealth-btn.is-slip{border-color:#4d827c;background:#182627;color:#dcf0ec}
+.hv-stealth-btn.is-slip:hover{background:#203435;border-color:#6cb3aa}
+.hv-stealth-btn.is-slip.is-low-sanity{opacity:.58;border-color:#6e4948;background:#22191a;color:#c9aba8}
+.hv-stealth-btn.is-ambush{border-color:#8d3836;background:#2b191a;color:#f5e4e2}
+.hv-stealth-btn.is-ambush:hover{background:#3a2022;border-color:#b84c49}
+.hv-stealth-btn.is-ambush.is-stealth-bonus{border-color:#c6584f;background:#391c1d;color:#fff0ec}
+
+.hv-lantern-timing{
+  position:absolute;left:50%;transform:translateX(-50%);
+  top:max(12px,env(safe-area-inset-top));
+  z-index:22;pointer-events:auto;
+  width:min(256px,64vw);padding:8px 10px;border-radius:8px;box-sizing:border-box;
+  background:rgba(15,17,20,.95);border:1.5px solid #8a6c40;
+  color:#eee4d2;box-shadow:0 6px 18px rgba(0,0,0,.86);
+}
+.hv-lantern-timing[hidden]{display:none!important}
+.hv-lt-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:6px;font-size:10.5px;font-weight:700;
+}
+.hv-lt-title{color:#edd6ae;white-space:nowrap}
+.hv-lt-cost{font-size:9.5px;color:#c9b48d;white-space:nowrap}
+.hv-lt-cost.is-lack{color:#e08682}
+.hv-lt-track{
+  position:relative;height:14px;border-radius:4px;overflow:hidden;
+  background:#0d1013;border:1px solid #3a4046;margin-bottom:7px;
+}
+.hv-lt-zone{
+  position:absolute;top:0;bottom:0;left:38%;width:30%;
+  background:rgba(198,144,68,.38);border-left:1.5px solid #d9a75c;border-right:1.5px solid #d9a75c;
+  box-sizing:border-box;
+}
+.hv-lt-cursor{
+  position:absolute;top:0;bottom:0;left:0;width:4px;margin-left:-2px;
+  background:#e6e0d4;
+}
+.hv-lt-cursor.is-in-zone{background:#f5cf84}
+.hv-lt-actions{display:flex;gap:6px}
+.hv-lt-btn{
+  flex:0 0 auto;min-height:30px;padding:4px 9px;border-radius:6px;
+  border:1px solid #484f56;background:#1d2226;color:#d6d0c4;
+  font-size:10px;font-weight:700;cursor:pointer;touch-action:manipulation;
+}
+.hv-lt-btn.is-primary{
+  flex:1 1 auto;border-color:#b28342;background:#2f2416;color:#f7ebd4;
+}
+.hv-lt-btn.is-primary:hover{background:#3e2f1c;border-color:#d4a056}
+
+.hv-wild-poi-card{border-color:#5b7d78!important}
+.hv-wild-poi-card .hv-linhdi-head{color:#8ebbb3}
+.hv-wild-poi-card .hv-linhdi-desc{white-space:pre-line}
+
+@media (max-width:460px){
+  .hv-shelter-chip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 152px);
+    left:max(8px,env(safe-area-inset-left));right:auto;
+    font-size:9px;padding:2px 7px;
+  }
+  .hv-stealth-bar{
+    left:max(8px,env(safe-area-inset-left));transform:none;
+    bottom:calc(114px + env(safe-area-inset-bottom));
+    max-width:calc(100vw - 16px);padding:5px 8px;
+  }
+  .hv-pm-wrap.hv-hud2d-on .hv-pm-act{bottom:calc(176px + env(safe-area-inset-bottom))}
+  .hv-lantern-timing{
+    top:calc(max(8px,env(safe-area-inset-top)) + 182px);
+    width:min(276px,calc(100vw - 24px));
+  }
+}
+@media (max-height:330px){
+  .hv-shelter-chip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 49px);
+    font-size:8.5px;padding:2px 6px;
+  }
+  .hv-stealth-bar{
+    bottom:calc(6px + env(safe-area-inset-bottom));
+    padding:3px 7px;gap:2px;max-width:236px;
+  }
+  .hv-stealth-tag{font-size:8.5px}
+  .hv-stealth-btn{min-height:26px;padding:3px 8px;font-size:9.5px}
+  .hv-lantern-timing{
+    top:max(6px,env(safe-area-inset-top));
+    width:min(238px,46vw);padding:5px 8px;
+  }
+  .hv-lt-head{margin-bottom:4px;font-size:9.5px}
+  .hv-lt-track{height:11px;margin-bottom:5px}
+  .hv-lt-btn{min-height:26px;padding:3px 7px;font-size:9.5px}
+}
