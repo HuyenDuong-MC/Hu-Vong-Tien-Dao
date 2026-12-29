@@ -22,7 +22,7 @@
       portalName: "Khe Nứt Bạch Cốt Thụ",
       portalWarning: "Sương đen đặc quánh mùi máu cũ — phía trước hiện lên tán cây xương trắng treo ngược bóng người.",
       assetBasePath: "assets/domains/bach-cot-thu_base.webp",
-      hasCustomAsset: false,
+      hasCustomAsset: true,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
       spawn: { nx: 0.50, ny: 0.80, facing: "up" },
@@ -44,13 +44,13 @@
       loreDesc:
         "Giữa khoảng sân đá nứt trồi lên một cây bạch cốt trắng bệch, trên cành treo lơ lửng những lớp da người và xác khô rách nát. Giữa thân cây, một bóng đen cao khoảng 4m bị treo ngược đầu chúc xuống đất, ngực bị một cây đinh quan tài sắt rỉ sét to bằng cánh tay găm xuyên qua, từng giọt máu đen tí tách nhỏ xuống nền đá.",
       colliders: [
-        // Chỉ khóa cụm gốc thân & rễ dày chính giữa (giữ thoáng sân dưới và 2 bên trái/phải)
-        { id: "bct-trunk-core", kind: "wall", pts: [[0.38, 0.04], [0.62, 0.04], [0.64, 0.50], [0.58, 0.62], [0.42, 0.62], [0.36, 0.50]] },
-        { id: "bct-north-void", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.24], [0, 0.24]] },
-        { id: "bct-west-edge", kind: "wall", pts: [[0, 0.24], [0.05, 0.24], [0.05, 1], [0, 1]] },
-        { id: "bct-east-edge", kind: "wall", pts: [[0.95, 0.24], [1, 0.24], [1, 1], [0.95, 1]] },
-        { id: "bct-south-left", kind: "wall", pts: [[0.05, 0.90], [0.43, 0.90], [0.43, 1], [0.05, 1]] },
-        { id: "bct-south-right", kind: "wall", pts: [[0.57, 0.90], [0.95, 0.90], [0.95, 1], [0.57, 1]] }
+        // Ôm chặt gốc thân & cụm rễ dày chính giữa (giữ thoáng hoàn toàn 2 cánh trái/phải và sân trước)
+        { id: "bct-trunk-core", kind: "wall", pts: [[0.40, 0.04], [0.60, 0.04], [0.61, 0.48], [0.57, 0.58], [0.43, 0.58], [0.39, 0.48]] },
+        { id: "bct-north-void", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.28], [0, 0.28]] },
+        { id: "bct-west-edge", kind: "wall", pts: [[0, 0.28], [0.05, 0.28], [0.05, 1], [0, 1]] },
+        { id: "bct-east-edge", kind: "wall", pts: [[0.95, 0.28], [1, 0.28], [1, 1], [0.95, 1]] },
+        { id: "bct-south-left", kind: "wall", pts: [[0.05, 0.89], [0.43, 0.89], [0.43, 1], [0.05, 1]] },
+        { id: "bct-south-right", kind: "wall", pts: [[0.57, 0.89], [0.95, 0.89], [0.95, 1], [0.57, 1]] }
       ],
       exitZones: [
         { id: "exit-bach-cot-thu", name: "Khe Nứt Lối Ra", nx: 0.50, ny: 0.93, radius: 0.068, hint: "Rời khỏi Bạch Cốt Thụ về Vòng Ngoài" }
@@ -61,7 +61,7 @@
         ghostId: "quy-nhan",
         name: "Bóng Đen Treo Ngược • Quỷ Nhãn",
         nx: 0.50,
-        ny: 0.68,
+        ny: 0.65,
         radius: 0.085,
         interactionRadius: 0.085,
         hint: "Tiếp cận chân gốc Bạch Cốt Thụ — đối diện Quỷ Nhãn"
@@ -70,16 +70,16 @@
         {
           id: "clue-bct-blood",
           label: "Vũng Máu Đen & Đinh Quan Tài",
-          nx: 0.34,
-          ny: 0.68,
+          nx: 0.32,
+          ny: 0.69,
           radius: 0.055,
           text: "Máu đen nhỏ giọt tí tách từ cây đinh quan tài sắt rỉ sét găm xuyên ngực bóng đen cao 4m treo ngược trên thân cây bạch cốt."
         },
         {
           id: "clue-bct-gaze",
           label: "Dấu Cào Dưới Rễ Xương",
-          nx: 0.67,
-          ny: 0.68,
+          nx: 0.68,
+          ny: 0.69,
           radius: 0.055,
           text: "Dòng chữ cào vội trên phiến đá: «Con mắt đỏ dò xét theo CHUYỂN ĐỘNG — đứng im tuyệt đối thì nó mù, cử động dù chỉ một chút sẽ bị khóa ngay.»"
         }
@@ -98,10 +98,10 @@
       portalName: "Cổng Sắt Trường Học Số 3",
       portalWarning: "Tiếng gõ cửa khô khốc vọng ra sau lớp sương úa vàng — hành lang lớp học không một bóng người.",
       assetBasePath: "assets/domains/truong-hoc-so-3_base.webp",
-      hasCustomAsset: false,
+      hasCustomAsset: true,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
-      spawn: { nx: 0.62, ny: 0.72, facing: "up" },
+      spawn: { nx: 0.60, ny: 0.70, facing: "up" },
       fallbackPalette: {
         bg: "#0b0b0a",
         wall0: "#5d5744",
@@ -122,16 +122,16 @@
       loreDesc:
         "Hành lang lớp học cũ phủ đầy vữa bong tróc và bàn ghế đổ ngổn ngang dọc hai bên tường. Ở giữa tường Bắc, cánh cửa gỗ đỏ khép hờ mở vào khoảng tối sâu hun hút; dưới nền gạch còn hằn rõ vạch phấn trắng «ĐỪNG MỞ».",
       colliders: [
-        // Tường Bắc dãy cửa lớp
-        { id: "th3-north-wall", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.34], [0, 0.34]] },
-        // Dãy bàn rìa Tây
-        { id: "th3-west-desks", kind: "wall", pts: [[0, 0.34], [0.13, 0.34], [0.13, 0.85], [0, 0.85]] },
+        // Tường Bắc dãy cửa lớp (khớp đúng mép chân tường ảnh WebP)
+        { id: "th3-north-wall", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.335], [0, 0.335]] },
+        // Dãy bàn rìa Tây ôm sát mép bàn ghế đổ
+        { id: "th3-west-desks", kind: "wall", pts: [[0, 0.335], [0.125, 0.335], [0.125, 0.84], [0, 0.84]] },
         // Dãy bàn rìa Nam
-        { id: "th3-south-desks", kind: "wall", pts: [[0, 0.84], [0.64, 0.84], [0.64, 1], [0, 1]] },
+        { id: "th3-south-desks", kind: "wall", pts: [[0, 0.83], [0.61, 0.83], [0.61, 1], [0, 1]] },
         // Dãy bàn rìa Đông
-        { id: "th3-east-desks", kind: "wall", pts: [[0.84, 0.34], [1, 0.34], [1, 0.67], [0.84, 0.67]] },
-        // Lan can cầu thang Đông Nam (chừa lối xuống cầu thang)
-        { id: "th3-stair-rail", kind: "wall", pts: [[0.75, 0.67], [1, 0.67], [1, 0.77], [0.75, 0.77]] }
+        { id: "th3-east-desks", kind: "wall", pts: [[0.84, 0.335], [1, 0.335], [1, 0.665], [0.84, 0.665]] },
+        // Lan can cầu thang Đông Nam
+        { id: "th3-stair-rail", kind: "wall", pts: [[0.75, 0.665], [1, 0.665], [1, 0.76], [0.75, 0.76]] }
       ],
       exitZones: [
         { id: "exit-truong-hoc-so-3", name: "Cầu Thang Tối Đông Nam", nx: 0.84, ny: 0.88, radius: 0.072, hint: "Xuống cầu thang tối rời Trường Học Số 3" }
@@ -144,13 +144,14 @@
         nx: 0.565,
         ny: 0.39,
         radius: 0.068,
+        interactionRadius: 0.072,
         hint: "Tiếp cận cánh cửa gỗ đỏ — đối diện Quỷ Gõ Cửa"
       },
       clueMarks: [
         {
           id: "clue-th3-chalk",
           label: "Vạch Phấn «ĐỪNG MỞ»",
-          nx: 0.46,
+          nx: 0.40,
           ny: 0.44,
           radius: 0.055,
           text: "Dòng phấn trắng nguệch ngoạc trước khe cửa đỏ: «ĐỪNG MỞ» — ai đáp lời lúc tiếng gõ vang lên sẽ bị âm khí xé nát Tâm/Phế."
@@ -158,7 +159,7 @@
         {
           id: "clue-th3-knock",
           label: "Dấu Vết 3 Tiếng Gõ Khô",
-          nx: 0.28,
+          nx: 0.25,
           ny: 0.58,
           radius: 0.055,
           text: "Trên mặt bàn gỗ còn khắc ba vết móng sâu hoắm: «Cốc... cốc... cốc...» — khi 3 nhịp gõ đang vang, hãy im lặng Hạ Khí chờ tiếng gõ lắng xuống."
@@ -178,10 +179,10 @@
       portalName: "Cửa Cuốn Trung Tâm Thương Mại",
       portalWarning: "Ánh đèn tuýp xanh lạnh nhấp nháy sau khe cửa cuốn rỉ sét — những ma-nơ-canh không đầu đứng lặng hai bên sảnh.",
       assetBasePath: "assets/domains/trung-tam-thuong-mai_base.webp",
-      hasCustomAsset: false,
+      hasCustomAsset: true,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
-      spawn: { nx: 0.50, ny: 0.75, facing: "up" },
+      spawn: { nx: 0.50, ny: 0.72, facing: "up" },
       fallbackPalette: {
         bg: "#090b0e",
         wall0: "#2b3036",
@@ -204,18 +205,18 @@
         "Sảnh thương mại bỏ hoang lạnh ngắt: thang cuốn rỉ sét đổ sập góc Tây Bắc, quầy kính vỡ vụn góc Đông Bắc, các cửa cuốn dán đầy bùa giấy vàng ngả màu. Hai dãy đèn tuýp lạnh bên tường Tây–Đông chỉ soi sáng được hai dải rìa, bỏ mặc trung tâm sảnh chìm trong bóng tối sâu.",
       colliders: [
         // Tường cửa cuốn Bắc
-        { id: "tttm-north-shutters", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.25], [0, 0.25]] },
-        // Thang cuốn hỏng Tây Bắc
-        { id: "tttm-escalator-nw", kind: "wall", pts: [[0.10, 0.04], [0.34, 0.04], [0.34, 0.42], [0.10, 0.42]] },
-        // Quầy kính vỡ Đông Bắc
-        { id: "tttm-glass-ne", kind: "wall", pts: [[0.68, 0.21], [0.87, 0.21], [0.87, 0.41], [0.68, 0.41]] },
-        // Vách cửa cuốn & ma-nơ-canh rìa Tây
-        { id: "tttm-west-mannequins", kind: "wall", pts: [[0, 0.25], [0.15, 0.25], [0.15, 0.83], [0, 0.83]] },
-        // Vách cửa cuốn & ma-nơ-canh rìa Đông
-        { id: "tttm-east-mannequins", kind: "wall", pts: [[0.85, 0.25], [1, 0.25], [1, 0.83], [0.85, 0.83]] },
+        { id: "tttm-north-shutters", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.245], [0, 0.245]] },
+        // Thang cuốn hỏng Tây Bắc (ôm sát khối thang cuốn thật)
+        { id: "tttm-escalator-nw", kind: "wall", pts: [[0.10, 0.03], [0.335, 0.03], [0.335, 0.415], [0.10, 0.415]] },
+        // Quầy kính vỡ Đông Bắc (ôm sát tủ kính vỡ thật)
+        { id: "tttm-glass-ne", kind: "wall", pts: [[0.685, 0.21], [0.865, 0.21], [0.865, 0.405], [0.685, 0.405]] },
+        // Vách cửa cuốn & hàng ma-nơ-canh cụt đầu rìa Tây
+        { id: "tttm-west-mannequins", kind: "wall", pts: [[0, 0.245], [0.155, 0.245], [0.155, 0.82], [0, 0.82]] },
+        // Vách cửa cuốn & hàng ma-nơ-canh cụt đầu rìa Đông
+        { id: "tttm-east-mannequins", kind: "wall", pts: [[0.845, 0.245], [1, 0.245], [1, 0.82], [0.845, 0.82]] },
         // Tường Nam chừa khe cửa cuốn kéo hé ở giữa
-        { id: "tttm-south-left", kind: "wall", pts: [[0, 0.82], [0.42, 0.82], [0.42, 1], [0, 1]] },
-        { id: "tttm-south-right", kind: "wall", pts: [[0.58, 0.82], [1, 0.82], [1, 1], [0.58, 1]] }
+        { id: "tttm-south-left", kind: "wall", pts: [[0, 0.81], [0.42, 0.81], [0.42, 1], [0, 1]] },
+        { id: "tttm-south-right", kind: "wall", pts: [[0.58, 0.81], [1, 0.81], [1, 1], [0.58, 1]] }
       ],
       exitZones: [
         { id: "exit-trung-tam-thuong-mai", name: "Khe Cửa Cuốn Kéo Hé", nx: 0.50, ny: 0.90, radius: 0.068, hint: "Chui qua khe cửa cuốn rời Trung Tâm Thương Mại" }
@@ -228,6 +229,7 @@
         nx: 0.50,
         ny: 0.52,
         radius: 0.072,
+        interactionRadius: 0.076,
         hint: "Tiến vào giao ranh sáng–tối giữa sảnh — đối diện Vô Đầu Quỷ Ảnh"
       },
       clueMarks: [
@@ -249,11 +251,11 @@
         }
       ],
       lightZones: [
-        { id: "light-west-tube", nx: 0.19, ny: 0.48, rx: 0.14, ry: 0.22, label: "Vệt Đèn Tuýp Tây" },
-        { id: "light-east-tube", nx: 0.81, ny: 0.48, rx: 0.14, ry: 0.22, label: "Vệt Đèn Tuýp Đông" }
+        { id: "light-west-tube", nx: 0.19, ny: 0.48, rx: 0.15, ry: 0.24, label: "Vệt Đèn Tuýp Tây" },
+        { id: "light-east-tube", nx: 0.81, ny: 0.48, rx: 0.15, ry: 0.24, label: "Vệt Đèn Tuýp Đông" }
       ],
       shadowZones: [
-        { id: "shadow-center-atrium", nx: 0.50, ny: 0.50, rx: 0.22, ry: 0.24, label: "Vũng Tối Sâu Giữa Sảnh" }
+        { id: "shadow-center-atrium", nx: 0.50, ny: 0.50, rx: 0.23, ry: 0.25, label: "Vũng Tối Sâu Giữa Sảnh" }
       ]
     }
   });

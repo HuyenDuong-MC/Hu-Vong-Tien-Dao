@@ -785,11 +785,34 @@ lights:[],
 chunkData:chunk
 };
 }
+var WILD_PROP_SPRITES={
+"cay-kho":{slug:"cay-kho",url:"assets/props/cay-kho.webp",hasCustomAsset:true,h:118,anchorX:0.5,anchorY:0.94,shRx:26,shRy:8},
+"da-reu":{slug:"da-reu",url:"assets/props/da-reu.webp",hasCustomAsset:true,h:76,anchorX:0.5,anchorY:0.93,shRx:28,shRy:9},
+"bia-nut":{slug:"bia-nut",url:"assets/props/bia-nut.webp",hasCustomAsset:true,h:96,anchorX:0.5,anchorY:0.94,shRx:22,shRy:7},
+"den-dau":{slug:"den-dau",url:"assets/props/den-dau.webp",hasCustomAsset:true,h:90,anchorX:0.5,anchorY:0.95,shRx:16,shRy:6,halo:true},
+"mieu-do":{slug:"mieu-do",url:"assets/props/mieu-do.webp",hasCustomAsset:true,h:126,anchorX:0.5,anchorY:0.93,shRx:38,shRy:12},
+"tuong-gay":{slug:"tuong-gay",url:"assets/props/tuong-gay.webp",hasCustomAsset:true,h:84,anchorX:0.5,anchorY:0.94,shRx:44,shRy:10},
+"bui-lau":{slug:"bui-lau",url:"assets/props/bui-lau.webp",hasCustomAsset:true,h:74,anchorX:0.5,anchorY:0.92,shRx:24,shRy:7}
+};
+var WILD_PROP_SLUGS=Object.keys(WILD_PROP_SPRITES);
+function resolveWildPropSprite(prop,idx){
+if(!prop)return null;
+var k=String(prop.slug||prop.kind||"");
+if(WILD_PROP_SPRITES[k])return WILD_PROP_SPRITES[k];
+if(k==="dead_tree")return WILD_PROP_SPRITES["cay-kho"];
+if(k==="moss_rock")return WILD_PROP_SPRITES["da-reu"];
+if(k==="cracked_stele")return WILD_PROP_SPRITES["bia-nut"];
+if(k==="ruined_lantern")return WILD_PROP_SPRITES["den-dau"];
+if(k==="blood_reed")return WILD_PROP_SPRITES["bui-lau"];
+if(k==="bone_pile"||k==="ash_mound")return WILD_PROP_SPRITES[(idx%2===0)?"mieu-do":"tuong-gay"];
+if(k==="mist_pool"||k==="void_rift")return null;
+return WILD_PROP_SPRITES[WILD_PROP_SLUGS[Math.abs(Math.floor(Number(idx)||0))%WILD_PROP_SLUGS.length]];
+}
 function getSpecialDomainZone(domainId){
 if(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.buildDomainZoneConfig==="function"){
 return global.DOMAIN_MAP_DATA.buildDomainZoneConfig(domainId);
 }
 return null;
 }
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
+global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,WILD_PROP_SPRITES:WILD_PROP_SPRITES,resolveWildPropSprite:resolveWildPropSprite,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
 })(typeof window!=="undefined"?window:globalThis);

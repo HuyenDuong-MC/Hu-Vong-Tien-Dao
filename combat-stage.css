@@ -991,7 +991,23 @@ body.hv-lite-ui #hv-corruption-vignette {
 @media (max-width: 520px) {
   #hv-combat-stage.is-linh-di .cs-fighter { padding: 8px 10px; gap: 5px; }
   #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 44px; padding: 6px 8px; }
-  #hv-combat-stage.is-linh-di .cs-feed { max-height: 96px; padding: 6px 9px; }
+  #hv-combat-stage.is-linh-di .cs-feed {
+    position: relative;
+    max-height: 112px;
+    padding: 6px 9px 10px;
+  }
+  #hv-combat-stage.is-linh-di .cs-feed::after {
+    content: "";
+    position: sticky;
+    left: 0;
+    right: 0;
+    bottom: -10px;
+    display: block;
+    height: 12px;
+    margin-top: -12px;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(16, 13, 21, 0), rgba(16, 13, 21, 0.96));
+  }
 }
 @media (orientation: landscape) and (max-height: 360px) {
   .cs-mob-telegraph { padding: 4px 8px; gap: 3px; }
