@@ -323,6 +323,44 @@ if(!dir)return null;
 if(!z.exitEdges[dir])return{blocked:dir};
 return{dir:dir,fromCx:z.outerCoord.cx,fromCy:z.outerCoord.cy,toCx:z.outerCoord.cx+dcx,toCy:z.outerCoord.cy+dcy};
 }
+function _distPtSeg(px,py,ax,ay,bx,by){
+var dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+if(l2<=1e-9)return Math.hypot(px-ax,py-ay);
+var t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l2));
+return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+}
+function getTerrainSpeedMult(z,px,py){
+if(!z||!z.isWildChunk||!z.worldSize)return 1;
+var nx=(px+HIT.ox+HIT.w*0.5)/z.worldSize.w;
+var ny=(py+HIT.oy+HIT.h*0.5)/z.worldSize.h;
+// Đi trên cầu gỗ mục / đá nhảy giữ nguyên tốc độ 1.0x
+var crs=z.crossings;
+if(Array.isArray(crs)){
+for(var ci=0;ci<crs.length;ci++){
+var c=crs[ci];
+var rx=c.rx||0.068,ry=c.ry||0.052;
+if(Math.abs(nx-c.nx)<=rx&&Math.abs(ny-c.ny)<=ry)return 1;
+}
+}
+// Lội trực tiếp vào sông cạn / nước nông / bùn lầy giảm nhẹ ~15%
+var tzs=z.terrainZones;
+if(Array.isArray(tzs)){
+for(var ti=0;ti<tzs.length;ti++){
+var tz=tzs[ti];
+if(tz.kind==="river"&&Array.isArray(tz.pts)){
+var hw=(tz.width||0.07)*0.55;
+for(var s=0;s<tz.pts.length-1;s++){
+if(_distPtSeg(nx,ny,tz.pts[s][0],tz.pts[s][1],tz.pts[s+1][0],tz.pts[s+1][1])<=hw)return 0.85;
+}
+}else if(tz.kind==="shallow_water"||tz.kind==="mud"){
+var ex=(nx-tz.cx)/Math.max(0.01,tz.rx||0.07);
+var ey=(ny-tz.cy)/Math.max(0.01,tz.ry||0.05);
+if(ex*ex+ey*ey<=1)return 0.85;
+}
+}
+}
+return 1;
+}
 function step(rt,st,dtSec,inp,logFn){
 var dt=Math.min(0.05,Math.max(0,_f(dtSec,0)));
 var lock=isLocked(st);
@@ -330,7 +368,7 @@ if(!lock&&isHudOverlayOpen()){rt.tapTarget=null;return{moved:false,lockedReason:
 if(lock){rt.tapTarget=null;return{moved:false,lockedReason:lock,interacted:false};}
 var z=rt.zone,pos=rt.pos;
 stepWildMobs(z,dt);
-var spd=z&&z.isLayered?220:SPEED;
+var spd=(z&&z.isLayered?220:SPEED)*getTerrainSpeedMult(z,pos.x,pos.y);
 var vx=_f(inp&&inp.dx,0),vy=_f(inp&&inp.dy,0);
 if(vx!==0||vy!==0){rt.tapTarget=null;}
 else if(rt.tapTarget){
@@ -378,5 +416,5 @@ return{moved:moved,lockedReason:"",interacted:false,edgeTransition:edgeRes&&!edg
 }
 function worldToScreen(wx,wy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.worldToScreen==="function"?global.PIXEL_MAP.worldToScreen(wx,wy):null;}
 function screenToWorld(sx,sy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.screenToWorld==="function"?global.PIXEL_MAP.screenToWorld(sx,sy):null;}
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getTerrainSpeedMult:getTerrainSpeedMult,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
 })(typeof window!=="undefined"?window:globalThis);

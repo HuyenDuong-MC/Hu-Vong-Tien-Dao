@@ -717,6 +717,392 @@ var ents=BASE_ENTITIES.map(function(e){var c={id:e.id,kind:e.kind,name:e.name,x:
 return{id:id,name:meta?meta.name:"Vọng Thê Biên Giới",w:BASE_GRID[0].length,h:BASE_GRID.length,grid:BASE_GRID,spawn:{x:8,y:8,facing:"up"},palette:PALETTES[id]||PALETTES["default"],entities:ents};
 }
 function isSafeHub(zoneId){return String(zoneId||"")===SAFE_HUB_ID;}
+function _hash32(str){
+var h=2166136261>>>0,s=String(str);
+for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+h^=h>>>13;h=Math.imul(h,0x85ebca6b)>>>0;h^=h>>>16;
+return h>>>0;
+}
+function _det01(seed,cx,cy,salt){
+return _hash32("wc9g2|"+Math.trunc(Number(seed)||1)+"|"+Math.trunc(cx)+"|"+Math.trunc(cy)+"|"+String(salt||""))/4294967296;
+}
+// Hàm băm cạnh đối xứng (không phụ thuộc thứ tự A->B hay B->A)
+function edgeHash(worldSeed,x1,y1,x2,y2,channel){
+var ax=Math.trunc(Number(x1)||0),ay=Math.trunc(Number(y1)||0);
+var bx=Math.trunc(Number(x2)||0),by=Math.trunc(Number(y2)||0);
+if(ax>bx||(ax===bx&&ay>by)){var tx=ax,ty=ay;ax=bx;ay=by;bx=tx;by=ty;}
+var s="edge9g2|"+Math.trunc(Number(worldSeed)||1)+"|"+ax+","+ay+"|"+bx+","+by+"|"+String(channel||"path");
+return _hash32(s)/4294967296;
+}
+function _distPtSeg(px,py,ax,ay,bx,by){
+var dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+if(l2<=1e-9)return Math.hypot(px-ax,py-ay);
+var t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l2));
+return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+}
+function _segIntersect(ax,ay,bx,by,cx,cy,dx,dy){
+var rX=bx-ax,rY=by-ay,sX=dx-cx,sY=dy-cy;
+var denom=rX*sY-rY*sX;
+if(Math.abs(denom)<1e-8)return null;
+var qpX=cx-ax,qpY=cy-ay;
+var t=(qpX*sY-qpY*sX)/denom;
+var u=(qpX*rY-qpY*rX)/denom;
+if(t>=0&&t<=1&&u>=0&&u<=1)return{x:ax+t*rX,y:ay+t*rY,t:t,u:u};
+return null;
+}
+function _boxPoly(cx,cy,hw,hh){
+return[
+[Number((cx-hw).toFixed(4)),Number((cy-hh).toFixed(4))],
+[Number((cx+hw).toFixed(4)),Number((cy-hh).toFixed(4))],
+[Number((cx+hw).toFixed(4)),Number((cy+hh).toFixed(4))],
+[Number((cx-hw).toFixed(4)),Number((cy+hh).toFixed(4))]
+];
+}
+function _boxesOverlap(a,b,pad){
+var p=pad||0;
+return !(a.cx+a.hw+p<=b.cx-b.hw||b.cx+b.hw+p<=a.cx-a.hw||a.cy+a.hh+p<=b.cy-b.hh||b.cy+b.hh+p<=a.cy-a.hh);
+}
+function _pickWeighted(weightsObj,r){
+var keys=Object.keys(weightsObj||{}),tot=0;
+for(var i=0;i<keys.length;i++)tot+=Math.max(0,Number(weightsObj[keys[i]])||0);
+if(tot<=0)return"da-reu";
+var acc=0,target=r*tot;
+for(var j=0;j<keys.length;j++){
+acc+=Math.max(0,Number(weightsObj[keys[j]])||0);
+if(target<=acc)return keys[j];
+}
+return keys[0];
+}
+function buildWildChunkLayout(worldSeed,cx,cy,biomeId,exitEdgesOpt,hasDomainPortal){
+var wcd=global.WILD_CHUNK_DATA||(typeof require==="function"?(function(){try{return require("./wild-chunk-data.js");}catch(_){return null;}})():null);
+var rd=global.OUTER_RING_DATA||(typeof require==="function"?(function(){try{return require("./outer-ring-data.js");}catch(_){return null;}})():null);
+var seed=Math.trunc(Number(worldSeed)||1);
+var x=Math.trunc(Number(cx)||0),y=Math.trunc(Number(cy)||0);
+var key=x+","+y;
+var R=(rd&&rd.RING_CONFIG&&rd.RING_CONFIG.radius)||6;
+var exitEdges=exitEdgesOpt||{N:y>-R,S:y<R,W:x>-R,E:x<R};
+var edgeMargin=(wcd&&wcd.EDGE_MARGIN)||0.12;
+var biomeCfg=wcd?wcd.getBiomeConfig(biomeId):{id:biomeId||"vong-the-bien-gioi",clusterId:"ash_earth",tintHex:"#202830",fogWeight:0.5,riverWeight:0.45,mudWeight:0.4,propWeights:{"da-reu":3,"cay-kho":3,"bia-nut":2}};
+var cluster=wcd?wcd.getClusterForBiome(biomeId):{id:"ash_earth",hasCustomGroundTile:false,tileUrl:null,baseHex:"#1b2126",grainHex:"#273038",pathHex:"#363f47",pathEdgeHex:"#262e35",waterHex:"#15232b",waterBankHex:"#26363e",mudHex:"#202728",gravelHex:"#313940"};
+var ringTier=wcd?wcd.getRingTier(x,y):{id:"outer_edge",maxProps:8,maxRidges:1,riverMult:0.8,fogMult:0.8};
+var bleedSrc=wcd?wcd.getBleedForCoord(x,y):null;
+var archList=(wcd&&wcd.ARCHETYPES)||[{id:"crossroad",centerClear:0.14,featurePool:["cong-lang-nat","den-dau"]}];
+var archetype=archList[Math.floor(_det01(seed,x,y,"arch")*archList.length)]||archList[0];
+var propDefs=(wcd&&wcd.PROP_DEFS)||WILD_PROP_SPRITES;
+
+// 1) Khớp biên 2 chiều kênh "path" & "river" bằng edgeHash đối xứng
+var isLm=function(nx,ny){return Boolean(rd&&typeof rd.getLandmarkAt==="function"&&rd.getLandmarkAt(nx,ny));};
+var isSafe=function(nx,ny){return nx===0&&ny===0;};
+var dirs=[
+{k:"N",dx:0,dy:-1,pt:function(t){return[t,0];}},
+{k:"S",dx:0,dy:1,pt:function(t){return[t,1];}},
+{k:"W",dx:-1,dy:0,pt:function(t){return[0,t];}},
+{k:"E",dx:1,dy:0,pt:function(t){return[1,t];}}
+];
+var pathEdges={N:null,S:null,W:null,E:null};
+var riverEdges={N:null,S:null,W:null,E:null};
+var riverEdgeList=[];
+for(var di=0;di<dirs.length;di++){
+var D=dirs[di];
+if(!exitEdges[D.k])continue;
+var nx=x+D.dx,ny=y+D.dy;
+var pT=(isLm(x,y)||isLm(nx,ny))?0.5:Number((0.40+edgeHash(seed,x,y,nx,ny,"path")*0.20).toFixed(4));
+pathEdges[D.k]=pT;
+if(!isSafe(x,y)&&!isSafe(nx,ny)&&!isLm(nx,ny)){
+var rRoll=edgeHash(seed,x,y,nx,ny,"river");
+if(rRoll<0.28){
+var rT=Number((0.26+edgeHash(seed,x,y,nx,ny,"riverPos")*0.48).toFixed(4));
+riverEdges[D.k]=rT;
+riverEdgeList.push({k:D.k,t:rT,pt:D.pt(rT)});
+}
+}
+}
+
+// 2) Dựng hành lang lối mòn (paths) nối tâm hub với mọi cạnh "path" mở
+var hubX=Number((0.46+_det01(seed,x,y,"hubX")*0.08).toFixed(4));
+var hubY=Number((0.46+_det01(seed,x,y,"hubY")*0.08).toFixed(4));
+var paths=[];
+for(var pi=0;pi<dirs.length;pi++){
+var Pd=dirs[pi];
+if(pathEdges[Pd.k]==null)continue;
+var ep=Pd.pt(pathEdges[Pd.k]);
+var midX=Number(((ep[0]+hubX)*0.5+(_det01(seed,x,y,"pmx_"+Pd.k)-0.5)*0.06).toFixed(4));
+var midY=Number(((ep[1]+hubY)*0.5+(_det01(seed,x,y,"pmy_"+Pd.k)-0.5)*0.06).toFixed(4));
+paths.push({dir:Pd.k,pts:[ep,[midX,midY],[hubX,hubY]]});
+}
+
+// 3) Dựng địa hình sông / nước nông / vũng lầy / sỏi (terrainZones)
+var terrainZones=[];
+if(riverEdgeList.length>=2){
+var a=riverEdgeList[0].pt,b=riverEdgeList[1].pt;
+var ctrlX=Number((0.36+_det01(seed,x,y,"rcx")*0.28).toFixed(4));
+var ctrlY=Number((0.36+_det01(seed,x,y,"rcy")*0.28).toFixed(4));
+var rPts=[];
+for(var s=0;s<=6;s++){
+var u=s/6,iu=1-u;
+var qx=iu*iu*a[0]+2*iu*u*ctrlX+u*u*b[0];
+var qy=iu*iu*a[1]+2*iu*u*ctrlY+u*u*b[1];
+rPts.push([Number(qx.toFixed(4)),Number(qy.toFixed(4))]);
+}
+terrainZones.push({id:"riv-"+key+"-0",kind:"river",width:Number((0.068+_det01(seed,x,y,"rw")*0.022).toFixed(4)),pts:rPts});
+// Nếu có cạnh sông thứ 3, nối nhánh vào tâm sông
+if(riverEdgeList.length>=3){
+var cPt=riverEdgeList[2].pt;
+terrainZones.push({id:"riv-"+key+"-1",kind:"river",width:0.062,pts:[cPt,[Number(((cPt[0]+ctrlX)*0.5).toFixed(4)),Number(((cPt[1]+ctrlY)*0.5).toFixed(4))],[ctrlX,ctrlY]]});
+}
+}else if(riverEdgeList.length===1){
+var s0=riverEdgeList[0].pt;
+var endX=Number((0.30+_det01(seed,x,y,"rex")*0.40).toFixed(4));
+var endY=Number((0.30+_det01(seed,x,y,"rey")*0.40).toFixed(4));
+var mX=Number(((s0[0]+endX)*0.5+(_det01(seed,x,y,"rmx")-0.5)*0.10).toFixed(4));
+var mY=Number(((s0[1]+endY)*0.5+(_det01(seed,x,y,"rmy")-0.5)*0.10).toFixed(4));
+terrainZones.push({id:"riv-"+key+"-0",kind:"river",width:0.066,pts:[s0,[mX,mY],[endX,endY]]});
+terrainZones.push({id:"shw-"+key+"-0",kind:"shallow_water",cx:endX,cy:endY,rx:0.082,ry:0.064});
+}else{
+// Không có sông xuyên biên: sinh vũng nước nông / bùn lầy tự nhiên theo biome & vành đai
+var swRoll=_det01(seed,x,y,"swRoll");
+if(swRoll<(biomeCfg.riverWeight||0.45)*(ringTier.riverMult||0.9)*0.85){
+var swx=Number((0.26+_det01(seed,x,y,"swx")*0.48).toFixed(4));
+var swy=Number((0.26+_det01(seed,x,y,"swy")*0.48).toFixed(4));
+terrainZones.push({id:"shw-"+key+"-0",kind:"shallow_water",cx:swx,cy:swy,rx:Number((0.075+_det01(seed,x,y,"swrx")*0.035).toFixed(4)),ry:Number((0.055+_det01(seed,x,y,"swry")*0.028).toFixed(4))});
+}
+}
+// Thêm vũng bùn (mud) & mảng sỏi (gravel)
+var mudRoll=_det01(seed,x,y,"mudRoll");
+if(mudRoll<(biomeCfg.mudWeight||0.4)){
+var mx=Number((0.24+_det01(seed,x,y,"mudx")*0.52).toFixed(4));
+var my=Number((0.24+_det01(seed,x,y,"mudy")*0.52).toFixed(4));
+terrainZones.push({id:"mud-"+key+"-0",kind:"mud",cx:mx,cy:my,rx:0.070,ry:0.048});
+}
+var gravCount=1+Math.floor(_det01(seed,x,y,"gravN")*2);
+for(var gi=0;gi<gravCount;gi++){
+terrainZones.push({
+id:"grv-"+key+"-"+gi,
+kind:"gravel",
+cx:Number((0.18+_det01(seed,x,y,"gx_"+gi)*0.64).toFixed(4)),
+cy:Number((0.18+_det01(seed,x,y,"gy_"+gi)*0.64).toFixed(4)),
+rx:Number((0.055+_det01(seed,x,y,"grx_"+gi)*0.04).toFixed(4)),
+ry:Number((0.036+_det01(seed,x,y,"gry_"+gi)*0.025).toFixed(4))
+});
+}
+
+// 4) Tự đặt cầu gỗ mục (cau-go-muc) hoặc đá nhảy (da-nhay) tại mọi giao điểm path x (river/shallow_water/mud)
+var crossings=[];
+var addCrossing=function(ix,iy,slug,angle){
+var cxCl=Math.max(edgeMargin+0.04,Math.min(1-edgeMargin-0.04,ix));
+var cyCl=Math.max(edgeMargin+0.04,Math.min(1-edgeMargin-0.04,iy));
+for(var ci=0;ci<crossings.length;ci++){
+if(Math.hypot(crossings[ci].nx-cxCl,crossings[ci].ny-cyCl)<0.11)return;
+}
+crossings.push({
+id:"crs-"+key+"-"+crossings.length,
+slug:slug,
+kind:slug,
+layer:"ground_crossing",
+nx:Number(cxCl.toFixed(4)),
+ny:Number(cyCl.toFixed(4)),
+rx:slug==="cau-go-muc"?0.072:0.062,
+ry:slug==="cau-go-muc"?0.058:0.046,
+angle:Number((angle||0).toFixed(3)),
+scale:1
+});
+};
+for(var zi=0;zi<terrainZones.length;zi++){
+var tz=terrainZones[zi];
+if(tz.kind==="river"&&Array.isArray(tz.pts)){
+for(var pa=0;pa<paths.length;pa++){
+var pPts=paths[pa].pts;
+for(var ps=0;ps<pPts.length-1;ps++){
+for(var rs=0;rs<tz.pts.length-1;rs++){
+var hit=_segIntersect(pPts[ps][0],pPts[ps][1],pPts[ps+1][0],pPts[ps+1][1],tz.pts[rs][0],tz.pts[rs][1],tz.pts[rs+1][0],tz.pts[rs+1][1]);
+if(hit){
+var pdx=pPts[ps+1][0]-pPts[ps][0],pdy=pPts[ps+1][1]-pPts[ps][1];
+var slug=(tz.width>=0.068)?"cau-go-muc":"da-nhay";
+addCrossing(hit.x,hit.y,slug,Math.atan2(pdy,pdx));
+}
+}
+}
+}
+}else if(tz.kind==="shallow_water"||tz.kind==="mud"){
+for(var pb=0;pb<paths.length;pb++){
+var bPts=paths[pb].pts;
+for(var bs=0;bs<bPts.length-1;bs++){
+var dMin=_distPtSeg(tz.cx,tz.cy,bPts[bs][0],bPts[bs][1],bPts[bs+1][0],bPts[bs+1][1]);
+if(dMin<=Math.max(tz.rx,tz.ry)*0.95){
+var bdx=bPts[bs+1][0]-bPts[bs][0],bdy=bPts[bs+1][1]-bPts[bs][1];
+addCrossing(tz.cx,tz.cy,"da-nhay",Math.atan2(bdy,bdx));
+}
+}
+}
+}
+}
+
+// 5) Đặt props đứng & collider chân đế thật (dọn sạch 2 đa giác lục giác tối cũ; giữ vùng đệm 12% & hành lang path)
+var props=[];
+var colliders=[];
+var colBoxes=[];
+var poiAnchors=[];
+var nearPath=function(px,py,clearance){
+for(var a=0;a<paths.length;a++){
+var pts=paths[a].pts;
+for(var s=0;s<pts.length-1;s++){
+if(_distPtSeg(px,py,pts[s][0],pts[s][1],pts[s+1][0],pts[s+1][1])<clearance)return true;
+}
+}
+return false;
+};
+var nearWater=function(px,py,pad){
+for(var zi2=0;zi2<terrainZones.length;zi2++){
+var tz2=terrainZones[zi2];
+if(tz2.kind==="river"&&Array.isArray(tz2.pts)){
+for(var s2=0;s2<tz2.pts.length-1;s2++){
+if(_distPtSeg(px,py,tz2.pts[s2][0],tz2.pts[s2][1],tz2.pts[s2+1][0],tz2.pts[s2+1][1])<(tz2.width||0.07)*0.75+(pad||0.02))return true;
+}
+}else if(tz2.kind==="shallow_water"){
+if(Math.hypot((px-tz2.cx)/Math.max(0.01,tz2.rx),(py-tz2.cy)/Math.max(0.01,tz2.ry))<1.05+(pad||0))return true;
+}
+}
+return false;
+};
+var tryPlaceProp=function(slug,pnx,pny,scale,allowOnPath){
+var def=propDefs[slug];
+if(!def)return false;
+var sc=Number((scale||1).toFixed(2));
+var cols=Array.isArray(def.colliders)?def.colliders:[];
+// Kiểm soát tâm spawn & cổng Bí Cảnh
+if(Math.hypot(pnx-0.5,pny-0.5)<0.105)return false;
+if(hasDomainPortal&&Math.hypot(pnx-0.50,pny-0.36)<0.12)return false;
+// Không đè lên cầu / đá nhảy
+for(var ci=0;ci<crossings.length;ci++){
+if(Math.hypot(pnx-crossings[ci].nx,pny-crossings[ci].ny)<0.11)return false;
+}
+// Không đặt prop đứng giữa lòng sông (trừ bui-lau ven bờ)
+if(slug!=="bui-lau"&&nearWater(pnx,pny,0.018))return false;
+// Xây & kiểm mọi box collider của prop
+var candBoxes=[];
+for(var k=0;k<cols.length;k++){
+var c=cols[k];
+var bx=pnx+c.dx*sc,by=pny+c.dy*sc,bhw=c.hw*sc,bhh=c.hh*sc;
+// Bất biến chống kẹt góc: toàn bộ đỉnh collider phải nằm trong [0.12, 0.88]
+if(bx-bhw<edgeMargin||bx+bhw>1-edgeMargin||by-bhh<edgeMargin||by+bhh>1-edgeMargin)return false;
+// Không chặn lối mòn (trừ cong-lang-nat đặt 2 trụ 2 bên lối mòn dọc, tâm vòm trống)
+if(!allowOnPath&&nearPath(bx,by,0.055+Math.max(bhw,bhh)))return false;
+if(allowOnPath&&slug==="cong-lang-nat"){
+if(Math.hypot(bx-0.5,by-0.5)<0.075)return false;
+}
+var box={cx:bx,cy:by,hw:bhw,hh:bhh,part:c.part||"base"};
+for(var eb=0;eb<colBoxes.length;eb++){
+if(_boxesOverlap(box,colBoxes[eb],0.014))return false;
+}
+candBoxes.push(box);
+}
+if(cols.length===0){
+if(pnx<edgeMargin||pnx>1-edgeMargin||pny<edgeMargin||pny>1-edgeMargin)return false;
+}
+var pid="wp-"+key+"-"+props.length;
+props.push({
+id:pid,
+slug:slug,
+kind:slug,
+layer:def.layer||"standing",
+nx:Number(pnx.toFixed(4)),
+ny:Number(pny.toFixed(4)),
+scale:sc
+});
+for(var cb=0;cb<candBoxes.length;cb++){
+colBoxes.push(candBoxes[cb]);
+colliders.push({
+id:"pc-"+pid+"-"+cb,
+kind:"wall",
+propId:pid,
+slug:slug,
+part:candBoxes[cb].part,
+pts:_boxPoly(candBoxes[cb].cx,candBoxes[cb].cy,candBoxes[cb].hw,candBoxes[cb].hh)
+});
+}
+if(slug==="mieu-do"||slug==="bia-nut"||slug==="den-dau"||slug==="choi-gac-do"||slug==="cong-lang-nat"){
+poiAnchors.push({id:"poi-"+pid,slug:slug,kind:slug,nx:Number(pnx.toFixed(4)),ny:Number(pny.toFixed(4))});
+}
+return true;
+};
+
+// 5a) Ưu tiên đặt công trình đặc trưng theo Archetype (ví dụ cong-lang-nat bắc qua lối mòn Bắc/Nam, hoặc mieu-do / choi-gac-do)
+if(archetype.id==="crossroad"&&pathEdges.N!=null&&!hasDomainPortal){
+tryPlaceProp("cong-lang-nat",pathEdges.N,0.28,1.0,true);
+}else if(archetype.id==="crossroad"&&pathEdges.S!=null){
+tryPlaceProp("cong-lang-nat",pathEdges.S,0.72,1.0,true);
+}else if(archetype.id==="shrine_stele"){
+var sx=(_det01(seed,x,y,"shrSide")<0.5)?0.28:0.72;
+var sy=(_det01(seed,x,y,"shrY")<0.5)?0.30:0.70;
+tryPlaceProp("mieu-do",sx,sy,1.0,false);
+tryPlaceProp("den-dau",sx+(sx<0.5?0.09:-0.09),sy+0.03,0.95,false);
+}else if(archetype.id==="ruined_wall"){
+var wx=(_det01(seed,x,y,"wtSide")<0.5)?0.26:0.74;
+var wy=(_det01(seed,x,y,"wtY")<0.5)?0.30:0.72;
+tryPlaceProp("choi-gac-do",wx,wy,1.0,false);
+tryPlaceProp("tuong-gay",1-wx,wy,1.0,false);
+}
+
+// 5b) Đặt cụm gờ đá (go-da) ở các góc thoáng theo vành đai (thay thế hoàn toàn 2 lục giác tối cũ)
+var maxRidges=ringTier.maxRidges||1;
+var quadAnchors=[[0.24,0.25],[0.76,0.25],[0.24,0.75],[0.76,0.75]];
+var placedRidges=0;
+for(var rq=0;rq<quadAnchors.length&&placedRidges<maxRidges;rq++){
+if(_det01(seed,x,y,"ridgePick_"+rq)>0.58)continue;
+var rx0=quadAnchors[rq][0]+(_det01(seed,x,y,"rdx_"+rq)-0.5)*0.12;
+var ry0=quadAnchors[rq][1]+(_det01(seed,x,y,"rdy_"+rq)-0.5)*0.10;
+if(tryPlaceProp("go-da",rx0,ry0,0.92+_det01(seed,x,y,"rsc_"+rq)*0.18,false)){
+placedRidges++;
+}
+}
+
+// 5c) Đổ prop tự nhiên theo trọng số biome + boost của bleedSource
+var mergedWeights=Object.assign({},biomeCfg.propWeights||{});
+if(bleedSrc&&Array.isArray(bleedSrc.boostProps)){
+for(var bi=0;bi<bleedSrc.boostProps.length;bi++){
+var bp=bleedSrc.boostProps[bi];
+mergedWeights[bp]=(mergedWeights[bp]||1)+3;
+}
+}
+var targetProps=ringTier.maxProps||8;
+for(var att=0;att<targetProps*4&&props.length<targetProps;att++){
+var slug=_pickWeighted(mergedWeights,_det01(seed,x,y,"pw_"+att));
+var pnx=edgeMargin+0.03+_det01(seed,x,y,"px_"+att)*(1-2*(edgeMargin+0.03));
+var pny=edgeMargin+0.03+_det01(seed,x,y,"py_"+att)*(1-2*(edgeMargin+0.03));
+var sc=0.88+_det01(seed,x,y,"ps_"+att)*0.24;
+tryPlaceProp(slug,pnx,pny,sc,false);
+}
+
+// 5d) Thêm 1–2 mist_pool mềm ở biome nhiều sương (không collider)
+if((biomeCfg.fogWeight||0.5)*(ringTier.fogMult||0.8)>0.52){
+props.push({
+id:"wp-"+key+"-mist0",
+kind:"mist_pool",
+slug:"mist_pool",
+layer:"ground_fx",
+nx:Number((0.24+_det01(seed,x,y,"mpx")*0.52).toFixed(4)),
+ny:Number((0.24+_det01(seed,x,y,"mpy")*0.52).toFixed(4)),
+scale:Number((0.9+_det01(seed,x,y,"mps")*0.4).toFixed(2))
+});
+}
+
+return{
+groundCluster:cluster,
+biomeConfig:biomeCfg,
+ringTier:ringTier,
+bleedTag:bleedSrc?bleedSrc.bleedTag:null,
+bleedSource:bleedSrc,
+archetype:archetype,
+pathEdges:pathEdges,
+riverEdges:riverEdges,
+paths:paths,
+terrainZones:terrainZones,
+crossings:crossings,
+poiAnchors:poiAnchors,
+props:props,
+colliders:colliders
+};
+}
 function getChunkZone(worldSeed,cx,cy){
 var gen=global.OUTER_RING_GEN;
 if(!gen||typeof gen.generateChunk!=="function")return getZone(SAFE_HUB_ID);
@@ -743,9 +1129,11 @@ for(var j=0;j<chunk.pois.length;j++)ents.push(Object.assign({},chunk.pois[j]));
 if(chunk.linhDiCandidate){
 ents.push(Object.assign({},chunk.linhDiCandidate));
 }
+var hasDomPortal=false;
 if(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.getDomainPortalAt==="function"){
 var dom=global.DOMAIN_MAP_DATA.getDomainPortalAt(chunk.cx,chunk.cy);
 if(dom){
+hasDomPortal=true;
 ents.push({
 id:"domain_portal:"+dom.id,
 kind:"domain_portal",
@@ -759,13 +1147,14 @@ hint:"Bí Cảnh: "+dom.name
 });
 }
 }
+var layout=buildWildChunkLayout(worldSeed,chunk.cx,chunk.cy,chunk.biomeId,chunk.exitEdges,hasDomPortal);
 return{
 id:"wild:"+chunk.key,
 name:chunk.name,
 isLayered:true,
 isWildChunk:true,
 structuresAbove:false,
-layoutVersion:1,
+layoutVersion:2,
 worldAspect:16/9,
 worldSize:{w:chunk.worldSize.w,h:chunk.worldSize.h},
 spawn:{nx:0.5,ny:0.5,facing:"up"},
@@ -778,21 +1167,37 @@ fog:chunk.fog,
 outerCoord:{cx:chunk.cx,cy:chunk.cy},
 exitEdges:chunk.exitEdges,
 minFloor:chunk.minFloor||1,
-props:chunk.props||[],
-colliders:chunk.colliders||[],
+groundCluster:layout.groundCluster,
+ringTier:layout.ringTier,
+bleedTag:layout.bleedTag,
+bleedSource:layout.bleedSource,
+archetype:layout.archetype,
+pathEdges:layout.pathEdges,
+riverEdges:layout.riverEdges,
+paths:layout.paths,
+terrainZones:layout.terrainZones,
+crossings:layout.crossings,
+poiAnchors:layout.poiAnchors,
+props:layout.props,
+colliders:layout.colliders,
 entities:ents,
 lights:[],
 chunkData:chunk
 };
 }
-var WILD_PROP_SPRITES={
+var WILD_PROP_SPRITES=(global.WILD_CHUNK_DATA&&global.WILD_CHUNK_DATA.PROP_DEFS)?global.WILD_CHUNK_DATA.PROP_DEFS:{
 "cay-kho":{slug:"cay-kho",url:"assets/props/cay-kho.webp",hasCustomAsset:true,h:118,anchorX:0.5,anchorY:0.94,shRx:26,shRy:8},
 "da-reu":{slug:"da-reu",url:"assets/props/da-reu.webp",hasCustomAsset:true,h:76,anchorX:0.5,anchorY:0.93,shRx:28,shRy:9},
 "bia-nut":{slug:"bia-nut",url:"assets/props/bia-nut.webp",hasCustomAsset:true,h:96,anchorX:0.5,anchorY:0.94,shRx:22,shRy:7},
 "den-dau":{slug:"den-dau",url:"assets/props/den-dau.webp",hasCustomAsset:true,h:90,anchorX:0.5,anchorY:0.95,shRx:16,shRy:6,halo:true},
 "mieu-do":{slug:"mieu-do",url:"assets/props/mieu-do.webp",hasCustomAsset:true,h:126,anchorX:0.5,anchorY:0.93,shRx:38,shRy:12},
 "tuong-gay":{slug:"tuong-gay",url:"assets/props/tuong-gay.webp",hasCustomAsset:true,h:84,anchorX:0.5,anchorY:0.94,shRx:44,shRy:10},
-"bui-lau":{slug:"bui-lau",url:"assets/props/bui-lau.webp",hasCustomAsset:true,h:74,anchorX:0.5,anchorY:0.92,shRx:24,shRy:7}
+"bui-lau":{slug:"bui-lau",url:"assets/props/bui-lau.webp",hasCustomAsset:true,h:74,anchorX:0.5,anchorY:0.92,shRx:24,shRy:7,sway:true},
+"cau-go-muc":{slug:"cau-go-muc",url:"assets/props/cau-go-muc.webp",hasCustomAsset:true,layer:"ground_crossing",h:98,anchorX:0.5,anchorY:0.5,shRx:0,shRy:0},
+"da-nhay":{slug:"da-nhay",url:"assets/props/da-nhay.webp",hasCustomAsset:true,layer:"ground_crossing",h:70,anchorX:0.5,anchorY:0.5,shRx:0,shRy:0},
+"go-da":{slug:"go-da",url:"assets/props/go-da.webp",hasCustomAsset:true,h:112,anchorX:0.5,anchorY:0.93,shRx:52,shRy:14},
+"choi-gac-do":{slug:"choi-gac-do",url:"assets/props/choi-gac-do.webp",hasCustomAsset:true,h:164,anchorX:0.5,anchorY:0.95,shRx:42,shRy:12},
+"cong-lang-nat":{slug:"cong-lang-nat",url:"assets/props/cong-lang-nat.webp",hasCustomAsset:true,h:158,anchorX:0.5,anchorY:0.94,shRx:56,shRy:12}
 };
 var WILD_PROP_SLUGS=Object.keys(WILD_PROP_SPRITES);
 function resolveWildPropSprite(prop,idx){
@@ -814,5 +1219,7 @@ return global.DOMAIN_MAP_DATA.buildDomainZoneConfig(domainId);
 }
 return null;
 }
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,WILD_PROP_SPRITES:WILD_PROP_SPRITES,resolveWildPropSprite:resolveWildPropSprite,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
+var EXPORTED_PMD={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,WILD_PROP_SPRITES:WILD_PROP_SPRITES,resolveWildPropSprite:resolveWildPropSprite,isSafeHub:isSafeHub,edgeHash:edgeHash,buildWildChunkLayout:buildWildChunkLayout,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
+global.PIXEL_MAP_DATA=EXPORTED_PMD;
+if(typeof module!=="undefined"&&module.exports)module.exports=EXPORTED_PMD;
 })(typeof window!=="undefined"?window:globalThis);
