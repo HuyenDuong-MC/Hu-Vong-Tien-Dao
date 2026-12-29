@@ -1104,6 +1104,54 @@ body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn:active:not(
 .hv-domain-exit-btn[hidden]{display:none!important}
 .hv-domain-exit-btn:hover{background:#2a1f38}
 
-
-
-
+/* === LÔ 9G.1: CHIP THỜI TIẾT VÒNG NGOÀI & TOOLTIP (0 backdrop-filter) === */
+.hv-weather-chip{
+  position:absolute;
+  top:calc(max(8px,env(safe-area-inset-top)) + 29px);
+  right:calc(max(8px,env(safe-area-inset-right)) + 42px);
+  z-index:11;pointer-events:auto;
+  padding:3px 8px;border-radius:6px;
+  background:rgba(14,17,20,.88);border:1px solid #3c464e;
+  color:#dce3e6;font-size:10px;font-weight:700;line-height:1.25;letter-spacing:.2px;
+  white-space:nowrap;cursor:pointer;touch-action:manipulation;
+  box-shadow:0 2px 6px rgba(0,0,0,.72);
+}
+.hv-weather-chip:hover{border-color:#6a8792;color:#f2f6f8}
+.hv-weather-chip.is-tide-bleed{
+  background:rgba(36,12,16,.92);border-color:#9e313c;color:#f5cfd4;
+}
+.hv-weather-chip[hidden]{display:none!important}
+.hv-weather-tip{
+  position:absolute;
+  top:calc(max(8px,env(safe-area-inset-top)) + 56px);
+  right:calc(max(8px,env(safe-area-inset-right)) + 42px);
+  z-index:12;pointer-events:auto;
+  max-width:min(230px,64vw);padding:7px 9px;border-radius:7px;
+  background:rgba(13,16,19,.95);border:1px solid #48545e;
+  color:#e4dfd4;box-shadow:0 6px 16px rgba(0,0,0,.84);
+}
+.hv-weather-tip[hidden]{display:none!important}
+.hv-weather-tip-title{display:block;font-size:10.5px;color:#f0ebe0;margin:0 0 3px;letter-spacing:.2px}
+.hv-weather-tip-desc{margin:0;font-size:10px;line-height:1.38;color:#bcc6cc}
+@media (max-width:460px){
+  .hv-weather-chip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 84px);
+    left:max(8px,env(safe-area-inset-left));right:auto;
+    font-size:9.5px;padding:3px 7px;
+  }
+  .hv-weather-tip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 110px);
+    left:max(8px,env(safe-area-inset-left));right:auto;
+    max-width:min(240px,76vw);
+  }
+}
+@media (max-height:330px){
+  .hv-weather-chip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 26px);
+    font-size:9px;padding:2px 6px;
+  }
+  .hv-weather-tip{
+    top:calc(max(8px,env(safe-area-inset-top)) + 48px);
+    max-width:min(220px,54vw);padding:5px 8px;
+  }
+}
