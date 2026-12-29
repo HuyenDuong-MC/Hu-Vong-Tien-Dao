@@ -306,7 +306,7 @@ function performUseNguQuySkill(quyDiId) {
     (mult) => {
       const str = typeof getEffectiveAttr === "function" ? getEffectiveAttr("sucManh", gameState) : Number(gameState.attrs?.sucManh || 0);
       const body = typeof getEffectiveAttr === "function" ? getEffectiveAttr("canCot", gameState) : Number(gameState.attrs?.canCot || 0);
-      const baseDmg = 14 + Math.round(str * 0.75 + body * 0.35);
+      const baseDmg = typeof computeBasicAttackPower === "function" ? computeBasicAttackPower(gameState) : (14 + Math.round(str * 0.75 + body * 0.35));
       const _rawD=Math.max(5,Math.round((Number.isFinite(baseDmg)?baseDmg:14)*(Number.isFinite(Number(mult))?Number(mult):1))),dmg=typeof scalePlayerDamage==="function"?scalePlayerDamage(_rawD):_rawD;
       if(typeof damageCurrentFoe==="function")damageCurrentFoe(dmg);
       return dmg;

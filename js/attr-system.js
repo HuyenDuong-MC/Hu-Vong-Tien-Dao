@@ -114,12 +114,10 @@
   let lastProfileBoxSig = "";
 
   function escHtml(v) {
+    if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
     return String(v ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   const _af=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
@@ -346,14 +344,17 @@
 
   // Wrap ELDRITCH_RULES_SYSTEM.scaleTaintGain để Minh Tâm kháng Ô Nhiễm toàn game
   function wrapTaintResistance() {
+    const eldritchRules = typeof ELDRITCH_RULES_SYSTEM !== "undefined"
+      ? ELDRITCH_RULES_SYSTEM
+      : global.ELDRITCH_RULES_SYSTEM;
     if (
-      typeof global.ELDRITCH_RULES_SYSTEM === "undefined" ||
-      typeof global.ELDRITCH_RULES_SYSTEM.scaleTaintGain !== "function" ||
-      global.ELDRITCH_RULES_SYSTEM.scaleTaintGain._attrWrapped
+      !eldritchRules ||
+      typeof eldritchRules.scaleTaintGain !== "function" ||
+      eldritchRules.scaleTaintGain._attrWrapped
     ) {
       return;
     }
-    const origScale = global.ELDRITCH_RULES_SYSTEM.scaleTaintGain.bind(global.ELDRITCH_RULES_SYSTEM);
+    const origScale = eldritchRules.scaleTaintGain.bind(eldritchRules);
     const wrapped = function (state, baseAmount) {
       const scaled = origScale(state, baseAmount);
       if (!Number.isFinite(scaled) || scaled <= 0 || !state) return Number.isFinite(scaled) ? scaled : 0;
@@ -362,7 +363,7 @@
       return Math.max(1, Math.round(scaled * (1 - resist)));
     };
     wrapped._attrWrapped = true;
-    global.ELDRITCH_RULES_SYSTEM.scaleTaintGain = wrapped;
+    eldritchRules.scaleTaintGain = wrapped;
   }
 
   // Wrap Crafting để nối công thức Tẩy Tủy Đan (chaining an toàn sau content-pack-v23.js)

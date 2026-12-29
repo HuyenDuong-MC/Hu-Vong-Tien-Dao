@@ -616,7 +616,7 @@ function renderWorldMap() {
       data-map-safehub="${safeHubId}"
     >
       <div class="map-zone-top">
-        <span class="map-zone-name"><span class="hv-map-ico" aria-hidden="true">⛩</span><span>Hành Trấn Biên Giới (An Toàn)</span></span>
+        <span class="map-zone-name"><span class="hv-map-ico" aria-hidden="true">◈</span><span>Hành Trấn Biên Giới (An Toàn)</span></span>
         <span class="map-zone-status ${inSafeHub ? "is-current" : "is-open"}">${inSafeHub ? "Đang ở trấn" : "Khu an toàn"}</span>
       </div>
       <div class="map-zone-sub">An toàn tuyệt đối • Không chạm trán yêu tà • Quảng trường &amp; Cổng Thành</div>
@@ -1547,6 +1547,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (document.body) document.body.classList.add("hv-single-shell");
   if (typeof sanitizeEquipmentForBranch === "function") {
     sanitizeEquipmentForBranch(gameState);
+  }
+  if (typeof resumePendingShrineAmbush === "function") {
+    resumePendingShrineAmbush();
   }
 
   document.getElementById("btn-roll-root")?.addEventListener("click", () => {

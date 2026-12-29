@@ -150,6 +150,8 @@ function createInitialState() {
     wildPois: {},
     wildDecayCycle: 0,
     wildHacTrieuActive: false,
+    pendingShrineAmbush: null,
+    sparringSanityCooldownUntil: 0,
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -305,6 +307,7 @@ function spendActionResource(key, state = gameState, now = Date.now()) {
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
+    state.save_epoch = state.save_epoch || SAVE_EPOCH;
     state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
     const curWildCycle = getWildDecayCycle(state);
     state.wildPois = sanitizeWildPoisMap(state.wildPois, curWildCycle);
@@ -405,7 +408,7 @@ function sanitizeClearedChunksMap(rawCleared, nowMs = Date.now()) {
   return out;
 }
 
-const WILD_POIS_CAP = 100;
+const WILD_POIS_CAP = 169;
 
 function getWildDecayCycle(state = gameState) {
   const st = state && typeof state === "object" ? state : null;
@@ -477,6 +480,9 @@ function sanitizeWildPoisMap(rawWildPois, currentCycle = 0) {
   });
   if (entries.length > WILD_POIS_CAP) {
     entries.sort((a, b) => {
+      const aDone = a.rec.poiDone === true;
+      const bDone = b.rec.poiDone === true;
+      if (aDone !== bDone) return aDone ? -1 : 1;
       if (a.activeLit !== b.activeLit) return a.activeLit ? -1 : 1;
       if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
       return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
@@ -664,11 +670,440 @@ function applySafeStateFallbacks(state) {
   if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
     state.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(state.linhDien);
   }
+  const rawSparCd = Number(state.sparringSanityCooldownUntil);
+  state.sparringSanityCooldownUntil = Number.isFinite(rawSparCd) && rawSparCd > 0 ? Math.floor(rawSparCd) : 0;
+  const rawShrine = state.pendingShrineAmbush;
+  state.pendingShrineAmbush = rawShrine && typeof rawShrine === "object" && !Array.isArray(rawShrine) && typeof rawShrine.coordKey === "string" && /^-?\d+,-?\d+$/.test(rawShrine.coordKey.trim())
+    ? {
+        id: typeof rawShrine.id === "string" && rawShrine.id.trim() ? rawShrine.id.trim().slice(0, 96) : `wild_shrine_mob:${rawShrine.coordKey.trim()}`,
+        name: typeof rawShrine.name === "string" && rawShrine.name.trim() ? rawShrine.name.trim().slice(0, 64) : "Oán Thi Miếu Hoang",
+        coordKey: rawShrine.coordKey.trim(),
+        tierMod: clamp(Number(rawShrine.tierMod) || 1, 0.8, 1.6),
+        createdAt: Number.isFinite(Number(rawShrine.createdAt)) && Number(rawShrine.createdAt) > 0 ? Math.floor(Number(rawShrine.createdAt)) : Date.now()
+      }
+    : null;
   normalizeOuterRingState(state, null);
   if (typeof clampLegacyBreakthrough === "function") {
     clampLegacyBreakthrough(state);
   }
   return state;
+}
+
+function sanitizeLoadedState(parsed) {
+  const base = createInitialState();
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return applySafeStateFallbacks(base);
+  }
+
+  const merged = {
+    ...base,
+    ...parsed,
+    attrs: {
+      ...base.attrs,
+      ...(parsed.attrs && typeof parsed.attrs === "object" ? parsed.attrs : {})
+    },
+    allocatedAttrs: {
+      ...base.allocatedAttrs,
+      ...(parsed.allocatedAttrs && typeof parsed.allocatedAttrs === "object" ? parsed.allocatedAttrs : {})
+    },
+    equipped: {
+      ...base.equipped,
+      ...(parsed.equipped && typeof parsed.equipped === "object" ? parsed.equipped : {})
+    },
+    zoneStates: parsed.zoneStates && typeof parsed.zoneStates === "object" ? parsed.zoneStates : {},
+    inventory: Array.isArray(parsed.inventory)
+      ? parsed.inventory.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim())
+      : [],
+    lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
+    logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
+  };
+  delete merged._pendingWildMobClear;
+  if (merged.activeScenario && typeof merged.activeScenario === "object") {
+    delete merged.activeScenario._fxPending;
+  }
+
+  merged.statReqExemptItems = Array.isArray(parsed.statReqExemptItems)
+    ? parsed.statReqExemptItems.filter((id) => typeof id === "string")
+    : Object.values(merged.equipped).filter(Boolean);
+
+  merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
+  merged.chanKhiMaxBonus = Math.max(0, Math.floor(Number(merged.chanKhiMaxBonus) || 0));
+  const chanKhiCap = 100 + merged.chanKhiMaxBonus;
+  merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, chanKhiCap);
+  merged.minhHon = clamp(Math.floor(Number(merged.minhHon) || 0), 0, 100);
+  merged.huyetKhi = clamp(Math.floor(Number(merged.huyetKhi) || 0), 0, 100);
+  merged.kimThanTurns = clamp(Math.floor(Number(merged.kimThanTurns) || 0), 0, 2);
+  merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
+  if (!Array.isArray(merged.thangCapSeen)) merged.thangCapSeen = [];
+  if (!Array.isArray(merged.thongHuyetDone)) merged.thongHuyetDone = [];
+  if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.normalize === "function") {
+    WEATHER_SYSTEM.normalize(merged);
+  } else if (!merged.weather || typeof merged.weather !== "object") {
+    merged.weather = { id: "am-tram", turnsLeft: 7, changedAt: Date.now(), forcedByItem: false };
+  }
+  merged.loiMinigameCooldown = Math.max(0, Math.floor(Number(merged.loiMinigameCooldown) || 0));
+  merged.quickSlots = Array.isArray(parsed.quickSlots) ? [0, 1, 2].map((i) => typeof parsed.quickSlots[i] === "string" ? parsed.quickSlots[i] : null) : [null, null, null];
+  if (![null, "default", "nhan-dao", "dia-dao", "thien-dao", "quy-di", "me-vong"].includes(merged.kimDanGrade)) {
+    merged.kimDanGrade = null;
+  }
+  if (![null, "pending", "continue", "absorb"].includes(merged.nguyenAnhChoice)) {
+    merged.nguyenAnhChoice = null;
+  }
+  const dangGiaiCount = Number(merged.dangGiaiCount);
+  const activeUntil = Number(merged.dangGiaiActiveUntil);
+  const cooldownUntil = Number(merged.dangGiaiCooldownUntil);
+  merged.dangGiaiCount = Number.isFinite(dangGiaiCount) ? Math.max(0, Math.floor(dangGiaiCount)) : 0;
+  merged.dangGiaiFreeNext = merged.dangGiaiFreeNext === true;
+  merged.dangGiaiActiveUntil = Number.isFinite(activeUntil) ? Math.max(0, activeUntil) : 0;
+  merged.dangGiaiCooldownUntil = Number.isFinite(cooldownUntil) ? Math.max(0, cooldownUntil) : 0;
+  merged.hienTeStance = [0, DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier, "triNhuan"].includes(merged.hienTeStance) ? merged.hienTeStance : 0;
+  merged.maskShards = clamp(Math.floor(Number(merged.maskShards) || 0), 0, DAOGUI_CONFIG.shards.required - 1);
+  const maskTickAt = Number(merged.maskTickAt);
+  merged.maskTickAt = Number.isFinite(maskTickAt) ? Math.max(0, maskTickAt) : 0;
+  merged.maskDamageReady = merged.maskDamageReady === true;
+  const penalty = merged.xuongSongPenalty;
+  merged.xuongSongPenalty = penalty && typeof penalty === "object"
+    ? {
+        hpPct: clamp(Number(penalty.hpPct) || 0, 0, 1),
+        msPct: clamp(Number(penalty.msPct) || 0, 0, 1)
+      }
+    : null;
+
+  if (Number(parsed.cultivationVersion || 1) < 2) {
+    const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);
+    merged.realmIndex = Math.floor(previousIndex / 3) * 9 + (previousIndex % 3) * 3;
+    merged.cultivationVersion = 2;
+  }
+  merged.realmIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 80);
+  const _pmp = merged.pixelMapPos;
+  merged.pixelMapPos = _pmp && typeof _pmp === "object" && !Array.isArray(_pmp) && typeof _pmp.zoneId === "string" && _pmp.zoneId.trim() && typeof _pmp.x === "number" && Number.isFinite(_pmp.x) && typeof _pmp.y === "number" && Number.isFinite(_pmp.y)
+    ? { zoneId: _pmp.zoneId.trim(), x: Math.max(0, Math.round(_pmp.x)), y: Math.max(0, Math.round(_pmp.y)), facing: ["up","down","left","right"].includes(_pmp.facing) ? _pmp.facing : "up", ...(Number.isFinite(Number(_pmp.layoutVersion)) ? { layoutVersion: Math.max(1, Math.floor(Number(_pmp.layoutVersion))) } : {}) }
+    : null;
+  const _safeHubId = (typeof PIXEL_MAP_DATA !== "undefined" && PIXEL_MAP_DATA.SAFE_HUB_ID) || "hanh-tran-bien-gioi";
+  merged.pixelMapSafeHub = typeof parsed.pixelMapSafeHub === "boolean"
+    ? parsed.pixelMapSafeHub
+    : (!merged.pixelMapPos || merged.pixelMapPos.zoneId === _safeHubId);
+  normalizeOuterRingState(merged, parsed);
+  if (
+    merged.nguyenAnhChoice == null &&
+    merged.branchId === "luyen-khi" &&
+    Math.floor(merged.realmIndex / 9) + 1 >= 5
+  ) {
+    merged.nguyenAnhChoice = "continue";
+  }
+  merged.freeAttrPoints = Math.max(0, Math.floor(Number(merged.freeAttrPoints) || 0));
+  const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+  Object.keys(base.attrs).forEach((key) => {
+    const attrValue = Number(merged.attrs[key]);
+    const allocatedValue = Number(merged.allocatedAttrs[key]);
+    merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, attrCap);
+    merged.allocatedAttrs[key] = Math.max(0, Math.floor(Number.isFinite(allocatedValue) ? allocatedValue : 0));
+  });
+
+  if (typeof clampLegacyBreakthrough === "function") {
+    clampLegacyBreakthrough(merged);
+  }
+
+  merged.ghostTaint = safeStateNum(merged.ghostTaint, 0, 0, 100);
+  merged.mutTaint = safeStateNum(merged.mutTaint, 0, 0, 100);
+  merged.maxHp = safeStateNum(merged.maxHp, 100, 50, 1e9);
+  merged.dangGiaiShield = clamp(Number(merged.dangGiaiShield) || 0, 0, Number(merged.maxHp || 100) * DAOGUI_CONFIG.dangGiai.shieldMaxHpPct);
+  merged.hp = safeStateNum(merged.hp, merged.maxHp, 0, merged.maxHp);
+  merged.maxSanity = safeStateNum(merged.maxSanity, 100, 50, 1e9);
+  merged.sanity = safeStateNum(merged.sanity, merged.maxSanity, 0, merged.maxSanity);
+  merged.branchMaxCore = safeStateNum(merged.branchMaxCore, 80, 10, 1e9);
+  merged.branchCore = safeStateNum(merged.branchCore, merged.branchMaxCore, 0, merged.branchMaxCore);
+  merged.xp = safeStateNum(merged.xp, 0, 0, 1e12);
+  merged.organDamage = typeof sanitizeOrganDamage === "function"
+    ? sanitizeOrganDamage(merged.organDamage)
+    : (merged.organDamage && typeof merged.organDamage === "object" && !Array.isArray(merged.organDamage)
+      ? merged.organDamage
+      : { tam: 0, can: 0, ty: 0, phe: 0, than: 0 });
+  merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
+  if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
+    LINH_DI_DATA.registerIntoNguQuyPool();
+  }
+  merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
+  merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
+    ? parsed.equippedTitle.trim()
+    : null;
+  normalizeHudState(merged, parsed);
+  merged.unlockedTitles = Array.isArray(parsed.unlockedTitles)
+    ? Array.from(new Set(parsed.unlockedTitles.filter((id) => typeof id === "string" && id.trim())))
+    : [];
+  const cm = parsed.cloudMeta && typeof parsed.cloudMeta === "object" ? parsed.cloudMeta : {};
+  merged.cloudMeta = {
+    revision: Math.max(0, Math.floor(Number(cm.revision) || 0)),
+    lastSyncAt: Math.max(0, Number(cm.lastSyncAt) || 0),
+    userId: typeof cm.userId === "string" && cm.userId ? cm.userId : null,
+    daoHao: typeof cm.daoHao === "string" ? cm.daoHao.trim().slice(0, 28) : ""
+  };
+
+  merged.linhThach = Math.max(0, Math.floor(Number(merged.linhThach) || 0));
+  merged.manuals = Array.isArray(parsed.manuals)
+    ? Array.from(new Set(parsed.manuals.filter((id) => typeof id === "string" && id.trim())))
+    : [];
+  const eqMan = parsed.equippedManuals && typeof parsed.equippedManuals === "object" ? parsed.equippedManuals : {};
+  merged.equippedManuals = {
+    chuTu: typeof eqMan.chuTu === "string" && merged.manuals.includes(eqMan.chuTu) ? eqMan.chuTu : null,
+    khongHoa: typeof eqMan.khongHoa === "string" && merged.manuals.includes(eqMan.khongHoa) ? eqMan.khongHoa : null,
+    phuTro: typeof eqMan.phuTro === "string" && merged.manuals.includes(eqMan.phuTro) ? eqMan.phuTro : null
+  };
+  merged.manualFragments = Math.max(0, Math.floor(Number(parsed.manualFragments) || 0));
+  merged.equippedFurnace = typeof parsed.equippedFurnace === "string" && parsed.equippedFurnace.trim()
+    ? parsed.equippedFurnace.trim()
+    : null;
+  merged.furnaceDropCounts = parsed.furnaceDropCounts && typeof parsed.furnaceDropCounts === "object" ? parsed.furnaceDropCounts : {};
+  const alch = parsed.alchemyStats && typeof parsed.alchemyStats === "object" ? parsed.alchemyStats : {};
+  merged.alchemyStats = {
+    craftedCount: Math.max(0, Math.floor(Number(alch.craftedCount) || 0)),
+    successCount: Math.max(0, Math.floor(Number(alch.successCount) || 0)),
+    explodeCount: Math.max(0, Math.floor(Number(alch.explodeCount) || 0)),
+    highGradeCount: Math.max(0, Math.floor(Number(alch.highGradeCount) || 0)),
+    level: clamp(Math.floor(Number(alch.level) || 1), 1, 10),
+    exp: Math.max(0, Math.floor(Number(alch.exp) || 0))
+  };
+  const gRaw = parsed.garden && typeof parsed.garden === "object" ? parsed.garden : {};
+  const gPlots = [0, 1, 2, 3, 4, 5].map((i) => {
+    const p = Array.isArray(gRaw.plots) ? gRaw.plots[i] : null;
+    if (p && typeof p === "object" && typeof p.seedId === "string" && p.seedId) {
+      const mt = Math.max(1, Math.floor(Number(p.maxTurns) || 4));
+      return {
+        seedId: p.seedId,
+        progress: clamp(Math.floor(Number(p.progress) || 0), 0, mt),
+        maxTurns: mt,
+        nurtured: Boolean(p.nurtured)
+      };
+    }
+    return null;
+  });
+  merged.garden = {
+    unlockedPlots: clamp(Math.floor(Number(gRaw.unlockedPlots) || 3), 3, 6),
+    soilLevel: clamp(Math.floor(Number(gRaw.soilLevel) || 1), 1, 5),
+    plots: gPlots,
+    harvestedTotal: Math.max(0, Math.floor(Number(gRaw.harvestedTotal) || 0)),
+    mutatedTotal: Math.max(0, Math.floor(Number(gRaw.mutatedTotal) || 0))
+  };
+
+  if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
+    merged.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(parsed.linhDien);
+  } else {
+    const ldRaw = parsed.linhDien && typeof parsed.linhDien === "object" ? parsed.linhDien : {};
+    const ldSrc = Array.isArray(ldRaw.plots) ? ldRaw.plots : [];
+    const ldValidStates = { empty: 1, growing: 1, ready: 1, mutated: 1, withered: 1 };
+    const ldPlots = [0, 1, 2, 3, 4, 5].map((i) => {
+      const sp = ldSrc[i];
+      const unlocked = i < 3 ? true : Boolean(sp && sp.unlocked);
+      if (!sp || typeof sp !== "object") {
+        return { unlocked, seedId: null, plantedAt: 0, lastCalcAt: 0, elapsedMs: 0, targetMs: 0, wateredUntil: 0, dryMs: 0, mutChecked: false, state: "empty" };
+      }
+      const seedId = typeof sp.seedId === "string" && sp.seedId.trim() ? sp.seedId.trim() : null;
+      let stName = typeof sp.state === "string" && ldValidStates[sp.state] ? sp.state : "empty";
+      if (!unlocked || !seedId) stName = "empty";
+      const targetMs = stName === "empty" ? 0 : clamp(Math.floor(Number(sp.targetMs) || 900000), 1000, 126000000);
+      return {
+        unlocked,
+        seedId: stName === "empty" ? null : seedId,
+        plantedAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.plantedAt) || 0)),
+        lastCalcAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.lastCalcAt) || 0)),
+        elapsedMs: stName === "empty" ? 0 : clamp(Number(sp.elapsedMs) || 0, 0, targetMs),
+        targetMs,
+        wateredUntil: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.wateredUntil) || 0)),
+        dryMs: stName === "empty" ? 0 : Math.max(0, Number(sp.dryMs) || 0),
+        mutChecked: stName === "empty" ? false : Boolean(sp.mutChecked),
+        state: stName
+      };
+    });
+    merged.linhDien = {
+      level: Math.max(1, Math.floor(Number(ldRaw.level) || 1)),
+      lastClockMs: Math.max(0, Math.floor(Number(ldRaw.lastClockMs) || 0)),
+      serverNowOffset: Math.floor(Number(ldRaw.serverNowOffset) || 0),
+      plots: ldPlots
+    };
+  }
+
+  // v3.1.0: Chuẩn hóa dữ liệu Dị Hỏa & Hỏa Chủng (fallback mặc định cho save cũ)
+  merged.flames = Array.isArray(parsed.flames)
+    ? Array.from(new Set(parsed.flames.filter((id) => typeof id === "string" && id.trim())))
+    : [];
+  merged.activeFlame =
+    typeof parsed.activeFlame === "string" && merged.flames.includes(parsed.activeFlame)
+      ? parsed.activeFlame
+      : null;
+  const rawMarks = parsed.pillFlameMarks && typeof parsed.pillFlameMarks === "object" ? parsed.pillFlameMarks : {};
+  const cleanMarks = {};
+  Object.keys(rawMarks).forEach((pillId) => {
+    if (!pillId || !Array.isArray(rawMarks[pillId])) return;
+    const entries = rawMarks[pillId]
+      .filter((m) => m && typeof m === "object")
+      .map((m) => ({
+        flameId: typeof m.flameId === "string" ? m.flameId : "",
+        flameName: typeof m.flameName === "string" ? m.flameName : "Dị Hỏa",
+        ghost: Math.max(0, Math.floor(Number(m.ghost) || 0)),
+        mut: Math.max(0, Math.floor(Number(m.mut) || 0))
+      }))
+      .filter((m) => m.ghost > 0 || m.mut > 0);
+    if (entries.length) cleanMarks[pillId] = entries;
+  });
+  merged.pillFlameMarks = cleanMarks;
+  const rawEnc = parsed.pendingFlameEncounter && typeof parsed.pendingFlameEncounter === "object"
+    ? parsed.pendingFlameEncounter
+    : null;
+  merged.pendingFlameEncounter =
+    rawEnc && typeof rawEnc.flameId === "string" && rawEnc.flameId.trim() && !merged.flames.includes(rawEnc.flameId)
+      ? {
+          flameId: rawEnc.flameId.trim(),
+          source: typeof rawEnc.source === "string" ? rawEnc.source : "Kỳ Ngộ Dị Hỏa"
+        }
+      : null;
+
+  // v3.1.1: Chuẩn hóa dữ liệu 160 Tâm Pháp & Thông Thạo (fallback mặc định cho save cũ, giữ nguyên manuals/equippedManuals)
+  const mindCat = typeof MIND_METHODS_CATALOG !== "undefined" ? MIND_METHODS_CATALOG : null;
+  const isValidMindId = (id) => typeof id === "string" && id.trim() && (!mindCat || Boolean(mindCat.getById(id)));
+  merged.mindMethods = Array.isArray(parsed.mindMethods)
+    ? Array.from(new Set(parsed.mindMethods.filter(isValidMindId)))
+    : [];
+  merged.activeMindMethod =
+    typeof parsed.activeMindMethod === "string" && merged.mindMethods.includes(parsed.activeMindMethod)
+      ? parsed.activeMindMethod
+      : null;
+  const rawMindMastery = parsed.mindMethodMastery && typeof parsed.mindMethodMastery === "object"
+    ? parsed.mindMethodMastery
+    : {};
+  const cleanMindMastery = {};
+  Object.keys(rawMindMastery).forEach((id) => {
+    if (!isValidMindId(id)) return;
+    const cap = mindCat ? mindCat.getById(id).cap : 9999;
+    const val = Math.max(0, Math.min(cap, Math.floor(Number(rawMindMastery[id]) || 0)));
+    if (val > 0 || merged.mindMethods.includes(id)) cleanMindMastery[id] = val;
+  });
+  merged.mindMethodMastery = cleanMindMastery;
+  const rawMindInherited = parsed.mindMethodInherited && typeof parsed.mindMethodInherited === "object"
+    ? parsed.mindMethodInherited
+    : {};
+  const cleanMindInherited = {};
+  Object.keys(rawMindInherited).forEach((id) => {
+    if (isValidMindId(id) && rawMindInherited[id]) cleanMindInherited[id] = true;
+  });
+  merged.mindMethodInherited = cleanMindInherited;
+  const rawMindTick = Number(parsed.mindMethodLastTick);
+  merged.mindMethodLastTick = Number.isFinite(rawMindTick) && rawMindTick >= 0 ? Math.floor(rawMindTick) : 0;
+  const rawMindFrags = parsed.mindMethodFragments && typeof parsed.mindMethodFragments === "object"
+    ? parsed.mindMethodFragments
+    : {};
+  const cleanMindFrags = {};
+  Object.keys(rawMindFrags).forEach((k) => {
+    const rank = Math.floor(Number(k));
+    const cnt = Math.max(0, Math.floor(Number(rawMindFrags[k]) || 0));
+    if (rank >= 1 && rank <= 10 && cnt > 0) cleanMindFrags[String(rank)] = cnt;
+  });
+  merged.mindMethodFragments = cleanMindFrags;
+  const rawMindItems = parsed.mindMethodItems && typeof parsed.mindMethodItems === "object"
+    ? parsed.mindMethodItems
+    : {};
+  const cleanMindItems = {};
+  Object.keys(rawMindItems).forEach((id) => {
+    if (!isValidMindId(id)) return;
+    const cnt = Math.max(0, Math.floor(Number(rawMindItems[id]) || 0));
+    if (cnt > 0) cleanMindItems[id] = cnt;
+  });
+  merged.mindMethodItems = cleanMindItems;
+
+  // v3.1.3: Chuẩn hóa dữ liệu Độ Khó 5 trụ cột & Buff Đan (fallback mặc định cho save cũ, giữ revision sync)
+  const diffCfg = typeof DIFFICULTY_CONFIG !== "undefined" ? DIFFICULTY_CONFIG : null;
+  const validDiffModes = diffCfg ? Object.keys(diffCfg.PRESETS) : ["normal", "hell", "abyss"];
+  merged.difficultyMode = validDiffModes.includes(parsed.difficultyMode)
+    ? parsed.difficultyMode
+    : (diffCfg?.ACTIVE_DIFFICULTY || "hell");
+  const rawInj = Number(parsed.injuryUntil);
+  merged.injuryUntil = Number.isFinite(rawInj) && rawInj > 0 ? Math.floor(rawInj) : 0;
+  merged.pillToxicity = clamp(Math.round((Number(parsed.pillToxicity) || 0) * 10) / 10, 0, 120);
+  const rawToxTick = Number(parsed.toxicityLastTick);
+  merged.toxicityLastTick = Number.isFinite(rawToxTick) && rawToxTick >= 0 ? Math.floor(rawToxTick) : 0;
+  merged.meridianInstability = clamp(Math.round((Number(parsed.meridianInstability) || 0) * 10) / 10, 0, 100);
+  const rawInsTick = Number(parsed.instabilityLastTick);
+  merged.instabilityLastTick = Number.isFinite(rawInsTick) && rawInsTick >= 0 ? Math.floor(rawInsTick) : 0;
+  const rawWear = parsed.furnaceWear && typeof parsed.furnaceWear === "object" ? parsed.furnaceWear : {};
+  const cleanWear = {};
+  Object.keys(rawWear).forEach((fid) => {
+    if (!fid || typeof fid !== "string") return;
+    const w = clamp(Math.floor(Number(rawWear[fid]) || 0), 0, 100);
+    if (w > 0) cleanWear[fid] = w;
+  });
+  merged.furnaceWear = cleanWear;
+  const rawBuffs = Array.isArray(parsed.activePillBuffs) ? parsed.activePillBuffs : [];
+  merged.activePillBuffs = rawBuffs
+    .filter((b) => b && typeof b === "object" && typeof b.id === "string" && b.id.trim())
+    .map((b) => ({
+      id: b.id.trim(),
+      name: String(b.name || b.id),
+      atkPct: Number(b.atkPct || 0),
+      defPct: Number(b.defPct || 0),
+      hpPct: Number(b.hpPct || 0),
+      qiRatePct: Number(b.qiRatePct || 0),
+      breakthroughBonusPct: Number(b.breakthroughBonusPct || 0),
+      dmgReducePct: Number(b.dmgReducePct || 0),
+      hazardResist: Boolean(b.hazardResist),
+      remainingTurns: b.remainingTurns != null ? Math.max(0, Math.floor(Number(b.remainingTurns) || 0)) : null,
+      expiresAt: b.expiresAt != null ? Math.max(0, Math.floor(Number(b.expiresAt) || 0)) : 0
+    }))
+    .filter((b) => b.remainingTurns == null || b.remainingTurns > 0);
+
+  let storedEpochNow = "";
+  try {
+    storedEpochNow = typeof localStorage !== "undefined" ? (localStorage.getItem(SAVE_EPOCH_KEY) || "") : "";
+  } catch (_) {}
+  merged.save_epoch = typeof parsed.save_epoch === "string" && parsed.save_epoch.trim()
+    ? parsed.save_epoch.trim()
+    : (storedEpochNow === SAVE_EPOCH ? SAVE_EPOCH : "");
+
+  const rawSparCd = Number(parsed.sparringSanityCooldownUntil);
+  merged.sparringSanityCooldownUntil = Number.isFinite(rawSparCd) && rawSparCd > 0 ? Math.floor(rawSparCd) : 0;
+  const rawShrineAmbush = parsed.pendingShrineAmbush;
+  merged.pendingShrineAmbush = rawShrineAmbush && typeof rawShrineAmbush === "object" && !Array.isArray(rawShrineAmbush) && typeof rawShrineAmbush.coordKey === "string" && /^-?\d+,-?\d+$/.test(rawShrineAmbush.coordKey.trim())
+    ? {
+        id: typeof rawShrineAmbush.id === "string" && rawShrineAmbush.id.trim() ? rawShrineAmbush.id.trim().slice(0, 96) : `wild_shrine_mob:${rawShrineAmbush.coordKey.trim()}`,
+        name: typeof rawShrineAmbush.name === "string" && rawShrineAmbush.name.trim() ? rawShrineAmbush.name.trim().slice(0, 64) : "Oán Thi Miếu Hoang",
+        coordKey: rawShrineAmbush.coordKey.trim(),
+        tierMod: clamp(Number(rawShrineAmbush.tierMod) || 1, 0.8, 1.6),
+        createdAt: Number.isFinite(Number(rawShrineAmbush.createdAt)) && Number(rawShrineAmbush.createdAt) > 0 ? Math.floor(Number(rawShrineAmbush.createdAt)) : Date.now()
+      }
+    : null;
+
+  const rawPity = parsed.floorSpawnPity && typeof parsed.floorSpawnPity === "object" ? parsed.floorSpawnPity : {};
+  const cleanPity = {};
+  Object.keys(rawPity).forEach((fk) => {
+    const entry = rawPity[fk];
+    if (!entry || typeof entry !== "object") return;
+    cleanPity[String(fk)] = {
+      fights: Math.max(0, Math.floor(Number(entry.fights) || 0)),
+      sinceBoss: Math.max(0, Math.floor(Number(entry.sinceBoss) || 0)),
+      sinceHiddenBoss: Math.max(0, Math.floor(Number(entry.sinceHiddenBoss) || 0))
+    };
+  });
+  merged.floorSpawnPity = cleanPity;
+
+  if (merged.isDead) {
+    merged.hp = 0;
+    merged.activeMinigame = null;
+  } else if (merged.activeMinigame != null) {
+    const mg = merged.activeMinigame;
+    if (!mg || typeof mg !== "object" || Array.isArray(mg)) {
+      merged.activeMinigame = null;
+    } else {
+      const mgType = String(mg.kind || mg.type || mg.id || "");
+      if (mgType === "nguyen_anh_choice" || mgType === "nguyen-anh-choice") {
+        if (merged.nguyenAnhChoice !== "pending") merged.activeMinigame = null;
+      } else {
+        const hasValidChoices = Array.isArray(mg.choices) && mg.choices.some(
+          (c) => c && typeof c === "object" && typeof c.id === "string" && c.id.trim() && typeof c.label === "string" && c.label.trim()
+        );
+        if (!hasValidChoices) merged.activeMinigame = null;
+      }
+    }
+  }
+  refreshActionResources(merged);
+  return merged;
 }
 
 function loadGameState() {
@@ -679,396 +1114,7 @@ function loadGameState() {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
     if (!raw) return applySafeStateFallbacks(base);
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return applySafeStateFallbacks(base);
-
-    const merged = {
-      ...base,
-      ...parsed,
-      attrs: {
-        ...base.attrs,
-        ...(parsed.attrs && typeof parsed.attrs === "object" ? parsed.attrs : {})
-      },
-      allocatedAttrs: {
-        ...base.allocatedAttrs,
-        ...(parsed.allocatedAttrs && typeof parsed.allocatedAttrs === "object" ? parsed.allocatedAttrs : {})
-      },
-      equipped: {
-        ...base.equipped,
-        ...(parsed.equipped && typeof parsed.equipped === "object" ? parsed.equipped : {})
-      },
-      zoneStates: parsed.zoneStates && typeof parsed.zoneStates === "object" ? parsed.zoneStates : {},
-      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
-      lockedButtonIds: Array.isArray(parsed.lockedButtonIds) ? parsed.lockedButtonIds : [],
-      logs: Array.isArray(parsed.logs) && parsed.logs.length > 0 ? parsed.logs.slice(0, 80) : base.logs
-    };
-    delete merged._pendingWildMobClear;
-    if (merged.activeScenario && typeof merged.activeScenario === "object") {
-      delete merged.activeScenario._fxPending;
-    }
-
-    merged.statReqExemptItems = Array.isArray(parsed.statReqExemptItems)
-      ? parsed.statReqExemptItems.filter((id) => typeof id === "string")
-      : Object.values(merged.equipped).filter(Boolean);
-
-    merged.kiemKhi = clamp(Math.floor(Number(merged.kiemKhi) || 0), 0, 100);
-    merged.chanKhiMaxBonus = Math.max(0, Math.floor(Number(merged.chanKhiMaxBonus) || 0));
-    const chanKhiCap = 100 + merged.chanKhiMaxBonus;
-    merged.chanKhi = clamp(Math.floor(Number(merged.chanKhi) || 0), 0, chanKhiCap);
-    merged.minhHon = clamp(Math.floor(Number(merged.minhHon) || 0), 0, 100);
-    merged.huyetKhi = clamp(Math.floor(Number(merged.huyetKhi) || 0), 0, 100);
-    merged.kimThanTurns = clamp(Math.floor(Number(merged.kimThanTurns) || 0), 0, 2);
-    merged.kimThanReduction = clamp(Number(merged.kimThanReduction) || 0, 0, 0.35);
-    if (!Array.isArray(merged.thangCapSeen)) merged.thangCapSeen = [];
-    if (!Array.isArray(merged.thongHuyetDone)) merged.thongHuyetDone = [];
-    if (typeof WEATHER_SYSTEM !== "undefined" && typeof WEATHER_SYSTEM.normalize === "function") {
-      WEATHER_SYSTEM.normalize(merged);
-    } else if (!merged.weather || typeof merged.weather !== "object") {
-      merged.weather = { id: "am-tram", turnsLeft: 7, changedAt: Date.now(), forcedByItem: false };
-    }
-    merged.loiMinigameCooldown = Math.max(0, Math.floor(Number(merged.loiMinigameCooldown) || 0));
-    merged.quickSlots = Array.isArray(parsed.quickSlots) ? [0, 1, 2].map((i) => typeof parsed.quickSlots[i] === "string" ? parsed.quickSlots[i] : null) : [null, null, null];
-    if (![null, "default", "nhan-dao", "dia-dao", "thien-dao", "quy-di", "me-vong"].includes(merged.kimDanGrade)) {
-      merged.kimDanGrade = null;
-    }
-    if (![null, "pending", "continue", "absorb"].includes(merged.nguyenAnhChoice)) {
-      merged.nguyenAnhChoice = null;
-    }
-    const dangGiaiCount = Number(merged.dangGiaiCount);
-    const activeUntil = Number(merged.dangGiaiActiveUntil);
-    const cooldownUntil = Number(merged.dangGiaiCooldownUntil);
-    merged.dangGiaiCount = Number.isFinite(dangGiaiCount) ? Math.max(0, Math.floor(dangGiaiCount)) : 0;
-    merged.dangGiaiFreeNext = merged.dangGiaiFreeNext === true;
-    merged.dangGiaiActiveUntil = Number.isFinite(activeUntil) ? Math.max(0, activeUntil) : 0;
-    merged.dangGiaiCooldownUntil = Number.isFinite(cooldownUntil) ? Math.max(0, cooldownUntil) : 0;
-    merged.dangGiaiShield = clamp(Number(merged.dangGiaiShield) || 0, 0, Number(merged.maxHp || 100) * DAOGUI_CONFIG.dangGiai.shieldMaxHpPct);
-    merged.hienTeStance = [0, DAOGUI_CONFIG.altarOffering.five.tier, DAOGUI_CONFIG.altarOffering.fifteen.tier, "triNhuan"].includes(merged.hienTeStance) ? merged.hienTeStance : 0;
-    merged.maskShards = clamp(Math.floor(Number(merged.maskShards) || 0), 0, DAOGUI_CONFIG.shards.required - 1);
-    const maskTickAt = Number(merged.maskTickAt);
-    merged.maskTickAt = Number.isFinite(maskTickAt) ? Math.max(0, maskTickAt) : 0;
-    merged.maskDamageReady = merged.maskDamageReady === true;
-    const penalty = merged.xuongSongPenalty;
-    merged.xuongSongPenalty = penalty && typeof penalty === "object"
-      ? {
-          hpPct: clamp(Number(penalty.hpPct) || 0, 0, 1),
-          msPct: clamp(Number(penalty.msPct) || 0, 0, 1)
-        }
-      : null;
-
-    if (Number(parsed.cultivationVersion || 1) < 2) {
-      const previousIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 26);
-      merged.realmIndex = Math.floor(previousIndex / 3) * 9 + (previousIndex % 3) * 3;
-      merged.cultivationVersion = 2;
-    }
-    merged.realmIndex = clamp(Math.floor(Number(merged.realmIndex) || 0), 0, 80);
-    const _pmp = merged.pixelMapPos;
-    merged.pixelMapPos = _pmp && typeof _pmp === "object" && !Array.isArray(_pmp) && typeof _pmp.zoneId === "string" && _pmp.zoneId.trim() && typeof _pmp.x === "number" && Number.isFinite(_pmp.x) && typeof _pmp.y === "number" && Number.isFinite(_pmp.y)
-      ? { zoneId: _pmp.zoneId.trim(), x: Math.max(0, Math.round(_pmp.x)), y: Math.max(0, Math.round(_pmp.y)), facing: ["up","down","left","right"].includes(_pmp.facing) ? _pmp.facing : "up", ...(Number.isFinite(Number(_pmp.layoutVersion)) ? { layoutVersion: Math.max(1, Math.floor(Number(_pmp.layoutVersion))) } : {}) }
-      : null;
-    const _safeHubId = (typeof PIXEL_MAP_DATA !== "undefined" && PIXEL_MAP_DATA.SAFE_HUB_ID) || "hanh-tran-bien-gioi";
-    merged.pixelMapSafeHub = typeof parsed.pixelMapSafeHub === "boolean"
-      ? parsed.pixelMapSafeHub
-      : (!merged.pixelMapPos || merged.pixelMapPos.zoneId === _safeHubId);
-    normalizeOuterRingState(merged, parsed);
-    if (
-      merged.nguyenAnhChoice == null &&
-      merged.branchId === "luyen-khi" &&
-      Math.floor(merged.realmIndex / 9) + 1 >= 5
-    ) {
-      merged.nguyenAnhChoice = "continue";
-    }
-    merged.freeAttrPoints = Math.max(0, Math.floor(Number(merged.freeAttrPoints) || 0));
-    const attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
-    Object.keys(base.attrs).forEach((key) => {
-      const attrValue = Number(merged.attrs[key]);
-      const allocatedValue = Number(merged.allocatedAttrs[key]);
-      merged.attrs[key] = clamp(Number.isFinite(attrValue) ? attrValue : base.attrs[key], 0, attrCap);
-      merged.allocatedAttrs[key] = Math.max(0, Math.floor(Number.isFinite(allocatedValue) ? allocatedValue : 0));
-    });
-
-    if (typeof clampLegacyBreakthrough === "function") {
-      clampLegacyBreakthrough(merged);
-    }
-
-    merged.ghostTaint = safeStateNum(merged.ghostTaint, 0, 0, 100);
-    merged.mutTaint = safeStateNum(merged.mutTaint, 0, 0, 100);
-    merged.maxHp = safeStateNum(merged.maxHp, 100, 50, 1e9);
-    merged.hp = safeStateNum(merged.hp, merged.maxHp, 0, merged.maxHp);
-    merged.maxSanity = safeStateNum(merged.maxSanity, 100, 50, 1e9);
-    merged.sanity = safeStateNum(merged.sanity, merged.maxSanity, 0, merged.maxSanity);
-    merged.branchMaxCore = safeStateNum(merged.branchMaxCore, 80, 10, 1e9);
-    merged.branchCore = safeStateNum(merged.branchCore, merged.branchMaxCore, 0, merged.branchMaxCore);
-    merged.xp = safeStateNum(merged.xp, 0, 0, 1e12);
-    merged.organDamage = typeof sanitizeOrganDamage === "function"
-      ? sanitizeOrganDamage(merged.organDamage)
-      : (merged.organDamage && typeof merged.organDamage === "object" && !Array.isArray(merged.organDamage)
-        ? merged.organDamage
-        : { tam: 0, can: 0, ty: 0, phe: 0, than: 0 });
-    merged.organCollapsedFlags = merged.organCollapsedFlags && typeof merged.organCollapsedFlags === "object" ? merged.organCollapsedFlags : {};
-    if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
-      LINH_DI_DATA.registerIntoNguQuyPool();
-    }
-    merged.nguQuy = typeof sanitizeNguQuy === "function" ? sanitizeNguQuy(merged.nguQuy) : (Array.isArray(merged.nguQuy) ? merged.nguQuy : []);
-    merged.equippedTitle = typeof parsed.equippedTitle === "string" && parsed.equippedTitle.trim()
-      ? parsed.equippedTitle.trim()
-      : null;
-    normalizeHudState(merged, parsed);
-    merged.unlockedTitles = Array.isArray(parsed.unlockedTitles)
-      ? Array.from(new Set(parsed.unlockedTitles.filter((id) => typeof id === "string" && id.trim())))
-      : [];
-    const cm = parsed.cloudMeta && typeof parsed.cloudMeta === "object" ? parsed.cloudMeta : {};
-    merged.cloudMeta = {
-      revision: Math.max(0, Math.floor(Number(cm.revision) || 0)),
-      lastSyncAt: Math.max(0, Number(cm.lastSyncAt) || 0),
-      userId: typeof cm.userId === "string" && cm.userId ? cm.userId : null,
-      daoHao: typeof cm.daoHao === "string" ? cm.daoHao.trim().slice(0, 28) : ""
-    };
-
-    merged.linhThach = Math.max(0, Math.floor(Number(merged.linhThach) || 0));
-    merged.manuals = Array.isArray(parsed.manuals)
-      ? Array.from(new Set(parsed.manuals.filter((id) => typeof id === "string" && id.trim())))
-      : [];
-    const eqMan = parsed.equippedManuals && typeof parsed.equippedManuals === "object" ? parsed.equippedManuals : {};
-    merged.equippedManuals = {
-      chuTu: typeof eqMan.chuTu === "string" && merged.manuals.includes(eqMan.chuTu) ? eqMan.chuTu : null,
-      khongHoa: typeof eqMan.khongHoa === "string" && merged.manuals.includes(eqMan.khongHoa) ? eqMan.khongHoa : null,
-      phuTro: typeof eqMan.phuTro === "string" && merged.manuals.includes(eqMan.phuTro) ? eqMan.phuTro : null
-    };
-    merged.manualFragments = Math.max(0, Math.floor(Number(parsed.manualFragments) || 0));
-    merged.equippedFurnace = typeof parsed.equippedFurnace === "string" && parsed.equippedFurnace.trim()
-      ? parsed.equippedFurnace.trim()
-      : null;
-    merged.furnaceDropCounts = parsed.furnaceDropCounts && typeof parsed.furnaceDropCounts === "object" ? parsed.furnaceDropCounts : {};
-    const alch = parsed.alchemyStats && typeof parsed.alchemyStats === "object" ? parsed.alchemyStats : {};
-    merged.alchemyStats = {
-      craftedCount: Math.max(0, Math.floor(Number(alch.craftedCount) || 0)),
-      successCount: Math.max(0, Math.floor(Number(alch.successCount) || 0)),
-      explodeCount: Math.max(0, Math.floor(Number(alch.explodeCount) || 0)),
-      highGradeCount: Math.max(0, Math.floor(Number(alch.highGradeCount) || 0)),
-      level: clamp(Math.floor(Number(alch.level) || 1), 1, 10),
-      exp: Math.max(0, Math.floor(Number(alch.exp) || 0))
-    };
-    const gRaw = parsed.garden && typeof parsed.garden === "object" ? parsed.garden : {};
-    const gPlots = [0, 1, 2, 3, 4, 5].map((i) => {
-      const p = Array.isArray(gRaw.plots) ? gRaw.plots[i] : null;
-      if (p && typeof p === "object" && typeof p.seedId === "string" && p.seedId) {
-        const mt = Math.max(1, Math.floor(Number(p.maxTurns) || 4));
-        return {
-          seedId: p.seedId,
-          progress: clamp(Math.floor(Number(p.progress) || 0), 0, mt),
-          maxTurns: mt,
-          nurtured: Boolean(p.nurtured)
-        };
-      }
-      return null;
-    });
-    merged.garden = {
-      unlockedPlots: clamp(Math.floor(Number(gRaw.unlockedPlots) || 3), 3, 6),
-      soilLevel: clamp(Math.floor(Number(gRaw.soilLevel) || 1), 1, 5),
-      plots: gPlots,
-      harvestedTotal: Math.max(0, Math.floor(Number(gRaw.harvestedTotal) || 0)),
-      mutatedTotal: Math.max(0, Math.floor(Number(gRaw.mutatedTotal) || 0))
-    };
-
-    if (typeof LINH_DIEN_ENGINE !== "undefined" && typeof LINH_DIEN_ENGINE.normalizeLinhDienState === "function") {
-      merged.linhDien = LINH_DIEN_ENGINE.normalizeLinhDienState(parsed.linhDien);
-    } else {
-      const ldRaw = parsed.linhDien && typeof parsed.linhDien === "object" ? parsed.linhDien : {};
-      const ldSrc = Array.isArray(ldRaw.plots) ? ldRaw.plots : [];
-      const ldValidStates = { empty: 1, growing: 1, ready: 1, mutated: 1, withered: 1 };
-      const ldPlots = [0, 1, 2, 3, 4, 5].map((i) => {
-        const sp = ldSrc[i];
-        const unlocked = i < 3 ? true : Boolean(sp && sp.unlocked);
-        if (!sp || typeof sp !== "object") {
-          return { unlocked, seedId: null, plantedAt: 0, lastCalcAt: 0, elapsedMs: 0, targetMs: 0, wateredUntil: 0, dryMs: 0, mutChecked: false, state: "empty" };
-        }
-        const seedId = typeof sp.seedId === "string" && sp.seedId.trim() ? sp.seedId.trim() : null;
-        let stName = typeof sp.state === "string" && ldValidStates[sp.state] ? sp.state : "empty";
-        if (!unlocked || !seedId) stName = "empty";
-        const targetMs = stName === "empty" ? 0 : clamp(Math.floor(Number(sp.targetMs) || 900000), 1000, 126000000);
-        return {
-          unlocked,
-          seedId: stName === "empty" ? null : seedId,
-          plantedAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.plantedAt) || 0)),
-          lastCalcAt: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.lastCalcAt) || 0)),
-          elapsedMs: stName === "empty" ? 0 : clamp(Number(sp.elapsedMs) || 0, 0, targetMs),
-          targetMs,
-          wateredUntil: stName === "empty" ? 0 : Math.max(0, Math.floor(Number(sp.wateredUntil) || 0)),
-          dryMs: stName === "empty" ? 0 : Math.max(0, Number(sp.dryMs) || 0),
-          mutChecked: stName === "empty" ? false : Boolean(sp.mutChecked),
-          state: stName
-        };
-      });
-      merged.linhDien = {
-        level: Math.max(1, Math.floor(Number(ldRaw.level) || 1)),
-        lastClockMs: Math.max(0, Math.floor(Number(ldRaw.lastClockMs) || 0)),
-        serverNowOffset: Math.floor(Number(ldRaw.serverNowOffset) || 0),
-        plots: ldPlots
-      };
-    }
-
-    // v3.1.0: Chuẩn hóa dữ liệu Dị Hỏa & Hỏa Chủng (fallback mặc định cho save cũ)
-    merged.flames = Array.isArray(parsed.flames)
-      ? Array.from(new Set(parsed.flames.filter((id) => typeof id === "string" && id.trim())))
-      : [];
-    merged.activeFlame =
-      typeof parsed.activeFlame === "string" && merged.flames.includes(parsed.activeFlame)
-        ? parsed.activeFlame
-        : null;
-    const rawMarks = parsed.pillFlameMarks && typeof parsed.pillFlameMarks === "object" ? parsed.pillFlameMarks : {};
-    const cleanMarks = {};
-    Object.keys(rawMarks).forEach((pillId) => {
-      if (!pillId || !Array.isArray(rawMarks[pillId])) return;
-      const entries = rawMarks[pillId]
-        .filter((m) => m && typeof m === "object")
-        .map((m) => ({
-          flameId: typeof m.flameId === "string" ? m.flameId : "",
-          flameName: typeof m.flameName === "string" ? m.flameName : "Dị Hỏa",
-          ghost: Math.max(0, Math.floor(Number(m.ghost) || 0)),
-          mut: Math.max(0, Math.floor(Number(m.mut) || 0))
-        }))
-        .filter((m) => m.ghost > 0 || m.mut > 0);
-      if (entries.length) cleanMarks[pillId] = entries;
-    });
-    merged.pillFlameMarks = cleanMarks;
-    const rawEnc = parsed.pendingFlameEncounter && typeof parsed.pendingFlameEncounter === "object"
-      ? parsed.pendingFlameEncounter
-      : null;
-    merged.pendingFlameEncounter =
-      rawEnc && typeof rawEnc.flameId === "string" && rawEnc.flameId.trim() && !merged.flames.includes(rawEnc.flameId)
-        ? {
-            flameId: rawEnc.flameId.trim(),
-            source: typeof rawEnc.source === "string" ? rawEnc.source : "Kỳ Ngộ Dị Hỏa"
-          }
-        : null;
-
-    // v3.1.1: Chuẩn hóa dữ liệu 160 Tâm Pháp & Thông Thạo (fallback mặc định cho save cũ, giữ nguyên manuals/equippedManuals)
-    const mindCat = typeof MIND_METHODS_CATALOG !== "undefined" ? MIND_METHODS_CATALOG : null;
-    const isValidMindId = (id) => typeof id === "string" && id.trim() && (!mindCat || Boolean(mindCat.getById(id)));
-    merged.mindMethods = Array.isArray(parsed.mindMethods)
-      ? Array.from(new Set(parsed.mindMethods.filter(isValidMindId)))
-      : [];
-    merged.activeMindMethod =
-      typeof parsed.activeMindMethod === "string" && merged.mindMethods.includes(parsed.activeMindMethod)
-        ? parsed.activeMindMethod
-        : null;
-    const rawMindMastery = parsed.mindMethodMastery && typeof parsed.mindMethodMastery === "object"
-      ? parsed.mindMethodMastery
-      : {};
-    const cleanMindMastery = {};
-    Object.keys(rawMindMastery).forEach((id) => {
-      if (!isValidMindId(id)) return;
-      const cap = mindCat ? mindCat.getById(id).cap : 9999;
-      const val = Math.max(0, Math.min(cap, Math.floor(Number(rawMindMastery[id]) || 0)));
-      if (val > 0 || merged.mindMethods.includes(id)) cleanMindMastery[id] = val;
-    });
-    merged.mindMethodMastery = cleanMindMastery;
-    const rawMindInherited = parsed.mindMethodInherited && typeof parsed.mindMethodInherited === "object"
-      ? parsed.mindMethodInherited
-      : {};
-    const cleanMindInherited = {};
-    Object.keys(rawMindInherited).forEach((id) => {
-      if (isValidMindId(id) && rawMindInherited[id]) cleanMindInherited[id] = true;
-    });
-    merged.mindMethodInherited = cleanMindInherited;
-    const rawMindTick = Number(parsed.mindMethodLastTick);
-    merged.mindMethodLastTick = Number.isFinite(rawMindTick) && rawMindTick >= 0 ? Math.floor(rawMindTick) : 0;
-    const rawMindFrags = parsed.mindMethodFragments && typeof parsed.mindMethodFragments === "object"
-      ? parsed.mindMethodFragments
-      : {};
-    const cleanMindFrags = {};
-    Object.keys(rawMindFrags).forEach((k) => {
-      const rank = Math.floor(Number(k));
-      const cnt = Math.max(0, Math.floor(Number(rawMindFrags[k]) || 0));
-      if (rank >= 1 && rank <= 10 && cnt > 0) cleanMindFrags[String(rank)] = cnt;
-    });
-    merged.mindMethodFragments = cleanMindFrags;
-    const rawMindItems = parsed.mindMethodItems && typeof parsed.mindMethodItems === "object"
-      ? parsed.mindMethodItems
-      : {};
-    const cleanMindItems = {};
-    Object.keys(rawMindItems).forEach((id) => {
-      if (!isValidMindId(id)) return;
-      const cnt = Math.max(0, Math.floor(Number(rawMindItems[id]) || 0));
-      if (cnt > 0) cleanMindItems[id] = cnt;
-    });
-    merged.mindMethodItems = cleanMindItems;
-
-    // v3.1.3: Chuẩn hóa dữ liệu Độ Khó 5 trụ cột & Buff Đan (fallback mặc định cho save cũ, giữ revision sync)
-    const diffCfg = typeof DIFFICULTY_CONFIG !== "undefined" ? DIFFICULTY_CONFIG : null;
-    const validDiffModes = diffCfg ? Object.keys(diffCfg.PRESETS) : ["normal", "hell", "abyss"];
-    merged.difficultyMode = validDiffModes.includes(parsed.difficultyMode)
-      ? parsed.difficultyMode
-      : (diffCfg?.ACTIVE_DIFFICULTY || "hell");
-    const rawInj = Number(parsed.injuryUntil);
-    merged.injuryUntil = Number.isFinite(rawInj) && rawInj > 0 ? Math.floor(rawInj) : 0;
-    merged.pillToxicity = clamp(Math.round((Number(parsed.pillToxicity) || 0) * 10) / 10, 0, 120);
-    const rawToxTick = Number(parsed.toxicityLastTick);
-    merged.toxicityLastTick = Number.isFinite(rawToxTick) && rawToxTick >= 0 ? Math.floor(rawToxTick) : 0;
-    merged.meridianInstability = clamp(Math.round((Number(parsed.meridianInstability) || 0) * 10) / 10, 0, 100);
-    const rawInsTick = Number(parsed.instabilityLastTick);
-    merged.instabilityLastTick = Number.isFinite(rawInsTick) && rawInsTick >= 0 ? Math.floor(rawInsTick) : 0;
-    const rawWear = parsed.furnaceWear && typeof parsed.furnaceWear === "object" ? parsed.furnaceWear : {};
-    const cleanWear = {};
-    Object.keys(rawWear).forEach((fid) => {
-      if (!fid || typeof fid !== "string") return;
-      const w = clamp(Math.floor(Number(rawWear[fid]) || 0), 0, 100);
-      if (w > 0) cleanWear[fid] = w;
-    });
-    merged.furnaceWear = cleanWear;
-    const rawBuffs = Array.isArray(parsed.activePillBuffs) ? parsed.activePillBuffs : [];
-    merged.activePillBuffs = rawBuffs
-      .filter((b) => b && typeof b === "object" && typeof b.id === "string" && b.id.trim())
-      .map((b) => ({
-        id: b.id.trim(),
-        name: String(b.name || b.id),
-        atkPct: Number(b.atkPct || 0),
-        defPct: Number(b.defPct || 0),
-        hpPct: Number(b.hpPct || 0),
-        qiRatePct: Number(b.qiRatePct || 0),
-        breakthroughBonusPct: Number(b.breakthroughBonusPct || 0),
-        dmgReducePct: Number(b.dmgReducePct || 0),
-        hazardResist: Boolean(b.hazardResist),
-        remainingTurns: b.remainingTurns != null ? Math.max(0, Math.floor(Number(b.remainingTurns) || 0)) : null,
-        expiresAt: b.expiresAt != null ? Math.max(0, Math.floor(Number(b.expiresAt) || 0)) : 0
-      }))
-      .filter((b) => b.remainingTurns == null || b.remainingTurns > 0);
-
-    merged.save_epoch = typeof parsed.save_epoch === "string" && parsed.save_epoch.trim() ? parsed.save_epoch.trim() : "";
-    const rawPity = parsed.floorSpawnPity && typeof parsed.floorSpawnPity === "object" ? parsed.floorSpawnPity : {};
-    const cleanPity = {};
-    Object.keys(rawPity).forEach((fk) => {
-      const entry = rawPity[fk];
-      if (!entry || typeof entry !== "object") return;
-      cleanPity[String(fk)] = {
-        fights: Math.max(0, Math.floor(Number(entry.fights) || 0)),
-        sinceBoss: Math.max(0, Math.floor(Number(entry.sinceBoss) || 0)),
-        sinceHiddenBoss: Math.max(0, Math.floor(Number(entry.sinceHiddenBoss) || 0))
-      };
-    });
-    merged.floorSpawnPity = cleanPity;
-
-    if (merged.isDead) {
-      merged.hp = 0;
-      merged.activeMinigame = null;
-    } else if (merged.activeMinigame != null) {
-      const mg = merged.activeMinigame;
-      if (!mg || typeof mg !== "object" || Array.isArray(mg)) {
-        merged.activeMinigame = null;
-      } else {
-        const mgType = String(mg.kind || mg.type || mg.id || "");
-        if (mgType === "nguyen_anh_choice" || mgType === "nguyen-anh-choice") {
-          if (merged.nguyenAnhChoice !== "pending") merged.activeMinigame = null;
-        } else {
-          const hasValidChoices = Array.isArray(mg.choices) && mg.choices.some(
-            (c) => c && typeof c === "object" && typeof c.id === "string" && c.id.trim() && typeof c.label === "string" && c.label.trim()
-          );
-          if (!hasValidChoices) merged.activeMinigame = null;
-        }
-      }
-    }
-    refreshActionResources(merged);
-
-    return merged;
+    return sanitizeLoadedState(parsed);
   } catch (err) {
     // Không âm thầm reset: giữ bản save lỗi lại để cứu, rồi báo ra console.
     try {
@@ -1150,9 +1196,9 @@ const HV_FX_SCRIPTS = {
   ],
   THANG_CAP: [
     "js/thang-cap-fx.js?v=2.7.0",
-    "js/thang-cap-hybrid-core.js?v=9.1.1",
-    "js/thang-cap-luyen-khi-v7.js?v=1.9.7",
-    "js/thang-cap-luyen-khi-high.js?v=9.1.1",
+    "js/thang-cap-hybrid-core.js?v=9.9.0",
+    "js/thang-cap-luyen-khi-v7.js?v=9.9.0",
+    "js/thang-cap-luyen-khi-high.js?v=9.9.0",
     "js/thang-cap-scenes-gemini.js?v=1.8.20"
   ]
 };
@@ -1211,6 +1257,7 @@ function loadFxScriptsOnce(list, timeoutMs = 4500) {
 
 if (typeof window !== "undefined") {
   window.bootstrapGameState = bootstrapGameState;
+  window.sanitizeLoadedState = sanitizeLoadedState;
   window.HV_FX_SCRIPTS = HV_FX_SCRIPTS;
   window.loadFxScriptsOnce = loadFxScriptsOnce;
   window.WILD_POIS_CAP = WILD_POIS_CAP;

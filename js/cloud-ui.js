@@ -54,12 +54,10 @@ const CLOUD_UI = {
   },
 
   _esc(val) {
+    if (typeof HV_UTILS !== "undefined" && typeof HV_UTILS.escHtml === "function") return HV_UTILS.escHtml(val);
     return String(val ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   },
 
   _sanitizeCssColor(val, fallback, allowGradient = false) {
@@ -279,7 +277,7 @@ const CLOUD_UI = {
           : topRows.map((r, idx) => {
               const isMe = snap.userId && r.user_id === snap.userId;
               const rankCls = r.rank <= 3 ? `is-top-${r.rank}` : "";
-              const sparLabel = isMe ? "⚔ Tập Luyện" : "⚔ Tỷ Thí";
+              const sparLabel = isMe ? "Bản Thân" : "⚔ Tỷ Thí";
               return `
                 <div class="cloud-lb-row ${isMe ? "is-me" : ""}">
                   <div class="cloud-lb-rank ${rankCls}">#${this._esc(r.rank)}</div>
@@ -292,7 +290,7 @@ const CLOUD_UI = {
                   </div>
                   <div class="cloud-lb-right">
                     <div class="cloud-lb-score">${Number(r.combat_power || 0).toLocaleString("vi-VN")}<small>Lực chiến</small></div>
-                    <button type="button" class="hv-spar-btn" data-cloud-spar="${idx}" title="Tỷ thí Hư Ảnh (không tử vong, không tốn đan)">${sparLabel}</button>
+                    <button type="button" class="hv-spar-btn" data-cloud-spar="${idx}" ${isMe ? 'disabled title="Không thể tự tỷ thí chính mình"' : 'title="Tỷ thí Hư Ảnh (không tử vong, không tốn đan)"'}>${sparLabel}</button>
                   </div>
                 </div>
               `;
@@ -346,7 +344,7 @@ const CLOUD_UI = {
               return `
                 <article class="hv-fallen-card ${isMe ? "is-me" : ""}">
                   <div class="hv-fallen-head">
-                    <span class="hv-fallen-name">🪦 ${this._esc(row.dao_hao || "Vô Danh Đạo Nhân")}</span>
+                    <span class="hv-fallen-name">❖ ${this._esc(row.dao_hao || "Vô Danh Đạo Nhân")}</span>
                     <span class="hv-fallen-realm">${this._esc(this._branchName(row.branch_id))} • ${this._esc(this._formatRealmIndex(row.realm_index, row.branch_id))}</span>
                   </div>
                   <div class="hv-fallen-reason">Tử nhân: ${this._esc(row.death_reason || "Tọa hóa giữa hư võng")}</div>

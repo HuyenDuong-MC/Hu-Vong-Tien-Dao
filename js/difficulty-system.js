@@ -63,7 +63,8 @@
     if (state.hp <= 0) {
       state.hp = 0;
       const killFn = typeof killPlayer === "function" ? killPlayer : global.killPlayer;
-      if (typeof killFn === "function" && (!global.gameState || state === global.gameState)) {
+      const liveState = getStateSafe();
+      if (typeof killFn === "function" && (!liveState || state === liveState)) {
         killFn(reason || "Khí huyết cạn kiệt — thân thể ngã xuống giữa Hư Võng chi Địa.");
       } else {
         cleanupAll();
@@ -504,7 +505,7 @@
       state.ghostTaint = clamp(Number(state.ghostTaint || 0) + af.ghostAdd, 0, 100);
       state.mutTaint = clamp(Number(state.mutTaint || 0) + af.mutAdd, 0, 100);
       if (typeof logFn === "function") {
-        logFn(`[🩸 Hút Hồn] ${foe.name} hồi +${heal} HP, thấm +${af.ghostAdd} Quỷ & +${af.mutAdd} Dị Hóa!`);
+        logFn(`[◆ Hút Hồn] ${foe.name} hồi +${heal} HP, thấm +${af.ghostAdd} Quỷ & +${af.mutAdd} Dị Hóa!`);
       }
     }
     if (foe.affixes.includes("thieu-mach")) {
@@ -595,7 +596,7 @@
       MUSIC_PLAYER.syncCombatBgm(st);
     }
     if (typeof logFn === "function") {
-      logFn(`🩸 [Thất Bại • ${preset.name}] Trọng Thương (3p) (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
+      logFn(`◆ [Thất Bại • ${preset.name}] Trọng Thương (3p) (-30% toàn chỉ số), tổn thất -${xpLost} Tu Vi (${Math.round(preset.defeatXpLossRatio * 100)}%)!`);
     }
     const saveFn = getSaveFn();
     if (saveFn) saveFn(st);

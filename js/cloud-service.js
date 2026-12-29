@@ -322,22 +322,41 @@ const CLOUD_SERVICE = {
   },
 
   buildSyncPayload(state = gameState) {
-    const compact = {
-      ...state,
-      logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
-    };
+    let cloned;
+    try {
+      cloned = JSON.parse(JSON.stringify(state || {}));
+    } catch (_) {
+      cloned = { ...(state || {}) };
+      if (cloned.activeScenario && typeof cloned.activeScenario === "object") {
+        cloned.activeScenario = { ...cloned.activeScenario };
+      }
+    }
+    cloned.logs = Array.isArray(cloned.logs) ? cloned.logs.slice(0, 80) : [];
+    if (typeof sanitizeClearedChunksMap === "function") {
+      cloned.clearedChunks = sanitizeClearedChunksMap(cloned.clearedChunks, Date.now());
+    }
+    if (typeof sanitizeWildPoisMap === "function") {
+      const cycle = typeof getWildDecayCycle === "function"
+        ? getWildDecayCycle({ ...cloned })
+        : Math.max(0, Math.floor(Number(cloned.wildDecayCycle) || 0));
+      cloned.wildPois = sanitizeWildPoisMap(cloned.wildPois, cycle);
+    }
+    delete cloned._pendingWildMobClear;
+    if (cloned.activeScenario && typeof cloned.activeScenario === "object") {
+      delete cloned.activeScenario._fxPending;
+    }
     const worldDecay = typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.getMeta === "function"
       ? WORLD_DECAY.getMeta()
-      : (state.worldDecay || null);
+      : (cloned.worldDecay || null);
     return {
-      ...compact,
-      save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (state.save_epoch || ""),
+      ...cloned,
+      save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (cloned.save_epoch || ""),
       worldDecay,
-      branch: String(state.branchId || "luyen-khi"),
+      branch: String(cloned.branchId || "luyen-khi"),
       realmScore: this.computeRealmScore(state),
       combatPower: this.computeCombatPower(state),
       isDaoGui: this.detectIsDaoGui(state),
-      equippedTitle: this._equippedTitle || state.equippedTitle || null
+      equippedTitle: this._equippedTitle || cloned.equippedTitle || null
     };
   },
 
@@ -790,7 +809,9 @@ const CLOUD_SERVICE = {
       const fallbackBase = typeof createInitialState === "function" ? { ...createInitialState(), ...mergedRaw } : mergedRaw;
       const loaded = wroteLocal && typeof loadGameState === "function"
         ? loadGameState()
-        : (typeof applySafeStateFallbacks === "function" ? applySafeStateFallbacks(fallbackBase) : fallbackBase);
+        : (typeof sanitizeLoadedState === "function"
+            ? sanitizeLoadedState(mergedRaw)
+            : (typeof applySafeStateFallbacks === "function" ? applySafeStateFallbacks(fallbackBase) : fallbackBase));
       next = {
         ...loaded,
         cloudMeta: {

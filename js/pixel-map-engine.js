@@ -239,8 +239,9 @@ return true;}
 log("[Bia Địa Mạch] Chưa thể mở thăm dò địa mạch lúc này.");return false;
 }
 if(e.kind==="foe"||e.kind==="ghost"){
-if(e.kind==="ghost"&&typeof global.NGU_QUY_SYSTEM!=="undefined"&&typeof global.NGU_QUY_SYSTEM.maybeTriggerEncounter==="function"){
-if(global.NGU_QUY_SYSTEM.maybeTriggerEncounter(st,log)){if(typeof global.saveGameState==="function")global.saveGameState(st);if(typeof global.render==="function")global.render();return true;}}
+var nqSys=typeof NGU_QUY_SYSTEM!=="undefined"?NGU_QUY_SYSTEM:global.NGU_QUY_SYSTEM;
+if(e.kind==="ghost"&&nqSys&&typeof nqSys.maybeTriggerEncounter==="function"){
+if(nqSys.maybeTriggerEncounter(st,log)){if(typeof global.saveGameState==="function")global.saveGameState(st);if(typeof global.render==="function")global.render();return true;}}
 if(typeof global.createStageEntryScenario==="function"&&typeof global.getCurrentMapZone==="function"){
 st.activeScenario=global.createStageEntryScenario(global.getCurrentMapZone(st));
 log("[Bản Đồ] Tiếp cận "+e.name+" — chọn hướng đối phó!");
@@ -476,10 +477,10 @@ bd=d;
 var done=Boolean(poiRec&&poiRec.poiDone===true);
 var lbl="",hint="";
 if(p.slug==="mieu-do"){
-lbl=done?"⛩ Miếu Đổ (Đã Khảo)":"⛩ Khảo Sát Miếu Đổ";
+lbl=done?"◈ Miếu Đổ (Đã Khảo)":"◈ Khảo Sát Miếu Đổ";
 hint=done?"Có thể đứng dưới mái hiên trú mưa":"Bấm để khảo sát bàn thờ (1 lần)";
 }else if(p.slug==="bia-nut"){
-lbl=done?"🪨 Bia Nứt (Đã Đọc)":"🪨 Đọc Bia Cổ";
+lbl=done?"❖ Bia Nứt (Đã Đọc)":"❖ Đọc Bia Cổ";
 hint=done?"Đã ghi nhớ cổ tự trên bia":"Bấm để đọc ghi chép cổ & tìm vật rơi";
 }else{
 lbl=lanternLit?"🏮 Dẫn Hồn Đăng (Sáng)":"🏮 Thắp Dẫn Hồn Đăng";

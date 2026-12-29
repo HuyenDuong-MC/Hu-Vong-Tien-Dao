@@ -98,12 +98,13 @@
   }
 
   function getWeatherGardenBonus(state) {
-    const wId = state?.weather?.id || (typeof global.WEATHER_SYSTEM !== "undefined" && global.WEATHER_SYSTEM.getCurrent?.(state)?.id) || "";
+    const wSys = typeof WEATHER_SYSTEM !== "undefined" ? WEATHER_SYSTEM : global.WEATHER_SYSTEM;
+    const wId = state?.weather?.id || wSys?.getCurrent?.(state)?.id || "";
     if (wId === "loi-vu") {
       return { extraTick: 1, mutBonus: 0.05, note: "⛈️ Lôi Vũ: +1 tốc độ sinh trưởng, +5% Đột Biến" };
     }
     if (wId === "huyet-nguyet" || wId === "huyet-vu") {
-      return { extraTick: 0, mutBonus: 0.08, note: "🩸 Dị Tượng Huyết Khí: +8% Đột Biến phẩm chất thảo dược" };
+      return { extraTick: 0, mutBonus: 0.08, note: "◆ Dị Tượng Huyết Khí: +8% Đột Biến phẩm chất thảo dược" };
     }
     if (wId === "suong-xam" || wId === "am-suong") {
       return { extraTick: 0, mutBonus: 0.03, note: "🌫️ Sương Âm: dưỡng ẩm nhẹ (+3% Đột Biến)" };

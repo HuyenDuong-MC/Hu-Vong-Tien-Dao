@@ -2410,7 +2410,21 @@ function useSmOrItem(itemId) {
 
   const isConsumable =
     typeof item.consumable === "boolean" ? item.consumable : !String(item.id).startsWith("sm-");
-  const isSparringNow = Boolean(gameState.currentFoe?.isSparring);
+  const isSparringNow = Boolean(gameState.currentFoe?.isSparring || gameState.sparringSnapshot);
+  const eff = item.effect || {};
+  const hasPermanentEffect = Boolean(
+    eff.xpGain ||
+    eff.freeAttrPoints ||
+    eff.organHeal ||
+    eff.worldDecayReduce ||
+    eff.resetAllocatedAttrs ||
+    eff.summonWeather
+  );
+  if (isSparringNow && hasPermanentEffect) {
+    addLog(`[Hư Ảnh] Không thể dùng [${item.name}] khi đang Tỷ Thí Hư Ảnh (vật phẩm có hiệu ứng vĩnh viễn).`);
+    if (typeof render === "function") render();
+    return;
+  }
   if (isConsumable && !isSparringNow) {
     const invIdx = gameState.inventory.indexOf(itemId);
     if (invIdx >= 0) gameState.inventory.splice(invIdx, 1);
@@ -2419,7 +2433,6 @@ function useSmOrItem(itemId) {
   }
 
   gameState.exposedToSpiritOrGhost = true;
-  const eff = item.effect || {};
   const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
 
   // v3.1.3: Áp dụng kiểm toán Đan Dược (Nhờn Dược, giải Trọng Thương, xả Đan Độc/Bất Ổn, gắn activePillBuffs)
@@ -3401,21 +3414,29 @@ function performLinhDiAction(action) {
     gameState.mutTaint = clamp(Number(gameState.mutTaint || 0) + d.mutTaintDelta, 0, 100);
   }
   if (d.linhThachDelta) {
-    gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0) + d.linhThachDelta));
+    if (typeof ECONOMY_HELPERS !== "undefined" && typeof ECONOMY_HELPERS.addLinhThach === "function") {
+      ECONOMY_HELPERS.addLinhThach(gameState, d.linhThachDelta);
+    } else {
+      gameState.linhThach = Math.max(0, Math.floor(Number(gameState.linhThach || 0) + d.linhThachDelta));
+    }
   }
   if (d.consumeItemId && Array.isArray(gameState.inventory)) {
     const idx = gameState.inventory.indexOf(d.consumeItemId);
     if (idx !== -1) gameState.inventory.splice(idx, 1);
   }
   if (d.organDamageDelta && typeof d.organDamageDelta === "object") {
-    if (!gameState.organDamage || typeof gameState.organDamage !== "object") {
-      gameState.organDamage = { tam: 0, can: 0, ty: 0, phe: 0, than: 0 };
-    }
-    Object.keys(d.organDamageDelta).forEach((k) => {
-      if (Object.prototype.hasOwnProperty.call(gameState.organDamage, k)) {
-        gameState.organDamage[k] = clamp(Number(gameState.organDamage[k] || 0) + Number(d.organDamageDelta[k] || 0), 0, 100);
+    if (typeof ORGAN_SYSTEM !== "undefined" && typeof ORGAN_SYSTEM.addDamage === "function") {
+      ORGAN_SYSTEM.addDamage(gameState, d.organDamageDelta, addLog);
+    } else {
+      if (!gameState.organDamage || typeof gameState.organDamage !== "object") {
+        gameState.organDamage = { tam: 0, can: 0, ty: 0, phe: 0, than: 0 };
       }
-    });
+      Object.keys(d.organDamageDelta).forEach((k) => {
+        if (Object.prototype.hasOwnProperty.call(gameState.organDamage, k)) {
+          gameState.organDamage[k] = clamp(Number(gameState.organDamage[k] || 0) + Number(d.organDamageDelta[k] || 0), 0, 100);
+        }
+      });
+    }
   }
   if (d.knownRuleStep && d.knownRuleStep.id) {
     if (!gameState.knownRules || typeof gameState.knownRules !== "object") gameState.knownRules = {};
@@ -3718,16 +3739,37 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
         };
         if (Array.isArray(zone.entities)) zone.entities.push(tempMob);
         spawnedMob = tempMob;
-        extraText = "Tiếng chuông đồng vỡ vang lên — kinh động 1 Oán Thi Miếu Hoang mò tới cạnh cửa miếu!";
+        gameState.pendingShrineAmbush = {
+          id: tempMob.id,
+          name: tempMob.name,
+          coordKey,
+          tierMod: tempMob.tierMod,
+          createdAt: Date.now()
+        };
+        extraText = "Tiếng chuông đồng vỡ vang lên — 1 Oán Thi Miếu Hoang lao thẳng ra tập kích trước cửa miếu!";
       }
     }
     gameState.wildPois[coordKey] = Object.assign({}, prev, { poiDone: true, updatedAt: Date.now() });
     const desc = `Khảo sát khe bàn thờ tìm thấy +${lt} Linh Thạch, +${xp} Tu Vi. ${extraText}`;
-    addLog(`⛩ [Miếu Đổ] ${desc}`);
+    addLog(`◈ [Miếu Đổ] ${desc}`);
     if (typeof syncTaintThresholds === "function") syncTaintThresholds();
     if (typeof saveGameState === "function") saveGameState(gameState);
+    let ambushStarted = false;
+    if (spawnedMob) {
+      const ambushRes = startWildMobAmbush(spawnedMob, zone, { stealthed: false });
+      if (ambushRes && ambushRes.ok) {
+        ambushStarted = true;
+        if (gameState.currentFoe) {
+          gameState.currentFoe.name = spawnedMob.name;
+          gameState.currentFoe.fromShrineAmbush = true;
+          gameState.currentFoe.wildMobSource = spawnedMob.name;
+        }
+        gameState.pendingShrineAmbush = null;
+        if (typeof saveGameState === "function") saveGameState(gameState);
+      }
+    }
     if (typeof render === "function") render();
-    return { ok: true, slug: "mieu-do", title: "Khảo Sát Miếu Đổ", desc, lt, xp, redSeal, spawnedMob };
+    return { ok: true, slug: "mieu-do", title: "Khảo Sát Miếu Đổ", desc, lt, xp, redSeal, spawnedMob, ambushStarted };
   }
 
   if (poiSlug === "bia-nut") {
@@ -3757,13 +3799,46 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
     }
     gameState.wildPois[coordKey] = Object.assign({}, prev, { poiDone: true, updatedAt: Date.now() });
     const desc = `${lore}\n\nNhặt được dưới chân bia: +${lt} Linh Thạch, ${bonusLabel}.`;
-    addLog(`🪨 [Bia Nứt] Đọc mảnh ghi chép cổ — nhận +${lt} Linh Thạch, ${bonusLabel}.`);
+    addLog(`❖ [Bia Nứt] Đọc mảnh ghi chép cổ — nhận +${lt} Linh Thạch, ${bonusLabel}.`);
     if (typeof saveGameState === "function") saveGameState(gameState);
     if (typeof render === "function") render();
     return { ok: true, slug: "bia-nut", title: "Bia Cổ Nứt Vỡ", desc, lore, lt, bonusLabel };
   }
 
   return { ok: false, reason: "unknown_poi" };
+}
+
+function resumePendingShrineAmbush() {
+  if (!gameState || !gameState.started || gameState.isDead || Number(gameState.hp) <= 0) return false;
+  const pending = gameState.pendingShrineAmbush;
+  if (!pending || typeof pending !== "object") return false;
+  if (gameState.currentFoe && Number(gameState.currentFoe.hp || 0) > 0) return false;
+  if (gameState.activeMinigame || gameState.activeTribulation || gameState.secretRealm) return false;
+  const parts = String(pending.coordKey || "0,0").split(",");
+  const fakeZone = {
+    isWildChunk: true,
+    isSpecialDomain: false,
+    outerCoord: { cx: Number(parts[0]) || 0, cy: Number(parts[1]) || 0 }
+  };
+  const fakeMob = {
+    id: pending.id || `wild_shrine_mob:${pending.coordKey || "0,0"}`,
+    kind: "wild_mob",
+    name: pending.name || "Oán Thi Miếu Hoang",
+    chunkKey: pending.coordKey || "0,0",
+    tierMod: Number(pending.tierMod) || 1.0
+  };
+  const res = startWildMobAmbush(fakeMob, fakeZone, { stealthed: false });
+  if (res && res.ok) {
+    if (gameState.currentFoe) {
+      gameState.currentFoe.name = fakeMob.name;
+      gameState.currentFoe.fromShrineAmbush = true;
+      gameState.currentFoe.wildMobSource = fakeMob.name;
+    }
+    gameState.pendingShrineAmbush = null;
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    return true;
+  }
+  return false;
 }
 
 if (typeof window !== "undefined") {
@@ -3778,5 +3853,6 @@ if (typeof window !== "undefined") {
   window.startWildMobAmbush = startWildMobAmbush;
   window.attemptWildMobSlip = attemptWildMobSlip;
   window.resolveWildPoiInteraction = resolveWildPoiInteraction;
+  window.resumePendingShrineAmbush = resumePendingShrineAmbush;
 }
 

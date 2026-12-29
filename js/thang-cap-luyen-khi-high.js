@@ -393,7 +393,7 @@
   // =========================================================================
   CORE.registerScene("dao-quy-hoa-than", {
     isDaoQuyScene: true,
-    videoUrl: "assets/cutscenes/dao-quy-hoa-than.mp4",
+    videoUrl: "", // planned: assets/cutscenes/dao-quy-hoa-than.mp4
     fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-hoa-than-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
@@ -442,7 +442,7 @@
       passLabel: "QUỶ TƯỚNG KHAI NHÃN",
       overpressureToast: "Quỷ khí phản phệ • Pháp Tướng cuồng loạn!",
       underchargeToast: "Huyết khí chưa đủ • Quỷ Tướng chưa khai nhãn",
-      hintText: "🩸 Nhấn giữ ép Quỷ Tướng hiện hình • Thả tay vùng vàng (75–91%)! 🩸"
+      hintText: "◆ Nhấn giữ ép Quỷ Tướng hiện hình • Thả tay vùng vàng (75–91%)! ◆"
     },
     acupoints: STD_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
@@ -601,7 +601,7 @@
   // =========================================================================
   CORE.registerScene("dao-quy-luyen-hu", {
     isDaoQuyScene: true,
-    videoUrl: "assets/cutscenes/dao-quy-luyen-hu.mp4",
+    videoUrl: "", // planned: assets/cutscenes/dao-quy-luyen-hu.mp4
     fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-luyen-hu-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
@@ -653,11 +653,11 @@
       minHits: 2,
       passLabel: "CƯỠNG NUỐT HƯ VÕNG",
       perfectLabel: "THÔN PHỆ TOÀN PHẦN (3/3)",
-      hitToastPrefix: "🩸 Thôn Phệ Hư Võng",
+      hitToastPrefix: "◆ Thôn Phệ Hư Võng",
       missWaveToast: "Trúng ảo ảnh Hư Võng!",
       failToastPrefix: "Cưỡng nuốt bất thành",
       failToastSuffix: "Hư Võng cắn trả",
-      hintText: "🩸 Hư Võng nhiễu loạn • Bỏ qua vòng giả đỏ, khóa đúng 3 vòng lam thật! 🩸"
+      hintText: "◆ Hư Võng nhiễu loạn • Bỏ qua vòng giả đỏ, khóa đúng 3 vòng lam thật! ◆"
     },
     acupoints: STD_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
@@ -798,7 +798,7 @@
   // =========================================================================
   CORE.registerScene("dao-quy-dai-thua", {
     isDaoQuyScene: true,
-    videoUrl: "assets/cutscenes/dao-quy-dai-thua.mp4",
+    videoUrl: "", // planned: assets/cutscenes/dao-quy-dai-thua.mp4
     fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-dai-thua-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
@@ -849,7 +849,7 @@
       passLabel: "HIẾN TẾ PHÚC SINH",
       overpressureToast: "Huyết tế quá ngưỡng • Tế đàn vỡ nát!",
       underchargeToast: "Huyết khí chưa đầy • Phúc Sinh chưa ứng",
-      hintText: "🩸 Huyết Nguyệt soi chiếu • Giữ nén tế đàn, thả tay vùng vàng (78–92%)! 🩸"
+      hintText: "◆ Huyết Nguyệt soi chiếu • Giữ nén tế đàn, thả tay vùng vàng (78–92%)! ◆"
     },
     acupoints: STD_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {
@@ -894,7 +894,7 @@
   // 8. TẦNG 9 CHÍNH ĐẠO: ĐỘ KIẾP — CỬU TRỌNG THIÊN LÔI & QUANG MÔN PHI THĂNG
   // =========================================================================
   CORE.registerScene("do-kiep", {
-    videoUrl: "assets/cutscenes/do-kiep.mp4",
+    videoUrl: "", // planned: assets/cutscenes/do-kiep.mp4
     fallbackArtUrl: "", // planned: assets/cutscenes/do-kiep-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
@@ -1000,7 +1000,7 @@
   // =========================================================================
   CORE.registerScene("dao-quy-do-kiep", {
     isDaoQuyScene: true,
-    videoUrl: "assets/cutscenes/dao-quy-do-kiep.mp4",
+    videoUrl: "", // planned: assets/cutscenes/dao-quy-do-kiep.mp4
     fallbackArtUrl: "", // planned: assets/cutscenes/dao-quy-do-kiep-fallback-art.webp
     fallbackTitleUrl: null,
     dynamicTitle: true,
@@ -1055,11 +1055,11 @@
       minHits: 3,
       passLabel: "NGHỊCH THIÊN PHÁ KIẾP",
       perfectLabel: "TRẢM KIẾP VÔ ĐỊCH (4/4)",
-      hitToastPrefix: "🩸 Xé Rách Sát Lôi",
+      hitToastPrefix: "◆ Xé Rách Sát Lôi",
       missWaveToast: "Trúng Sát Lôi phản phệ!",
       failToastPrefix: "Phá Kiếp chưa trọn",
       failToastSuffix: "Sát Lôi xung kích",
-      hintText: "🩸 Nghịch Thiên Phá Kiếp • Xé rách 4 đợt Sát Lôi (bỏ qua bóng mờ đỏ, ≥3/4)! 🩸"
+      hintText: "◆ Nghịch Thiên Phá Kiếp • Xé rách 4 đợt Sát Lôi (bỏ qua bóng mờ đỏ, ≥3/4)! ◆"
     },
     acupoints: STD_ACUPOINTS,
     buildProceduralArt(ctx, w, h, env) {

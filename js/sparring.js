@@ -11,6 +11,7 @@
   const SPARRING_CONFIG = Object.freeze({
     winSanityGain: 10,
     loseSanityGain: 5,
+    sanityCooldownMs: 10 * 60 * 1000,
     hpPerPower: 0.082,
     atkPerPower: 0.0095,
     hpBase: 70,
@@ -59,11 +60,19 @@
     Object.keys(state || {}).forEach((k) => {
       if (k === "burnTicks" || k.startsWith("dmgReduce")) extraCombat[k] = state[k];
     });
+    const buffsCopy = Array.isArray(state?.activePillBuffs)
+      ? state.activePillBuffs.map((b) => (b && typeof b === "object" ? { ...b } : b))
+      : [];
     return {
       hp: toFinite(state.hp, 1),
       maxHp: Math.max(1, toFinite(state.maxHp, 100)),
       sanity: Math.max(0, toFinite(state.sanity, 0)),
       maxSanity: Math.max(1, toFinite(state.maxSanity, 100)),
+      xp: Math.max(0, toFinite(state.xp, 0)),
+      freeAttrPoints: Math.max(0, Math.floor(toFinite(state.freeAttrPoints, 0))),
+      pillToxicity: clampNum(toFinite(state.pillToxicity, 0), 0, 120),
+      meridianInstability: clampNum(toFinite(state.meridianInstability, 0), 0, 100),
+      activePillBuffs: buffsCopy,
       tempShield: Math.max(0, toFinite(state.tempShield, 0)),
       dangGiaiShield: Math.max(0, toFinite(state.dangGiaiShield, 0)),
       ghostTaint: clampNum(toFinite(state.ghostTaint, 0), 0, 100),
@@ -89,6 +98,13 @@
     state.hp = clampNum(toFinite(s.hp, 1), 1, mHp);
     state.isDead = false;
     state.sanity = clampNum(toFinite(s.sanity, 0), 0, mSan);
+    if (s.xp !== undefined) state.xp = Math.max(0, toFinite(s.xp, toFinite(state.xp, 0)));
+    if (s.freeAttrPoints !== undefined) state.freeAttrPoints = Math.max(0, Math.floor(toFinite(s.freeAttrPoints, toFinite(state.freeAttrPoints, 0))));
+    if (s.pillToxicity !== undefined) state.pillToxicity = clampNum(toFinite(s.pillToxicity, 0), 0, 120);
+    if (s.meridianInstability !== undefined) state.meridianInstability = clampNum(toFinite(s.meridianInstability, 0), 0, 100);
+    if (Array.isArray(s.activePillBuffs)) {
+      state.activePillBuffs = s.activePillBuffs.map((b) => (b && typeof b === "object" ? { ...b } : b));
+    }
     state.tempShield = Math.max(0, toFinite(s.tempShield, 0));
     state.dangGiaiShield = Math.max(0, toFinite(s.dangGiaiShield, 0));
     state.ghostTaint = clampNum(toFinite(s.ghostTaint, 0), 0, 100);
@@ -125,6 +141,14 @@
       }
       if (state.currentFoe || state.activeScenario || state.activeMinigame || state.activeTribulation || state.secretRealm) {
         log("Hãy hoàn tất trận đánh hoặc sự kiện hiện tại trước khi tỷ thí Hư Ảnh.");
+        return false;
+      }
+      const myUid = (typeof CLOUD_SERVICE !== "undefined" && CLOUD_SERVICE?._session?.user?.id)
+        || global.CLOUD_SERVICE?._session?.user?.id
+        || state.cloudMeta?.userId
+        || null;
+      if (myUid && row.user_id && String(row.user_id) === String(myUid)) {
+        log("[Luận Đạo Hư Ảnh] Không thể tự tỷ thí Hư Ảnh của chính mình.");
         return false;
       }
 
@@ -188,18 +212,33 @@
       state.isDead = false;
 
       const maxSan = Math.max(1, toFinite(state.maxSanity, 100));
+      const nowMs = Date.now();
+      const cdUntil = Math.max(0, Math.floor(toFinite(state.sparringSanityCooldownUntil, 0)));
+      const canGainSanity = nowMs >= cdUntil;
+      const remMin = Math.max(1, Math.ceil((cdUntil - nowMs) / 60000));
+
       if (outcome === "win") {
-        const gain = SPARRING_CONFIG.winSanityGain;
-        state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
-        log(`[Luận Đạo Hư Ảnh] Chiến thắng Hư Ảnh của ${targetName}! Khôi phục nguyên trạng & đạo tâm sáng tỏ (+${gain} Minh Tâm).`);
+        if (canGainSanity) {
+          const gain = SPARRING_CONFIG.winSanityGain;
+          state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
+          state.sparringSanityCooldownUntil = nowMs + SPARRING_CONFIG.sanityCooldownMs;
+          log(`[Luận Đạo Hư Ảnh] Chiến thắng Hư Ảnh của ${targetName}! Khôi phục nguyên trạng & đạo tâm sáng tỏ (+${gain} Minh Tâm).`);
+        } else {
+          log(`[Luận Đạo Hư Ảnh] Chiến thắng Hư Ảnh của ${targetName}! Khôi phục nguyên trạng (đang hồi chiêu nhận Minh Tâm — còn ~${remMin} phút).`);
+        }
         if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("victory");
         if (typeof global.UI_FX !== "undefined" && typeof global.UI_FX.onFoeDefeated === "function") {
           global.UI_FX.onFoeDefeated(foe || { name: targetName }, 0);
         }
       } else if (outcome === "lose") {
-        const gain = SPARRING_CONFIG.loseSanityGain;
-        state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
-        log(`[Luận Đạo Hư Ảnh] Thất bại trước Hư Ảnh của ${targetName} — không tổn thương chân thân, khôi phục nguyên trạng & lĩnh ngộ thêm +${gain} Minh Tâm.`);
+        if (canGainSanity) {
+          const gain = SPARRING_CONFIG.loseSanityGain;
+          state.sanity = clampNum(toFinite(state.sanity, 0) + gain, 0, maxSan);
+          state.sparringSanityCooldownUntil = nowMs + SPARRING_CONFIG.sanityCooldownMs;
+          log(`[Luận Đạo Hư Ảnh] Thất bại trước Hư Ảnh của ${targetName} — không tổn thương chân thân, khôi phục nguyên trạng & lĩnh ngộ thêm +${gain} Minh Tâm.`);
+        } else {
+          log(`[Luận Đạo Hư Ảnh] Thất bại trước Hư Ảnh của ${targetName} — khôi phục nguyên trạng (đang hồi chiêu nhận Minh Tâm — còn ~${remMin} phút).`);
+        }
         if (typeof global.COMBAT_SFX !== "undefined") global.COMBAT_SFX.play("hurt");
         if (typeof global.COMBAT_STAGE !== "undefined" && typeof global.COMBAT_STAGE.onFleeSuccess === "function") {
           global.COMBAT_STAGE.onFleeSuccess();

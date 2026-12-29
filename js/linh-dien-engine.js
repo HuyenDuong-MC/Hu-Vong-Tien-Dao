@@ -95,13 +95,38 @@
     return ld.serverNowOffset;
   }
 
+  function getEconomyHelpers() {
+    if (typeof ECONOMY_HELPERS !== "undefined" && ECONOMY_HELPERS) return ECONOMY_HELPERS;
+    return global.ECONOMY_HELPERS || null;
+  }
+
+  function getLinhThachSafe(state) {
+    var eh = getEconomyHelpers();
+    if (eh && typeof eh.getLinhThach === "function") return eh.getLinhThach(state);
+    return Math.max(0, Math.floor(num(state && state.linhThach, 0)));
+  }
+
+  function spendLinhThachSafe(state, cost) {
+    var eh = getEconomyHelpers();
+    if (eh && typeof eh.addLinhThach === "function") {
+      return eh.addLinhThach(state, -cost);
+    }
+    var cur = Math.max(0, Math.floor(num(state && state.linhThach, 0)));
+    state.linhThach = Math.max(0, cur - Math.round(num(cost, 0)));
+    return state.linhThach;
+  }
+
   function isTaintTriggered(state) {
     var c = cfg();
     if (!state || !c || !c.taintThresholds) return false;
     var th = c.taintThresholds;
+    var wd = typeof WORLD_DECAY !== "undefined" ? WORLD_DECAY : global.WORLD_DECAY;
+    var curDecay = (wd && typeof wd.getDecay === "function")
+      ? num(wd.getDecay(), num(state.worldDecay, 0))
+      : num(state.worldDecay, 0);
     return num(state.ghostTaint, 0) >= th.ghostTaint ||
       num(state.mutTaint, 0) >= th.mutTaint ||
-      num(state.worldDecay, 0) >= th.worldDecay;
+      curDecay >= th.worldDecay;
   }
 
   function checkActionGuard(state) {
@@ -210,9 +235,9 @@
     var p = ld.plots[idx];
     if (p.unlocked) return { ok: false, msg: "Ô đất đã được khai khẩn." };
     var cost = Math.max(0, num(c.unlockCosts[idx], 300));
-    var curLt = Math.max(0, num(state.linhThach, 0));
+    var curLt = getLinhThachSafe(state);
     if (curLt < cost) return { ok: false, msg: "Cần " + cost + " Linh Thạch để mở ô đất này." };
-    state.linhThach = curLt - cost;
+    spendLinhThachSafe(state, cost);
     p.unlocked = true;
     p.state = "empty";
     persist(state);
@@ -260,9 +285,9 @@
     var nowMs = getLinhDienNow(state, overrideNowMs);
     if (p.wateredUntil > nowMs) return { ok: false, msg: "Ô đất vẫn đang ẩm Linh Thủy." };
     var cost = Math.max(0, num(c.waterCostLinhThach, 5));
-    var curLt = Math.max(0, num(state.linhThach, 0));
+    var curLt = getLinhThachSafe(state);
     if (curLt < cost) return { ok: false, msg: "Cần " + cost + " Linh Thạch để dẫn Linh Thủy tưới ô." };
-    state.linhThach = curLt - cost;
+    spendLinhThachSafe(state, cost);
     var dur = clamp(Math.round(p.targetMs * c.waterDurationRatio), c.waterDurationMinMs, c.waterDurationMaxMs);
     p.wateredUntil = nowMs + dur;
     p.lastCalcAt = nowMs;
@@ -325,6 +350,10 @@
       } else {
         state.ghostTaint = clamp(num(state.ghostTaint, 0) + gain, 0, 100);
         taintMsg = " (+Quỷ Hóa " + gain + "%)";
+      }
+      var syncTaintFn = typeof syncTaintThresholds === "function" ? syncTaintThresholds : global.syncTaintThresholds;
+      if (typeof syncTaintFn === "function") {
+        try { syncTaintFn(); } catch (_) {}
       }
     }
     persist(state);
