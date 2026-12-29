@@ -302,9 +302,7 @@ function spendActionResource(key, state = gameState, now = Date.now()) {
 function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
-    if (typeof OUTER_RING_GEN !== "undefined" && typeof OUTER_RING_GEN.pruneClearedChunks === "function") {
-      state.clearedChunks = OUTER_RING_GEN.pruneClearedChunks(state.clearedChunks, Date.now());
-    }
+    state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
     const compact = {
       ...state,
       save_epoch: state.save_epoch || SAVE_EPOCH,
@@ -360,12 +358,56 @@ function safeStateNum(value, fallback = 0, min = -Infinity, max = Infinity) {
   return Number.isFinite(n) ? clamp(n, min, max) : clamp(fallback, min, max);
 }
 
+const CLEARED_WILD_CAP = 250;
+const CLEARED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function sanitizeClearedChunksMap(rawCleared, nowMs = Date.now()) {
+  if (typeof OUTER_RING_GEN !== "undefined" && typeof OUTER_RING_GEN.pruneClearedChunks === "function") {
+    return OUTER_RING_GEN.pruneClearedChunks(rawCleared, nowMs);
+  }
+  const out = {};
+  if (!rawCleared || typeof rawCleared !== "object" || Array.isArray(rawCleared)) return out;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const maxExp = Math.floor(now + CLEARED_MAX_TTL_MS);
+  const wildEntries = [];
+  Object.keys(rawCleared).forEach((k) => {
+    if (typeof k !== "string" || k.length === 0 || k.length > 64) return;
+    const val = rawCleared[k];
+    if (k.startsWith("domain_portal:") || k.startsWith("domain_coord:")) {
+      if (val === true) {
+        out[k] = true;
+      } else {
+        const exp = Number(val);
+        if (Number.isFinite(exp) && exp > now) out[k] = Math.floor(exp);
+      }
+      return;
+    }
+    if (val === true) {
+      wildEntries.push({ key: k, value: true, rank: 0 });
+    } else {
+      const exp = Number(val);
+      if (Number.isFinite(exp) && exp > now) {
+        const clampedExp = Math.min(Math.floor(exp), maxExp);
+        wildEntries.push({ key: k, value: clampedExp, rank: clampedExp });
+      }
+    }
+  });
+  if (wildEntries.length > CLEARED_WILD_CAP) {
+    wildEntries.sort((a, b) => (b.rank !== a.rank ? b.rank - a.rank : (a.key < b.key ? -1 : 1)));
+    wildEntries.length = CLEARED_WILD_CAP;
+  }
+  wildEntries.forEach((it) => { out[it.key] = it.value; });
+  return out;
+}
+
 function normalizeOuterRingState(state, parsed) {
   if (!state || typeof state !== "object") return state;
   const ringData = typeof OUTER_RING_DATA !== "undefined" ? OUTER_RING_DATA : null;
   const ringGen = typeof OUTER_RING_GEN !== "undefined" ? OUTER_RING_GEN : null;
   const radius = (ringData && ringData.RING_CONFIG && ringData.RING_CONFIG.radius) || 6;
-  const rawSeed = Number(state.worldSeed);
+  const parsedSeed = parsed && parsed.worldSeed != null ? Number(parsed.worldSeed) : NaN;
+  const stateSeed = Number(state.worldSeed);
+  const rawSeed = (Number.isFinite(parsedSeed) && parsedSeed >= 1) ? parsedSeed : stateSeed;
   if (Number.isFinite(rawSeed) && rawSeed >= 1) {
     state.worldSeed = Math.floor(rawSeed);
   } else {
@@ -427,17 +469,7 @@ function normalizeOuterRingState(state, parsed) {
   const rawCleared = (parsed && parsed.clearedChunks && typeof parsed.clearedChunks === "object" && !Array.isArray(parsed.clearedChunks))
     ? parsed.clearedChunks
     : (state.clearedChunks && typeof state.clearedChunks === "object" && !Array.isArray(state.clearedChunks) ? state.clearedChunks : {});
-  const nowMs = Date.now();
-  if (ringGen && typeof ringGen.pruneClearedChunks === "function") {
-    state.clearedChunks = ringGen.pruneClearedChunks(rawCleared, nowMs);
-  } else {
-    const cleaned = {};
-    Object.keys(rawCleared).forEach((k) => {
-      const exp = Number(rawCleared[k]);
-      if (Number.isFinite(exp) && exp > nowMs) cleaned[k] = Math.floor(exp);
-    });
-    state.clearedChunks = cleaned;
-  }
+  state.clearedChunks = sanitizeClearedChunksMap(rawCleared, Date.now());
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
     ? parsed.knownRules
     : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});

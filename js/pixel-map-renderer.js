@@ -451,19 +451,90 @@ ctx.restore();
 }
 // Vẽ props phẳng nằm sát mặt đất (đầm sương / khe hư vô); các prop đứng (7 sprite WebP) sẽ được Y-sort cùng nhân vật
 var props=z.props||[];
+var stNow=getSt();
+var wSeed=(stNow&&Number.isFinite(Number(stNow.worldSeed)))?Math.floor(Number(stNow.worldSeed)):1;
+var ocx=(z.outerCoord&&Number.isFinite(Number(z.outerCoord.cx)))?Math.trunc(Number(z.outerCoord.cx)):0;
+var ocy=(z.outerCoord&&Number.isFinite(Number(z.outerCoord.cy)))?Math.trunc(Number(z.outerCoord.cy)):0;
+var detRand=function(salt){
+  if(global.OUTER_RING_GEN&&typeof global.OUTER_RING_GEN.hash2D==="function"){
+    return global.OUTER_RING_GEN.hash2D(wSeed,ocx,ocy,salt);
+  }
+  var s=wSeed+"|"+ocx+"|"+ocy+"|"+salt,h=2166136261>>>0;
+  for(var hi=0;hi<s.length;hi++){h^=s.charCodeAt(hi);h=Math.imul(h,16777619)>>>0;}
+  return (h>>>0)/4294967296;
+};
 for(var i=0;i<props.length;i++){
 var pr=props[i];
 if(pr.kind!=="mist_pool"&&pr.kind!=="void_rift")continue;
 var px=pr.nx*tr.ww,py=pr.ny*tr.wh,sc=pr.scale||1;
-var pal=pr.fromSecondary&&z.secondaryPalette?z.secondaryPalette:p;
+var pid=pr.id||("pr_"+i);
+var phase=detRand(pid+"_ph")*Math.PI*2;
 ctx.save();
 ctx.translate(px,py);ctx.scale(sc,sc);
 if(pr.kind==="mist_pool"){
-ctx.fillStyle=pal.wa||"#131e24";ctx.globalAlpha=0.72;ctx.beginPath();ctx.ellipse(0,0,26,12,0,0,Math.PI*2);ctx.fill();
-ctx.strokeStyle=pal.fo||"#8b9baa";ctx.globalAlpha=0.25;ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,-1,18,7,0,0,Math.PI*2);ctx.stroke();
+  // Nhiều lớp radialGradient mềm (xám tro / xanh mực trầm / ngọc tối nhạt), trôi và co giãn nhẹ theo t (deltaTime)
+  var breath=1+0.045*Math.sin(t*0.65+phase);
+  var driftX=Math.sin(t*0.42+phase)*3.2;
+  var driftY=Math.cos(t*0.36+phase*1.3)*1.8;
+  var puffs=[
+    {ox:-10+detRand(pid+"_x0")*8,oy:-3+detRand(pid+"_y0")*6,rx:34,ry:16,c0:"rgba(30,44,50,0.34)",c1:"rgba(64,86,92,0.14)"},
+    {ox:8+detRand(pid+"_x1")*9,oy:2+detRand(pid+"_y1")*5,rx:28,ry:13,c0:"rgba(122,136,144,0.22)",c1:"rgba(76,104,104,0.09)"},
+    {ox:-2+detRand(pid+"_x2")*6,oy:-4+detRand(pid+"_y2")*6,rx:22,ry:10,c0:"rgba(84,118,116,0.16)",c1:"rgba(138,148,154,0.06)"}
+  ];
+  for(var mp=0;mp<puffs.length;mp++){
+    var pf=puffs[mp];
+    var sx=pf.ox+driftX*(mp===0?0.7:(mp===1?-0.9:0.45));
+    var sy=pf.oy+driftY*(mp===1?-0.6:0.8);
+    ctx.save();
+    ctx.translate(sx,sy);
+    ctx.scale(breath,breath*(pf.ry/pf.rx));
+    var mg=ctx.createRadialGradient(0,0,2,0,0,pf.rx);
+    mg.addColorStop(0,pf.c0);
+    mg.addColorStop(0.55,pf.c1);
+    mg.addColorStop(1,"rgba(24,34,40,0)");
+    ctx.fillStyle=mg;
+    ctx.beginPath();ctx.arc(0,0,pf.rx,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
 }else if(pr.kind==="void_rift"){
-ctx.strokeStyle="rgba(155,116,189,0.42)";ctx.lineWidth=2;
-ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(0,0);ctx.lineTo(14,-4);ctx.moveTo(0,0);ctx.lineTo(-4,10);ctx.stroke();
+  // Khe nứt gãy khúc tất định, không viền neon, bóng mực trầm ở đáy
+  var rot=(detRand(pid+"_rot")-0.5)*1.1;
+  var riftPulse=0.82+0.14*Math.sin(t*0.95+phase);
+  ctx.rotate(rot);
+  var vg=ctx.createRadialGradient(0,0,2,0,0,26);
+  vg.addColorStop(0,"rgba(12,10,16,"+(0.48*riftPulse).toFixed(3)+")");
+  vg.addColorStop(0.55,"rgba(46,34,58,"+(0.18*riftPulse).toFixed(3)+")");
+  vg.addColorStop(1,"rgba(18,14,24,0)");
+  ctx.save();
+  ctx.scale(1.25,0.58);
+  ctx.fillStyle=vg;
+  ctx.beginPath();ctx.arc(0,0,26,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  var pts=[[-20,-3+detRand(pid+"_r0")*5]];
+  for(var rk=1;rk<=5;rk++){
+    var rx=-20+rk*8+(detRand(pid+"_rx"+rk)-0.5)*3.4;
+    var ry=(detRand(pid+"_ry"+rk)-0.5)*10.5;
+    pts.push([rx,ry]);
+  }
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.strokeStyle="rgba(14,11,18,"+(0.88*riftPulse).toFixed(3)+")";
+  ctx.lineWidth=3.1;
+  ctx.beginPath();
+  for(var rj=0;rj<pts.length;rj++){if(rj===0)ctx.moveTo(pts[rj][0],pts[rj][1]);else ctx.lineTo(pts[rj][0],pts[rj][1]);}
+  ctx.stroke();
+  ctx.strokeStyle="rgba(120,96,142,"+(0.34*riftPulse).toFixed(3)+")";
+  ctx.lineWidth=1.15;
+  ctx.stroke();
+  // Nhánh nứt phụ ngắn
+  var bIdx=2;
+  var bx=pts[bIdx][0],by=pts[bIdx][1];
+  var bDir=detRand(pid+"_bd")<0.5?-1:1;
+  ctx.strokeStyle="rgba(18,14,24,"+(0.72*riftPulse).toFixed(3)+")";
+  ctx.lineWidth=1.6;
+  ctx.beginPath();
+  ctx.moveTo(bx,by);
+  ctx.lineTo(bx+(detRand(pid+"_bx1")-0.3)*8,by+bDir*(6+detRand(pid+"_by1")*6));
+  ctx.stroke();
 }
 ctx.restore();
 }
@@ -605,6 +676,43 @@ ctx.fillStyle=e.tint;
 ctx.globalAlpha=0.22;
 ctx.beginPath();ctx.ellipse(footX,footY,spec.shRx*1.8,spec.shRy*1.8,0,0,Math.PI*2);ctx.fill();
 ctx.globalAlpha=1;
+}else if(e.kind==="domain_portal"){
+var domId=e.domainId||(typeof e.id==="string"&&e.id.indexOf("domain_portal:")===0?e.id.slice(14):"");
+var pStat=(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.getDomainPortalStatus==="function")
+  ?global.DOMAIN_MAP_DATA.getDomainPortalStatus(domId,st&&st.clearedChunks)
+  :{sealed:Boolean(st&&st.clearedChunks&&(st.clearedChunks["domain_portal:"+domId]===true||Number(st.clearedChunks["domain_portal:"+domId]||0)>Date.now()))};
+if(pStat.sealed){
+  // Đã phong ấn: viền xám-ngọc trầm ổn định + dấu ấn triện/tâm kín vẽ canvas
+  var sg=ctx.createRadialGradient(footX,footY,4,footX,footY,42);
+  sg.addColorStop(0,"rgba(116,154,148,0.22)");
+  sg.addColorStop(1,"rgba(116,154,148,0)");
+  ctx.fillStyle=sg;
+  ctx.beginPath();ctx.ellipse(footX,footY,42,17,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(124,158,152,0.82)";
+  ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.ellipse(footX,footY,34,14,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle="rgba(154,184,178,0.45)";
+  ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.ellipse(footX,footY,26,10,0,0,Math.PI*2);ctx.stroke();
+}else{
+  // Chưa phong ấn: vòng ấn/viền tím âm (--hv-quy-hi) nhịp chậm
+  var pPulse=0.80+0.20*Math.sin(t*2.1+phase);
+  var ug=ctx.createRadialGradient(footX,footY,5,footX,footY,48);
+  ug.addColorStop(0,"rgba(155,116,189,"+(0.38*pPulse).toFixed(3)+")");
+  ug.addColorStop(0.65,"rgba(122,82,162,"+(0.16*pPulse).toFixed(3)+")");
+  ug.addColorStop(1,"rgba(155,116,189,0)");
+  ctx.fillStyle=ug;
+  ctx.beginPath();ctx.ellipse(footX,footY,48,20,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(155,116,189,"+(0.88*pPulse).toFixed(3)+")";
+  ctx.lineWidth=2.8;
+  ctx.beginPath();ctx.ellipse(footX,footY,36*pPulse,14.5*pPulse,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle="rgba(208,178,236,"+(0.56*pPulse).toFixed(3)+")";
+  ctx.lineWidth=1.4;
+  ctx.setLineDash([6,5]);
+  ctx.beginPath();ctx.ellipse(footX,footY,45,18,0,t*0.55,t*0.55+Math.PI*2);ctx.stroke();
+  ctx.setLineDash([]);
+}
+e._portalSealed=pStat.sealed;
 }else if(spec.aura&&!done){
 var auraA=0.12+0.11*(0.5+0.5*Math.sin(t*3.1+phase));
 var auraR=spec.shRx*2.4;
@@ -634,8 +742,27 @@ ctx.globalAlpha=0.58+0.36*(0.5+0.5*Math.sin(t*5.4+phase));
 ctx.drawImage(entry.img,footX-dw*spec.anchorX,footY-dh*spec.anchorY+bobY,dw,dh);
 }else{
 if(done)ctx.globalAlpha=0.72;
+else if(e.kind==="domain_portal"&&e._portalSealed)ctx.globalAlpha=0.86;
 ctx.drawImage(entry.img,footX-dw*spec.anchorX,footY-dh*spec.anchorY+bobY,dw,dh);
 }
+}
+if(e.kind==="domain_portal"&&e._portalSealed){
+  // Dấu ấn nhỏ hình triện/tâm kín vẽ canvas sắc nét (0 ảnh mới)
+  var sx=footX,sy=footY-spec.h*1.65-10;
+  ctx.save();
+  ctx.globalAlpha=0.95;
+  ctx.fillStyle="rgba(16,24,26,0.92)";
+  ctx.strokeStyle="#8ab3ac";
+  ctx.lineWidth=1.8;
+  ctx.beginPath();
+  ctx.moveTo(sx,sy-9);ctx.lineTo(sx+9,sy);ctx.lineTo(sx,sy+9);ctx.lineTo(sx-9,sy);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.strokeStyle="#bfd8d3";
+  ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(sx-4,sy);ctx.lineTo(sx+4,sy);ctx.moveTo(sx,sy-4);ctx.lineTo(sx,sy+4);ctx.stroke();
+  ctx.fillStyle="#d7ebe7";
+  ctx.beginPath();ctx.arc(sx,sy,1.8,0,Math.PI*2);ctx.fill();
+  ctx.restore();
 }
 ctx.restore();
 }
@@ -1331,14 +1458,16 @@ box.className="hv-linhdi-modal";
 box.setAttribute("role","dialog");
 box.setAttribute("aria-label","Cổng Bí Cảnh");
 var coordTxt="["+domDef.portalCoord.cx+", "+domDef.portalCoord.cy+"]";
-var clearedMap=st&&st.clearedChunks&&typeof st.clearedChunks==="object"?st.clearedChunks:{};
-var isCalm=Number(clearedMap["domain_portal:"+domDef.id]||0)>Date.now();
+var pStatus=(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.getDomainPortalStatus==="function")
+  ?global.DOMAIN_MAP_DATA.getDomainPortalStatus(domDef.id,st&&st.clearedChunks)
+  :{sealed:Boolean(st&&st.clearedChunks&&(st.clearedChunks["domain_portal:"+domDef.id]===true||Number(st.clearedChunks["domain_portal:"+domDef.id]||0)>Date.now())),tagLabel:"Bí Cảnh — Chưa Phong Ấn",actionLabel:"Bước vào Bí Cảnh"};
+box.dataset.portalSealed=pStatus.sealed?"1":"0";
 box.innerHTML="<div class=\"hv-linhdi-card\">"+
-"<div class=\"hv-linhdi-head\"><span class=\"hv-linhdi-tag\">"+(isCalm?"BÍ CẢNH ĐÃ TẠM LẮNG":"CỔNG BÍ CẢNH LINH DỊ")+"</span><span class=\"hv-linhdi-coord\">"+coordTxt+"</span></div>"+
+"<div class=\"hv-linhdi-head\"><span class=\"hv-linhdi-tag\">"+pStatus.tagLabel+"</span><span class=\"hv-linhdi-coord\">"+coordTxt+"</span></div>"+
 "<h3 class=\"hv-linhdi-title\"></h3>"+
 "<p class=\"hv-linhdi-desc\"></p>"+
 "<div class=\"hv-linhdi-actions\">"+
-"<button type=\"button\" class=\"hv-linhdi-btn is-primary\" data-dom-act=\"enter\">Bước vào Bí Cảnh</button>"+
+"<button type=\"button\" class=\"hv-linhdi-btn is-primary\" data-dom-act=\"enter\">"+pStatus.actionLabel+"</button>"+
 "<button type=\"button\" class=\"hv-linhdi-btn\" data-dom-act=\"close\">Tạm lùi</button>"+
 "</div></div>";
 box.querySelector(".hv-linhdi-title").textContent=domDef.name;

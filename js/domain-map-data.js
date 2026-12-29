@@ -361,12 +361,27 @@
     };
   }
 
+  function getDomainPortalStatus(domainId, clearedChunks, nowMs) {
+    var id = String(domainId || "").trim();
+    var map = clearedChunks && typeof clearedChunks === "object" ? clearedChunks : null;
+    var val = (id && map) ? map["domain_portal:" + id] : null;
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var sealed = val === true || (Number.isFinite(Number(val)) && Number(val) > now);
+    return {
+      domainId: id,
+      sealed: sealed,
+      tagLabel: sealed ? "Đã Phong Ấn — Vào xem cảnh" : "Bí Cảnh — Chưa Phong Ấn",
+      actionLabel: sealed ? "Vào xem cảnh" : "Bước vào Bí Cảnh"
+    };
+  }
+
   return {
     SPECIAL_DOMAIN_MAPS: SPECIAL_DOMAIN_MAPS,
     DOMAIN_IDS: DOMAIN_IDS,
     getDomainMapById: getDomainMapById,
     getDomainPortalAt: getDomainPortalAt,
     listSpecialDomains: listSpecialDomains,
-    buildDomainZoneConfig: buildDomainZoneConfig
+    buildDomainZoneConfig: buildDomainZoneConfig,
+    getDomainPortalStatus: getDomainPortalStatus
   };
 });

@@ -317,9 +317,18 @@
     };
   }
 
+  var CLEARED_WILD_CAP = 250;
+  var CLEARED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function isExemptClearedKey(key) {
+    return typeof key === "string" && (key.indexOf("domain_portal:") === 0 || key.indexOf("domain_coord:") === 0);
+  }
+
   function isClearedEntry(clearedChunks, entryKey, nowMs) {
     if (!clearedChunks || typeof clearedChunks !== "object") return false;
-    var exp = Number(clearedChunks[entryKey]);
+    var val = clearedChunks[entryKey];
+    if (val === true) return true;
+    var exp = Number(val);
     if (!Number.isFinite(exp) || exp <= 0) return false;
     var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
     return exp > now;
@@ -340,13 +349,41 @@
     var out = {};
     if (!clearedChunks || typeof clearedChunks !== "object" || Array.isArray(clearedChunks)) return out;
     var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var maxExp = now + CLEARED_MAX_TTL_MS;
     var keys = Object.keys(clearedChunks);
+    var wildEntries = [];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var exp = Number(clearedChunks[k]);
-      if (typeof k === "string" && k.length > 0 && k.length <= 48 && Number.isFinite(exp) && exp > now) {
-        out[k] = Math.floor(exp);
+      if (typeof k !== "string" || k.length === 0 || k.length > 64) continue;
+      var val = clearedChunks[k];
+      if (isExemptClearedKey(k)) {
+        if (val === true) {
+          out[k] = true;
+        } else {
+          var eExp = Number(val);
+          if (Number.isFinite(eExp) && eExp > now) out[k] = Math.floor(eExp);
+        }
+        continue;
       }
+      if (val === true) {
+        wildEntries.push({ key: k, value: true, rank: 0 });
+      } else {
+        var exp = Number(val);
+        if (Number.isFinite(exp) && exp > now) {
+          var clampedExp = Math.min(Math.floor(exp), Math.floor(maxExp));
+          wildEntries.push({ key: k, value: clampedExp, rank: clampedExp });
+        }
+      }
+    }
+    if (wildEntries.length > CLEARED_WILD_CAP) {
+      wildEntries.sort(function (a, b) {
+        if (b.rank !== a.rank) return b.rank - a.rank;
+        return a.key < b.key ? -1 : 1;
+      });
+      wildEntries = wildEntries.slice(0, CLEARED_WILD_CAP);
+    }
+    for (var j = 0; j < wildEntries.length; j++) {
+      out[wildEntries[j].key] = wildEntries[j].value;
     }
     return out;
   }

@@ -183,8 +183,15 @@
       const topFloor = topbar && !topbar.hidden ? Math.ceil(topbar.getBoundingClientRect().bottom) : 0;
       const minFloorY = Math.max(rect.top + 26, topFloor + 26);
       const minStartY = minFloorY + 18;
-      const idealY = rect.top + Math.min(62, Math.max(44, rect.height * 0.48)) + oy;
-      const maxSafeY = Math.max(minStartY, Math.floor(rect.bottom - 8));
+      const hpBarId = target === "foe" ? "cs-foe-hp-bar" : (target === "player" ? "cs-player-hp-bar" : "");
+      const hpBarEl = (hpBarId && typeof document !== "undefined") ? document.getElementById(hpBarId) : null;
+      const hpRect = (hpBarEl && hpBarEl.getBoundingClientRect && hpBarEl.getBoundingClientRect().height > 0)
+        ? hpBarEl.getBoundingClientRect()
+        : null;
+      const idealY = hpRect
+        ? (hpRect.top + hpRect.height * 0.55 + oy)
+        : (rect.top + Math.min(rect.height - 10, Math.max(76, rect.height * 0.72)) + oy);
+      const maxSafeY = Math.max(minStartY, Math.floor(rect.bottom - 6));
       slot.minY = minFloorY;
       slot.y = Math.min(maxSafeY, Math.max(minStartY, idealY));
       slot.vx = ox * 0.20;
@@ -393,7 +400,9 @@
 
             <div id="cs-linhdi-ledger" class="cs-linhdi-ledger" hidden></div>
 
-            <div id="cs-feed" class="cs-feed" aria-live="polite"></div>
+            <div class="cs-feed-wrap">
+              <div id="cs-feed" class="cs-feed" aria-live="polite"></div>
+            </div>
           </div>
 
           <footer class="cs-dock">
@@ -1033,6 +1042,11 @@
         (enc.isQuyTu ? `<span class="cs-pill is-linhdi">Nhánh Quỷ Tu</span>` : `<span class="cs-pill">Khảo sát / Phong Ấn</span>`);
     }
     if (foeCard) foeCard.className = "cs-fighter cs-tier-quydi is-linhdi-card";
+    const csFrame = document.getElementById("cs-foe-portrait-frame");
+    const csImg = document.getElementById("cs-foe-portrait-img");
+    if (csFrame && csImg && typeof FOE_ART !== "undefined" && typeof FOE_ART.syncPortrait === "function") {
+      FOE_ART.syncPortrait(csFrame, csImg, null, { id: enc.linhDiId, name: enc.name, isQuyDi: true });
+    }
     if (foeName) foeName.textContent = enc.name || "Lệ Quỷ";
     if (foeSub) foeSub.textContent = enc.loreLine || "Hiện tượng Linh Dị Vòng Ngoài";
     if (foeBadge) {
@@ -1164,6 +1178,127 @@
     }
   }
 
+  // Lô 9F: Phản hồi va chạm / Game Feel tính theo deltaTime (clamp dt khi visibilitychange)
+  const feelState = {
+    rafId: 0,
+    lastTs: 0,
+    elapsed: 0,
+    duration: 0,
+    kind: "",
+    reduced: false,
+    visBound: false
+  };
+  const FEEL_CLASSES = ["cs-feel-parry", "cs-feel-backlash", "cs-feel-contain"];
+  const FEEL_DURATIONS = { parry: 0.18, backlash: 0.26, contain: 0.32 };
+
+  function getFeelTarget() {
+    if (!stageState.rootEl) return null;
+    return stageState.rootEl.querySelector(".cs-shell") || stageState.rootEl;
+  }
+
+  function onFeelVisChange() {
+    if (feelState.rafId) {
+      feelState.lastTs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    }
+  }
+
+  function clearCombatFeel() {
+    if (feelState.rafId && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(feelState.rafId);
+    }
+    feelState.rafId = 0;
+    feelState.lastTs = 0;
+    feelState.elapsed = 0;
+    feelState.duration = 0;
+    feelState.kind = "";
+    const targets = [stageState.rootEl, getFeelTarget()].filter(Boolean);
+    for (let i = 0; i < targets.length; i++) {
+      const el = targets[i];
+      el.classList.remove(...FEEL_CLASSES);
+      el.style.transform = "";
+      el.style.removeProperty("--cs-feel-alpha");
+    }
+  }
+
+  function stepCombatFeel(now) {
+    if (!feelState.kind || feelState.duration <= 0) {
+      clearCombatFeel();
+      return;
+    }
+    const target = getFeelTarget();
+    if (!target || !stageState.rootEl || stageState.rootEl.hidden) {
+      clearCombatFeel();
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0, (now - feelState.lastTs) / 1000));
+    feelState.lastTs = now;
+    feelState.elapsed += dt;
+    const p = Math.min(1, feelState.elapsed / feelState.duration);
+    const alpha = p < 0.18 ? (p / 0.18) : Math.max(0, 1 - (p - 0.18) / 0.82);
+    target.style.setProperty("--cs-feel-alpha", alpha.toFixed(3));
+
+    if (!feelState.reduced) {
+      const damp = 1 - p;
+      if (feelState.kind === "parry") {
+        const tx = Math.sin(p * Math.PI * 5) * 4.5 * damp;
+        target.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
+      } else if (feelState.kind === "backlash") {
+        const tx = Math.sin(p * Math.PI * 7) * 7.5 * damp;
+        const ty = Math.cos(p * Math.PI * 5) * 2.5 * damp;
+        target.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
+      } else {
+        target.style.transform = "";
+      }
+    } else {
+      target.style.transform = "";
+    }
+
+    if (p >= 1) {
+      clearCombatFeel();
+      return;
+    }
+    feelState.rafId = requestAnimationFrame(stepCombatFeel);
+  }
+
+  function triggerCombatFeel(kind) {
+    if (!FEEL_DURATIONS[kind]) return false;
+    clearCombatFeel();
+    if (!stageState.rootEl || stageState.rootEl.hidden) return false;
+    const target = getFeelTarget();
+    if (!target) return false;
+
+    const reduced = Boolean(
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+    feelState.kind = kind;
+    feelState.duration = FEEL_DURATIONS[kind];
+    feelState.elapsed = 0;
+    feelState.reduced = reduced;
+    feelState.lastTs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+
+    const cls = `cs-feel-${kind}`;
+    target.classList.add(cls);
+    stageState.rootEl.classList.add(cls);
+    target.style.setProperty("--cs-feel-alpha", "1");
+
+    // Hook SFX hiện có (Web Audio synth, 0 file âm thanh mới)
+    if (typeof COMBAT_SFX !== "undefined" && typeof COMBAT_SFX.play === "function") {
+      const sfxMap = { parry: "dodge", backlash: "hurt", contain: "victory" };
+      if (sfxMap[kind]) COMBAT_SFX.play(sfxMap[kind]);
+    }
+
+    if (!feelState.visBound && typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onFeelVisChange);
+      feelState.visBound = true;
+    }
+    if (typeof requestAnimationFrame === "function") {
+      feelState.rafId = requestAnimationFrame(stepCombatFeel);
+    }
+    return true;
+  }
+
   const COMBAT_STAGE = {
     config: COMBAT_UI_CONFIG,
 
@@ -1214,6 +1349,8 @@
     },
 
     cancelMobTelegraph: cancelMobTelegraph,
+    triggerCombatFeel: triggerCombatFeel,
+    clearCombatFeel: clearCombatFeel,
     isMobTelegraphActive() { return Boolean(mobTgState.active); },
     getMobTelegraphState() {
       return {
@@ -1241,6 +1378,7 @@
 
     onFleeSuccess() {
       cancelMobTelegraph();
+      clearCombatFeel();
       UI_FX.clear();
       stageState.fledThisTurn = true;
       clearVictoryHold();
@@ -1262,6 +1400,7 @@
       // Tử vong hoặc chưa bắt đầu: đóng lập tức để không che màn Tử Vong / Nhập Đạo
       if (!s.started || s.isDead || Number(s.hp) <= 0) {
         cancelMobTelegraph();
+        clearCombatFeel();
         UI_FX.clear();
         clearVictoryHold();
         stageState.lastFoeRef = null;
@@ -1283,6 +1422,7 @@
       const activeLd = typeof getActiveLinhDiEncounter === "function" ? getActiveLinhDiEncounter() : null;
       if (activeLd && !activeLd.finished) {
         if (activeLd.nodeId !== stageState.lastLinhDiRef) {
+          clearCombatFeel();
           UI_FX.clear();
           stageState.minimized = false;
           stageState.bagOpen = false;
@@ -1290,6 +1430,7 @@
         }
         cancelMobTelegraph();
         if (stageState.minimized) {
+          clearCombatFeel();
           UI_FX.clear();
           root.classList.remove("is-linh-di");
           root.hidden = true;
@@ -1318,6 +1459,7 @@
       // Đang có biến cố / minigame xen ngang giữa trận (vd: Rút Xương Sống Rèn Kiếm): tạm ẩn lớp phủ
       if (s.activeScenario || s.activeMinigame || s.activeTribulation) {
         cancelMobTelegraph();
+        clearCombatFeel();
         UI_FX.clear();
         root.hidden = true;
         reopen.hidden = true;
@@ -1329,6 +1471,7 @@
       if (s.currentFoe) {
         if (s.currentFoe !== stageState.lastFoeRef) {
           cancelMobTelegraph();
+          clearCombatFeel();
           UI_FX.clear();
           clearVictoryHold();
           stageState.lastFoeRef = s.currentFoe;
@@ -1342,6 +1485,7 @@
 
         if (stageState.minimized) {
           cancelMobTelegraph();
+          clearCombatFeel();
           UI_FX.clear();
           root.hidden = true;
           const fMax = Math.max(1, Number(s.currentFoe.maxHp || s.currentFoe.hp || 1));
@@ -1371,6 +1515,7 @@
 
       // Hết trận
       cancelMobTelegraph();
+      clearCombatFeel();
       UI_FX.clear();
       clearVictoryHold();
       stageState.lastFoeRef = null;
@@ -1423,10 +1568,15 @@
 
     destroy() {
       cancelMobTelegraph();
+      clearCombatFeel();
       UI_FX.clear();
       if (mobTgState.visBound && typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onTelegraphVisChange);
         mobTgState.visBound = false;
+      }
+      if (feelState.visBound && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onFeelVisChange);
+        feelState.visBound = false;
       }
       clearVictoryHold();
       stageState.lastFoeRef = null;
@@ -1446,4 +1596,6 @@
 
   global.UI_FX = UI_FX;
   global.COMBAT_STAGE = COMBAT_STAGE;
+  global.triggerCombatFeel = triggerCombatFeel;
+  global.clearCombatFeel = clearCombatFeel;
 })(typeof window !== "undefined" ? window : globalThis);

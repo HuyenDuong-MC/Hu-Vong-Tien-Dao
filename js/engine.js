@@ -1120,6 +1120,9 @@ function resolveMobTelegraphHit(foe, hitResult) {
       UI_FX.pop("foe", `KHỰNG ${foe.staggerTurns} LƯỢT`, "stun");
       UI_FX.pop("player", `-${reduced}`, "dmg");
     }
+    if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.triggerCombatFeel === "function") {
+      COMBAT_STAGE.triggerCombatFeel("parry");
+    }
   } else {
     const heavyDmg = Math.max(4, Math.round(baseAtk * Number(tg.dmgMult || 1.65)));
     gameState.hp = Math.max(0, Number(gameState.hp || 0) - heavyDmg);
@@ -3445,12 +3448,22 @@ function performLinhDiAction(action) {
     killPlayer(`Bị Linh Dị «${res.encounter.name}» phản phệ đến tử vong.`);
     return res;
   }
+  const hasOrganDmg = Boolean(
+    d.organDamageDelta && typeof d.organDamageDelta === "object" &&
+    Object.values(d.organDamageDelta).some((v) => Number(v) > 0)
+  );
+  const triggeredBacklash = Boolean(hasOrganDmg || Number(d.hpDelta || 0) < 0 || res.outcome === "retreated_penalized");
+  const containedOk = Boolean(action === "containGhost" && (res.outcome === "contained" || (d.containNguQuyEntry && d.containNguQuyEntry.id)));
   _activeLinhDiEncounter = res.encounter.finished ? null : res.encounter;
   if (typeof syncTaintThresholds === "function") syncTaintThresholds();
   if (typeof saveGameState === "function") saveGameState(gameState);
   if (typeof render === "function") render();
   if (typeof COMBAT_STAGE !== "undefined" && typeof COMBAT_STAGE.sync === "function") {
     COMBAT_STAGE.sync(gameState);
+    if (typeof COMBAT_STAGE.triggerCombatFeel === "function") {
+      if (containedOk) COMBAT_STAGE.triggerCombatFeel("contain");
+      else if (triggeredBacklash) COMBAT_STAGE.triggerCombatFeel("backlash");
+    }
   }
   if (res.encounter.finished && typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.sync === "function") {
     PIXEL_MAP.sync(gameState);

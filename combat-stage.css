@@ -541,6 +541,12 @@ body.hv-lite-ui #hv-corruption-vignette {
 }
 
 /* Dải Nhật Kí Trận 2-3 Dòng */
+.cs-feed-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  border-radius: 10px;
+}
+
 .cs-feed {
   display: flex;
   flex-direction: column;
@@ -992,22 +998,30 @@ body.hv-lite-ui #hv-corruption-vignette {
   #hv-combat-stage.is-linh-di .cs-fighter { padding: 8px 10px; gap: 5px; }
   #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 44px; padding: 6px 8px; }
   #hv-combat-stage.is-linh-di .cs-feed {
-    position: relative;
     max-height: 112px;
-    padding: 6px 9px 10px;
+    padding: 6px 9px 22px;
   }
-  #hv-combat-stage.is-linh-di .cs-feed::after {
+  #hv-combat-stage.is-linh-di .cs-feed-wrap::after {
     content: "";
-    position: sticky;
-    left: 0;
-    right: 0;
-    bottom: -10px;
-    display: block;
-    height: 12px;
-    margin-top: -12px;
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    bottom: 1px;
+    height: 28px;
+    border-radius: 0 0 9px 9px;
     pointer-events: none;
-    background: linear-gradient(180deg, rgba(16, 13, 21, 0), rgba(16, 13, 21, 0.96));
+    background: linear-gradient(180deg, rgba(8, 11, 18, 0) 0%, rgba(8, 11, 18, 0.78) 60%, rgba(8, 11, 18, 0.98) 100%);
   }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  #hv-combat-stage.is-linh-di .cs-fighter { padding: 5px 9px; gap: 3px; }
+  #hv-combat-stage.is-linh-di .cs-linhdi-ledger { padding: 4px 8px; gap: 2px; }
+  #hv-combat-stage.is-linh-di .cs-ld-clue { font-size: 0.68rem; }
+  #hv-combat-stage.is-linh-di .cs-feed { max-height: 42px; padding: 3px 8px; gap: 2px; }
+  #hv-combat-stage.is-linh-di .cs-feed-line { font-size: 0.66rem; line-height: 1.28; }
+  #hv-combat-stage.is-linh-di .cs-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 36px; padding: 4px 5px; }
+  #hv-combat-stage.is-linh-di .cs-act-sub { font-size: 0.56rem; }
 }
 @media (orientation: landscape) and (max-height: 360px) {
   .cs-mob-telegraph { padding: 4px 8px; gap: 3px; }
@@ -1016,9 +1030,37 @@ body.hv-lite-ui #hv-corruption-vignette {
   .cs-ld-clue { font-size: 0.66rem; }
   #hv-combat-stage.is-linh-di .cs-fighter { padding: 5px 8px; gap: 3px; }
   #hv-combat-stage.is-linh-di .cs-fighter-sub { display: none; }
+  #hv-combat-stage.is-linh-di .cs-feed-wrap,
   #hv-combat-stage.is-linh-di .cs-feed { display: none; }
   #hv-combat-stage.is-linh-di .cs-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
   #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 36px; padding: 3px 4px; }
   #hv-combat-stage.is-linh-di .cs-act-sub { display: none; }
+}
+
+/* Lô 9F: Phản hồi va chạm / Game Feel (parry | backlash | contain) */
+.cs-shell.cs-feel-parry {
+  border-color: #66a0b4;
+  box-shadow:
+    inset 0 0 0 2px rgba(102, 160, 180, calc(0.84 * var(--cs-feel-alpha, 1))),
+    0 0 18px rgba(102, 160, 180, calc(0.45 * var(--cs-feel-alpha, 1)));
+}
+.cs-shell.cs-feel-backlash {
+  border-color: #8f242c;
+  box-shadow:
+    inset 0 0 0 2px rgba(143, 36, 44, calc(0.90 * var(--cs-feel-alpha, 1))),
+    0 0 22px rgba(143, 36, 44, calc(0.52 * var(--cs-feel-alpha, 1)));
+}
+.cs-shell.cs-feel-contain {
+  border-color: #66a0b4;
+  box-shadow:
+    inset 0 0 0 2px rgba(155, 116, 189, calc(0.72 * var(--cs-feel-alpha, 1))),
+    0 0 20px rgba(102, 160, 180, calc(0.50 * var(--cs-feel-alpha, 1)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-shell.cs-feel-parry,
+  .cs-shell.cs-feel-backlash,
+  .cs-shell.cs-feel-contain {
+    transform: none !important;
+  }
 }
 
