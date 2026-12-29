@@ -743,6 +743,22 @@ for(var j=0;j<chunk.pois.length;j++)ents.push(Object.assign({},chunk.pois[j]));
 if(chunk.linhDiCandidate){
 ents.push(Object.assign({},chunk.linhDiCandidate));
 }
+if(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.getDomainPortalAt==="function"){
+var dom=global.DOMAIN_MAP_DATA.getDomainPortalAt(chunk.cx,chunk.cy);
+if(dom){
+ents.push({
+id:"domain_portal:"+dom.id,
+kind:"domain_portal",
+domainId:dom.id,
+name:dom.portalName||("Cổng "+dom.name),
+warning:dom.portalWarning||"",
+nx:0.50,
+ny:0.36,
+radius:0.072,
+hint:"Bí Cảnh: "+dom.name
+});
+}
+}
 return{
 id:"wild:"+chunk.key,
 name:chunk.name,
@@ -769,5 +785,11 @@ lights:[],
 chunkData:chunk
 };
 }
-global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone};
+function getSpecialDomainZone(domainId){
+if(global.DOMAIN_MAP_DATA&&typeof global.DOMAIN_MAP_DATA.buildDomainZoneConfig==="function"){
+return global.DOMAIN_MAP_DATA.buildDomainZoneConfig(domainId);
+}
+return null;
+}
+global.PIXEL_MAP_DATA={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,isSafeHub:isSafeHub,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
 })(typeof window!=="undefined"?window:globalThis);

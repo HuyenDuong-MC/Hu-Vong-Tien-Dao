@@ -145,6 +145,8 @@ function createInitialState() {
     clearedChunks: {},
     knownRules: {},
     ghostDomainTier: 0,
+    activeDomain: null,
+    domainCluesSeen: {},
     zoneStates: {},
     activeScenario: null,
     currentFoe: null,
@@ -458,6 +460,44 @@ function normalizeOuterRingState(state, parsed) {
 
   const rawTier = parsed && parsed.ghostDomainTier != null ? parsed.ghostDomainTier : state.ghostDomainTier;
   state.ghostDomainTier = Math.floor(safeStateNum(rawTier, 0, 0, 9));
+
+  const validDomains = (typeof DOMAIN_MAP_DATA !== "undefined" && DOMAIN_MAP_DATA && DOMAIN_MAP_DATA.SPECIAL_DOMAIN_MAPS)
+    ? DOMAIN_MAP_DATA.SPECIAL_DOMAIN_MAPS
+    : { "bach-cot-thu": true, "truong-hoc-so-3": true, "trung-tam-thuong-mai": true };
+  const rawDom = (parsed && parsed.activeDomain && typeof parsed.activeDomain === "object" && !Array.isArray(parsed.activeDomain))
+    ? parsed.activeDomain
+    : (state.activeDomain && typeof state.activeDomain === "object" && !Array.isArray(state.activeDomain) ? state.activeDomain : null);
+  if (rawDom && typeof rawDom.domainId === "string" && Object.prototype.hasOwnProperty.call(validDomains, rawDom.domainId.trim())) {
+    const rc = rawDom.returnCoord && typeof rawDom.returnCoord === "object" ? rawDom.returnCoord : null;
+    if (rc && Number.isFinite(Number(rc.cx)) && Number.isFinite(Number(rc.cy))) {
+      state.activeDomain = {
+        domainId: rawDom.domainId.trim(),
+        returnCoord: {
+          cx: clamp(Math.trunc(Number(rc.cx)), -radius, radius),
+          cy: clamp(Math.trunc(Number(rc.cy)), -radius, radius)
+        },
+        enteredAt: Number.isFinite(Number(rawDom.enteredAt)) && Number(rawDom.enteredAt) > 0
+          ? Math.floor(Number(rawDom.enteredAt))
+          : Date.now()
+      };
+    } else {
+      state.activeDomain = null;
+    }
+  } else {
+    state.activeDomain = null;
+  }
+
+  const rawClues = (parsed && parsed.domainCluesSeen && typeof parsed.domainCluesSeen === "object" && !Array.isArray(parsed.domainCluesSeen))
+    ? parsed.domainCluesSeen
+    : (state.domainCluesSeen && typeof state.domainCluesSeen === "object" && !Array.isArray(state.domainCluesSeen) ? state.domainCluesSeen : {});
+  const cleanedClues = {};
+  Object.keys(rawClues).forEach((dk) => {
+    if (typeof dk !== "string" || !Object.prototype.hasOwnProperty.call(validDomains, dk.trim())) return;
+    const arr = Array.isArray(rawClues[dk]) ? rawClues[dk] : [];
+    const seen = Array.from(new Set(arr.filter((cid) => typeof cid === "string" && cid.trim()).map((cid) => cid.trim().slice(0, 64))));
+    if (seen.length) cleanedClues[dk.trim()] = seen;
+  });
+  state.domainCluesSeen = cleanedClues;
   return state;
 }
 
@@ -978,7 +1018,7 @@ function bootstrapGameState() {
 const HV_FX_SCRIPTS = {
   QUY_NHAN: [
     "js/quy-nhan-fx.js?v=1.8.20",
-    "js/quy-nhan-overlay.js?v=1.8.20"
+    "js/quy-nhan-overlay.js?v=9.3.0"
   ],
   THANG_CAP: [
     "js/thang-cap-fx.js?v=2.7.0",

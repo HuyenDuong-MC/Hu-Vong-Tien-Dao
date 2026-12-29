@@ -3307,20 +3307,24 @@ function closeLinhDiEncounter(opts) {
   }
 }
 
-function startLinhDiEncounter(payload) {
+function startLinhDiEncounter(payloadOrId, extraOpts) {
   if (!gameState || gameState.isDead || Number(gameState.hp) <= 0) return false;
   if (typeof LINH_DI_ENGINE === "undefined" || typeof LINH_DI_ENGINE.createLinhDiEncounter !== "function") return false;
   if (typeof LINH_DI_DATA !== "undefined" && typeof LINH_DI_DATA.registerIntoNguQuyPool === "function") {
     LINH_DI_DATA.registerIntoNguQuyPool(typeof window !== "undefined" ? window : globalThis);
   }
-  const p = payload && typeof payload === "object" ? payload : {};
+  const p = typeof payloadOrId === "string"
+    ? Object.assign({ linhDiId: payloadOrId }, extraOpts && typeof extraOpts === "object" ? extraOpts : {})
+    : (payloadOrId && typeof payloadOrId === "object" ? payloadOrId : {});
   const enc = LINH_DI_ENGINE.createLinhDiEncounter({
-    linhDiId: p.linhDiId || (p.node && (p.node.linhDiId || p.node.id)) || "",
+    linhDiId: p.linhDiId || (p.node && (p.node.ghostId || p.node.linhDiId || p.node.id)) || "",
     node: p.node || null,
     chunk: p.chunk || null,
     biomeId: p.biomeId || (p.chunk && p.chunk.biomeId) || "",
     state: gameState
   });
+  enc.fromDomainId = p.fromDomainId || (gameState.activeDomain && gameState.activeDomain.domainId) || null;
+  enc.returnCoord = p.returnCoord || (gameState.activeDomain && gameState.activeDomain.returnCoord) || null;
   _activeLinhDiEncounter = enc;
   if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.closeLinhDiDialog === "function") {
     PIXEL_MAP.closeLinhDiDialog();
@@ -3338,7 +3342,13 @@ function startLinhDiEncounter(payload) {
 function performLinhDiAction(action) {
   if (!_activeLinhDiEncounter || !gameState || gameState.isDead) return null;
   if (typeof LINH_DI_ENGINE === "undefined" || typeof LINH_DI_ENGINE.stepLinhDiAction !== "function") return null;
+  const fromDomainId = _activeLinhDiEncounter.fromDomainId || null;
+  const returnCoord = _activeLinhDiEncounter.returnCoord || null;
   const res = LINH_DI_ENGINE.stepLinhDiAction(_activeLinhDiEncounter, action, gameState);
+  if (res && res.encounter) {
+    res.encounter.fromDomainId = fromDomainId;
+    res.encounter.returnCoord = returnCoord;
+  }
   if (res.outcome === "blocked" || res.outcome === "insufficient_resource" || res.outcome === "not_ready" || res.outcome === "slots_full") {
     if (Array.isArray(res.logs)) {
       res.logs.forEach((line) => {
@@ -3403,6 +3413,8 @@ function performLinhDiAction(action) {
         : 0;
       gameState.nguQuy.push({ id: d.containNguQuyEntry.id, revival: initRev });
     }
+    const ownedCount = Array.isArray(gameState.nguQuy) ? gameState.nguQuy.length : 1;
+    gameState.ghostDomainTier = clamp(Math.max(Number(gameState.ghostDomainTier || 0), ownedCount), 0, 9);
   }
   if (Array.isArray(res.logs)) {
     res.logs.forEach((line) => {
@@ -3412,13 +3424,24 @@ function performLinhDiAction(action) {
       }
     });
   }
-  if (res.shouldClearChunk === true && res.encounter && res.encounter.nodeId) {
+  if (res.shouldClearChunk === true) {
     const ttlSec = (typeof OUTER_RING_DATA !== "undefined" && OUTER_RING_DATA.RING_CONFIG && OUTER_RING_DATA.RING_CONFIG.clearedTtlSec) || 3600;
+    const expAt = Date.now() + ttlSec * 1000;
     if (!gameState.clearedChunks || typeof gameState.clearedChunks !== "object") gameState.clearedChunks = {};
-    gameState.clearedChunks[res.encounter.nodeId] = Date.now() + ttlSec * 1000;
+    if (fromDomainId) {
+      gameState.clearedChunks["domain_portal:" + fromDomainId] = expAt;
+      if (returnCoord && Number.isFinite(Number(returnCoord.cx)) && Number.isFinite(Number(returnCoord.cy))) {
+        gameState.clearedChunks["domain_coord:" + Math.trunc(Number(returnCoord.cx)) + "," + Math.trunc(Number(returnCoord.cy))] = expAt;
+      }
+    } else if (res.encounter && res.encounter.nodeId) {
+      gameState.clearedChunks[res.encounter.nodeId] = expAt;
+    }
   }
   if (Number(gameState.hp || 0) <= 0) {
     _activeLinhDiEncounter = null;
+    if (typeof PIXEL_MAP !== "undefined" && typeof PIXEL_MAP.cancelDomainIntroFx === "function") {
+      PIXEL_MAP.cancelDomainIntroFx();
+    }
     killPlayer(`Bị Linh Dị «${res.encounter.name}» phản phệ đến tử vong.`);
     return res;
   }
@@ -3436,8 +3459,8 @@ function performLinhDiAction(action) {
 }
 
 if (typeof window !== "undefined") {
-  window.onLinhDiEncounter = function (payload) {
-    return startLinhDiEncounter(payload);
+  window.onLinhDiEncounter = function (payloadOrId, extraOpts) {
+    return startLinhDiEncounter(payloadOrId, extraOpts);
   };
   window.startLinhDiEncounter = startLinhDiEncounter;
   window.performLinhDiAction = performLinhDiAction;

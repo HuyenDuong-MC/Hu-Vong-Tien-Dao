@@ -1094,6 +1094,15 @@ body.hv-fullscreen-map.hv-event-drawer-open #event-panel .option-btn:active:not(
 }
 .hv-linhdi-btn.is-primary{border-color:var(--hv-quy-hi,#9b74bd);background:#2e213b;color:#f7f0ff}
 .hv-linhdi-btn.is-primary:hover{background:#3a294a}
+.hv-domain-exit-btn{
+  position:absolute;right:10px;top:54px;z-index:42;
+  min-height:34px;padding:5px 11px;border-radius:7px;
+  border:1.5px solid var(--hv-quy-hi,#9b74bd);background:#1b1524;color:#efe5fb;
+  font-size:11px;font-weight:700;cursor:pointer;touch-action:manipulation;
+  box-shadow:0 4px 14px rgba(0,0,0,.78);
+}
+.hv-domain-exit-btn[hidden]{display:none!important}
+.hv-domain-exit-btn:hover{background:#2a1f38}
 
 
 

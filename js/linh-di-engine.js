@@ -195,7 +195,7 @@
       if (next.knownStep < def.clueSteps.length) {
         next.knownStep += 1;
         delta.knownRuleStep = { id: def.id, step: next.knownStep };
-        logs.push("◈ [Quan Sát] (-" + sanCost + " Minh Tâm) " + def.clueSteps[next.knownStep - 1]);
+        logs.push("◈ [Quan Sát] Đã ghi nhận manh mối " + next.knownStep + "/" + def.clueSteps.length + " (-" + sanCost + " Minh Tâm).");
       } else {
         next.suppression = clamp(next.suppression + 15, 0, next.suppressTarget);
         logs.push("◈ [Quan Sát] Đã nắm rõ quy luật của " + def.name + " (+15% Áp Chế).");

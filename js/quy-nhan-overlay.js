@@ -165,6 +165,55 @@ const QUY_NHAN_OVERLAY = (function () {
       later(finish, REVIVAL_MS);
     },
 
+    // Lô 9D: Chiếu đúng màn xuất hiện sẵn của Quỷ Nhãn, xong hoặc chạm bỏ qua thì dọn sạch overlay rồi mới gọi onDone()
+    playIntro(id, onDone) {
+      if (typeof document === "undefined") { if (typeof onDone === "function") onDone(); return; }
+      if (mode === "revival" || mode === "result") { if (typeof onDone === "function") onDone(); return; }
+      ensureDom();
+      clearTimers();
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        clearTimers();
+        mode = "off";
+        currentId = null;
+        root.onpointerdown = null;
+        if (typeof QUY_NHAN_FX !== "undefined") QUY_NHAN_FX.stop();
+        root.style.display = "none";
+        root.style.opacity = "0";
+        root.style.pointerEvents = "none";
+        root.style.zIndex = "9000";
+        if (typeof onDone === "function") onDone();
+      };
+      if (typeof QUY_NHAN_FX === "undefined") { finish(); return; }
+      currentId = id || "quy-nhan-domain";
+      mode = "intro";
+      root.style.display = "block";
+      root.style.zIndex = "9000";
+      root.style.background = "#030102";
+      root.style.mixBlendMode = "normal";
+      root.style.pointerEvents = "auto";
+      if (!startFx()) { finish(); return; }
+      requestAnimationFrame(() => { if (mode === "intro") root.style.opacity = "1"; });
+      root.onpointerdown = finish;
+      later(finish, INTRO_MS);
+    },
+
+    forceStop() {
+      clearTimers();
+      mode = "off";
+      currentId = null;
+      if (root) {
+        root.onpointerdown = null;
+        root.style.display = "none";
+        root.style.opacity = "0";
+        root.style.pointerEvents = "none";
+        root.style.zIndex = "9000";
+      }
+      if (typeof QUY_NHAN_FX !== "undefined") QUY_NHAN_FX.stop();
+    },
+
     get mode() { return mode; },
     get busy() { return mode === "result" || mode === "revival"; }
   };

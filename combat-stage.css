@@ -978,18 +978,20 @@ body.hv-lite-ui #hv-corruption-vignette {
 
 #hv-combat-stage.is-linh-di .cs-feed {
   flex: 0 0 auto;
-  min-height: 30px;
-  max-height: 58px;
+  min-height: 28px;
+  max-height: 76px;
   overflow-y: auto;
-  padding: 5px 9px;
+  padding: 6px 10px;
+  gap: 4px;
 }
 #hv-combat-stage.is-linh-di .cs-feed-line {
-  line-height: 1.32;
+  font-size: 0.72rem;
+  line-height: 1.42;
 }
 @media (max-width: 520px) {
   #hv-combat-stage.is-linh-di .cs-fighter { padding: 8px 10px; gap: 5px; }
   #hv-combat-stage.is-linh-di .cs-act-btn { min-height: 44px; padding: 6px 8px; }
-  #hv-combat-stage.is-linh-di .cs-feed { max-height: 64px; }
+  #hv-combat-stage.is-linh-di .cs-feed { max-height: 96px; padding: 6px 9px; }
 }
 @media (orientation: landscape) and (max-height: 360px) {
   .cs-mob-telegraph { padding: 4px 8px; gap: 3px; }

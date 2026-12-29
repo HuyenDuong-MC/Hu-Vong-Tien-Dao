@@ -18,6 +18,7 @@ if(st.activeMinigame)return"Đang làm minigame";
 if(st.activeTribulation)return"Đang độ kiếp";
 if(st.secretRealm)return"Đang trong Bí Cảnh";
 if(st.nguyenAnhChoice==="pending")return"Đang chọn Nguyên Anh";
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.isDomainFxLocked==="function"&&global.PIXEL_MAP.isDomainFxLocked())return"Đang chiếu dị tượng...";
 return"";
 }
 function tileIdAt(z,tx,ty){
@@ -106,7 +107,8 @@ if(e&&e.nx!=null&&z&&z.worldSize)return{x:e.nx*z.worldSize.w,y:e.ny*z.worldSize.
 return{x:e.x*TS+16,y:e.y*TS+16};
 }
 function getEntityRadiusPx(e,z,fallback){
-if(e&&e.radius!=null&&z&&z.worldSize)return e.radius*Math.min(z.worldSize.w,z.worldSize.h);
+var rVal=(e&&e.interactionRadius!=null)?e.interactionRadius:(e?e.radius:null);
+if(rVal!=null&&z&&z.worldSize)return rVal*Math.min(z.worldSize.w,z.worldSize.h);
 return _f(fallback,46);
 }
 function getVisibleEntities(z,st,pos){
@@ -161,6 +163,38 @@ return false;
 function interact(e,z,st,logFn){
 if(!e||!z||isLocked(st))return false;
 var log=typeof logFn==="function"?logFn:function(){};
+if(e.kind==="domain_portal"){
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.openDomainPortalDialog==="function"){
+return global.PIXEL_MAP.openDomainPortalDialog(e,z,st);
+}
+if(typeof global.enterSpecialDomain==="function")return global.enterSpecialDomain(e.domainId);
+return false;
+}
+if(e.kind==="domain_clue"){
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.openDomainClueDialog==="function"){
+return global.PIXEL_MAP.openDomainClueDialog(e,z,st);
+}
+log("◈ [Manh Mối Bí Cảnh] "+(e.text||e.name));
+return true;
+}
+if(e.kind==="domain_entity"){
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.triggerDomainEntity==="function"){
+return global.PIXEL_MAP.triggerDomainEntity(e,z,st);
+}
+var retCoord=(st&&st.activeDomain&&st.activeDomain.returnCoord)||(z&&z.outerCoord)||null;
+if(typeof global.onLinhDiEncounter==="function"){
+return global.onLinhDiEncounter(e.ghostId,{fromDomainId:e.domainId||(z&&z.domainId)||null,returnCoord:retCoord,node:e,state:st});
+}
+log("◈ [Bí Cảnh] Đối diện "+e.name+".");
+return true;
+}
+if(e.kind==="domain_exit"){
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.exitSpecialDomain==="function"){
+return global.PIXEL_MAP.exitSpecialDomain();
+}
+if(typeof global.exitSpecialDomain==="function")return global.exitSpecialDomain();
+return false;
+}
 if(e.kind==="linh_di"){
 if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.openLinhDiDialog==="function"){
 return global.PIXEL_MAP.openLinhDiDialog(e,z,st);
