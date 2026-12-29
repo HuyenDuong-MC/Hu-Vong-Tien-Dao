@@ -9,13 +9,13 @@
 })(typeof globalThis !== "undefined" ? globalThis : (typeof self !== "undefined" ? self : this), function () {
   "use strict";
 
-  // 4 cụm tile nền mặt đất — giữ hasCustomGroundTile: false (dùng fallback procedural)
+  // 4 cụm tile nền mặt đất — gắn 4 tile WebP 256×256 thật (giữ baseHex fallback nếu tải lỗi)
   var GROUND_CLUSTERS = Object.freeze({
     ash_earth: Object.freeze({
       id: "ash_earth",
       label: "Đất Tro Lạnh",
-      hasCustomGroundTile: false,
-      tileUrl: null,
+      hasCustomGroundTile: true,
+      tileUrl: "assets/ground/ash-earth.webp",
       baseHex: "#1b2126",
       grainHex: "#273038",
       pathHex: "#363f47",
@@ -28,8 +28,8 @@
     moss_marsh: Object.freeze({
       id: "moss_marsh",
       label: "Đầm Rêu U Trạch",
-      hasCustomGroundTile: false,
-      tileUrl: null,
+      hasCustomGroundTile: true,
+      tileUrl: "assets/ground/moss-marsh.webp",
       baseHex: "#17201c",
       grainHex: "#222f28",
       pathHex: "#2e3b33",
@@ -42,8 +42,8 @@
     ruin_brick: Object.freeze({
       id: "ruin_brick",
       label: "Gạch Đổ Cổ Tích",
-      hasCustomGroundTile: false,
-      tileUrl: null,
+      hasCustomGroundTile: true,
+      tileUrl: "assets/ground/ruin-brick.webp",
       baseHex: "#1c1f24",
       grainHex: "#292e36",
       pathHex: "#3b414a",
@@ -56,20 +56,21 @@
     blood_grove: Object.freeze({
       id: "blood_grove",
       label: "Đất Huyết Tro",
-      hasCustomGroundTile: false,
-      tileUrl: null,
+      hasCustomGroundTile: true,
+      tileUrl: "assets/ground/blood-grove.webp",
       baseHex: "#221619",
       grainHex: "#301d22",
       pathHex: "#442931",
       pathEdgeHex: "#2e1c22",
-      waterHex: "#240f15",
-      waterBankHex: "#3b1c24",
-      mudHex: "#2a171c",
+      waterHex: "#190b0f",
+      waterBankHex: "#261519",
+      mudHex: "#211316",
       gravelHex: "#3d242a"
     })
   });
 
   // Ánh xạ đúng 14 biome ID thực tế từ js/outer-ring-data.js sang 4 cụm nền
+  // Đã hạ trọng số công trình lớn & tường gãy trong bảng spawn chung để không tràn qua slot prop phụ
   var BIOME_MAP = Object.freeze({
     "vong-the-bien-gioi": Object.freeze({
       id: "vong-the-bien-gioi",
@@ -79,7 +80,7 @@
       fogWeight: 0.45,
       riverWeight: 0.48,
       mudWeight: 0.35,
-      propWeights: Object.freeze({ "bia-nut": 3, "cay-kho": 3, "den-dau": 2, "da-reu": 3, "go-da": 2, "bui-lau": 3, "cong-lang-nat": 1 })
+      propWeights: Object.freeze({ "bia-nut": 2.4, "cay-kho": 3.5, "den-dau": 1.4, "da-reu": 3.2, "go-da": 2, "bui-lau": 3.5, "cong-lang-nat": 0.3 })
     }),
     "hu-anh-tram-lam": Object.freeze({
       id: "hu-anh-tram-lam",
@@ -89,7 +90,7 @@
       fogWeight: 0.72,
       riverWeight: 0.62,
       mudWeight: 0.58,
-      propWeights: Object.freeze({ "cay-kho": 4, "da-reu": 3, "bui-lau": 4, "den-dau": 2, "go-da": 2, "mieu-do": 1 })
+      propWeights: Object.freeze({ "cay-kho": 4.2, "da-reu": 3.2, "bui-lau": 4.2, "den-dau": 1.3, "go-da": 2, "mieu-do": 0.25 })
     }),
     "u-minh-co-trach": Object.freeze({
       id: "u-minh-co-trach",
@@ -99,7 +100,7 @@
       fogWeight: 0.75,
       riverWeight: 0.78,
       mudWeight: 0.80,
-      propWeights: Object.freeze({ "bui-lau": 5, "bia-nut": 2, "den-dau": 2, "cay-kho": 3, "da-reu": 2, "choi-gac-do": 1 })
+      propWeights: Object.freeze({ "bui-lau": 5, "bia-nut": 1.8, "den-dau": 1.3, "cay-kho": 3.5, "da-reu": 2.5, "choi-gac-do": 0.25 })
     }),
     "quy-khoc-co-tran": Object.freeze({
       id: "quy-khoc-co-tran",
@@ -109,7 +110,7 @@
       fogWeight: 0.55,
       riverWeight: 0.36,
       mudWeight: 0.42,
-      propWeights: Object.freeze({ "tuong-gay": 4, "bia-nut": 3, "cay-kho": 3, "choi-gac-do": 2, "go-da": 2, "bui-lau": 2 })
+      propWeights: Object.freeze({ "tuong-gay": 0.9, "bia-nut": 2.5, "cay-kho": 3.5, "choi-gac-do": 0.35, "go-da": 2.2, "bui-lau": 2.8, "da-reu": 2 })
     }),
     "suong-xam-co-thanh": Object.freeze({
       id: "suong-xam-co-thanh",
@@ -119,7 +120,7 @@
       fogWeight: 0.78,
       riverWeight: 0.34,
       mudWeight: 0.30,
-      propWeights: Object.freeze({ "tuong-gay": 4, "cong-lang-nat": 2, "den-dau": 3, "bia-nut": 2, "choi-gac-do": 2, "da-reu": 2 })
+      propWeights: Object.freeze({ "tuong-gay": 1.1, "cong-lang-nat": 0.45, "den-dau": 1.4, "bia-nut": 2.2, "choi-gac-do": 0.45, "da-reu": 3.2, "cay-kho": 2.4, "bui-lau": 2.2 })
     }),
     "co-thien-di-tich": Object.freeze({
       id: "co-thien-di-tich",
@@ -129,7 +130,7 @@
       fogWeight: 0.52,
       riverWeight: 0.32,
       mudWeight: 0.28,
-      propWeights: Object.freeze({ "mieu-do": 3, "tuong-gay": 3, "bia-nut": 3, "go-da": 3, "da-reu": 2, "cong-lang-nat": 1 })
+      propWeights: Object.freeze({ "mieu-do": 0.5, "tuong-gay": 1.0, "bia-nut": 2.5, "go-da": 2.8, "da-reu": 3.0, "cay-kho": 2.2, "cong-lang-nat": 0.35 })
     }),
     "huyet-nguyet-te-dan": Object.freeze({
       id: "huyet-nguyet-te-dan",
@@ -139,7 +140,7 @@
       fogWeight: 0.62,
       riverWeight: 0.44,
       mudWeight: 0.52,
-      propWeights: Object.freeze({ "bui-lau": 4, "mieu-do": 2, "bia-nut": 3, "den-dau": 2, "cay-kho": 2, "go-da": 2 })
+      propWeights: Object.freeze({ "bui-lau": 4.2, "mieu-do": 0.35, "bia-nut": 2.5, "den-dau": 1.4, "cay-kho": 2.8, "go-da": 2.2 })
     }),
     "hoang-tuyen-do-khau": Object.freeze({
       id: "hoang-tuyen-do-khau",
@@ -149,7 +150,7 @@
       fogWeight: 0.70,
       riverWeight: 0.84,
       mudWeight: 0.68,
-      propWeights: Object.freeze({ "den-dau": 3, "bui-lau": 4, "cay-kho": 3, "bia-nut": 2, "choi-gac-do": 2, "da-reu": 2 })
+      propWeights: Object.freeze({ "den-dau": 1.4, "bui-lau": 4.5, "cay-kho": 3.4, "bia-nut": 2.0, "choi-gac-do": 0.3, "da-reu": 2.6 })
     }),
     "vo-gian-hu-hai": Object.freeze({
       id: "vo-gian-hu-hai",
@@ -159,7 +160,7 @@
       fogWeight: 0.82,
       riverWeight: 0.56,
       mudWeight: 0.46,
-      propWeights: Object.freeze({ "go-da": 4, "bia-nut": 3, "cay-kho": 2, "bui-lau": 2, "den-dau": 2 })
+      propWeights: Object.freeze({ "go-da": 3.6, "bia-nut": 2.4, "cay-kho": 2.8, "bui-lau": 2.8, "da-reu": 2.4, "den-dau": 1.4 })
     }),
     "thi-son-huyet-hai": Object.freeze({
       id: "thi-son-huyet-hai",
@@ -169,7 +170,7 @@
       fogWeight: 0.64,
       riverWeight: 0.50,
       mudWeight: 0.58,
-      propWeights: Object.freeze({ "go-da": 4, "cay-kho": 3, "bia-nut": 3, "tuong-gay": 2, "bui-lau": 3 })
+      propWeights: Object.freeze({ "go-da": 3.8, "cay-kho": 3.4, "bia-nut": 2.4, "tuong-gay": 0.75, "bui-lau": 3.2 })
     }),
     "phuc-to-than-mieu": Object.freeze({
       id: "phuc-to-than-mieu",
@@ -179,7 +180,7 @@
       fogWeight: 0.60,
       riverWeight: 0.38,
       mudWeight: 0.34,
-      propWeights: Object.freeze({ "mieu-do": 4, "cong-lang-nat": 2, "den-dau": 3, "bia-nut": 3, "da-reu": 2, "tuong-gay": 2 })
+      propWeights: Object.freeze({ "mieu-do": 0.5, "cong-lang-nat": 0.4, "den-dau": 1.4, "bia-nut": 2.4, "da-reu": 3.2, "cay-kho": 2.4, "bui-lau": 2.2, "tuong-gay": 0.9 })
     }),
     "hu-vong-hach-tam": Object.freeze({
       id: "hu-vong-hach-tam",
@@ -189,7 +190,7 @@
       fogWeight: 0.68,
       riverWeight: 0.46,
       mudWeight: 0.40,
-      propWeights: Object.freeze({ "go-da": 3, "bia-nut": 3, "tuong-gay": 2, "choi-gac-do": 2, "den-dau": 2 })
+      propWeights: Object.freeze({ "go-da": 3.2, "bia-nut": 2.4, "tuong-gay": 0.8, "choi-gac-do": 0.35, "den-dau": 1.4, "cay-kho": 2.8, "da-reu": 2.6 })
     }),
     "vo-thuong-hu-dien": Object.freeze({
       id: "vo-thuong-hu-dien",
@@ -199,7 +200,7 @@
       fogWeight: 0.58,
       riverWeight: 0.30,
       mudWeight: 0.24,
-      propWeights: Object.freeze({ "tuong-gay": 4, "mieu-do": 3, "cong-lang-nat": 2, "go-da": 3, "den-dau": 2 })
+      propWeights: Object.freeze({ "tuong-gay": 1.0, "mieu-do": 0.45, "cong-lang-nat": 0.4, "go-da": 3.0, "da-reu": 3.0, "bia-nut": 2.2, "den-dau": 1.4 })
     }),
     "thien-ngoai-tang-vuc": Object.freeze({
       id: "thien-ngoai-tang-vuc",
@@ -209,7 +210,7 @@
       fogWeight: 0.66,
       riverWeight: 0.42,
       mudWeight: 0.38,
-      propWeights: Object.freeze({ "go-da": 5, "bia-nut": 3, "cay-kho": 3, "choi-gac-do": 2, "tuong-gay": 2 })
+      propWeights: Object.freeze({ "go-da": 4.2, "bia-nut": 2.4, "cay-kho": 3.2, "da-reu": 2.4, "choi-gac-do": 0.35, "tuong-gay": 0.75 })
     })
   });
 
@@ -259,6 +260,45 @@
     Object.freeze({ id: "ruined_wall", label: "Tàn Tích Tường Đổ / Chòi Gác", centerClear: 0.12, featurePool: Object.freeze(["choi-gac-do", "tuong-gay", "cong-lang-nat"]) }),
     Object.freeze({ id: "open_mist", label: "Trảng Sương Mở", centerClear: 0.16, featurePool: Object.freeze(["bui-lau", "cay-kho", "da-reu"]) })
   ]);
+
+  // Trần mật độ công trình/kiến trúc trên Khu Hoang Dã (data-driven cho buildWildChunkLayout)
+  var STRUCTURE_LIMITS = Object.freeze({
+    majorIds: Object.freeze(["choi-gac-do", "cong-lang-nat", "mieu-do"]),
+    wallId: "tuong-gay",
+    maxPerMajorType: 1,
+    majorChanceByCluster: Object.freeze({
+      ash_earth: 0.35,
+      moss_marsh: 0.30,
+      blood_grove: 0.30,
+      ruin_brick: 0.60
+    }),
+    maxMajorByCluster: Object.freeze({
+      ash_earth: 1,
+      moss_marsh: 1,
+      blood_grove: 1,
+      ruin_brick: 2
+    }),
+    rareSecondMajorChanceByCluster: Object.freeze({
+      ash_earth: 0,
+      moss_marsh: 0,
+      blood_grove: 0,
+      ruin_brick: 0.15
+    }),
+    archetypeLimits: Object.freeze({
+      open_mist: Object.freeze({ maxMajor: 0, maxWall: 1, allow: Object.freeze([]) }),
+      crossroad: Object.freeze({ maxMajor: 1, maxWall: 1, allow: Object.freeze(["cong-lang-nat"]) }),
+      shrine_stele: Object.freeze({ maxMajor: 1, maxWall: 1, allow: Object.freeze(["mieu-do"]) }),
+      ruined_wall: Object.freeze({ maxMajor: 1, maxWall: 2, allow: Object.freeze(["choi-gac-do", "cong-lang-nat"]) })
+    }),
+    minorCaps: Object.freeze({
+      "den-dau": 1,
+      "bia-nut": 2
+    }),
+    minorCapsByArchetype: Object.freeze({
+      crossroad: Object.freeze({ "den-dau": 2 })
+    }),
+    minStructureSpacingPx: 240
+  });
 
   // 12 prop (7 cũ + 5 sprite mới) + footprint collider chuẩn hóa theo worldSize (1600×900)
   // cong-lang-nat có 2 collider riêng ở 2 chân trụ trái–phải, chừa trống hoàn toàn vòm giữa!
@@ -472,6 +512,7 @@
     RING_TIERS: RING_TIERS,
     BLEED_SOURCES: BLEED_SOURCES,
     ARCHETYPES: ARCHETYPES,
+    STRUCTURE_LIMITS: STRUCTURE_LIMITS,
     PROP_DEFS: PROP_DEFS,
     getBiomeConfig: getBiomeConfig,
     getClusterForBiome: getClusterForBiome,

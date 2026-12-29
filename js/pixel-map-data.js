@@ -773,7 +773,7 @@ if(target<=acc)return keys[j];
 }
 return keys[0];
 }
-function buildWildChunkLayout(worldSeed,cx,cy,biomeId,exitEdgesOpt,hasDomainPortal){
+function buildWildChunkLayout(worldSeed,cx,cy,biomeId,exitEdgesOpt,hasDomainPortal,worldSizeOpt){
 var wcd=global.WILD_CHUNK_DATA||(typeof require==="function"?(function(){try{return require("./wild-chunk-data.js");}catch(_){return null;}})():null);
 var rd=global.OUTER_RING_DATA||(typeof require==="function"?(function(){try{return require("./outer-ring-data.js");}catch(_){return null;}})():null);
 var seed=Math.trunc(Number(worldSeed)||1);
@@ -782,6 +782,8 @@ var key=x+","+y;
 var R=(rd&&rd.RING_CONFIG&&rd.RING_CONFIG.radius)||6;
 var exitEdges=exitEdgesOpt||{N:y>-R,S:y<R,W:x>-R,E:x<R};
 var edgeMargin=(wcd&&wcd.EDGE_MARGIN)||0.12;
+var worldW=(worldSizeOpt&&Number(worldSizeOpt.w)>0)?Number(worldSizeOpt.w):1600;
+var worldH=(worldSizeOpt&&Number(worldSizeOpt.h)>0)?Number(worldSizeOpt.h):900;
 var biomeCfg=wcd?wcd.getBiomeConfig(biomeId):{id:biomeId||"vong-the-bien-gioi",clusterId:"ash_earth",tintHex:"#202830",fogWeight:0.5,riverWeight:0.45,mudWeight:0.4,propWeights:{"da-reu":3,"cay-kho":3,"bia-nut":2}};
 var cluster=wcd?wcd.getClusterForBiome(biomeId):{id:"ash_earth",hasCustomGroundTile:false,tileUrl:null,baseHex:"#1b2126",grainHex:"#273038",pathHex:"#363f47",pathEdgeHex:"#262e35",waterHex:"#15232b",waterBankHex:"#26363e",mudHex:"#202728",gravelHex:"#313940"};
 var ringTier=wcd?wcd.getRingTier(x,y):{id:"outer_edge",maxProps:8,maxRidges:1,riverMult:0.8,fogMult:0.8};
@@ -789,6 +791,7 @@ var bleedSrc=wcd?wcd.getBleedForCoord(x,y):null;
 var archList=(wcd&&wcd.ARCHETYPES)||[{id:"crossroad",centerClear:0.14,featurePool:["cong-lang-nat","den-dau"]}];
 var archetype=archList[Math.floor(_det01(seed,x,y,"arch")*archList.length)]||archList[0];
 var propDefs=(wcd&&wcd.PROP_DEFS)||WILD_PROP_SPRITES;
+var structLimits=(wcd&&wcd.STRUCTURE_LIMITS)||{majorIds:[],wallId:"",maxPerMajorType:1,majorChanceByCluster:{},maxMajorByCluster:{},rareSecondMajorChanceByCluster:{},archetypeLimits:{},minorCaps:{},minorCapsByArchetype:{},minStructureSpacingPx:0};
 
 // 1) Khớp biên 2 chiều kênh "path" & "river" bằng edgeHash đối xứng
 var isLm=function(nx,ny){return Boolean(rd&&typeof rd.getLandmarkAt==="function"&&rd.getLandmarkAt(nx,ny));};
@@ -937,11 +940,64 @@ addCrossing(tz.cx,tz.cy,"da-nhay",Math.atan2(bdy,bdx));
 }
 }
 
-// 5) Đặt props đứng & collider chân đế thật (dọn sạch 2 đa giác lục giác tối cũ; giữ vùng đệm 12% & hành lang path)
+// 5) Đặt props đứng & collider chân đế thật + áp trần mật độ công trình data-driven từ STRUCTURE_LIMITS
 var props=[];
 var colliders=[];
 var colBoxes=[];
 var poiAnchors=[];
+var majorIds=Array.isArray(structLimits.majorIds)?structLimits.majorIds:[];
+var wallId=typeof structLimits.wallId==="string"?structLimits.wallId:"";
+var maxPerMajorType=Math.max(0,Math.floor(Number(structLimits.maxPerMajorType)||0));
+var minSpacingPx=Math.max(0,Number(structLimits.minStructureSpacingPx)||0);
+var archLim=(structLimits.archetypeLimits&&structLimits.archetypeLimits[archetype.id])||{maxMajor:0,maxWall:0,allow:[]};
+var allowMajorList=Array.isArray(archLim.allow)?archLim.allow:[];
+var clusterId=cluster.id||"ash_earth";
+var clusterMajorChance=(structLimits.majorChanceByCluster&&Number.isFinite(Number(structLimits.majorChanceByCluster[clusterId])))
+  ?Number(structLimits.majorChanceByCluster[clusterId]):0;
+var clusterMaxMajor=(structLimits.maxMajorByCluster&&Number.isFinite(Number(structLimits.maxMajorByCluster[clusterId])))
+  ?Math.max(0,Math.floor(Number(structLimits.maxMajorByCluster[clusterId]))):0;
+var rareSecondChance=(structLimits.rareSecondMajorChanceByCluster&&Number.isFinite(Number(structLimits.rareSecondMajorChanceByCluster[clusterId])))
+  ?Number(structLimits.rareSecondMajorChanceByCluster[clusterId]):0;
+var chunkMaxMajor=0;
+if(archLim.maxMajor>0&&allowMajorList.length>0&&_det01(seed,x,y,"structMajor")<clusterMajorChance){
+chunkMaxMajor=Math.min(Math.floor(Number(archLim.maxMajor)||0),clusterMaxMajor);
+if(clusterMaxMajor>chunkMaxMajor&&allowMajorList.length>=2&&rareSecondChance>0&&_det01(seed,x,y,"structMajor2")<rareSecondChance){
+chunkMaxMajor=Math.min(clusterMaxMajor,allowMajorList.length);
+}
+}
+var chunkMaxWall=Math.max(0,Math.floor(Number(archLim.maxWall)||0));
+var effectiveMinorCaps=Object.assign({},structLimits.minorCaps||{});
+var archMinors=structLimits.minorCapsByArchetype&&structLimits.minorCapsByArchetype[archetype.id];
+if(archMinors)Object.assign(effectiveMinorCaps,archMinors);
+
+var majorCount=0;
+var wallCount=0;
+var perTypeCount={};
+var placedStructures=[];
+var isMajorSlug=function(slug){return majorIds.indexOf(slug)!==-1;};
+var isWallSlug=function(slug){return Boolean(wallId&&slug===wallId);};
+var isSpacedStruct=function(slug){return isMajorSlug(slug)||isWallSlug(slug);};
+var canPassStructureCaps=function(slug){
+if(isMajorSlug(slug)){
+if(allowMajorList.indexOf(slug)===-1)return false;
+if(majorCount>=chunkMaxMajor)return false;
+if((perTypeCount[slug]||0)>=maxPerMajorType)return false;
+return true;
+}
+if(isWallSlug(slug))return wallCount<chunkMaxWall;
+if(Object.prototype.hasOwnProperty.call(effectiveMinorCaps,slug)){
+return (perTypeCount[slug]||0)<effectiveMinorCaps[slug];
+}
+return true;
+};
+var violatesStructureSpacing=function(slug,pnx,pny){
+if(!isSpacedStruct(slug)||!(minSpacingPx>0))return false;
+for(var si=0;si<placedStructures.length;si++){
+var st=placedStructures[si];
+if(Math.hypot((pnx-st.nx)*worldW,(pny-st.ny)*worldH)<minSpacingPx)return true;
+}
+return false;
+};
 var nearPath=function(px,py,clearance){
 for(var a=0;a<paths.length;a++){
 var pts=paths[a].pts;
@@ -967,6 +1023,8 @@ return false;
 var tryPlaceProp=function(slug,pnx,pny,scale,allowOnPath){
 var def=propDefs[slug];
 if(!def)return false;
+if(!canPassStructureCaps(slug))return false;
+if(violatesStructureSpacing(slug,pnx,pny))return false;
 var sc=Number((scale||1).toFixed(2));
 var cols=Array.isArray(def.colliders)?def.colliders:[];
 // Kiểm soát tâm spawn & cổng Bí Cảnh
@@ -1009,6 +1067,14 @@ nx:Number(pnx.toFixed(4)),
 ny:Number(pny.toFixed(4)),
 scale:sc
 });
+perTypeCount[slug]=(perTypeCount[slug]||0)+1;
+if(isMajorSlug(slug)){
+majorCount++;
+placedStructures.push({slug:slug,nx:pnx,ny:pny});
+}else if(isWallSlug(slug)){
+wallCount++;
+placedStructures.push({slug:slug,nx:pnx,ny:pny});
+}
 for(var cb=0;cb<candBoxes.length;cb++){
 colBoxes.push(candBoxes[cb]);
 colliders.push({
@@ -1026,20 +1092,29 @@ poiAnchors.push({id:"poi-"+pid,slug:slug,kind:slug,nx:Number(pnx.toFixed(4)),ny:
 return true;
 };
 
-// 5a) Ưu tiên đặt công trình đặc trưng theo Archetype (ví dụ cong-lang-nat bắc qua lối mòn Bắc/Nam, hoặc mieu-do / choi-gac-do)
-if(archetype.id==="crossroad"&&pathEdges.N!=null&&!hasDomainPortal){
+// 5a) Đặt công trình đặc trưng theo Archetype (chỉ đặt khi vượt roll majorChanceByCluster & STRUCTURE_LIMITS)
+if(archetype.id==="crossroad"){
+if(pathEdges.N!=null&&!hasDomainPortal){
 tryPlaceProp("cong-lang-nat",pathEdges.N,0.28,1.0,true);
-}else if(archetype.id==="crossroad"&&pathEdges.S!=null){
+}else if(pathEdges.S!=null){
 tryPlaceProp("cong-lang-nat",pathEdges.S,0.72,1.0,true);
+}
 }else if(archetype.id==="shrine_stele"){
 var sx=(_det01(seed,x,y,"shrSide")<0.5)?0.28:0.72;
 var sy=(_det01(seed,x,y,"shrY")<0.5)?0.30:0.70;
-tryPlaceProp("mieu-do",sx,sy,1.0,false);
+if(tryPlaceProp("mieu-do",sx,sy,1.0,false)){
 tryPlaceProp("den-dau",sx+(sx<0.5?0.09:-0.09),sy+0.03,0.95,false);
+}
 }else if(archetype.id==="ruined_wall"){
 var wx=(_det01(seed,x,y,"wtSide")<0.5)?0.26:0.74;
 var wy=(_det01(seed,x,y,"wtY")<0.5)?0.30:0.72;
 tryPlaceProp("choi-gac-do",wx,wy,1.0,false);
+// Roll hiếm (chỉ ruin_brick nâng chunkMaxMajor = 2): thử đặt thêm cong-lang-nat cách xa >= minStructureSpacingPx
+if(chunkMaxMajor>=2&&majorCount<chunkMaxMajor){
+var gatePlaced=false;
+if(pathEdges.N!=null&&!hasDomainPortal)gatePlaced=tryPlaceProp("cong-lang-nat",pathEdges.N,0.28,1.0,true);
+if(!gatePlaced&&pathEdges.S!=null)tryPlaceProp("cong-lang-nat",pathEdges.S,0.72,1.0,true);
+}
 tryPlaceProp("tuong-gay",1-wx,wy,1.0,false);
 }
 
@@ -1056,21 +1131,27 @@ placedRidges++;
 }
 }
 
-// 5c) Đổ prop tự nhiên theo trọng số biome + boost của bleedSource
+// 5c) Đổ prop tự nhiên theo trọng số biome + boost bleedSource
+// Loại bỏ thẳng khi chạm trần STRUCTURE_LIMITS hoặc vi phạm minStructureSpacingPx — KHÔNG bù đầy bằng go-da/cay-kho
 var mergedWeights=Object.assign({},biomeCfg.propWeights||{});
 if(bleedSrc&&Array.isArray(bleedSrc.boostProps)){
 for(var bi=0;bi<bleedSrc.boostProps.length;bi++){
 var bp=bleedSrc.boostProps[bi];
-mergedWeights[bp]=(mergedWeights[bp]||1)+3;
+mergedWeights[bp]=(mergedWeights[bp]||1)+(isSpacedStruct(bp)?1:2.5);
 }
 }
 var targetProps=ringTier.maxProps||8;
-for(var att=0;att<targetProps*4&&props.length<targetProps;att++){
-var slug=_pickWeighted(mergedWeights,_det01(seed,x,y,"pw_"+att));
-var pnx=edgeMargin+0.03+_det01(seed,x,y,"px_"+att)*(1-2*(edgeMargin+0.03));
-var pny=edgeMargin+0.03+_det01(seed,x,y,"py_"+att)*(1-2*(edgeMargin+0.03));
-var sc=0.88+_det01(seed,x,y,"ps_"+att)*0.24;
-tryPlaceProp(slug,pnx,pny,sc,false);
+var slotBudget=Math.max(0,targetProps-props.length);
+for(var slot=0;slot<slotBudget&&props.length<targetProps;slot++){
+var slug=_pickWeighted(mergedWeights,_det01(seed,x,y,"pw_"+slot));
+if(!canPassStructureCaps(slug))continue;
+var maxTries=isSpacedStruct(slug)?1:2;
+for(var tr2=0;tr2<maxTries;tr2++){
+var pnx=edgeMargin+0.03+_det01(seed,x,y,"px_"+slot+"_"+tr2)*(1-2*(edgeMargin+0.03));
+var pny=edgeMargin+0.03+_det01(seed,x,y,"py_"+slot+"_"+tr2)*(1-2*(edgeMargin+0.03));
+var sc=0.88+_det01(seed,x,y,"ps_"+slot+"_"+tr2)*0.24;
+if(tryPlaceProp(slug,pnx,pny,sc,false))break;
+}
 }
 
 // 5d) Thêm 1–2 mist_pool mềm ở biome nhiều sương (không collider)
@@ -1147,7 +1228,7 @@ hint:"Bí Cảnh: "+dom.name
 });
 }
 }
-var layout=buildWildChunkLayout(worldSeed,chunk.cx,chunk.cy,chunk.biomeId,chunk.exitEdges,hasDomPortal);
+var layout=buildWildChunkLayout(worldSeed,chunk.cx,chunk.cy,chunk.biomeId,chunk.exitEdges,hasDomPortal,chunk.worldSize);
 return{
 id:"wild:"+chunk.key,
 name:chunk.name,
