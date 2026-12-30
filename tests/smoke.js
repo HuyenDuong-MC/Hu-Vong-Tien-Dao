@@ -865,5 +865,75 @@ test("14) Alchemy v2.1: 4 cuộn Tàn Phương giao dịch được & wiring rem
   assert(engineSrc.includes("defBonusPct"), "js/engine.js must wire defBonusPct into foeRetaliate");
 });
 
+test("15) Gói 4.1 Khu Sau Trấn: 3 sub-zones safeHub, activeSubZoneId ngoài (0,0), anti-flip buyback, dailyCap & townState sanitize", () => {
+  // Load town modules into sandbox if not already loaded
+  for (const rel of ["js/town-data.js", "js/npc-shop-config.js", "js/town-quest-config.js", "js/town-system.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  const td = sandbox.TOWN_DATA;
+  const ts = sandbox.TOWN_SYSTEM;
+  const shopCfg = sandbox.NPC_SHOP_CONFIG;
+  const eh = sandbox.ECONOMY_HELPERS;
+
+  // 1) 3 sub-zone tồn tại, safeHub:true, isSubZone:true, isWildChunk:false, 0 herb spawn, không ảnh hưởng 14 LAYERED_ZONE_CONFIGS & 15 LANDMARK_COORDS
+  assert.strictEqual(td.SUBZONE_IDS.length, 3, "Must define exactly 3 town sub-zones");
+  assert.strictEqual(Object.keys(sandbox.PIXEL_MAP_DATA.LAYERED_ZONE_CONFIGS).length, 14, "Must keep 14 LAYERED_ZONE_CONFIGS");
+  assert.strictEqual(sandbox.OUTER_RING_DATA.LANDMARK_COORDS.length, 15, "Must keep 15 LANDMARK_COORDS");
+  for (const id of td.SUBZONE_IDS) {
+    const z = td.getSubZone(id);
+    assert(z && z.safeHub === true && z.isSubZone === true && z.isWildChunk === false, `Invalid flags on sub-zone ${id}`);
+    assert(z.layers && z.layers.ground && fs.existsSync(path.join(ROOT, z.layers.ground)), `Missing ground asset for ${id}`);
+    const herbs = sandbox.HERB_SPAWN_SYSTEM.getActiveNodesForZone(z, vm.runInContext("createInitialState()", sandbox), Date.now());
+    assert.strictEqual(herbs.length, 0, `Sub-zone ${id} must spawn 0 herb nodes`);
+  }
+
+  // 2) activeSubZoneId tự vô hiệu khi rời (0,0) & không đụng worldSeed/clearedChunks
+  const st = vm.runInContext("createInitialState()", sandbox);
+  st.worldSeed = 424242;
+  st.clearedChunks = { "1,0": Date.now() + 60000 };
+  st.outerPos = { cx: 0, cy: 0 };
+  st.activeSubZoneId = "hau-tran";
+  assert.strictEqual(ts.resolveActiveSubZoneId(st), "hau-tran", "activeSubZoneId must work at (0,0)");
+  st.outerPos = { cx: 1, cy: 0 };
+  assert.strictEqual(ts.resolveActiveSubZoneId(st), "", "activeSubZoneId must deactivate outside (0,0)");
+  assert.strictEqual(sandbox.sanitizeActiveSubZoneId("hau-tran", st), "", "sanitizeActiveSubZoneId must clear outside (0,0)");
+  assert.strictEqual(st.worldSeed, 424242);
+  assert(st.clearedChunks["1,0"] > 0);
+
+  // 3) Khóa chống lật giá: dan-phe-tap-duoc <= 14 < min_market_price (16) & mọi đồ thu mua < min_market_price
+  const pheBuyback = ts.getBuybackPrice("dan-phe-tap-duoc");
+  const pheVal = eh.getItemValuation("dan-phe-tap-duoc");
+  assert(pheBuyback <= 14 && pheBuyback < pheVal.minMarket, `dan-phe-tap-duoc buyback (${pheBuyback}) must be <=14 and < minMarket (${pheVal.minMarket})`);
+  const smAndItemsList = vm.runInContext("ITEM_DATA.smAndItems", sandbox);
+  for (const it of smAndItemsList) {
+    if (!it || !it.id || !eh.isTradeable(it.id, {})) continue;
+    const v = eh.getItemValuation(it.id);
+    if (!shopCfg.BUYBACK_CONFIG.allowedRarities.includes(v.rarity)) continue;
+    const bp = ts.getBuybackPrice(it.id);
+    assert(bp > 0 && bp < v.minMarket, `Buyback price for ${it.id} (${bp}) must be strictly < minMarket (${v.minMarket})`);
+  }
+
+  // 4) Dược Phố không bán tan-phuong-*, giá trong biên, dailyCap chặn mua vượt mức
+  const shopSt = vm.runInContext("createInitialState()", sandbox);
+  shopSt.linhThach = 50000;
+  const stock = ts.getApothecaryStock(shopSt);
+  assert(stock.length >= 3, "Apothecary must have daily stock");
+  for (const row of stock) {
+    assert(!row.id.startsWith("tan-phuong-"), "Apothecary must NEVER sell tan-phuong-*");
+    assert(row.price >= row.minMarket && row.price <= row.maxMarket, `Shop price for ${row.id} (${row.price}) must be within [${row.minMarket}..${row.maxMarket}]`);
+  }
+  const firstItem = stock[0];
+  for (let i = 0; i < firstItem.dailyCap; i++) {
+    assert.strictEqual(ts.buyApothecaryItem(shopSt, firstItem.id, () => {}).ok, true);
+  }
+  assert.strictEqual(ts.buyApothecaryItem(shopSt, firstItem.id, () => {}).ok, false, "dailyCap must block purchase beyond limit");
+
+  // 5) townState sanitize sạch & KHÔNG lưu tọa độ NPC tuần tra vào save
+  const dirty = sandbox.sanitizeTownState({ dayKey: "bad-date", buybackUsed: 999, npcCoords: { x: 1, y: 2 }, activeQuests: [{ id: "dq-1", progress: 5, targetCount: 2 }] });
+  assert.strictEqual(dirty.dayKey, "");
+  assert.strictEqual(dirty.buybackUsed, 200);
+  assert.strictEqual(dirty.npcCoords, undefined, "Must NOT persist NPC patrol coordinates in townState");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

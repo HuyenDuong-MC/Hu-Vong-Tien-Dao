@@ -984,3 +984,186 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
   background: #171a1d;
   font-size: 12px;
 }
+
+/* === Khu Sau Trấn UI (Gói 4.1, ?v=9.13.0) === */
+.hv-town-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(10, 12, 14, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.hv-town-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  background: #171b1f;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  border-radius: 10px;
+  color: #e6dfd3;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.hv-town-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  background: #13171a;
+}
+.hv-town-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #efe6d5;
+}
+.hv-town-sub {
+  font-size: 12px;
+  color: #9aa6b2;
+  line-height: 1.35;
+}
+.hv-town-close {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: #1f252b;
+  color: #e6dfd3;
+  font-size: 14px;
+  cursor: pointer;
+}
+.hv-town-feedback {
+  padding: 7px 14px;
+  font-size: 12px;
+  background: rgba(95, 245, 220, 0.12);
+  border-bottom: 1px solid rgba(95, 245, 220, 0.28);
+  color: #b7e4df;
+}
+.hv-town-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hv-town-dialog-quote {
+  padding: 9px 10px;
+  border-left: 3px solid #6fb7b0;
+  background: #1d2227;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e6dfd3;
+}
+.hv-town-bal {
+  font-size: 12px;
+  color: #d7c7a3;
+}
+.hv-town-sec-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #d7c7a3;
+  margin-top: 4px;
+}
+.hv-town-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hv-town-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #1c2126;
+}
+.hv-town-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.hv-town-row-info {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+}
+.hv-town-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hv-town-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #232a31;
+  color: #e6dfd3;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hv-town-btn.is-primary {
+  border-color: #6fb7b0;
+  background: rgba(95, 245, 220, 0.14);
+  color: #d5f5f0;
+}
+.hv-town-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.hv-town-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(201, 162, 94, 0.45);
+  background: rgba(201, 162, 94, 0.14);
+  color: #ebd6ab;
+  white-space: nowrap;
+}
+.hv-town-chip.is-done {
+  border-color: #6fb7b0;
+  background: rgba(111, 183, 176, 0.16);
+  color: #b7e4df;
+}
+.hv-town-sign-box p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #d4cec2;
+}
+.hv-town-empty {
+  font-size: 12px;
+  color: #9aa6b2;
+  padding: 8px 0;
+}
+@media (max-width: 639px) {
+  .hv-town-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .hv-town-sheet {
+    max-width: 100%;
+    max-height: 78vh;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+}

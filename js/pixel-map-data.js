@@ -62,11 +62,12 @@ structures:"assets/maps/hanh-tran-bien-gioi/structures.webp"
 spawn:{nx:0.51,ny:0.61,facing:"up"},
 palette:PALETTES["vong-the-bien-gioi"],
 entities:[
-{id:"city_gate",kind:"city_gate",name:"Cổng Thành Hành Trấn",nx:0.655,ny:0.44,radius:0.085,hint:"Chạm hoặc bấm E để mở danh sách khu vực"}
+{id:"city_gate",kind:"city_gate",name:"Cổng Thành Hành Trấn",nx:0.655,ny:0.44,radius:0.085,hint:"Chạm hoặc bấm E để mở danh sách khu vực"},
+{id:"portal_hau_tran",kind:"town_portal",name:"Ngõ Sang Hậu Trấn",targetSubZoneId:"hau-tran",nx:0.29,ny:0.27,radius:0.075,hint:"Vào khu phố cổ phía sau (Vạn Bảo Lâu, Tửu Lâu, Dược Phố)"}
 ],
 walkableBridge:[[0.43,0.68],[0.52,0.74],[0.41,0.91],[0.32,0.85]],
 colliders:[
-{id:"wall-top-left",kind:"wall",pts:[[0,0],[0.60,0],[0.60,0.39],[0.50,0.39],[0.34,0.25],[0.22,0.16],[0,0.08]]},
+{id:"wall-top-left",kind:"wall",pts:[[0,0],[0.60,0],[0.60,0.39],[0.50,0.39],[0.36,0.25],[0.26,0.13],[0,0.06]]},
 {id:"gate-arch",kind:"wall",pts:[[0.60,0],[0.72,0],[0.72,0.41],[0.60,0.39]]},
 {id:"wall-top-right",kind:"wall",pts:[[0.72,0],[1,0],[1,0.58],[0.88,0.58],[0.72,0.51]]},
 {id:"wall-bottom-right",kind:"wall",pts:[[0.76,0.82],[1,0.58],[1,1],[0.76,1]]},
@@ -1300,7 +1301,13 @@ return global.DOMAIN_MAP_DATA.buildDomainZoneConfig(domainId);
 }
 return null;
 }
-var EXPORTED_PMD={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,WILD_PROP_SPRITES:WILD_PROP_SPRITES,resolveWildPropSprite:resolveWildPropSprite,isSafeHub:isSafeHub,edgeHash:edgeHash,buildWildChunkLayout:buildWildChunkLayout,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone};
+function getTownSubZone(subZoneId){
+if(global.TOWN_DATA&&typeof global.TOWN_DATA.getSubZone==="function"){
+return global.TOWN_DATA.getSubZone(subZoneId);
+}
+return null;
+}
+var EXPORTED_PMD={TILE_SIZE:TS,SAFE_HUB_ID:SAFE_HUB_ID,SAFE_HUB_MAP:SAFE_HUB_MAP,LAYERED_ZONE_CONFIGS:LAYERED_ZONE_CONFIGS,WILD_PROP_SPRITES:WILD_PROP_SPRITES,resolveWildPropSprite:resolveWildPropSprite,isSafeHub:isSafeHub,edgeHash:edgeHash,buildWildChunkLayout:buildWildChunkLayout,CHAR_TO_ID:CHAR_TO_ID,SOLID:SOLID,PALETTES:PALETTES,getZone:getZone,getChunkZone:getChunkZone,getSpecialDomainZone:getSpecialDomainZone,getTownSubZone:getTownSubZone};
 global.PIXEL_MAP_DATA=EXPORTED_PMD;
 if(typeof module!=="undefined"&&module.exports)module.exports=EXPORTED_PMD;
 })(typeof window!=="undefined"?window:globalThis);

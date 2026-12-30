@@ -135,6 +135,10 @@ return visLinhDiIds.has(e.id);
 }
 return true;
 });
+if(z&&z.isSubZone&&global.TOWN_SYSTEM&&typeof global.TOWN_SYSTEM.getPatrolEntitiesForZone==="function"){
+var patrols=global.TOWN_SYSTEM.getPatrolEntitiesForZone(z.id);
+if(patrols&&patrols.length)baseList=baseList.concat(patrols);
+}
 if(z&&z.isLayered&&global.HERB_SPAWN_SYSTEM&&typeof global.HERB_SPAWN_SYSTEM.getActiveNodesForZone==="function"){
 var herbNodes=global.HERB_SPAWN_SYSTEM.getActiveNodesForZone(z,st,nowMs);
 if(herbNodes&&herbNodes.length)return baseList.concat(herbNodes);
@@ -169,6 +173,19 @@ return false;
 function interact(e,z,st,logFn){
 if(!e||!z||isLocked(st))return false;
 var log=typeof logFn==="function"?logFn:function(){};
+if(e.kind==="town_portal"){
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.enterTownSubZone==="function"){
+return global.PIXEL_MAP.enterTownSubZone(e.targetSubZoneId||"",e.returnPos||null);
+}
+return false;
+}
+if(e.kind==="town_npc"||e.kind==="town_patrol_npc"||e.kind==="town_sign"){
+if(global.TOWN_UI&&typeof global.TOWN_UI.openForEntity==="function"){
+return global.TOWN_UI.openForEntity(e,st,log);
+}
+log("["+(e.name||"Hậu Trấn")+"] "+(e.hint||"Không có phản hồi."));
+return true;
+}
 if(e.kind==="herb_node"){
 if(global.HERB_SPAWN_SYSTEM&&typeof global.HERB_SPAWN_SYSTEM.harvestNode==="function"){
 var res=global.HERB_SPAWN_SYSTEM.harvestNode(e,z,st,log);

@@ -147,6 +147,8 @@ function createInitialState() {
     alchemyMeta: { xp: 0, level: 1, discoveredRecipes: {} },
     pillBatchMeta: {},
     stealthPillUntil: 0,
+    activeSubZoneId: "",
+    townState: { dayKey: "", dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] },
     knownRules: {},
     ghostDomainTier: 0,
     activeDomain: null,
@@ -317,6 +319,8 @@ function saveGameState(state = gameState) {
     state.alchemyMeta = sanitizeAlchemyMeta(state.alchemyMeta);
     state.pillBatchMeta = sanitizePillBatchMeta(state.pillBatchMeta);
     state.stealthPillUntil = Number.isFinite(Number(state.stealthPillUntil)) ? Math.max(0, Math.floor(Number(state.stealthPillUntil))) : 0;
+    state.activeSubZoneId = sanitizeActiveSubZoneId(state.activeSubZoneId, state);
+    state.townState = sanitizeTownState(state.townState);
     const curWildCycle = getWildDecayCycle(state);
     state.wildPois = sanitizeWildPoisMap(state.wildPois, curWildCycle);
     const compact = {
@@ -419,6 +423,62 @@ function sanitizePillBatchMeta(raw) {
     }
   });
   return out;
+}
+
+function sanitizeActiveSubZoneId(raw, stRef) {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s || s.length > 48) return "";
+  if (stRef && stRef.activeDomain && stRef.activeDomain.domainId) return "";
+  if (stRef && stRef.outerPos && Number.isFinite(Number(stRef.outerPos.cx)) && Number.isFinite(Number(stRef.outerPos.cy))) {
+    if (Math.trunc(Number(stRef.outerPos.cx)) !== 0 || Math.trunc(Number(stRef.outerPos.cy)) !== 0) return "";
+  }
+  const valid = (typeof TOWN_DATA !== "undefined" && TOWN_DATA && typeof TOWN_DATA.isSubZoneId === "function")
+    ? TOWN_DATA.isSubZoneId(s)
+    : (s === "hau-tran" || s === "van-bao-lau-in" || s === "tuu-lau-in");
+  return valid ? s : "";
+}
+
+function sanitizeTownState(raw) {
+  const base = { dayKey: "", dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  base.dayKey = typeof raw.dayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dayKey.trim()) ? raw.dayKey.trim() : "";
+  base.buybackUsed = Number.isFinite(Number(raw.buybackUsed)) ? Math.max(0, Math.min(200, Math.floor(Number(raw.buybackUsed)))) : 0;
+  base.tavernRestUsed = Number.isFinite(Number(raw.tavernRestUsed)) ? Math.max(0, Math.min(50, Math.floor(Number(raw.tavernRestUsed)))) : 0;
+  if (raw.dailyStockUsed && typeof raw.dailyStockUsed === "object" && !Array.isArray(raw.dailyStockUsed)) {
+    Object.keys(raw.dailyStockUsed).slice(0, 40).forEach((k) => {
+      if (typeof k !== "string" || !k.trim() || k.length > 64) return;
+      const v = Math.floor(Number(raw.dailyStockUsed[k] || 0));
+      if (v > 0) base.dailyStockUsed[k.trim()] = Math.min(99, v);
+    });
+  }
+  if (raw.npcAffinity && typeof raw.npcAffinity === "object" && !Array.isArray(raw.npcAffinity)) {
+    Object.keys(raw.npcAffinity).slice(0, 20).forEach((k) => {
+      if (typeof k !== "string" || !k.trim() || k.length > 48) return;
+      const v = Math.floor(Number(raw.npcAffinity[k] || 0));
+      if (v > 0) base.npcAffinity[k.trim()] = Math.min(100, v);
+    });
+  }
+  if (Array.isArray(raw.activeQuests)) {
+    raw.activeQuests.slice(0, 10).forEach((q) => {
+      if (!q || typeof q !== "object" || typeof q.id !== "string" || !q.id.trim()) return;
+      base.activeQuests.push({
+        id: q.id.trim().slice(0, 48),
+        kind: typeof q.kind === "string" ? q.kind.trim().slice(0, 24) : "submit_item",
+        targetCount: Math.max(1, Math.min(99, Math.floor(Number(q.targetCount || 1)))),
+        progress: Math.max(0, Math.min(99, Math.floor(Number(q.progress || 0)))),
+        dayKey: typeof q.dayKey === "string" ? q.dayKey.trim().slice(0, 12) : base.dayKey
+      });
+    });
+  }
+  if (Array.isArray(raw.completedDailyIds)) {
+    const seen = new Set();
+    raw.completedDailyIds.slice(0, 20).forEach((id) => {
+      if (typeof id !== "string" || !id.trim()) return;
+      const k = id.trim().slice(0, 48);
+      if (!seen.has(k)) { seen.add(k); base.completedDailyIds.push(k); }
+    });
+  }
+  return base;
 }
 
 function pruneHarvestedHerbs(rawMap, nowMs = Date.now()) {
@@ -648,6 +708,8 @@ function normalizeOuterRingState(state, parsed) {
   state.stealthPillUntil = Number.isFinite(Number(parsed && parsed.stealthPillUntil != null ? parsed.stealthPillUntil : state.stealthPillUntil))
     ? Math.max(0, Math.floor(Number(parsed && parsed.stealthPillUntil != null ? parsed.stealthPillUntil : state.stealthPillUntil)))
     : 0;
+  state.activeSubZoneId = sanitizeActiveSubZoneId(parsed && parsed.activeSubZoneId != null ? parsed.activeSubZoneId : state.activeSubZoneId, state);
+  state.townState = sanitizeTownState(parsed && parsed.townState ? parsed.townState : state.townState);
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
     ? parsed.knownRules
     : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});
