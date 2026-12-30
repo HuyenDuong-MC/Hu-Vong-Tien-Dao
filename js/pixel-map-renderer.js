@@ -28,7 +28,8 @@ hidden:{url:"assets/sprites/entities/hidden.png",anchorX:0.5,anchorY:0.86,h:34,s
 domain_portal:{url:"assets/sprites/entities/portal.png",anchorX:0.5,anchorY:0.93,h:52,shRx:18,shRy:6,aura:true},
 domain_entity:{url:"assets/sprites/entities/foe.png",anchorX:0.5,anchorY:0.95,h:44,shRx:15,shRy:5,floatSpeed:2.2,aura:false},
 domain_clue:{url:"assets/sprites/entities/hidden.png",anchorX:0.5,anchorY:0.86,h:32,shRx:10,shRy:3.4,floatSpeed:2.0,aura:true},
-domain_exit:{url:"assets/sprites/entities/portal.png",anchorX:0.5,anchorY:0.93,h:42,shRx:14,shRy:4.8,aura:true}
+domain_exit:{url:"assets/sprites/entities/portal.png",anchorX:0.5,anchorY:0.93,h:42,shRx:14,shRy:4.8,aura:true},
+herb_node:{url:"assets/ui/icons/items/archetypes/arch-mat-linh-thao.webp",anchorX:0.5,anchorY:0.86,h:28,shRx:11,shRy:4,floatSpeed:1.9,aura:false}
 };
 var QUY_NHAN_INTRO_FIRST_TIME_ONLY=true;
 var DUST_MAX=12;
@@ -1316,6 +1317,31 @@ g.addColorStop(1,"rgba(116,198,190,0)");
 ctx.fillStyle=g;
 ctx.beginPath();ctx.ellipse(footX,footY,auraR,spec.shRy*2.5,0,0,Math.PI*2);ctx.fill();
 }
+if(e.kind==="herb_node"){
+var tierDef=(global.TIER_CONFIG&&typeof global.TIER_CONFIG.getTierDef==="function")?global.TIER_CONFIG.getTierDef(e.rarity||"Phàm"):null;
+var rimColor=(tierDef&&tierDef.border)||"#8b959e";
+var traitCols=(global.HERB_SPAWN_CONFIG&&global.HERB_SPAWN_CONFIG.traitColors)||{};
+var traitDot=traitCols[e.trait]||"#6fb7b0";
+var herbBob=isReducedMotion()?0:(Math.sin(t*2.2+phase)*1.75);
+var cyNode=footY-22+herbBob;
+var nodeR=19;
+ctx.fillStyle="rgba(0,0,0,0.45)";
+ctx.beginPath();ctx.ellipse(footX,footY,16,5.5,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="rgba(29,33,38,0.86)";
+ctx.strokeStyle=rimColor;
+ctx.lineWidth=1.8;
+ctx.beginPath();ctx.arc(footX,cyNode,nodeR,0,Math.PI*2);ctx.fill();ctx.stroke();
+if(entry&&entry.status==="ready"&&entry.img&&entry.img.naturalHeight>0){
+ctx.imageSmoothingEnabled=true;
+var hSize=28;
+ctx.drawImage(entry.img,footX-hSize*0.5,cyNode-hSize*0.5,hSize,hSize);
+}
+var dotOff=nodeR*0.7071;
+ctx.fillStyle=traitDot;
+ctx.strokeStyle="#111518";
+ctx.lineWidth=1.2;
+ctx.beginPath();ctx.arc(footX+dotOff,cyNode+dotOff,4.2,0,Math.PI*2);ctx.fill();ctx.stroke();
+}else{
 ctx.fillStyle="rgba(8,10,12,0.44)";
 ctx.beginPath();ctx.ellipse(footX,footY,spec.shRx*1.55*shScale,spec.shRy*1.55*shScale,0,0,Math.PI*2);ctx.fill();
 if(entry&&entry.status==="ready"&&entry.img&&entry.img.naturalHeight>0){
@@ -1339,6 +1365,7 @@ if(done)ctx.globalAlpha=0.72;
 else if(e.kind==="wild_mob"&&Number(e._evadedUntil||0)>Date.now())ctx.globalAlpha=0.48;
 else if(e.kind==="domain_portal"&&e._portalSealed)ctx.globalAlpha=0.86;
 ctx.drawImage(entry.img,footX-dw*spec.anchorX,footY-dh*spec.anchorY+bobY,dw,dh);
+}
 }
 }
 if(e.kind==="domain_portal"&&e._portalSealed){
@@ -2487,7 +2514,7 @@ var hasAct=Boolean(usePoi||near);
 rt.actBtn.disabled=Boolean(lock||ovOpen||drawerOpen||!hasAct||rt.lanternTiming.active);
 rt.actBtn.hidden=Boolean(lock||ovOpen||drawerOpen||!hasAct||rt.lanternTiming.active);
 if(usePoi)rt.actBtn.textContent=nearPoi.label;
-else if(near)rt.actBtn.textContent=near.kind==="city_gate"?"◈ Mở Cổng Thành":(near.kind==="portal"?"◈ Đổi Khu":"✦ "+near.name);
+else if(near)rt.actBtn.textContent=near.kind==="city_gate"?"◈ Mở Cổng Thành":(near.kind==="portal"?"◈ Đổi Khu":(near.kind==="herb_node"?"🌿 Hái "+near.name:"✦ "+near.name));
 }
 updateWeatherChip(rt.zone,st,ovOpen,drawerOpen);
 }
@@ -3138,10 +3165,27 @@ rt.wrap=w;rt.stage=w.querySelector(".hv-pm-stage");rt.canvas=w.querySelector("#h
 return true;
 }
 function clearKeys(){rt.keys={};rt.tapTarget=null;resetStick();}
+function getHerbHitRadiusWorld(){
+if(!rt.zone||!rt.zone.isLayered||!rt.canvas)return 28;
+var r=rt.canvas.getBoundingClientRect();
+var tr=getLayeredTransform(rt.zone,r.width||448,r.height||288);
+var sc=(tr&&tr.scale>0)?tr.scale:1;
+if(global.HERB_SPAWN_SYSTEM&&typeof global.HERB_SPAWN_SYSTEM.computeWorldHitRadius==="function"){
+return global.HERB_SPAWN_SYSTEM.computeWorldHitRadius(sc);
+}
+return Math.max(28,22/sc);
+}
+function getTapEntityLimit(e){
+var base=global.PIXEL_MAP_ENGINE.getEntityRadiusPx(e,rt.zone,28);
+if(rt.zone&&rt.zone.isLayered){
+return Math.max(base,getHerbHitRadiusWorld());
+}
+return base;
+}
 function triggerTapAt(clientX,clientY,st){
 var wpt=screenToWorld(clientX,clientY);if(!wpt)return;
 var wx=wpt.x,wy=wpt.y,hit=null,bd=Infinity;
-global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=global.PIXEL_MAP_ENGINE.getEntityRadiusPx(e,rt.zone,28),d=Math.hypot(c.x-wx,c.y-wy);if(d<=lim&&d<bd){bd=d;hit=e;}});
+global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=getTapEntityLimit(e),d=Math.hypot(c.x-wx,c.y-wy);if(d<=lim&&d<bd){bd=d;hit=e;}});
 if(hit){var hc=global.PIXEL_MAP_ENGINE.getEntityCenter(hit,rt.zone);rt.tapTarget={x:hc.x,y:hc.y,entityId:hit.id};rt.ripples.push({x:hc.x,y:hc.y,life:1});}
 else{rt.tapTarget={x:wx,y:wy,entityId:null};rt.ripples.push({x:wx,y:wy,life:1});}
 if(rt.ripples.length>6)rt.ripples.shift();
@@ -3159,7 +3203,7 @@ var r=surface.getBoundingClientRect();if(!r.width||!r.height)return;
 var isLeftHalf=(ev.clientX-r.left)<r.width*0.5;
 var wpt=ev.target===rt.canvas?screenToWorld(ev.clientX,ev.clientY):null;
 var hitEnt=false;
-if(wpt){global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=global.PIXEL_MAP_ENGINE.getEntityRadiusPx(e,rt.zone,28);if(Math.hypot(c.x-wpt.x,c.y-wpt.y)<=lim)hitEnt=true;});}
+if(wpt){global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=getTapEntityLimit(e);if(Math.hypot(c.x-wpt.x,c.y-wpt.y)<=lim)hitEnt=true;});}
 if(isLeftHalf&&!hitEnt){
 if(rt.stick&&rt.stick.active)return;
 ev.preventDefault();
@@ -3315,5 +3359,5 @@ lanternTiming:{active:Boolean(rt.lanternTiming&&rt.lanternTiming.active),progres
 }
 global.enterSpecialDomain=enterSpecialDomain;
 global.exitSpecialDomain=exitSpecialDomain;
-global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,worldToScreen:worldToScreen,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,travelToCoord:travelToCoord,enterSpecialDomain:enterSpecialDomain,exitSpecialDomain:exitSpecialDomain,openDomainPortalDialog:openDomainPortalDialog,openDomainClueDialog:openDomainClueDialog,triggerDomainEntity:triggerDomainEntity,cancelDomainIntroFx:cancelDomainIntroFx,isDomainFxLocked:function(){return Boolean(rt.domainFxLocked);},getOuterCoord:function(){return(rt.zone&&rt.zone.outerCoord)||(getSt()&&getSt().outerPos)||{cx:0,cy:0};},getCurrentChunk:function(){return(rt.zone&&rt.zone.chunkData)||null;},getCurrentWeather:function(){return rt.currentWeather?Object.assign({},rt.currentWeather):null;},getWildHooksState:getWildHooksState,emitWildStepFxTest:emitStepFx,openLinhDiDialog:openLinhDiDialog,closeLinhDiDialog:closeLinhDiDialog,isLinhDiModalOpen:function(){return Boolean(rt.linhDiModal);},isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
+global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,worldToScreen:worldToScreen,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,travelToCoord:travelToCoord,enterSpecialDomain:enterSpecialDomain,exitSpecialDomain:exitSpecialDomain,openDomainPortalDialog:openDomainPortalDialog,openDomainClueDialog:openDomainClueDialog,triggerDomainEntity:triggerDomainEntity,cancelDomainIntroFx:cancelDomainIntroFx,isDomainFxLocked:function(){return Boolean(rt.domainFxLocked);},getOuterCoord:function(){return(rt.zone&&rt.zone.outerCoord)||(getSt()&&getSt().outerPos)||{cx:0,cy:0};},getCurrentChunk:function(){return(rt.zone&&rt.zone.chunkData)||null;},getCurrentWeather:function(){return rt.currentWeather?Object.assign({},rt.currentWeather):null;},getHerbHitRadiusWorld:getHerbHitRadiusWorld,getWildHooksState:getWildHooksState,emitWildStepFxTest:emitStepFx,openLinhDiDialog:openLinhDiDialog,closeLinhDiDialog:closeLinhDiDialog,isLinhDiModalOpen:function(){return Boolean(rt.linhDiModal);},isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
 })(typeof window!=="undefined"?window:globalThis);

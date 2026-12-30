@@ -143,6 +143,7 @@ function createInitialState() {
     outerPos: { cx: 0, cy: 0 },
     discoveredCoords: ["0,0"],
     clearedChunks: {},
+    herbNodesHarvested: {},
     knownRules: {},
     ghostDomainTier: 0,
     activeDomain: null,
@@ -309,6 +310,7 @@ function saveGameState(state = gameState) {
   try {
     state.save_epoch = state.save_epoch || SAVE_EPOCH;
     state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
+    state.herbNodesHarvested = pruneHarvestedHerbs(state.herbNodesHarvested, Date.now());
     const curWildCycle = getWildDecayCycle(state);
     state.wildPois = sanitizeWildPoisMap(state.wildPois, curWildCycle);
     const compact = {
@@ -368,6 +370,32 @@ function safeStateNum(value, fallback = 0, min = -Infinity, max = Infinity) {
 
 const CLEARED_WILD_CAP = 250;
 const CLEARED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const HERB_HARVESTED_CAP = 200;
+const HERB_HARVESTED_MAX_TTL_MS = 4 * 20 * 60 * 1000;
+
+function pruneHarvestedHerbs(rawMap, nowMs = Date.now()) {
+  if (typeof HERB_SPAWN_SYSTEM !== "undefined" && typeof HERB_SPAWN_SYSTEM.pruneHarvestedHerbs === "function") {
+    return HERB_SPAWN_SYSTEM.pruneHarvestedHerbs(rawMap, nowMs);
+  }
+  const out = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return out;
+  const now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const maxExp = Math.floor(now + HERB_HARVESTED_MAX_TTL_MS);
+  let entries = [];
+  Object.keys(rawMap).forEach((k) => {
+    if (typeof k !== "string" || k.length === 0 || k.length > 96) return;
+    const exp = Number(rawMap[k]);
+    if (Number.isFinite(exp) && exp > now) {
+      entries.push([k, Math.min(Math.floor(exp), maxExp)]);
+    }
+  });
+  if (entries.length > HERB_HARVESTED_CAP) {
+    entries.sort((a, b) => b[1] - a[1]);
+    entries = entries.slice(0, HERB_HARVESTED_CAP);
+  }
+  entries.forEach(([k, v]) => { out[k] = v; });
+  return out;
+}
 
 function sanitizeClearedChunksMap(rawCleared, nowMs = Date.now()) {
   if (typeof OUTER_RING_GEN !== "undefined" && typeof OUTER_RING_GEN.pruneClearedChunks === "function") {
@@ -563,6 +591,10 @@ function normalizeOuterRingState(state, parsed) {
     ? parsed.clearedChunks
     : (state.clearedChunks && typeof state.clearedChunks === "object" && !Array.isArray(state.clearedChunks) ? state.clearedChunks : {});
   state.clearedChunks = sanitizeClearedChunksMap(rawCleared, Date.now());
+  const rawHarvested = (parsed && parsed.herbNodesHarvested && typeof parsed.herbNodesHarvested === "object" && !Array.isArray(parsed.herbNodesHarvested))
+    ? parsed.herbNodesHarvested
+    : (state.herbNodesHarvested && typeof state.herbNodesHarvested === "object" && !Array.isArray(state.herbNodesHarvested) ? state.herbNodesHarvested : {});
+  state.herbNodesHarvested = pruneHarvestedHerbs(rawHarvested, Date.now());
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
     ? parsed.knownRules
     : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});

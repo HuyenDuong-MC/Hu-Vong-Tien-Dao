@@ -364,10 +364,145 @@
     return list;
   }
 
+  // 12 Đan Đặc Dụng / Dị Đan (Gói 3.1 — mảng riêng, KHÔNG chèn vào PILL_LINES 3×14)
+  const SPECIAL_PILL_SPECS = [
+    {
+      id: "dan-phe-tap-duoc",
+      name: "Phế Đan Hỗn Tạp",
+      rarity: "Phàm",
+      tag: "Dị Đan • Phế Phẩm",
+      effect: { hpGain: 12, sanityLoss: 6, ghost: 4, mut: 4 },
+      alchemyV2Pending: false,
+      desc: "Viên đan xám xịt kết tụ tạp chất sau mẻ luyện lỗi. Hồi +12 HP nhưng -6 Minh Tâm, +4 Quỷ Hóa & +4 Dị Hóa."
+    },
+    {
+      id: "dan-thanh-doc-ha",
+      name: "Tẩy Độc Thảo Hoàn",
+      rarity: "Hạ",
+      tag: "Đan Đặc Dụng • Giải Độc",
+      effect: { sanityGain: 16, mut: -14, ghost: -8 },
+      alchemyV2Pending: false,
+      desc: "Đan thảo mộc tính hàn nhẹ. Hồi +16 Minh Tâm, tẩy -14 Dị Hóa & -8 Quỷ Hóa."
+    },
+    {
+      id: "dan-thanh-doc-linh",
+      name: "Băng Tâm Giải Độc Đan",
+      rarity: "Linh",
+      tag: "Đan Đặc Dụng • Giải Độc",
+      effect: { sanityGain: 42, mut: -32, ghost: -20, organHeal: 8 },
+      alchemyV2Pending: false,
+      desc: "Đan linh phẩm tinh luyện từ hàn thảo. Hồi +42 Minh Tâm, tẩy -32 Dị Hóa, -20 Quỷ Hóa & dưỡng Ngũ Tạng +8%."
+    },
+    {
+      id: "dan-pha-canh-truc-co",
+      name: "Trúc Cơ Phá Chướng Đan",
+      rarity: "Trung",
+      tag: "Đan Đặc Dụng • Phá Cảnh",
+      effect: { xpGain: 180, sanityGain: 18 },
+      alchemyV2Pending: true,
+      desc: "Đan trợ cảnh Trúc Cơ: +180 Tu Vi, +18 Minh Tâm (hiệu ứng tăng tỷ lệ Đột Phá chuyên sâu mở ở Alchemy v2)."
+    },
+    {
+      id: "dan-pha-canh-kim-dan",
+      name: "Ngưng Đan Phá Cảnh Đan",
+      rarity: "Linh",
+      tag: "Đan Đặc Dụng • Phá Cảnh",
+      effect: { xpGain: 520, sanityGain: 32 },
+      alchemyV2Pending: true,
+      desc: "Đan trợ cảnh Kim Đan: +520 Tu Vi, +32 Minh Tâm (hiệu ứng tăng tỷ lệ Đột Phá chuyên sâu mở ở Alchemy v2)."
+    },
+    {
+      id: "dan-pha-canh-nguyen-anh",
+      name: "Toái Đan Hóa Anh Đan",
+      rarity: "Địa",
+      tag: "Đan Đặc Dụng • Phá Cảnh",
+      effect: { xpGain: 980, sanityGain: 48, dmgReducePct: 0.15, dmgReduceHits: 2 },
+      alchemyV2Pending: true,
+      desc: "Đan trợ cảnh Nguyên Anh: +980 Tu Vi, +48 Minh Tâm, giảm 15% ST nhận (2 đòn) (hiệu ứng Đột Phá chuyên sâu mở ở Alchemy v2)."
+    },
+    {
+      id: "dan-di-bao-nguyen",
+      name: "Bạo Nguyên Huyết Đan",
+      rarity: "Thượng",
+      tag: "Dị Đan • Bạo Phát",
+      effect: { nextAtkBonus: 0.45, hpLossPct: 0.12, mut: 8 },
+      alchemyV2Pending: false,
+      desc: "Đốt 12% HP hiện tại & +8 Dị Hóa để tăng +45% sát thương đòn đánh kế tiếp."
+    },
+    {
+      id: "dan-di-tang-khi",
+      name: "Tàng Khí Ẩn Tức Đan",
+      rarity: "Trung",
+      tag: "Dị Đan • Ẩn Tức",
+      effect: { shieldGain: 45, sanityGain: 20 },
+      alchemyV2Pending: true,
+      desc: "Thu liễm khí tức: +45 Khiên tạm, +20 Minh Tâm (hiệu ứng ẩn tức giảm tầm phát hiện trên map mở ở Alchemy v2)."
+    },
+    {
+      id: "dan-di-am-sat-quy",
+      name: "Âm Sát Quỷ Hoàn",
+      rarity: "Linh",
+      tag: "Dị Đan • Âm Sát",
+      effect: { nextAtkBonus: 0.55, shieldGain: 60, ghost: 14, sanityLoss: 10 },
+      alchemyV2Pending: false,
+      desc: "Ngưng tụ âm sát: +55% Công đòn kế & +60 Khiên, nhưng +14 Quỷ Hóa & -10 Minh Tâm."
+    },
+    {
+      id: "dan-di-ho-tang",
+      name: "Ngũ Tạng Bổ Khí Cao",
+      rarity: "Thượng",
+      tag: "Đan Đặc Dụng • Hộ Tạng",
+      effect: { organHeal: 24, hpGain: 110, sanityGain: 18 },
+      alchemyV2Pending: false,
+      desc: "Cao dược ôn nhuận dưỡng tạng phủ: hồi Ngũ Tạng +24%, +110 HP & +18 Minh Tâm."
+    },
+    {
+      id: "dan-di-tu-tinh-thien",
+      name: "Tịnh Giới Hộ Đạo Đan",
+      rarity: "Thiên",
+      tag: "Đan Đặc Dụng • Tịnh Thế",
+      effect: { sanityGain: 90, ghost: -38, mut: -32, worldDecayReduce: 1.5, dmgReducePct: 0.25, dmgReduceHits: 3 },
+      alchemyV2Pending: false,
+      desc: "Thiên phẩm tịnh giới: +90 Minh Tâm, tẩy -38 Quỷ Hóa & -32 Dị Hóa, giảm -1.5% Suy Tàn, hộ đạo -25% ST (3 đòn)."
+    },
+    {
+      id: "dan-di-doc-bien",
+      name: "Độc Biến Nghịch Cốt Đan",
+      rarity: "Địa",
+      tag: "Dị Đan • Độc Biến",
+      effect: { nextAtkBonus: 0.65, hpGainPct: 0.18, mut: 18, sanityLoss: 14 },
+      alchemyV2Pending: true,
+      desc: "Lấy độc kích cốt: +65% Công đòn kế & hồi 18% HP tối đa, đổi lại +18 Dị Hóa & -14 Minh Tâm (biến thể Nghịch Cốt dài hạn mở ở Alchemy v2)."
+    }
+  ];
+
+  const SPECIAL_PILLS = SPECIAL_PILL_SPECS.map((sp) => {
+    const tierIdx = Math.max(0, PILL_TIERS.indexOf(sp.rarity));
+    return {
+      id: sp.id,
+      name: sp.name,
+      line: "special",
+      tier: sp.rarity,
+      rarity: sp.rarity,
+      tierIndex: tierIdx,
+      tag: sp.tag,
+      isPill: true,
+      isSpecialPill: true,
+      alchemyV2Pending: Boolean(sp.alchemyV2Pending),
+      consumable: true,
+      stackable: true,
+      condText: "Dùng bất kỳ lúc nào",
+      canUse: (state) => Boolean(state && !state.isDead),
+      effect: Object.assign({}, sp.effect),
+      desc: sp.desc,
+      origin: "Lò Luyện Đan • Đan Đặc Dụng / Dị Đan"
+    };
+  });
+
   const FURNACES = buildFurnaces();
   const PILLS = buildPills();
   const FURNACE_MAP = new Map(FURNACES.map((f) => [f.id, f]));
-  const PILL_MAP = new Map(PILLS.map((p) => [p.id, p]));
+  const PILL_MAP = new Map([...PILLS, ...SPECIAL_PILLS].map((p) => [p.id, p]));
 
   // Tự động đăng ký vào ITEM_DATA.smAndItems để Kho Đồ, Dùng Nhanh, Thương Hội & Vạn Bảo Lâu nhận diện ngay
   const itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
@@ -381,7 +516,7 @@
         entry.sourceHint = cfg.sourceHint;
       }
     });
-    [...FURNACES, ...PILLS].forEach((entry) => {
+    [...FURNACES, ...PILLS, ...SPECIAL_PILLS].forEach((entry) => {
       if (!existing.has(entry.id)) {
         itemDataRef.smAndItems.push(entry);
         existing.add(entry.id);
@@ -390,11 +525,12 @@
   }
 
   const ALCHEMY_DATA = Object.freeze({
-    version: "3.1.2",
+    version: "3.1.3",
     tiers: PILL_TIERS,
     pillLines: PILL_LINES,
     furnaces: FURNACES,
     pills: PILLS,
+    specialPills: SPECIAL_PILLS,
     furnaceMaterialDropConfig: FURNACE_MATERIAL_DROP_CONFIG,
     furnaceGradeCapConfig: FURNACE_GRADE_CAP_CONFIG,
     getFurnaceMaterialInfo: (id) => (id ? FURNACE_MATERIAL_DROP_CONFIG.materials[String(id)] || null : null),
@@ -404,6 +540,7 @@
       ),
     getFurnaceById: (id) => (id ? FURNACE_MAP.get(String(id)) || null : null),
     getPillById: (id) => (id ? PILL_MAP.get(String(id)) || null : null),
+    getSpecialPillById: (id) => (id ? SPECIAL_PILLS.find((p) => p.id === String(id)) || null : null),
     getPillByLineAndTier: (lineKey, tierIdx) => {
       const safeIdx = Math.max(0, Math.min(PILL_TIERS.length - 1, Math.floor(Number(tierIdx) || 0)));
       const key = tierKeyOf(PILL_TIERS[safeIdx], safeIdx);

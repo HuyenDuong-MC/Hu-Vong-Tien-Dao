@@ -122,7 +122,7 @@ var isQt=typeof gen.isQuyTuPath==="function"?gen.isQuyTuPath(st):Boolean(st&&st.
 var ldList=gen.getVisibleLinhDiNodes(z.chunkData,isQt,st&&st.clearedChunks,nowMs);
 visLinhDiIds=new Set(ldList.map(function(n){return n.id;}));
 }
-return(z.entities||[]).filter(function(e){
+var baseList=(z.entities||[]).filter(function(e){
 if(e.kind==="hidden"){if(isHiddenClaimed(z.id,st,e.id))return false;var c=getEntityCenter(e,z);return Math.hypot(c.x-px,c.y-py)<=sr;}
 if(e.kind==="ghost")return taint>=_f(e.minTaint,50);
 if(e.kind==="wild_mob"){
@@ -135,6 +135,11 @@ return visLinhDiIds.has(e.id);
 }
 return true;
 });
+if(z&&z.isLayered&&global.HERB_SPAWN_SYSTEM&&typeof global.HERB_SPAWN_SYSTEM.getActiveNodesForZone==="function"){
+var herbNodes=global.HERB_SPAWN_SYSTEM.getActiveNodesForZone(z,st,nowMs);
+if(herbNodes&&herbNodes.length)return baseList.concat(herbNodes);
+}
+return baseList;
 }
 function findNearbyEntity(z,st,pos,maxD){
 var px=pos.x+16,py=pos.y+16,best=null,bd=Infinity,now=Date.now();
@@ -164,6 +169,13 @@ return false;
 function interact(e,z,st,logFn){
 if(!e||!z||isLocked(st))return false;
 var log=typeof logFn==="function"?logFn:function(){};
+if(e.kind==="herb_node"){
+if(global.HERB_SPAWN_SYSTEM&&typeof global.HERB_SPAWN_SYSTEM.harvestNode==="function"){
+var res=global.HERB_SPAWN_SYSTEM.harvestNode(e,z,st,log);
+return Boolean(res&&res.ok);
+}
+return false;
+}
 if(e.kind==="domain_portal"){
 if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.openDomainPortalDialog==="function"){
 return global.PIXEL_MAP.openDomainPortalDialog(e,z,st);

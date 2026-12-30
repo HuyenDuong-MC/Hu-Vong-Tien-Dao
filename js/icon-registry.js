@@ -149,15 +149,21 @@
     assign(BASE_ARCH + "arch-con-dan-tinh-tam.webp", [
       "ho-than-dan", "thanh-tam-dan", "vp-dao-tam-thanh-tuy",
       "vp-quy-am-tinh-hon-dan", "vp-tinh-tam-huong",
-      "vp-thanh-hu-tinh-tang-dan", "vp-dinh-than-quy-nguyen-huong"
+      "vp-thanh-hu-tinh-tang-dan", "vp-dinh-than-quy-nguyen-huong",
+      "dan-thanh-doc-ha", "dan-thanh-doc-linh", "dan-di-tang-khi", "dan-di-tu-tinh-thien"
     ]);
     assign(BASE_ARCH + "arch-con-dan-huyet-ta.webp", [
-      "vp-huyet-hoan", "vp-minh-hon-ngung-thach", "vp-cuong-huyet-dan"
+      "vp-huyet-hoan", "vp-minh-hon-ngung-thach", "vp-cuong-huyet-dan",
+      "dan-phe-tap-duoc", "dan-di-bao-nguyen", "dan-di-am-sat-quy", "dan-di-doc-bien"
     ]);
     assign(BASE_ARCH + "arch-con-linh-dich-ngoc.webp", [
       "vp-tu-linh-ngoc-dich", "vp-tinh-tran-ngoc-lo", "vp-ho-tam-ngoc-bich",
       "vp-cuu-menh-huyet-ngoc", "vp-thanh-minh-dan-lo", "vp-thien-tang-huyen-tinh",
-      "vp-tinh-the-linh-lo"
+      "vp-tinh-the-linh-lo",
+      "dan-pha-canh-truc-co", "dan-pha-canh-kim-dan", "dan-pha-canh-nguyen-anh"
+    ]);
+    assign(BASE_ARCH + "arch-con-dan-duong.webp", [
+      "dan-di-ho-tang"
     ]);
     assign(BASE_ARCH + "arch-con-phu-luc.webp", [
       "vp-thanh-tam-phu", "tran-ma-phu", "vp-loi-dan-pha-cam-phu",
@@ -166,14 +172,18 @@
       "vp-pha-hu-loi-sat-phu"
     ]);
 
-    // --- 4 Phôi Nguyên Liệu (16 isMaterial trong js/items.js + mat-an-ky-vuc-chu) ---
+    // --- 4 Phôi Nguyên Liệu (16 isMaterial trong js/items.js + mat-an-ky-vuc-chu + 10 Phụ Dược) ---
     assign(BASE_ARCH + "arch-mat-hat-giong.webp", [
       "seed-thanh-tam-thao", "seed-huyet-linh-chi",
       "seed-quy-dien-hoa", "seed-nhan-can-thao"
     ]);
     assign(BASE_ARCH + "arch-mat-linh-thao.webp", [
       "mat-nhan-can-thao", "herb-thanh-tam-thao",
-      "herb-huyet-linh-chi", "herb-quy-dien-hoa"
+      "herb-huyet-linh-chi", "herb-quy-dien-hoa",
+      "phu-duoc-xich-duong-thao", "phu-duoc-hoa-cot-sam",
+      "phu-duoc-bach-suong-diep", "phu-duoc-han-tuy-lien", "phu-duoc-huyen-bang-hoa",
+      "phu-duoc-co-mo-thao", "phu-duoc-hon-anh-chi",
+      "phu-duoc-xich-doc-dang", "phu-duoc-muc-nhan-qua", "phu-duoc-tich-tan-huong"
     ]);
     assign(BASE_ARCH + "arch-mat-linh-dich.webp", [
       "mat-dia-long-le", "mat-thien-loi-dich", "mat-tran-ma-thuy"

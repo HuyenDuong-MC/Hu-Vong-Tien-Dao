@@ -616,5 +616,60 @@ test("11. TIER_CONFIG (14/14/17, Thánh < Thần), economy-config tăng nghiêm 
   }
 });
 
+// 12. Gói 3.1: +22 ID mới, herb-spawn-system tất định, SAFE_HUB = 0, pruneHarvestedHerbs, seedQtyWeights = 1.0, khóa Khống Hỏa
+test("12. Gói 3.1: +22 ID mới hợp lệ, herb-spawn tất định, SAFE_HUB=0, pruneHarvestedHerbs<=200, seedQtyWeights=1.0, giữ khóa Khống Hỏa", () => {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "js/herb-spawn-config.js"), "utf8"), sandbox, { filename: "js/herb-spawn-config.js" });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "js/herb-spawn-system.js"), "utf8"), sandbox, { filename: "js/herb-spawn-system.js" });
+  const herbCfg = sandbox.HERB_SPAWN_CONFIG;
+  const herbSys = sandbox.HERB_SPAWN_SYSTEM;
+
+  // 10 AUX_HERBS + 12 SPECIAL_PILLS = 22 ID mới không trùng, rarity hợp lệ trong TIER_CONFIG
+  const auxHerbs = sandbox.HERB_DATA.auxHerbs || [];
+  const specialPills = sandbox.ALCHEMY_DATA.specialPills || [];
+  assert.strictEqual(auxHerbs.length, 10, `Expected 10 AUX_HERBS, got ${auxHerbs.length}`);
+  assert.strictEqual(specialPills.length, 12, `Expected 12 SPECIAL_PILLS, got ${specialPills.length}`);
+  assert.strictEqual(sandbox.HERB_DATA.herbs.length, 17, "HERB_DATA.herbs must stay 17");
+  assert.strictEqual(sandbox.ALCHEMY_DATA.pills.length, 42, "ALCHEMY_DATA.pills must stay 3x14 = 42");
+
+  const iconReg = require(path.join(ROOT, "js/icon-registry.js"));
+  const newIds = [...auxHerbs, ...specialPills].map((x) => x.id);
+  assert.strictEqual(new Set(newIds).size, 22, "22 new IDs must be unique");
+  for (const item of [...auxHerbs, ...specialPills]) {
+    const td = sandbox.TIER_CONFIG.getTierDef(item.rarity);
+    assert(td && td.name === item.rarity, `Invalid rarity ${item.rarity} on ${item.id}`);
+    const icon = iconReg.resolveIcon(item.id, { rarity: item.rarity });
+    assert(icon && icon.src && fs.existsSync(path.join(ROOT, icon.src)), `Missing icon for ${item.id}`);
+  }
+
+  // seedQtyWeights tổng = 1.0 (±0.001)
+  const wSum = Object.values(herbCfg.seedQtyWeights).reduce((a, b) => a + Number(b), 0);
+  assert(Math.abs(wSum - 1.0) <= 0.001, `seedQtyWeights sum expected 1.0, got ${wSum}`);
+
+  // SAFE_HUB_MAP = 0 node; zone thường & wild chunk tất định 3..6 node
+  const hubZone = sandbox.PIXEL_MAP_DATA.SAFE_HUB_MAP;
+  const st = vm.runInContext("createInitialState()", sandbox);
+  st.worldSeed = 424242;
+  const fixedNow = 1700000000000;
+  assert.strictEqual(herbSys.generateNodesForZone(hubZone, st, fixedNow).length, 0, "SAFE_HUB_MAP must spawn 0 herb nodes");
+
+  const zoneA = sandbox.PIXEL_MAP_DATA.getZone("hu-anh-tram-lam");
+  const run1 = herbSys.generateNodesForZone(zoneA, st, fixedNow);
+  const run2 = herbSys.generateNodesForZone(zoneA, st, fixedNow);
+  assert(run1.length >= 3 && run1.length <= 6, `Expected 3..6 herb nodes, got ${run1.length}`);
+  assert.deepStrictEqual(run1, run2, "Herb node generation must be deterministic");
+
+  // pruneHarvestedHerbs lọc hết hạn + trần cứng 200
+  const raw = { "expired-1": fixedNow - 1000, "expired-2": fixedNow };
+  for (let i = 0; i < 230; i++) raw[`node-${i}`] = fixedNow + 10000 + i * 100;
+  const pruned = herbSys.pruneHarvestedHerbs(raw, fixedNow);
+  assert.strictEqual(Object.keys(pruned).length, 200, "pruneHarvestedHerbs must cap at 200");
+  assert(!("expired-1" in pruned) && !("expired-2" in pruned), "pruneHarvestedHerbs must strip expired keys");
+  assert(!("node-0" in pruned) && ("node-229" in pruned), "pruneHarvestedHerbs must evict earliest-expiring keys");
+
+  // Khóa Khống Hỏa trong manuals-system.js giữ nguyên
+  const fc = sandbox.MANUALS_SYSTEM.getFireControlStatus({ root: { name: "Thủy Linh Căn" }, manuals: [], equippedManuals: {} });
+  assert.strictEqual(fc.unlocked, false, "Fire control lock must remain intact");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);
