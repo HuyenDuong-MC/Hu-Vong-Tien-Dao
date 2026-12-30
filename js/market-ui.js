@@ -88,14 +88,23 @@
       const refreshCost = NPC_SHOP.getRefreshCost();
       const bmOpen = NPC_SHOP.isBlackMarketOpen(state);
 
+      const renderNpcIcon = (id, rarity, alt) => (
+        typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+          ? global.HV_ICON_REGISTRY.renderIcon(id, { size: 36, rarity: rarity || "Phàm", alt: alt || id })
+          : ""
+      );
+
       const fixedHtml = ECONOMY_CONFIG.fixedNpcShop.map((entry) => {
         const val = ECONOMY_HELPERS.getItemValuation(entry.id);
         const canBuy = !disabledAll && lt >= entry.price;
         return `
           <div class="hv-shop-row">
-            <div class="hv-shop-info">
-              <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
-              <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+            <div class="hv-shop-info hv-icon-row">
+              ${renderNpcIcon(entry.id, val.rarity, val.name)}
+              <div class="hv-icon-row__body">
+                <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+              </div>
             </div>
             <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-fixed="${this._esc(entry.id)}" ${canBuy ? "" : "disabled"}>💠 ${this._esc(this._fmtPrice(entry.price))}</button>
           </div>
@@ -108,9 +117,12 @@
         const canBuy = !disabledAll && !soldOut && lt >= val.basePrice;
         return `
           <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
-            <div class="hv-shop-info">
-              <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
-              <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+            <div class="hv-shop-info hv-icon-row">
+              ${renderNpcIcon(id, val.rarity, val.name)}
+              <div class="hv-icon-row__body">
+                <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+              </div>
             </div>
             <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-rot="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
           </div>
@@ -133,9 +145,12 @@
             : `<span class="hv-rar-tag">${this._esc(m.tier)}</span>`;
           return `
             <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${slotMeta.icon} ${this._esc(m.name)} ${badge} <span class="hv-rar-tag">${this._esc(slotMeta.label)}</span></div>
-                <div class="hv-shop-desc">${this._esc(MANUALS_SYSTEM.formatManualEffectSummary(m))} • ${this._esc(m.desc)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderNpcIcon(m.id, m.tier, m.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(m.name)} ${badge} <span class="hv-rar-tag">${this._esc(slotMeta.label)}</span></div>
+                  <div class="hv-shop-desc">${this._esc(MANUALS_SYSTEM.formatManualEffectSummary(m))} • ${this._esc(m.desc)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-manual="${idx}" ${canBuy ? "" : "disabled"}>${owned ? "Đã học" : (soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(price))}`)}</button>
             </div>
@@ -165,11 +180,17 @@
           const canBuy = !disabledAll && !soldOut && lt >= price;
           const softTag = isStarter ? `<span class="hv-rar-tag" style="color:#6ee7b7;border-color:#34d399;">Giá mềm • Đúng nhánh</span>` : "";
           const statusNote = owned ? `Đã học${bagCnt > 0 ? ` • Túi ×${bagCnt}` : ""} (mua thêm để Hấp thụ / bán Chợ)` : (bagCnt > 0 ? `Đang có trong Túi Bí Kíp ×${bagCnt}` : "Vào Túi Bí Kíp để Học");
+          const mIcon = typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+            ? global.HV_ICON_REGISTRY.renderIcon(m.id, { size: 36, rarity: m.gradeName, rank: m.gradeRank, branch: m.branch, alt: m.name })
+            : "";
           return `
             <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">📘 ${this._esc(m.name)} <span class="hv-rar-tag">${this._esc(m.gradeName)}</span> <span class="hv-rar-tag">${this._esc(m.branchName)}</span> ${softTag}</div>
-                <div class="hv-shop-desc">Chủ Tu • ${this._esc(m.styleName)} • Cap ${m.cap} • ${this._esc(statusNote)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${mIcon}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(m.name)} <span class="hv-rar-tag">${this._esc(m.gradeName)}</span> <span class="hv-rar-tag">${this._esc(m.branchName)}</span> ${softTag}</div>
+                  <div class="hv-shop-desc">Chủ Tu • ${this._esc(m.styleName)} • Cap ${m.cap} • ${this._esc(statusNote)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-mind="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(price))}`}</button>
             </div>
@@ -184,6 +205,12 @@
           `;
         }
       }
+
+      const renderMktIcon = (id, rarity, alt) => (
+        typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+          ? global.HV_ICON_REGISTRY.renderIcon(id, { size: 36, rarity: rarity || "Phàm", alt: alt || id })
+          : ""
+      );
 
       let furnaceShopHtml = "";
       if (typeof ALCHEMY_DATA !== "undefined") {
@@ -203,10 +230,13 @@
           return `
             <div class="hv-shop-row hv-furnace-card ${soldOut ? "is-sold" : ""} ${u.overCap ? "is-over-cap" : ""}">
               ${u.overCap ? `<span class="hv-furnace-lock-badge" title="${this._esc(u.lockReason)}">🔒</span>` : ""}
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">🏺 ${this._esc(f.name)} ${badge} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(f.tier)} · Bậc ${u.gradeNumber}</span>${rareNote}</div>
-                <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(u.unlockRealmName)}${u.overCap ? " • Vượt trần hiện tại" : ""}</div>
-                <div class="hv-shop-desc">${this._esc(f.desc)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderMktIcon(f.id, f.tier, f.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(f.name)} ${badge} <span class="hv-furnace-grade-tag">Phẩm ${this._esc(f.tier)} · Bậc ${u.gradeNumber}</span>${rareNote}</div>
+                  <div class="hv-furnace-req ${u.overCap ? "is-over-cap" : ""}">Yêu cầu: ${this._esc(u.unlockRealmName)}${u.overCap ? " • Vượt trần hiện tại" : ""}</div>
+                  <div class="hv-shop-desc">${this._esc(f.desc)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
             </div>
@@ -221,9 +251,12 @@
           const canBuy = !disabledAll && lt >= price;
           return `
             <div class="hv-shop-row">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">❖ ${this._esc(val.name)} <span class="hv-rar-tag">Sơ cấp · Đúc Lò</span></div>
-                <div class="hv-shop-desc">Nguồn: ${this._esc(m.sourceHint)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderMktIcon(m.id, val.rarity, val.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">Sơ cấp · Đúc Lò</span></div>
+                  <div class="hv-shop-desc">Nguồn: ${this._esc(m.sourceHint)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-furnace-mat="${this._esc(m.id)}" ${canBuy ? "" : "disabled"}>💠 ${this._esc(this._fmtPrice(price))}</button>
             </div>
@@ -253,9 +286,12 @@
             : `<span class="hv-rar-tag">${this._esc(s.tier)}</span>`;
           return `
             <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">🌱 ${this._esc(s.name)} ${badge}</div>
-                <div class="hv-shop-desc">${this._esc(s.desc)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderMktIcon(s.id, s.tier, s.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(s.name)} ${badge}</div>
+                  <div class="hv-shop-desc">${this._esc(s.desc)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-primary" data-npc-buy-seed="${idx}" ${canBuy ? "" : "disabled"}>${soldOut ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(val.basePrice))}`}</button>
             </div>
@@ -280,9 +316,12 @@
             <div class="section-label">◆ Quầy Cấm Chợ Đen Hắc Triều (Đang Mở!)</div>
             <p class="cloud-muted" style="margin:4px 0 8px;">Mở khi Suy Tàn ≥ 30% hoặc gặp thời tiết dị tượng • Mua hàng cấm cộng +${ECONOMY_CONFIG.blackMarketTaintCost.ghost} Quỷ Hóa &amp; +${ECONOMY_CONFIG.blackMarketTaintCost.mut} Dị Hóa.</p>
             <div class="hv-shop-row ${shop.blackMarketBought ? "is-sold" : ""}">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
-                <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderMktIcon(shop.blackMarketId, val.rarity, val.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                  <div class="hv-shop-desc">${this._esc(val.desc)}</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-warn" data-npc-buy-bm="1" ${canBuy ? "" : "disabled"}>${shop.blackMarketBought ? "Đã mua" : `💠 ${this._esc(this._fmtPrice(shop.blackMarketPrice))}`}</button>
             </div>
@@ -301,9 +340,12 @@
       const sellHtml = sellList.length
         ? sellList.map((it) => `
             <div class="hv-shop-row">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${this._esc(it.name)} <b>×${it.count}</b> <span class="hv-rar-tag">${this._esc(it.rarity)}</span></div>
-                <div class="hv-shop-desc">Giá thu mua NPC: +${this._esc(this._fmtPrice(it.sellPrice))} / món</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderMktIcon(it.id, it.rarity, it.name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(it.name)} <b>×${it.count}</b> <span class="hv-rar-tag">${this._esc(it.rarity)}</span></div>
+                  <div class="hv-shop-desc">Giá thu mua NPC: +${this._esc(this._fmtPrice(it.sellPrice))} / món</div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm" data-npc-sell="${this._esc(it.id)}" ${disabledAll ? "disabled" : ""}>Bán 1 (+${this._esc(this._fmtPrice(it.sellPrice))})</button>
             </div>
@@ -395,6 +437,12 @@
       }
       const selVal = this._selectedSellItemId ? ECONOMY_HELPERS.getItemValuation(this._selectedSellItemId) : null;
 
+      const renderVblIcon = (id, rarity, alt) => (
+        typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+          ? global.HV_ICON_REGISTRY.renderIcon(id, { size: 36, rarity: rarity || "Phàm", alt: alt || id })
+          : ""
+      );
+
       const listHtml = MARKET_SERVICE._loading
         ? `<div class="cloud-muted">Đang tải gian hàng Vạn Bảo Lâu...</div>`
         : ov.listings.length === 0
@@ -403,9 +451,12 @@
               const isMine = row.seller_id === myUid;
               return `
                 <div class="hv-shop-row">
-                  <div class="hv-shop-info">
-                    <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
-                    <div class="hv-shop-desc">Người bán: <b>${this._esc(row.seller_dao_hao)}</b></div>
+                  <div class="hv-shop-info hv-icon-row">
+                    ${renderVblIcon(row.item_id, row.item_rarity, row.item_name)}
+                    <div class="hv-icon-row__body">
+                      <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
+                      <div class="hv-shop-desc">Người bán: <b>${this._esc(row.seller_dao_hao)}</b></div>
+                    </div>
                   </div>
                   ${isMine
                     ? `<button type="button" class="cloud-btn is-sm is-warn" data-mkt-cancel="${this._esc(row.id)}" ${busy ? "disabled" : ""}>Hủy (💠 ${row.price})</button>`
@@ -417,9 +468,12 @@
       const myHtml = ov.my_listings.length
         ? ov.my_listings.map((row) => `
             <div class="hv-shop-row">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
-                <div class="hv-shop-desc">Đang rao: <b>💠 ${row.price}</b></div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderVblIcon(row.item_id, row.item_rarity, row.item_name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
+                  <div class="hv-shop-desc">Đang rao: <b>💠 ${row.price}</b></div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-warn" data-mkt-cancel="${this._esc(row.id)}" ${busy ? "disabled" : ""}>Rút về Thư</button>
             </div>
@@ -502,12 +556,21 @@
           }).join("")
         : `<div class="cloud-muted">Hòm Thư đang trống.</div>`;
 
+      const renderP2pIcon = (id, rarity, alt) => (
+        typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+          ? global.HV_ICON_REGISTRY.renderIcon(id, { size: 34, rarity: rarity || "Phàm", alt: alt || id })
+          : ""
+      );
+
       const inHtml = ov.offers_in.length
         ? ov.offers_in.map((o) => `
             <div class="hv-shop-row">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${this._esc(o.item_name)} <span class="hv-rar-tag">${this._esc(o.item_rarity)}</span></div>
-                <div class="hv-shop-desc">Từ <b>${this._esc(o.sender_dao_hao)}</b> • Giá: <b>${o.asking_price > 0 ? `💠 ${o.asking_price}` : "Tặng miễn phí"}</b>${o.note ? ` • "${this._esc(o.note)}"` : ""}</div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderP2pIcon(o.item_id, o.item_rarity, o.item_name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(o.item_name)} <span class="hv-rar-tag">${this._esc(o.item_rarity)}</span></div>
+                  <div class="hv-shop-desc">Từ <b>${this._esc(o.sender_dao_hao)}</b> • Giá: <b>${o.asking_price > 0 ? `💠 ${o.asking_price}` : "Tặng miễn phí"}</b>${o.note ? ` • "${this._esc(o.note)}"` : ""}</div>
+                </div>
               </div>
               <div class="hv-mkt-row" style="flex-shrink:0">
                 <button type="button" class="cloud-btn is-sm is-primary" data-p2p-act="accept" data-p2p-id="${this._esc(o.id)}" ${busy || !canP2p ? "disabled" : ""}>Nhận</button>
@@ -520,9 +583,12 @@
       const outHtml = ov.offers_out.length
         ? ov.offers_out.map((o) => `
             <div class="hv-shop-row">
-              <div class="hv-shop-info">
-                <div class="hv-shop-name">${this._esc(o.item_name)} → <b>${this._esc(o.recipient_dao_hao)}</b></div>
-                <div class="hv-shop-desc">Giá yêu cầu: <b>${o.asking_price > 0 ? `💠 ${o.asking_price}` : "Tặng"}</b></div>
+              <div class="hv-shop-info hv-icon-row">
+                ${renderP2pIcon(o.item_id, o.item_rarity, o.item_name)}
+                <div class="hv-icon-row__body">
+                  <div class="hv-shop-name">${this._esc(o.item_name)} → <b>${this._esc(o.recipient_dao_hao)}</b></div>
+                  <div class="hv-shop-desc">Giá yêu cầu: <b>${o.asking_price > 0 ? `💠 ${o.asking_price}` : "Tặng"}</b></div>
+                </div>
               </div>
               <button type="button" class="cloud-btn is-sm is-warn" data-p2p-act="cancel" data-p2p-id="${this._esc(o.id)}" ${busy ? "disabled" : ""}>Hủy phiếu</button>
             </div>

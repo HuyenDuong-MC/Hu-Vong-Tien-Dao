@@ -115,10 +115,14 @@
       const plotsHtml = activePlots.map(({ idx, plot, isReady }) => {
         const seed = global.HERB_DATA.getSeedById(plot.seedId);
         const pct = Math.min(100, Math.round((plot.progress / Math.max(1, plot.maxTurns)) * 100));
+        const iconId = isReady && seed && seed.herbId ? seed.herbId : plot.seedId;
+        const iconHtml = (typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function")
+          ? global.HV_ICON_REGISTRY.renderIcon(iconId, { size: 32, rarity: seed ? seed.tier : "Phàm", alt: seed ? seed.herbName : plot.seedId })
+          : "🌿";
         return `
           <div class="hv-garden-plot ${isReady ? "is-mature" : "is-growing"}">
             <div class="hv-garden-plot-head">
-              <span>🌿 <strong>${this._esc(seed ? seed.herbName : plot.seedId)}</strong> ${seed ? this._badge(seed.tier) : ""}</span>
+              <span class="hv-icon-row">${iconHtml} <span class="hv-icon-row__body"><strong>${this._esc(seed ? seed.herbName : plot.seedId)}</strong> ${seed ? this._badge(seed.tier) : ""}</span></span>
               <span class="hv-garden-status">${isReady ? "✨ Đã Chín" : `${plot.progress}/${plot.maxTurns} lượt`}</span>
             </div>
             <div class="bar hv-garden-bar"><div class="fill ${isReady ? "xp" : "hp"}" style="width:${pct}%"></div></div>

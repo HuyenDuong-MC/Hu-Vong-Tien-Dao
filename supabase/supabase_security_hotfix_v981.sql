@@ -284,6 +284,7 @@ INSERT INTO public.item_catalog (
   ('sm-am-ngam', 'SM: Âm Ngâm Vọng Thê', 'sm', 'Phàm', 14, 123, false, true),
   ('sm-ba-the-thiet-quyen', 'SM: Bá Thể Thiết Quyền', 'sm', 'Phàm', 14, 123, false, true),
   ('sm-bach-quy-da-hanh', 'SM: Bách Quỷ Dạ Hành Chú', 'sm', 'Phàm', 14, 123, false, true),
+  ('sm-bach-quy-da-hanh-thien', 'SM: Bách Quỷ Dạ Hành', 'sm', 'Thiên', 392, 3430, false, true),
   ('sm-bat-hoai-chien-hong', 'SM: Bất Hoại Chiến Hống', 'sm', 'Thiên', 392, 3430, false, true),
   ('sm-huyet-sat-tran-nhuc', 'SM: Huyết Sát Trấn Nhục Công', 'sm', 'Phàm', 14, 123, false, true),
   ('sm-kiem-khi-hoa-hong', 'SM: Kiếm Ý Hóa Hình', 'sm', 'Thiên', 392, 3430, false, true),
@@ -626,7 +627,7 @@ BEGIN
       DELETE FROM public.fallen_leaderboard WHERE user_id = v_uid;
       -- Ghi chú vận hành: giữ lại server_firsts & user_titles để admin đối soát khiếu nại;
       -- nếu muốn thu hồi tự động khi ban, mở 2 dòng dưới:
-      -- DELETE FROM public.server_firsts WHERE user_id = v_uid;
+      DELETE FROM public.server_firsts WHERE user_id = v_uid;
       -- DELETE FROM public.user_titles WHERE user_id = v_uid;
     END IF;
 

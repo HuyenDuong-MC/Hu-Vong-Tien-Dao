@@ -532,5 +532,34 @@ test("9. Không còn glyph lỗi Android (⛩/🪷/🪨/🪦/🪞/🥷/🩸) & 0
   assert.deepStrictEqual(badBlur, [], `backdrop-filter: blur found in: ${badBlur.join(", ")}`);
 });
 
+// 10. Không còn ID trùng trong js/items.js & 100% file trong HV_ICON_REGISTRY tồn tại trên đĩa
+test("10. Không trùng ID trong js/items.js & 100% asset trong HV_ICON_REGISTRY tồn tại trên đĩa", () => {
+  const itemSrc = fs.readFileSync(path.join(ROOT, "js/items.js"), "utf8");
+  const seen = new Map();
+  const dupes = [];
+  const lines = itemSrc.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\s*id:\s*["']([^"']+)["']/);
+    if (m) {
+      const id = m[1];
+      if (seen.has(id)) dupes.push(`${id} (L${seen.get(id)} & L${i + 1})`);
+      else seen.set(id, i + 1);
+    }
+  }
+  assert.deepStrictEqual(dupes, [], `Duplicate IDs in js/items.js: ${dupes.join(", ")}`);
+  assert(seen.has("sm-bach-quy-da-hanh"), "Missing sm-bach-quy-da-hanh (Phàm)");
+  assert(seen.has("sm-bach-quy-da-hanh-thien"), "Missing sm-bach-quy-da-hanh-thien (Thiên)");
+
+  const iconReg = require(path.join(ROOT, "js/icon-registry.js"));
+  assert.strictEqual(iconReg.branchAlias["the-tu"], "luyen-the", "branchAlias must map the-tu -> luyen-the");
+  const assetPaths = iconReg.getAllAssetPaths();
+  assert(assetPaths.length === 45, `Expected 45 unique icon assets, got ${assetPaths.length}`);
+  const missingIcons = assetPaths.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+  assert.deepStrictEqual(missingIcons, [], `Missing HV_ICON_REGISTRY files: ${missingIcons.join(", ")}`);
+
+  const smHtml = iconReg.renderIcon("sm-bach-quy-da-hanh-thien", { rarity: "Thiên", size: 38 });
+  assert(smHtml.includes("hv-icon--sm") && smHtml.includes("#161819"), "sm-* icons must wrap in dark #161819 surface");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

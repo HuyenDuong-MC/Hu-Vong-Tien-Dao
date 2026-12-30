@@ -244,13 +244,28 @@
     `;
 
     // Phần 2: Tâm Pháp đang vận chuyển + nút Nhận Nhập Môn nếu chưa có
+    const renderMindIcon = (m, size) => (
+      typeof global.HV_ICON_REGISTRY !== "undefined" && typeof global.HV_ICON_REGISTRY.renderIcon === "function"
+        ? global.HV_ICON_REGISTRY.renderIcon(m.id, {
+            size,
+            rarity: m.gradeName,
+            rank: m.gradeRank,
+            branch: m.branch,
+            alt: m.name
+          })
+        : ""
+    );
+
     const activeHtml = active.activeMethod
       ? `
         <div class="hv-mind-active">
           <div class="hv-mind-active-head">
-            <div>
-              <strong>${esc(active.activeMethod.name)}</strong>
-              <span class="hv-mind-tag">${esc(active.activeMethod.gradeName)} • ${esc(active.activeMethod.styleName)}</span>
+            <div class="hv-icon-row">
+              ${renderMindIcon(active.activeMethod, 42)}
+              <div class="hv-icon-row__body">
+                <strong>${esc(active.activeMethod.name)}</strong>
+                <span class="hv-mind-tag">${esc(active.activeMethod.gradeName)} • ${esc(active.activeMethod.styleName)}</span>
+              </div>
             </div>
             <button type="button" class="hv-mind-btn-sm" data-mind-action="unequip">Tháo</button>
           </div>
@@ -367,9 +382,12 @@
             return `
               <article class="hv-mind-card ${p.owned ? "is-owned" : "is-unowned"} ${p.active ? "is-active" : ""}">
                 <div class="hv-mind-card-top">
-                  <div>
-                    <strong>${esc(m.name)}</strong>
-                    <div class="hv-mind-card-meta">${esc(m.gradeName)} • ${esc(m.branchName)} • ${esc(m.styleName)}</div>
+                  <div class="hv-icon-row">
+                    ${renderMindIcon(m, 40)}
+                    <div class="hv-icon-row__body">
+                      <strong>${esc(m.name)}</strong>
+                      <div class="hv-mind-card-meta">${esc(m.gradeName)} • ${esc(m.branchName)} • ${esc(m.styleName)}</div>
+                    </div>
                   </div>
                   ${actionBtn}
                 </div>

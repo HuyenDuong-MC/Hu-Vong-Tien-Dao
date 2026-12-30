@@ -987,10 +987,17 @@ function renderInventoryPanel(blockedByMinigame) {
       ? `<button type="button" class="inv-pin-btn ${pinnedIdx >= 0 ? "is-pinned" : ""}" data-inv-pin="${escapeUiHtml(item.id)}" title="Ghim lên thanh Dùng Nhanh">${pinnedIdx >= 0 ? `⚡ Ô ${pinnedIdx + 1}` : "⚡ Ghim"}</button>`
       : "";
 
+    const iconHtml = (typeof HV_ICON_REGISTRY !== "undefined" && typeof HV_ICON_REGISTRY.renderIcon === "function")
+      ? HV_ICON_REGISTRY.renderIcon(item.id, { size: 38, rarity: item.rarity || "Phàm", alt: item.name })
+      : "";
+
     return `
       <article class="inv-card ${unlocked ? "is-ready" : "is-locked"}">
-        <div class="inv-card-head">
-          <strong class="inv-card-name">${escapeUiHtml(item.name)}</strong>
+        <div class="inv-card-head hv-icon-row">
+          ${iconHtml}
+          <div class="hv-icon-row__body">
+            <strong class="inv-card-name">${escapeUiHtml(item.name)}</strong>
+          </div>
           ${qtyBadge}
         </div>
         <div class="inv-card-meta">

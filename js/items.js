@@ -2021,7 +2021,7 @@ const ITEM_DATA = {
       effect: { dmg: 42, sanityGain: 10, hpLoss: 8 }
     },
     {
-      id: "sm-bach-quy-da-hanh",
+      id: "sm-bach-quy-da-hanh-thien",
       name: "SM: Bách Quỷ Dạ Hành",
       tag: "Thần Thông • Quỷ Tu",
       rarity: "Thiên",

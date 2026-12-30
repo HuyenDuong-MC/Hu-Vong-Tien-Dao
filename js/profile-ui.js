@@ -280,7 +280,10 @@ function renderProfileEquipmentBox(state) {
           <span>${slotLabel}</span>
           <span class="equip-tag">${eqObj.tag || ""}</span>
         </div>
-        <div class="equip-name">${eqObj.name}</div>
+        <div class="equip-name hv-icon-row">
+          ${typeof HV_ICON_REGISTRY !== "undefined" && typeof HV_ICON_REGISTRY.renderIcon === "function" ? HV_ICON_REGISTRY.renderIcon(eqObj.id, { size: 34, rarity: eqObj.rarity, alt: eqObj.name }) : ""}
+          <span class="hv-icon-row__body">${eqObj.name}</span>
+        </div>
         <button type="button" class="option-btn equip-action-btn" data-unequip-slot="${slotKey}">
           Tháo ${slotLabel}
         </button>
@@ -314,10 +317,16 @@ function renderProfileEquipmentBox(state) {
               : "nv-rarity-band-ground";
             const coreStats = getProfileEquipmentCoreStats(item);
             const roleTags = getProfileEquipmentRoleTags(item, state);
+            const itemIconHtml = typeof HV_ICON_REGISTRY !== "undefined" && typeof HV_ICON_REGISTRY.renderIcon === "function"
+              ? HV_ICON_REGISTRY.renderIcon(item.id, { size: 38, rarity: item.rarity, alt: item.name })
+              : "";
             return `
               <article class="equip-item-row ${isEquipped ? "is-equipped" : ""}">
                 <div class="equip-item-main">
-                  <div><strong>${item.name}</strong> <small>(${item.slotLabel})</small></div>
+                  <div class="hv-icon-row">
+                    ${itemIconHtml}
+                    <div class="hv-icon-row__body"><strong>${item.name}</strong> <small>(${item.slotLabel})</small></div>
+                  </div>
                   <div class="equip-item-meta"><span class="item-rarity-badge ${rarityClass}">${item.rarity}</span>${item.rarity === "Siêu Thoát" ? `<strong class="rarity-cap-notice">Phẩm chất cao nhất</strong>` : ""}<span class="item-origin-tag">Nguồn: ${item.origin || "Cổ Khí Các Hư Võng"}</span></div>
                   ${coreStats.length ? `<div class="equip-item-stats">${coreStats.map((stat) => `<span>${stat}</span>`).join("")}</div>` : ""}
                   <div class="equip-item-summary" title="${getProfileEquipmentSummary(item)}">${getProfileEquipmentSummary(item)}</div>
