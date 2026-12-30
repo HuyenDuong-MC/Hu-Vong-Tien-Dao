@@ -144,6 +144,9 @@ function createInitialState() {
     discoveredCoords: ["0,0"],
     clearedChunks: {},
     herbNodesHarvested: {},
+    alchemyMeta: { xp: 0, level: 1, discoveredRecipes: {} },
+    pillBatchMeta: {},
+    stealthPillUntil: 0,
     knownRules: {},
     ghostDomainTier: 0,
     activeDomain: null,
@@ -311,6 +314,9 @@ function saveGameState(state = gameState) {
     state.save_epoch = state.save_epoch || SAVE_EPOCH;
     state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
     state.herbNodesHarvested = pruneHarvestedHerbs(state.herbNodesHarvested, Date.now());
+    state.alchemyMeta = sanitizeAlchemyMeta(state.alchemyMeta);
+    state.pillBatchMeta = sanitizePillBatchMeta(state.pillBatchMeta);
+    state.stealthPillUntil = Number.isFinite(Number(state.stealthPillUntil)) ? Math.max(0, Math.floor(Number(state.stealthPillUntil))) : 0;
     const curWildCycle = getWildDecayCycle(state);
     state.wildPois = sanitizeWildPoisMap(state.wildPois, curWildCycle);
     const compact = {
@@ -372,6 +378,48 @@ const CLEARED_WILD_CAP = 250;
 const CLEARED_MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const HERB_HARVESTED_CAP = 200;
 const HERB_HARVESTED_MAX_TTL_MS = 4 * 20 * 60 * 1000;
+const PILL_BATCH_META_CAP = 20;
+
+function sanitizeAlchemyMeta(raw) {
+  const src = (raw && typeof raw === "object" && !Array.isArray(raw)) ? raw : {};
+  const disc = {};
+  if (src.discoveredRecipes && typeof src.discoveredRecipes === "object" && !Array.isArray(src.discoveredRecipes)) {
+    Object.keys(src.discoveredRecipes).slice(0, 64).forEach((k) => {
+      if (typeof k === "string" && k.trim() && k.length <= 64 && src.discoveredRecipes[k]) {
+        disc[k.trim()] = true;
+      }
+    });
+  }
+  return {
+    xp: Math.max(0, Math.floor(Number(src.xp) || 0)),
+    level: Math.max(1, Math.min(20, Math.floor(Number(src.level) || 1))),
+    discoveredRecipes: disc
+  };
+}
+
+function sanitizePillBatchMeta(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const cap = (typeof ALCHEMY_V2_CONFIG !== "undefined" && ALCHEMY_V2_CONFIG.BREW_BEATS && ALCHEMY_V2_CONFIG.BREW_BEATS.batchMetaCapPerPill) || PILL_BATCH_META_CAP;
+  Object.keys(raw).forEach((pillId) => {
+    if (typeof pillId !== "string" || !pillId.trim() || pillId.length > 64) return;
+    const arr = raw[pillId];
+    if (!Array.isArray(arr) || !arr.length) return;
+    const cleaned = [];
+    for (let i = 0; i < arr.length; i++) {
+      const rec = arr[i];
+      if (!rec || typeof rec !== "object") continue;
+      const grade = typeof rec.grade === "string" && rec.grade.trim() ? rec.grade.trim().slice(0, 20) : "trung";
+      const purity = Number.isFinite(Number(rec.purity)) ? Math.max(0.1, Math.min(2.0, Number(rec.purity))) : 0.8;
+      const toxMult = Number.isFinite(Number(rec.toxMult)) ? Math.max(0.25, Math.min(2.5, Number(rec.toxMult))) : 1;
+      cleaned.push({ grade, purity: Math.round(purity * 100) / 100, toxMult: Math.round(toxMult * 100) / 100 });
+    }
+    if (cleaned.length) {
+      out[pillId] = cleaned.slice(-cap);
+    }
+  });
+  return out;
+}
 
 function pruneHarvestedHerbs(rawMap, nowMs = Date.now()) {
   if (typeof HERB_SPAWN_SYSTEM !== "undefined" && typeof HERB_SPAWN_SYSTEM.pruneHarvestedHerbs === "function") {
@@ -595,6 +643,11 @@ function normalizeOuterRingState(state, parsed) {
     ? parsed.herbNodesHarvested
     : (state.herbNodesHarvested && typeof state.herbNodesHarvested === "object" && !Array.isArray(state.herbNodesHarvested) ? state.herbNodesHarvested : {});
   state.herbNodesHarvested = pruneHarvestedHerbs(rawHarvested, Date.now());
+  state.alchemyMeta = sanitizeAlchemyMeta(parsed && parsed.alchemyMeta ? parsed.alchemyMeta : state.alchemyMeta);
+  state.pillBatchMeta = sanitizePillBatchMeta(parsed && parsed.pillBatchMeta ? parsed.pillBatchMeta : state.pillBatchMeta);
+  state.stealthPillUntil = Number.isFinite(Number(parsed && parsed.stealthPillUntil != null ? parsed.stealthPillUntil : state.stealthPillUntil))
+    ? Math.max(0, Math.floor(Number(parsed && parsed.stealthPillUntil != null ? parsed.stealthPillUntil : state.stealthPillUntil)))
+    : 0;
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
     ? parsed.knownRules
     : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});

@@ -422,7 +422,10 @@ return(kind==="river"||kind==="shallow_water"||kind==="mud")?0.85:1;
 function getWildStealthState(z,pos,weather){
 var wMod=Number(weather&&weather.stealthMod)||0;
 var visMult=Number(weather&&weather.visMult)||1;
-var out={active:false,source:"",coverPropId:null,weatherMod:wMod,visMult:visMult,slipChance:Math.max(0.25,Math.min(0.94,0.52+wMod))};
+var stRef=(typeof gameState!=="undefined"&&gameState)?gameState:(global.gameState||null);
+var pillStealthOn=Boolean(stRef&&Number(stRef.stealthPillUntil||0)>Date.now());
+var pillBonus=pillStealthOn?((global.ALCHEMY_V2_CONFIG&&global.ALCHEMY_V2_CONFIG.SPECIAL_PILL_EFFECTS&&global.ALCHEMY_V2_CONFIG.SPECIAL_PILL_EFFECTS["dan-di-tang-khi"]&&global.ALCHEMY_V2_CONFIG.SPECIAL_PILL_EFFECTS["dan-di-tang-khi"].stealthSlipBonus)||0.25):0;
+var out={active:pillStealthOn,source:pillStealthOn?"tang-khi-dan":"",coverPropId:null,weatherMod:wMod,visMult:visMult,stealthPillActive:pillStealthOn,slipChance:Math.max(0.25,Math.min(0.94,0.52+wMod+pillBonus))};
 if(!z||!z.isWildChunk||z.isSpecialDomain||!z.worldSize||!pos||!Array.isArray(z.props))return out;
 var ww=z.worldSize.w,wh=z.worldSize.h;
 var px=pos.x+HIT.ox+HIT.w*0.5,py=pos.y+HIT.oy+HIT.h*0.5;

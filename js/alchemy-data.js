@@ -399,8 +399,8 @@
       rarity: "Trung",
       tag: "Đan Đặc Dụng • Phá Cảnh",
       effect: { xpGain: 180, sanityGain: 18 },
-      alchemyV2Pending: true,
-      desc: "Đan trợ cảnh Trúc Cơ: +180 Tu Vi, +18 Minh Tâm (hiệu ứng tăng tỷ lệ Đột Phá chuyên sâu mở ở Alchemy v2)."
+      alchemyV2Pending: false,
+      desc: "Đan trợ cảnh Trúc Cơ: +180 Tu Vi, +18 Minh Tâm & +12% tỷ lệ Đột Phá trong 3 lượt."
     },
     {
       id: "dan-pha-canh-kim-dan",
@@ -408,8 +408,8 @@
       rarity: "Linh",
       tag: "Đan Đặc Dụng • Phá Cảnh",
       effect: { xpGain: 520, sanityGain: 32 },
-      alchemyV2Pending: true,
-      desc: "Đan trợ cảnh Kim Đan: +520 Tu Vi, +32 Minh Tâm (hiệu ứng tăng tỷ lệ Đột Phá chuyên sâu mở ở Alchemy v2)."
+      alchemyV2Pending: false,
+      desc: "Đan trợ cảnh Kim Đan: +520 Tu Vi, +32 Minh Tâm & +18% tỷ lệ Đột Phá trong 4 lượt."
     },
     {
       id: "dan-pha-canh-nguyen-anh",
@@ -417,8 +417,8 @@
       rarity: "Địa",
       tag: "Đan Đặc Dụng • Phá Cảnh",
       effect: { xpGain: 980, sanityGain: 48, dmgReducePct: 0.15, dmgReduceHits: 2 },
-      alchemyV2Pending: true,
-      desc: "Đan trợ cảnh Nguyên Anh: +980 Tu Vi, +48 Minh Tâm, giảm 15% ST nhận (2 đòn) (hiệu ứng Đột Phá chuyên sâu mở ở Alchemy v2)."
+      alchemyV2Pending: false,
+      desc: "Đan trợ cảnh Nguyên Anh: +980 Tu Vi, +48 Minh Tâm, giảm 15% ST nhận (2 đòn) & +25% tỷ lệ Đột Phá trong 5 lượt."
     },
     {
       id: "dan-di-bao-nguyen",
@@ -435,8 +435,8 @@
       rarity: "Trung",
       tag: "Dị Đan • Ẩn Tức",
       effect: { shieldGain: 45, sanityGain: 20 },
-      alchemyV2Pending: true,
-      desc: "Thu liễm khí tức: +45 Khiên tạm, +20 Minh Tâm (hiệu ứng ẩn tức giảm tầm phát hiện trên map mở ở Alchemy v2)."
+      alchemyV2Pending: false,
+      desc: "Thu liễm khí tức: +45 Khiên tạm, +20 Minh Tâm & kích hoạt Ẩn Tức trên bản đồ 90s (+25% lách quái)."
     },
     {
       id: "dan-di-am-sat-quy",
@@ -471,8 +471,8 @@
       rarity: "Địa",
       tag: "Dị Đan • Độc Biến",
       effect: { nextAtkBonus: 0.65, hpGainPct: 0.18, mut: 18, sanityLoss: 14 },
-      alchemyV2Pending: true,
-      desc: "Lấy độc kích cốt: +65% Công đòn kế & hồi 18% HP tối đa, đổi lại +18 Dị Hóa & -14 Minh Tâm (biến thể Nghịch Cốt dài hạn mở ở Alchemy v2)."
+      alchemyV2Pending: false,
+      desc: "Lấy độc kích cốt: +65% Công đòn kế, hồi 18% HP tối đa & buff Nghịch Cốt 5 lượt (+22%..36% Công theo Dị Hóa, +14% Thủ), đổi lại +18 Dị Hóa & -14 Minh Tâm."
     }
   ];
 

@@ -125,15 +125,32 @@
   }
 
   function getOwnedHerbs(state) {
-    if (!state || !Array.isArray(state.inventory) || typeof global.HERB_DATA === "undefined") return [];
+    if (!state || !Array.isArray(state.inventory)) return [];
+    const resolve = (id) => {
+      if (typeof global.ALCHEMY_SYSTEM !== "undefined" && typeof global.ALCHEMY_SYSTEM.resolveHerbDef === "function") {
+        return global.ALCHEMY_SYSTEM.resolveHerbDef(id);
+      }
+      if (typeof global.HERB_DATA !== "undefined" && typeof global.HERB_DATA.getHerbById === "function") {
+        const h = global.HERB_DATA.getHerbById(id);
+        if (h) return h;
+      }
+      if (typeof global.ALCHEMY_V2_CONFIG !== "undefined" && global.ALCHEMY_V2_CONFIG.LINH_DIEN_HERB_META) {
+        return global.ALCHEMY_V2_CONFIG.LINH_DIEN_HERB_META[id] || null;
+      }
+      return null;
+    };
     const counts = new Map();
+    const resolved = new Map();
     state.inventory.forEach((id) => {
-      const h = global.HERB_DATA.getHerbById(id);
-      if (h) counts.set(id, (counts.get(id) || 0) + 1);
+      const h = resolve(id);
+      if (h) {
+        counts.set(id, (counts.get(id) || 0) + 1);
+        if (!resolved.has(id)) resolved.set(id, h);
+      }
     });
     return Array.from(counts.entries())
-      .map(([id, count]) => ({ herb: global.HERB_DATA.getHerbById(id), count }))
-      .sort((a, b) => b.herb.tierIndex - a.herb.tierIndex);
+      .map(([id, count]) => ({ herb: resolved.get(id), count }))
+      .sort((a, b) => Number(b.herb?.tierIndex || 0) - Number(a.herb?.tierIndex || 0));
   }
 
   function getNurtureCost(seed) {

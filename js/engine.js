@@ -2432,15 +2432,66 @@ function useSmOrItem(itemId) {
     addLog(`[Hư Ảnh] Thử nghiệm [${item.name}] — không tiêu hao vật phẩm thật.`);
   }
 
+  // Alchemy v2: chỉ rút 1 record pillBatchMeta SAU KHI pass toàn bộ check & không phải sparring
+  let batchRecord = null;
+  if (isConsumable && !isSparringNow && gameState.pillBatchMeta && Array.isArray(gameState.pillBatchMeta[itemId]) && gameState.pillBatchMeta[itemId].length > 0) {
+    batchRecord = gameState.pillBatchMeta[itemId].shift();
+    if (gameState.pillBatchMeta[itemId].length === 0) delete gameState.pillBatchMeta[itemId];
+  }
+  const batchToxMult = (batchRecord && Number.isFinite(Number(batchRecord.toxMult)) && Number(batchRecord.toxMult) > 0)
+    ? Number(batchRecord.toxMult)
+    : 1;
+  const itemForDifficulty = (batchToxMult !== 1) ? Object.assign({}, item, { _beatToxicityMult: batchToxMult }) : item;
+
   gameState.exposedToSpiritOrGhost = true;
   const cleanseMult = getBranchTaintCleanseMultiplier(gameState);
 
   // v3.1.3: Áp dụng kiểm toán Đan Dược (Nhờn Dược, giải Trọng Thương, xả Đan Độc/Bất Ổn, gắn activePillBuffs)
   const pillMeta = (isConsumable && typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.applyPillConsumption === "function")
-    ? DIFFICULTY_SYSTEM.applyPillConsumption(item, gameState, addLog)
+    ? DIFFICULTY_SYSTEM.applyPillConsumption(itemForDifficulty, gameState, addLog)
     : { effMult: 1, toleranceActive: false, notes: [], toxicityAdded: 0 };
-  const pillMult = Number(pillMeta.effMult || 1);
+  const batchPurityMult = (batchRecord && Number.isFinite(Number(batchRecord.purity)) && Number(batchRecord.purity) > 0)
+    ? Math.max(0.5, Math.min(1.4, Number(batchRecord.purity)))
+    : 1;
+  const pillMult = Number(pillMeta.effMult || 1) * batchPurityMult;
   const appliedParts = [];
+  if (batchRecord && batchRecord.grade) {
+    appliedParts.push(`Phẩm ${batchRecord.grade}`);
+  }
+
+  // Alchemy v2: kích hoạt hiệu ứng chuyên sâu cho 5 đan SPECIAL_PILLS vừa mở khóa
+  const spEffCfg = (typeof ALCHEMY_V2_CONFIG !== "undefined" && ALCHEMY_V2_CONFIG.SPECIAL_PILL_EFFECTS)
+    ? ALCHEMY_V2_CONFIG.SPECIAL_PILL_EFFECTS[itemId]
+    : null;
+  if (spEffCfg && isConsumable && !isSparringNow) {
+    if (spEffCfg.activePillBuff) {
+      if (!Array.isArray(gameState.activePillBuffs)) gameState.activePillBuffs = [];
+      const b = spEffCfg.activePillBuff;
+      let atkPct = Number(b.atkPct || 0);
+      if (spEffCfg.mutScalePer10) {
+        const mutSteps = Math.floor(Math.max(0, Number(gameState.mutTaint || 0)) / 10);
+        atkPct = Math.min(Number(spEffCfg.maxAtkPct || 0.36), atkPct + mutSteps * Number(spEffCfg.mutScalePer10));
+      }
+      gameState.activePillBuffs.push({
+        id: `${itemId}-${Date.now()}`,
+        name: b.name || item.name,
+        turnsLeft: Math.max(1, Math.floor(Number(b.turns || 3))),
+        atkPct: Math.round(atkPct * 100) / 100,
+        defPct: Number(b.defPct || 0),
+        hpPct: Number(b.hpPct || 0),
+        qiRatePct: Number(b.qiRatePct || 0),
+        breakthroughBonusPct: Number(b.breakthroughBonusPct || 0),
+        dmgReducePct: Number(b.dmgReducePct || 0),
+        hazardResist: Boolean(b.hazardResist)
+      });
+      if (spEffCfg.note) appliedParts.push(spEffCfg.note);
+    }
+    if (spEffCfg.stealthDurationMs) {
+      const dur = Math.max(10000, Math.floor(Number(spEffCfg.stealthDurationMs)));
+      gameState.stealthPillUntil = Math.max(Number(gameState.stealthPillUntil || 0), Date.now() + dur);
+      if (spEffCfg.note) appliedParts.push(spEffCfg.note);
+    }
+  }
 
   const attrDerivedUse = typeof ATTR_SYSTEM !== "undefined" ? ATTR_SYSTEM.getDerived(gameState) : null;
   if (eff.resetAllocatedAttrs && typeof ATTR_SYSTEM !== "undefined") {

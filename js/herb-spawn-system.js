@@ -508,6 +508,34 @@
       }
     }
 
+    // 4. Rơi Tàn Phương Dị Đan (node Địa/Huyền+ hoặc khi chạm Hộ Dược Linh Dị, không trùng công thức đã mở)
+    var discoveredRecipe = null;
+    var v2Cfg = global && global.ALCHEMY_V2_CONFIG;
+    if (v2Cfg && Array.isArray(v2Cfg.HIDDEN_RECIPES) && v2Cfg.HIDDEN_RECIPE_DROP) {
+      var dropCfg = v2Cfg.HIDDEN_RECIPE_DROP;
+      var eligible = dropCfg.eligibleRarities.indexOf(node.rarity) !== -1 || guardianTriggered;
+      if (eligible) {
+        if (!state.alchemyMeta || typeof state.alchemyMeta !== "object") {
+          state.alchemyMeta = { xp: 0, level: 1, discoveredRecipes: {} };
+        }
+        if (!state.alchemyMeta.discoveredRecipes || typeof state.alchemyMeta.discoveredRecipes !== "object") {
+          state.alchemyMeta.discoveredRecipes = {};
+        }
+        var lockedPool = v2Cfg.HIDDEN_RECIPES.filter(function (rec) {
+          return rec && rec.id && !state.alchemyMeta.discoveredRecipes[rec.id];
+        });
+        if (lockedPool.length > 0) {
+          var dropChance = Number(dropCfg.baseChance || 0.16) + (guardianTriggered ? Number(dropCfg.guardianBonus || 0.12) : 0);
+          if (rand() < dropChance) {
+            var pickedRec = lockedPool[Math.floor(rand() * lockedPool.length)];
+            state.alchemyMeta.discoveredRecipes[pickedRec.id] = true;
+            discoveredRecipe = pickedRec;
+            log("[Tàn Phương Dị Đan] Phát hiện cổ phương ẩn: [" + pickedRec.name + "] — đã mở khóa trên Đan Đài!");
+          }
+        }
+      }
+    }
+
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     if (global && typeof global.render === "function") global.render();
 
@@ -516,7 +544,8 @@
       herbId: node.herbId,
       seedDrop: seedDrop,
       guardianTriggered: guardianTriggered,
-      guardianMode: guardianMode
+      guardianMode: guardianMode,
+      discoveredRecipe: discoveredRecipe ? discoveredRecipe.id : null
     };
   }
 

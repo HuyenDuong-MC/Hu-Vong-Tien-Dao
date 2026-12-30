@@ -671,5 +671,122 @@ test("12. Gói 3.1: +22 ID mới hợp lệ, herb-spawn tất định, SAFE_HUB=
   assert.strictEqual(fc.unlocked, false, "Fire control lock must remain intact");
 });
 
+// 13. Gói 3.2 Alchemy v2: resolveHerbDef, chặn trùng khe phụ, TRAIT_MATRIX, QUICK_BREW cap, pillBatchMeta, tái luyện, 5 đan mở khóa, giữ khóa Khống Hỏa & Lò
+test("13. Gói 3.2 Alchemy v2: resolveHerbDef, chặn trùng khe, trait matrix, quick cap, pillBatchMeta, tái luyện & 5 đan mở khóa", () => {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "js/alchemy-v2-config.js"), "utf8"), sandbox, { filename: "js/alchemy-v2-config.js" });
+  const alch = sandbox.ALCHEMY_SYSTEM;
+  const v2Cfg = sandbox.ALCHEMY_V2_CONFIG;
+
+  // 1) resolveHerbDef tra đủ HERB_DATA + 10 AUX_HERBS + 4 cây Linh Điền
+  assert(alch.resolveHerbDef("thao-pham"), "resolveHerbDef must find HERB_DATA");
+  assert(alch.resolveHerbDef("phu-duoc-hoa-cot-sam"), "resolveHerbDef must find AUX_HERBS");
+  for (const ldId of ["herb-thanh-tam-thao", "herb-huyet-linh-chi", "herb-quy-dien-hoa", "mat-nhan-can-thao"]) {
+    assert(alch.resolveHerbDef(ldId), `resolveHerbDef missing Linh Điền herb ${ldId}`);
+  }
+
+  // 2) Chặn chọn trùng vượt tồn kho ở 2 khe Phụ Dược
+  const st = vm.runInContext("createInitialState()", sandbox);
+  st.started = true;
+  st.root = { name: "Hỏa Linh Căn" };
+  st.equippedFurnace = "lo-luyen-dan-pham";
+  st.linhThach = 5000;
+  st.inventory = ["thao-pham", "phu-duoc-xich-duong-thao"];
+  const dupBad = alch.validateV2Slots(st, { mainHerbId: "thao-pham", auxHerbIds: ["phu-duoc-xich-duong-thao", "phu-duoc-xich-duong-thao"] });
+  assert.strictEqual(dupBad.ok, false, "Must reject duplicate aux herb exceeding inventory count");
+  st.inventory.push("phu-duoc-xich-duong-thao");
+  const dupOk = alch.validateV2Slots(st, { mainHerbId: "thao-pham", auxHerbIds: ["phu-duoc-xich-duong-thao", "phu-duoc-xich-duong-thao"] });
+  assert.strictEqual(dupOk.ok, true, "Must allow duplicate aux herb when inventory count >= 2");
+
+  // 3) TRAIT_MATRIX thay đổi biên nhiệt thực tế; QUICK_BREW khóa trần Trung / Thượng
+  st.inventory = ["phu-duoc-xich-duong-thao", "phu-duoc-hoa-cot-sam", "phu-duoc-bach-suong-diep"];
+  const planHarmony = alch.getV2BrewPlan(st, "tuVi", 0, { mainHerbId: "phu-duoc-xich-duong-thao", auxHerbIds: ["phu-duoc-hoa-cot-sam"] });
+  const planClash = alch.getV2BrewPlan(st, "tuVi", 0, { mainHerbId: "phu-duoc-xich-duong-thao", auxHerbIds: ["phu-duoc-bach-suong-diep"] });
+  assert.strictEqual(planHarmony.traitEval.status, "harmony");
+  assert.strictEqual(planClash.traitEval.status, "clash");
+  assert(planHarmony.phases[0].zoneWidth > planClash.phases[0].zoneWidth, "Harmony zoneWidth must exceed Clash zoneWidth");
+
+  st.alchemyMeta = { xp: 0, level: 1, discoveredRecipes: {} };
+  const qLow = alch.executeV2QuickBrew(st, "tuVi", 0, { mainHerbId: "phu-duoc-xich-duong-thao" }, () => {}, { rng: () => 0.99 });
+  assert.strictEqual(qLow.ok, true);
+  assert.strictEqual(qLow.gradeId, "trung", "QUICK_BREW at lv1 must cap at trung");
+
+  st.alchemyMeta.level = 5;
+  st.inventory.push("phu-duoc-xich-duong-thao");
+  const qHigh = alch.executeV2QuickBrew(st, "tuVi", 0, { mainHerbId: "phu-duoc-xich-duong-thao" }, () => {}, { rng: () => 0.99 });
+  assert.strictEqual(qHigh.ok, true);
+  assert.strictEqual(qHigh.gradeId, "thuong", "QUICK_BREW at lv5 must cap at thuong");
+
+  // 4) pillBatchMeta cap <= 20/ID, không bị rút khi sparring/canUse từ chối, áp dụng khi uống thật, fallback save cũ
+  for (let i = 0; i < 25; i++) alch.pushPillBatchMeta(st, "dan-tuvi-pham", { grade: "Cực", purity: 1.12, toxMult: 0.55 });
+  assert.strictEqual(st.pillBatchMeta["dan-tuvi-pham"].length, 20, "pillBatchMeta must cap at 20 per pillId");
+
+  const sparBatchCheck = vm.runInContext(`(function(){
+    gameState = createInitialState();
+    gameState.started = true;
+    gameState.inventory = ["dan-tuvi-pham"];
+    gameState.pillBatchMeta = { "dan-tuvi-pham": [{ grade: "Đan Văn", purity: 1.28, toxMult: 0.40 }] };
+    gameState.currentFoe = { name: "Hư Ảnh", isSparring: true, hp: 50, maxHp: 50 };
+    useSmOrItem("dan-tuvi-pham");
+    const keptInSpar = gameState.pillBatchMeta["dan-tuvi-pham"] && gameState.pillBatchMeta["dan-tuvi-pham"].length === 1;
+    gameState.currentFoe = null;
+    useSmOrItem("dan-tuvi-pham");
+    const poppedAfterUse = !gameState.pillBatchMeta["dan-tuvi-pham"];
+    // Fallback save cũ không có pillBatchMeta
+    gameState.inventory = ["dan-thanh-doc-ha"];
+    delete gameState.pillBatchMeta;
+    useSmOrItem("dan-thanh-doc-ha");
+    const legacyOk = !gameState.inventory.includes("dan-thanh-doc-ha");
+    return { keptInSpar, poppedAfterUse, legacyOk };
+  })()`, sandbox);
+  assert.strictEqual(sparBatchCheck.keptInSpar, true, "pillBatchMeta must NOT be popped when blocked by sparring");
+  assert.strictEqual(sparBatchCheck.poppedAfterUse, true, "pillBatchMeta must be popped on valid useSmOrItem");
+  assert.strictEqual(sparBatchCheck.legacyOk, true, "Old save without pillBatchMeta must drink cleanly");
+
+  // 5) Tái luyện 3 x dan-phe-tap-duoc + 1 x Phụ Dược (âm-sát) -> dan-di-am-sat-quy
+  st.inventory = ["dan-phe-tap-duoc", "dan-phe-tap-duoc", "dan-phe-tap-duoc", "phu-duoc-co-mo-thao"];
+  const recRes = alch.recycleWastePills("recycle-am-sat-quy", st, () => {});
+  assert.strictEqual(recRes.ok, true, "Recycling 3 waste pills + âm-sát aux herb must succeed");
+  assert(st.inventory.includes("dan-di-am-sat-quy"), "Recycled pill dan-di-am-sat-quy must be added to inventory");
+
+  // 6) Đủ 5 đan SPECIAL_PILLS đã alchemyV2Pending: false & có hiệu ứng thật
+  const fiveIds = ["dan-pha-canh-truc-co", "dan-pha-canh-kim-dan", "dan-pha-canh-nguyen-anh", "dan-di-tang-khi", "dan-di-doc-bien"];
+  for (const pid of fiveIds) {
+    const pObj = sandbox.ALCHEMY_DATA.getSpecialPillById(pid);
+    assert(pObj && pObj.alchemyV2Pending === false, `${pid} must have alchemyV2Pending === false`);
+    assert(v2Cfg.SPECIAL_PILL_EFFECTS[pid], `${pid} missing SPECIAL_PILL_EFFECTS entry`);
+  }
+  const spUseCheck = vm.runInContext(`(function(){
+    gameState = createInitialState();
+    gameState.started = true;
+    gameState.hp = 100; gameState.maxHp = 100; gameState.sanity = 80;
+    gameState.inventory = ["dan-pha-canh-truc-co", "dan-di-tang-khi", "dan-di-doc-bien"];
+    useSmOrItem("dan-pha-canh-truc-co");
+    useSmOrItem("dan-di-tang-khi");
+    useSmOrItem("dan-di-doc-bien");
+    return {
+      hasBtBuff: (gameState.activePillBuffs || []).some(b => b.breakthroughBonusPct >= 0.12),
+      hasStealth: Number(gameState.stealthPillUntil || 0) > Date.now(),
+      hasDocBienBuff: (gameState.activePillBuffs || []).some(b => b.atkPct >= 0.22)
+    };
+  })()`, sandbox);
+  assert.strictEqual(spUseCheck.hasBtBuff, true, "dan-pha-canh-truc-co must grant breakthroughBonusPct buff");
+  assert.strictEqual(spUseCheck.hasStealth, true, "dan-di-tang-khi must activate stealthPillUntil");
+  assert.strictEqual(spUseCheck.hasDocBienBuff, true, "dan-di-doc-bien must grant Nghịch Cốt atkPct buff");
+
+  // 7) Khóa Khống Hỏa & khóa Lò Đan giữ nguyên
+  const noFireSt = vm.runInContext("createInitialState()", sandbox);
+  noFireSt.root = { name: "Mộc Linh Căn" };
+  noFireSt.equippedFurnace = "lo-luyen-dan-pham";
+  noFireSt.inventory = ["thao-pham"];
+  noFireSt.linhThach = 500;
+  assert.strictEqual(alch.getV2BrewPlan(noFireSt, "tuVi", 0, { mainHerbId: "thao-pham" }).canBrew, false, "Must stay locked without fire control");
+  const noFurnSt = vm.runInContext("createInitialState()", sandbox);
+  noFurnSt.root = { name: "Hỏa Linh Căn" };
+  noFurnSt.equippedFurnace = null;
+  noFurnSt.inventory = ["thao-pham"];
+  noFurnSt.linhThach = 500;
+  assert.strictEqual(alch.getV2BrewPlan(noFurnSt, "tuVi", 0, { mainHerbId: "thao-pham" }).canBrew, false, "Must stay locked without equipped furnace");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

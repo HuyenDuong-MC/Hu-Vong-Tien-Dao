@@ -265,10 +265,39 @@
     };
   }
 
+  function resolveHerbDef(herbId) {
+    if (!herbId) return null;
+    const id = String(herbId);
+    if (typeof global.HERB_DATA !== "undefined" && typeof global.HERB_DATA.getHerbById === "function") {
+      const h = global.HERB_DATA.getHerbById(id);
+      if (h) return h;
+    }
+    const ldMeta = (typeof global.ALCHEMY_V2_CONFIG !== "undefined" && global.ALCHEMY_V2_CONFIG.LINH_DIEN_HERB_META)
+      ? global.ALCHEMY_V2_CONFIG.LINH_DIEN_HERB_META[id]
+      : null;
+    if (ldMeta) return ldMeta;
+    if (typeof global.LINH_DIEN_DATA !== "undefined" && Array.isArray(global.LINH_DIEN_DATA.plants)) {
+      const p = global.LINH_DIEN_DATA.plants.find((x) => x && x.harvestItemId === id);
+      if (p) {
+        return {
+          id: p.harvestItemId,
+          name: p.name || id,
+          rarity: p.rarity || "Phàm",
+          tier: p.rarity || "Phàm",
+          tierIndex: 0,
+          trait: p.trait || "hàn",
+          isLinhDienHerb: true,
+          alchemyBonus: { successBonus: 0.08, highGradeBonus: 0.05, explodeReduce: 0.04 }
+        };
+      }
+    }
+    return null;
+  }
+
   function resolveSelectedHerb(state, herbId) {
-    if (!herbId || !state || !Array.isArray(state.inventory) || typeof global.HERB_DATA === "undefined") return null;
+    if (!herbId || !state || !Array.isArray(state.inventory)) return null;
     if (!state.inventory.includes(herbId)) return null;
-    return global.HERB_DATA.getHerbById(herbId);
+    return resolveHerbDef(herbId);
   }
 
   function getBrewPreview(state, lineKey, targetTierIdx, selectedHerbId = null) {
@@ -442,7 +471,11 @@
       }
       state.inventory.push(outPill.id);
       state.alchemyStats.successCount += 1;
-      if(beatResult?.hit&&outPill&&typeof outPill==="object"){const _tm=_alFin(beatResult.toxicityMult,0.5);outPill={...outPill,_beatToxicityMult:_tm>0?_tm:0.5};}
+      if (beatResult?.hit && outPill && typeof outPill === "object") {
+        const _tm = _alFin(beatResult.toxicityMult, 0.5);
+        const safeTm = _tm > 0 ? _tm : 0.5;
+        pushPillBatchMeta(state, outPill.id, { grade: isHighGrade ? "Cực" : "Thượng", purity: isHighGrade ? 1.12 : 0.95, toxMult: safeTm });
+      }
 
       // Ghi dấu taintCost từ Hỏa Chủng lên đan thành phẩm
       let flameMark = null;
@@ -747,8 +780,534 @@
     return dropped;
   }
 
+  // ===========================================================================
+  // Alchemy v2 (Gói 3.2 — ?v=9.12.0): Bàn 3 khe, Trait Matrix, 3 nhịp, Luyện Nhanh,
+  // Tái luyện Phế Đan, Tàn Phương Dị Đan & pillBatchMeta
+  // ===========================================================================
+  function getV2Cfg() {
+    return typeof global.ALCHEMY_V2_CONFIG !== "undefined" ? global.ALCHEMY_V2_CONFIG : null;
+  }
+
+  function ensureAlchemyMeta(state) {
+    if (!state || typeof state !== "object") return { xp: 0, level: 1, discoveredRecipes: {} };
+    if (!state.alchemyMeta || typeof state.alchemyMeta !== "object" || Array.isArray(state.alchemyMeta)) {
+      state.alchemyMeta = { xp: 0, level: 1, discoveredRecipes: {} };
+    }
+    state.alchemyMeta.xp = Math.max(0, Math.floor(Number(state.alchemyMeta.xp) || 0));
+    state.alchemyMeta.level = Math.max(1, Math.min(20, Math.floor(Number(state.alchemyMeta.level) || 1)));
+    if (!state.alchemyMeta.discoveredRecipes || typeof state.alchemyMeta.discoveredRecipes !== "object") {
+      state.alchemyMeta.discoveredRecipes = {};
+    }
+    return state.alchemyMeta;
+  }
+
+  function pushPillBatchMeta(state, pillId, record) {
+    if (!state || !pillId || !record) return;
+    if (!state.pillBatchMeta || typeof state.pillBatchMeta !== "object" || Array.isArray(state.pillBatchMeta)) {
+      state.pillBatchMeta = {};
+    }
+    const cfg = getV2Cfg();
+    const cap = (cfg && cfg.BREW_BEATS && cfg.BREW_BEATS.batchMetaCapPerPill) || 20;
+    const arr = Array.isArray(state.pillBatchMeta[pillId]) ? state.pillBatchMeta[pillId] : [];
+    arr.push({
+      grade: String(record.grade || "Trung"),
+      purity: Math.round(clampNum(Number(record.purity || 0.8), 0.1, 2.0) * 100) / 100,
+      toxMult: Math.round(clampNum(Number(record.toxMult || 1), 0.25, 2.5) * 100) / 100
+    });
+    state.pillBatchMeta[pillId] = arr.slice(-cap);
+  }
+
+  function gainAlchemyMetaXp(state, xpAdd, logFn) {
+    const meta = ensureAlchemyMeta(state);
+    const cfg = getV2Cfg();
+    const curve = cfg && cfg.LEVEL_CURVE;
+    const add = Math.max(0, Math.floor(Number(xpAdd) || 0));
+    if (!add) return meta;
+    meta.xp += add;
+    const maxLv = (curve && curve.maxLevel) || 20;
+    while (meta.level < maxLv) {
+      const req = curve && typeof curve.expReqForLevel === "function" ? curve.expReqForLevel(meta.level) : (40 + meta.level * 35);
+      if (meta.xp < req) break;
+      meta.xp -= req;
+      meta.level += 1;
+      if (typeof logFn === "function") {
+        logFn(`✦ [Đan Đạo Thăng Cấp] Đan Đạo đạt Cấp ${meta.level} — nới vùng Khống Hỏa & tăng tỷ lệ Đan Văn!`);
+      }
+    }
+    gainAlchemyExp(state, add, null);
+    return meta;
+  }
+
+  function getHerbTrait(herb) {
+    if (!herb) return "ôn";
+    if (herb.trait) return String(herb.trait);
+    const cfg = getV2Cfg();
+    if (cfg && cfg.LINH_DIEN_HERB_META && cfg.LINH_DIEN_HERB_META[herb.id]) {
+      return cfg.LINH_DIEN_HERB_META[herb.id].trait;
+    }
+    const nm = String(herb.name || "").toLowerCase();
+    if (nm.includes("băng") || nm.includes("hàn") || nm.includes("thanh") || nm.includes("nguyệt")) return "hàn";
+    if (nm.includes("quỷ") || nm.includes("âm") || nm.includes("hồn") || nm.includes("mộ")) return "âm-sát";
+    if (nm.includes("độc") || nm.includes("nhân căn")) return "độc";
+    return "ôn";
+  }
+
+  function pairMatches(list, a, b) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if ((p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)) return true;
+    }
+    return false;
+  }
+
+  function evaluateTraitInteraction(mainHerb, auxHerbs, activeFlame, catalyst) {
+    const cfg = getV2Cfg();
+    const tm = cfg && cfg.TRAIT_MATRIX;
+    const mods = (tm && tm.modifiers) || {};
+    const baseNeutral = mods.neutral || { label: "Bình Hòa", zoneDelta: 0, jitterMult: 1, speedMult: 1, danVanBonus: 0, toxDelta: 0 };
+    if (!tm || !mainHerb) return Object.assign({ status: "neutral", mainTrait: null, auxTraits: [], flameTrait: null }, baseNeutral);
+
+    const mainTrait = getHerbTrait(mainHerb);
+    const auxTraits = (Array.isArray(auxHerbs) ? auxHerbs : []).filter(Boolean).map(getHerbTrait);
+    const flameTrait = activeFlame && tm.flameTraits ? (tm.flameTraits[activeFlame.id] || null) : null;
+
+    const allTraits = [mainTrait, ...auxTraits];
+    if (flameTrait && flameTrait !== "hài-hòa") allTraits.push(flameTrait);
+
+    let clashCount = 0;
+    let harmonyCount = 0;
+    if (flameTrait === "hài-hòa") harmonyCount += 1;
+
+    for (let i = 0; i < allTraits.length; i++) {
+      for (let j = i + 1; j < allTraits.length; j++) {
+        if (pairMatches(tm.clashPairs, allTraits[i], allTraits[j])) clashCount += 1;
+        else if (pairMatches(tm.synergyPairs, allTraits[i], allTraits[j])) harmonyCount += 1;
+      }
+    }
+
+    let status = "neutral";
+    let picked = baseNeutral;
+    if (clashCount > 0) {
+      if (catalyst && catalyst.stabilizeClash) {
+        status = "clashStabilized";
+        picked = mods.clashStabilized || baseNeutral;
+      } else {
+        status = "clash";
+        picked = mods.clash || baseNeutral;
+      }
+    } else if (harmonyCount > 0) {
+      status = "harmony";
+      picked = mods.harmony || baseNeutral;
+    }
+
+    const catZone = Number(catalyst?.zoneBonus || 0);
+    const catDanVan = Number(catalyst?.danVanBonus || 0);
+    const catToxRed = Number(catalyst?.toxReduce || 0);
+
+    return {
+      status,
+      label: picked.label,
+      mainTrait,
+      auxTraits,
+      flameTrait,
+      zoneDelta: Number((Number(picked.zoneDelta || 0) + catZone).toFixed(4)),
+      jitterMult: Number(picked.jitterMult || 1),
+      speedMult: Number(picked.speedMult || 1),
+      danVanBonus: Number((Number(picked.danVanBonus || 0) + catDanVan).toFixed(4)),
+      toxDelta: Number((Number(picked.toxDelta || 0) - catToxRed).toFixed(4))
+    };
+  }
+
+  function getOwnedCatalysts(state) {
+    const cfg = getV2Cfg();
+    if (!state || !Array.isArray(state.inventory) || !cfg || !Array.isArray(cfg.CATALYSTS)) return [];
+    const invCounts = new Map();
+    state.inventory.forEach((id) => invCounts.set(id, (invCounts.get(id) || 0) + 1));
+    return cfg.CATALYSTS
+      .filter((c) => (invCounts.get(c.id) || 0) > 0)
+      .map((c) => ({ catalyst: c, count: invCounts.get(c.id) || 0 }));
+  }
+
+  function countInventoryId(state, id) {
+    if (!state || !Array.isArray(state.inventory) || !id) return 0;
+    let c = 0;
+    for (let i = 0; i < state.inventory.length; i++) if (state.inventory[i] === id) c++;
+    return c;
+  }
+
+  function validateV2Slots(state, slots) {
+    const s = slots && typeof slots === "object" ? slots : {};
+    const mainId = s.mainHerbId ? String(s.mainHerbId) : "";
+    const auxIds = (Array.isArray(s.auxHerbIds) ? s.auxHerbIds : []).filter(Boolean).slice(0, 2).map(String);
+    const catId = s.catalystId ? String(s.catalystId) : "";
+
+    const mainHerb = mainId ? resolveHerbDef(mainId) : null;
+    if (!mainHerb) {
+      return { ok: false, reason: "Cần chọn 1 Chủ Dược trên bàn luyện đan.", mainHerb: null, auxHerbs: [], catalyst: null, requiredCounts: {} };
+    }
+
+    const auxHerbs = [];
+    for (let i = 0; i < auxIds.length; i++) {
+      const ah = resolveHerbDef(auxIds[i]);
+      if (!ah) return { ok: false, reason: `Phụ Dược không hợp lệ (${auxIds[i]}).`, mainHerb, auxHerbs: [], catalyst: null, requiredCounts: {} };
+      auxHerbs.push(ah);
+    }
+
+    const cfg = getV2Cfg();
+    let catalyst = null;
+    if (catId && cfg && Array.isArray(cfg.CATALYSTS)) {
+      catalyst = cfg.CATALYSTS.find((c) => c.id === catId) || null;
+      if (!catalyst) return { ok: false, reason: `Dẫn Tễ không hợp lệ (${catId}).`, mainHerb, auxHerbs, catalyst: null, requiredCounts: {} };
+    }
+
+    // Đếm tổng yêu cầu từng ID — CHẶN trừ quá tồn kho khi 2 khe chọn trùng 1 ID
+    const requiredCounts = {};
+    const addReq = (id) => { requiredCounts[id] = (requiredCounts[id] || 0) + 1; };
+    addReq(mainHerb.id);
+    auxHerbs.forEach((h) => addReq(h.id));
+    if (catalyst) addReq(catalyst.id);
+
+    const reqKeys = Object.keys(requiredCounts);
+    for (let i = 0; i < reqKeys.length; i++) {
+      const id = reqKeys[i];
+      const need = requiredCounts[id];
+      const have = countInventoryId(state, id);
+      if (have < need) {
+        const def = resolveHerbDef(id) || (catalyst && catalyst.id === id ? catalyst : null);
+        const nm = def ? def.name : id;
+        return {
+          ok: false,
+          reason: `Không đủ [${nm}] trong kho (cần ${need}, đang có ${have}).`,
+          mainHerb,
+          auxHerbs,
+          catalyst,
+          requiredCounts
+        };
+      }
+    }
+
+    return { ok: true, reason: "", mainHerb, auxHerbs, catalyst, requiredCounts };
+  }
+
+  function rarityRank(rarityName) {
+    const order = (typeof global.ITEM_RARITY_ORDER !== "undefined" && Array.isArray(global.ITEM_RARITY_ORDER))
+      ? global.ITEM_RARITY_ORDER
+      : ["Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Huyền", "Hoàng", "Thiên", "Tiên", "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"];
+    const idx = order.indexOf(rarityName);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function matchHiddenRecipe(state, validation, explicitRecipeId) {
+    const cfg = getV2Cfg();
+    const meta = ensureAlchemyMeta(state);
+    if (!cfg || !Array.isArray(cfg.HIDDEN_RECIPES) || !validation || !validation.ok) return null;
+    const auxTraits = validation.auxHerbs.map(getHerbTrait);
+    const mainRank = rarityRank(validation.mainHerb.rarity || validation.mainHerb.tier || "Phàm");
+
+    for (let i = 0; i < cfg.HIDDEN_RECIPES.length; i++) {
+      const rec = cfg.HIDDEN_RECIPES[i];
+      if (!meta.discoveredRecipes[rec.id]) continue;
+      if (explicitRecipeId && rec.id !== explicitRecipeId) continue;
+      if (mainRank < rarityRank(rec.minMainRarity || "Phàm")) continue;
+      if (rec.reqCatalyst && !validation.catalyst) continue;
+      const needed = Array.isArray(rec.reqTraits) ? rec.reqTraits.slice() : [];
+      const pool = auxTraits.slice();
+      let allMatched = true;
+      for (let j = 0; j < needed.length; j++) {
+        const pos = pool.indexOf(needed[j]);
+        if (pos < 0) { allMatched = false; break; }
+        pool.splice(pos, 1);
+      }
+      if (allMatched) return rec;
+    }
+    return null;
+  }
+
+  function getV2BrewPlan(state, lineKey, targetTierIdx, slots, opts) {
+    const r = getReadiness(state);
+    const meta = ensureAlchemyMeta(state);
+    const cfg = getV2Cfg();
+    const idx = clampNum(Math.floor(Number(targetTierIdx) || 0), 0, 13);
+    const validation = validateV2Slots(state, slots);
+    const matchedHidden = matchHiddenRecipe(state, validation, opts && opts.recipeId);
+
+    const outPill = matchedHidden && typeof global.ALCHEMY_DATA !== "undefined"
+      ? (global.ALCHEMY_DATA.getPillById(matchedHidden.outputPillId) || global.ALCHEMY_DATA.getPillByLineAndTier(lineKey, idx))
+      : (typeof global.ALCHEMY_DATA !== "undefined" ? global.ALCHEMY_DATA.getPillByLineAndTier(lineKey, idx) : null);
+
+    const baseCost = getBrewCost(idx);
+    const costLt = matchedHidden ? Number(matchedHidden.linhThach || baseCost.linhThach) : baseCost.linhThach;
+    const curLt = typeof global.ECONOMY_HELPERS !== "undefined"
+      ? global.ECONOMY_HELPERS.getLinhThach(state)
+      : Number(state?.linhThach || 0);
+
+    const traitEval = evaluateTraitInteraction(validation.mainHerb, validation.auxHerbs, r.activeFlame, validation.catalyst);
+    const levelZoneBonus = cfg && cfg.LEVEL_CURVE
+      ? Math.min(cfg.LEVEL_CURVE.maxZoneBonus, (meta.level - 1) * cfg.LEVEL_CURVE.zoneBonusPerLevel)
+      : 0;
+    const furnaceStabBonus = Number(r.furnace?.explodeReduce || 0) * 0.15;
+
+    const rawPhases = (cfg && cfg.BREW_BEATS && cfg.BREW_BEATS.phases) || [];
+    const phases = rawPhases.map((p) => {
+      const zW = clampNum(Number(p.zoneWidth || 0.24) + traitEval.zoneDelta + levelZoneBonus + furnaceStabBonus, 0.10, 0.46);
+      const pW = clampNum(Math.min(zW * 0.48, Number(p.perfectWidth || 0.09) + Math.max(0, traitEval.zoneDelta * 0.35)), 0.05, 0.20);
+      return {
+        id: p.id,
+        label: p.label,
+        durationSec: Number(p.durationSec || 2.6),
+        speed: Number((Number(p.speed || 0.85) * traitEval.speedMult).toFixed(3)),
+        zoneWidth: Number(zW.toFixed(4)),
+        perfectWidth: Number(pW.toFixed(4)),
+        jitter: Number((Number(p.jitter || 0.03) * traitEval.jitterMult).toFixed(4))
+      };
+    });
+
+    const withinCap = r.furnace ? (matchedHidden ? true : idx <= r.maxCraftableTierIndex) : false;
+    const hasLt = curLt >= costLt;
+    const canBrew = Boolean(r.ready && validation.ok && withinCap && hasLt && outPill);
+
+    let blockReason = "";
+    if (!state || state.isDead || Number(state.hp) <= 0) blockReason = "Nhân vật đã tử vong";
+    else if (!r.fireControl.unlocked) blockReason = "Cần Hỏa Linh Căn hoặc Công Pháp Khống Hỏa";
+    else if (!r.furnace) blockReason = "Chưa đặt Lò Luyện Đan lên Đan Đài";
+    else if (!withinCap) blockReason = `Vượt khả năng lò & Khống Hỏa (tối đa ${global.ALCHEMY_DATA?.tiers?.[r.maxCraftableTierIndex]})`;
+    else if (!validation.ok) blockReason = validation.reason;
+    else if (!hasLt) blockReason = `Cần ${fmtLt(costLt)} dẫn hỏa`;
+
+    const qb = cfg && cfg.QUICK_BREW;
+    const quickCapId = qb && meta.level >= qb.highLevelThreshold ? qb.capGradeHighLevel : (qb ? qb.capGradeLowLevel : "trung");
+    const quickCapLabel = quickCapId === "thuong" ? "Thượng" : "Trung";
+
+    return {
+      canBrew,
+      blockReason,
+      pill: outPill,
+      matchedHiddenRecipe: matchedHidden,
+      traitEval,
+      phases,
+      quickCapId,
+      quickCapLabel,
+      costLt,
+      curLt,
+      validation,
+      r
+    };
+  }
+
+  function consumeV2Inputs(state, validation, costLt) {
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    const req = validation.requiredCounts || {};
+    Object.keys(req).forEach((id) => {
+      let left = req[id];
+      while (left > 0) {
+        const pos = state.inventory.indexOf(id);
+        if (pos < 0) break;
+        state.inventory.splice(pos, 1);
+        left--;
+      }
+    });
+    if (typeof global.ECONOMY_HELPERS !== "undefined") global.ECONOMY_HELPERS.addLinhThach(state, -costLt);
+    else state.linhThach = Math.max(0, _alFin(state.linhThach, 0) - costLt);
+    state.alchemyStats.craftedCount += 1;
+  }
+
+  function resolveV2ManualBrew(state, lineKey, targetTierIdx, slots, beatScores, logFn, opts) {
+    const log = typeof logFn === "function" ? logFn : () => {};
+    normalizeState(state);
+    const plan = getV2BrewPlan(state, lineKey, targetTierIdx, slots, opts);
+    if (!plan.canBrew) {
+      log(`[Luyện Đan v2] Không thể khai lò: ${plan.blockReason}.`);
+      return { ok: false, outcome: "blocked", reason: plan.blockReason };
+    }
+
+    consumeV2Inputs(state, plan.validation, plan.costLt);
+    const cfg = getV2Cfg();
+    const grades = (cfg && cfg.BREW_BEATS && cfg.BREW_BEATS.grades) || [];
+    const scores = Array.isArray(beatScores) ? beatScores.slice(0, 3).map((s) => Math.max(0, Number(s) || 0)) : [0, 0, 0];
+    const missCount = scores.filter((s) => s <= 0).length;
+    const totalScore = scores.reduce((a, b) => a + b, 0);
+    const rng = (opts && typeof opts.rng === "function") ? opts.rng : Math.random;
+
+    let gradeDef = grades[0] || { id: "phe", label: "Phế", purity: 0.2, toxMult: 1.45, outputWaste: true, xp: 6 };
+    if (missCount < ((cfg && cfg.BREW_BEATS && cfg.BREW_BEATS.missWasteThreshold) || 2)) {
+      for (let i = grades.length - 1; i >= 0; i--) {
+        if (totalScore >= grades[i].minScore) {
+          gradeDef = grades[i];
+          break;
+        }
+      }
+      // Xác suất đột phá Đan Văn khi trúng cả 3 nhịp và có thưởng Đan Văn (đặc biệt Nghịch Dược + hoàn hảo)
+      const meta = ensureAlchemyMeta(state);
+      const lvlDv = (cfg && cfg.LEVEL_CURVE) ? (meta.level - 1) * cfg.LEVEL_CURVE.danVanBonusPerLevel : 0;
+      const danVanChance = clampNum(plan.traitEval.danVanBonus + lvlDv, 0, 0.75);
+      if (gradeDef.id === "cuc" && missCount === 0 && rng() < danVanChance) {
+        const dv = grades.find((g) => g.id === "dan-van");
+        if (dv) gradeDef = dv;
+      }
+    }
+
+    const outPillId = gradeDef.outputWaste ? "dan-phe-tap-duoc" : plan.pill.id;
+    const outPill = (typeof global.ALCHEMY_DATA !== "undefined" && global.ALCHEMY_DATA.getPillById(outPillId)) || plan.pill;
+    const effToxMult = Math.round(clampNum(Number(gradeDef.toxMult || 1) + Number(plan.traitEval.toxDelta || 0), 0.30, 2.0) * 100) / 100;
+
+    state.inventory.push(outPill.id);
+    pushPillBatchMeta(state, outPill.id, { grade: gradeDef.label, purity: gradeDef.purity, toxMult: effToxMult });
+    if (!gradeDef.outputWaste) state.alchemyStats.successCount += 1;
+    if (gradeDef.id === "cuc" || gradeDef.id === "dan-van") state.alchemyStats.highGradeCount += 1;
+
+    if (!gradeDef.outputWaste && plan.r.activeFlame && typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.markBrewedPill === "function") {
+      global.FLAMES_SYSTEM.markBrewedPill(outPill.id, plan.r.activeFlame, state);
+    }
+
+    gainAlchemyMetaXp(state, gradeDef.xp, log);
+    log(`[Khống Hỏa 3 Nhịp] ${plan.traitEval.label} → Thành phẩm [${outPill.name}] (Phẩm ${gradeDef.label} • Độ thuần ${Math.round(gradeDef.purity * 100)}% • Độc ×${effToxMult.toFixed(2)}).`);
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+
+    return {
+      ok: true,
+      outcome: gradeDef.outputWaste ? "waste" : "success",
+      pill: outPill,
+      grade: gradeDef.label,
+      gradeId: gradeDef.id,
+      purity: gradeDef.purity,
+      toxMult: effToxMult,
+      totalScore
+    };
+  }
+
+  function executeV2QuickBrew(state, lineKey, targetTierIdx, slots, logFn, opts) {
+    const log = typeof logFn === "function" ? logFn : () => {};
+    normalizeState(state);
+    const plan = getV2BrewPlan(state, lineKey, targetTierIdx, slots, opts);
+    if (!plan.canBrew) {
+      log(`[Luyện Nhanh] Không thể khai lò: ${plan.blockReason}.`);
+      return { ok: false, outcome: "blocked", reason: plan.blockReason };
+    }
+
+    consumeV2Inputs(state, plan.validation, plan.costLt);
+    const cfg = getV2Cfg();
+    const qb = cfg && cfg.QUICK_BREW;
+    const rng = (opts && typeof opts.rng === "function") ? opts.rng : Math.random;
+
+    const capId = plan.quickCapId; // "trung" hoặc "thuong"
+    let gradeId = "trung";
+    const rRoll = rng();
+    if (capId === "thuong" && rRoll >= 0.45) gradeId = "thuong";
+    else if (rRoll < 0.22) gradeId = "ha";
+
+    const gradeLabel = gradeId === "thuong" ? "Thượng" : (gradeId === "ha" ? "Hạ" : "Trung");
+    const purity = (qb && qb.purityByGrade && qb.purityByGrade[gradeId]) || 0.76;
+    const toxMult = Math.round(clampNum(Number((qb && qb.toxMult) || 1.2) + Math.max(0, Number(plan.traitEval.toxDelta || 0)), 0.85, 2.0) * 100) / 100;
+
+    state.inventory.push(plan.pill.id);
+    pushPillBatchMeta(state, plan.pill.id, { grade: gradeLabel, purity, toxMult });
+    state.alchemyStats.successCount += 1;
+
+    if (plan.r.activeFlame && typeof global.FLAMES_SYSTEM !== "undefined" && typeof global.FLAMES_SYSTEM.markBrewedPill === "function") {
+      global.FLAMES_SYSTEM.markBrewedPill(plan.pill.id, plan.r.activeFlame, state);
+    }
+
+    const baseXp = gradeId === "thuong" ? 24 : (gradeId === "trung" ? 18 : 12);
+    gainAlchemyMetaXp(state, Math.max(4, Math.round(baseXp * Number((qb && qb.xpMult) || 0.65))), log);
+    log(`[Luyện Nhanh • Trần ${plan.quickCapLabel}] Thành phẩm [${plan.pill.name}] (Phẩm ${gradeLabel} • Độ thuần ${Math.round(purity * 100)}% • Độc ×${toxMult.toFixed(2)}).`);
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+
+    return {
+      ok: true,
+      outcome: "quick_success",
+      pill: plan.pill,
+      grade: gradeLabel,
+      gradeId,
+      purity,
+      toxMult,
+      capId
+    };
+  }
+
+  function findMatchingRecycleAuxHerb(state, recipe) {
+    if (!state || !Array.isArray(state.inventory) || !recipe) return null;
+    const minRank = recipe.minAuxRarity ? rarityRank(recipe.minAuxRarity) : 0;
+    for (let i = 0; i < state.inventory.length; i++) {
+      const h = resolveHerbDef(state.inventory[i]);
+      if (!h || !h.isAuxHerb) continue;
+      if (getHerbTrait(h) !== recipe.auxTrait) continue;
+      if (rarityRank(h.rarity || h.tier || "Phàm") < minRank) continue;
+      return h;
+    }
+    return null;
+  }
+
+  function getRecycleRecipes(state) {
+    const cfg = getV2Cfg();
+    if (!cfg || !Array.isArray(cfg.RECYCLE_RECIPES)) return [];
+    const r = getReadiness(state);
+    const curLt = typeof global.ECONOMY_HELPERS !== "undefined"
+      ? global.ECONOMY_HELPERS.getLinhThach(state)
+      : Number(state?.linhThach || 0);
+    return cfg.RECYCLE_RECIPES.map((rec) => {
+      const wasteHave = countInventoryId(state, rec.wasteId);
+      const auxMatch = findMatchingRecycleAuxHerb(state, rec);
+      const outPill = typeof global.ALCHEMY_DATA !== "undefined" ? global.ALCHEMY_DATA.getPillById(rec.outputPillId) : null;
+      const canRecycle = Boolean(r.ready && wasteHave >= rec.wasteCount && auxMatch && curLt >= rec.linhThach && outPill);
+      return {
+        recipe: rec,
+        wasteHave,
+        auxMatch,
+        outPill,
+        canRecycle
+      };
+    });
+  }
+
+  function recycleWastePills(recipeId, state, logFn) {
+    const log = typeof logFn === "function" ? logFn : () => {};
+    normalizeState(state);
+    const list = getRecycleRecipes(state);
+    const found = list.find((x) => x.recipe.id === recipeId);
+    if (!found || !found.canRecycle) {
+      log("[Tái Luyện Phế Đan] Chưa đủ điều kiện (cần Lò + Khống Hỏa, 3 Phế Đan, 1 Phụ Dược đúng tính dược & Linh Thạch).");
+      return { ok: false, outcome: "blocked" };
+    }
+    const rec = found.recipe;
+    let rmWaste = rec.wasteCount;
+    while (rmWaste > 0) {
+      const idx = state.inventory.indexOf(rec.wasteId);
+      if (idx < 0) break;
+      state.inventory.splice(idx, 1);
+      rmWaste--;
+    }
+    const auxIdx = state.inventory.indexOf(found.auxMatch.id);
+    if (auxIdx >= 0) state.inventory.splice(auxIdx, 1);
+    if (typeof global.ECONOMY_HELPERS !== "undefined") global.ECONOMY_HELPERS.addLinhThach(state, -rec.linhThach);
+    else state.linhThach = Math.max(0, _alFin(state.linhThach, 0) - rec.linhThach);
+
+    state.inventory.push(found.outPill.id);
+    pushPillBatchMeta(state, found.outPill.id, { grade: "Trung", purity: 0.85, toxMult: 1.1 });
+    state.alchemyStats.craftedCount += 1;
+    state.alchemyStats.successCount += 1;
+    gainAlchemyMetaXp(state, 16, log);
+    log(`[Tái Luyện Phế Đan] Dung hợp 3 × Phế Đan + [${found.auxMatch.name}] → 1 × [${found.outPill.name}]!`);
+    if (typeof global.saveGameState === "function") global.saveGameState(state);
+    return { ok: true, pill: found.outPill };
+  }
+
+  function getDiscoveredRecipesInfo(state) {
+    const cfg = getV2Cfg();
+    const meta = ensureAlchemyMeta(state);
+    const all = (cfg && Array.isArray(cfg.HIDDEN_RECIPES)) ? cfg.HIDDEN_RECIPES : [];
+    const list = all.map((r) => ({
+      recipe: r,
+      discovered: Boolean(meta.discoveredRecipes[r.id])
+    }));
+    return {
+      discoveredCount: list.filter((x) => x.discovered).length,
+      totalCount: list.length,
+      list
+    };
+  }
+
   const ALCHEMY_SYSTEM = Object.freeze({
-    version: "3.1.2",
+    version: "9.12.0",
     SHOP_RARE_LINH_CHANCE,
     LIMITED_DROP_START_IDX,
     MAX_LIMITED_DROPS,
@@ -763,6 +1322,7 @@
     unequipFurnace,
     getReadiness,
     getBrewCost,
+    resolveHerbDef,
     getBrewPreview,
     brewPill,
     pickShopFurnaces,
@@ -771,7 +1331,20 @@
     rollFurnaceDropFromFoe,
     rollFurnaceMaterialDropFromFoe,
     getEvilCraftRecipes,
-    craftEvilFurnace
+    craftEvilFurnace,
+    // Alchemy v2 exports
+    ensureAlchemyMeta,
+    pushPillBatchMeta,
+    gainAlchemyMetaXp,
+    evaluateTraitInteraction,
+    getOwnedCatalysts,
+    validateV2Slots,
+    getV2BrewPlan,
+    resolveV2ManualBrew,
+    executeV2QuickBrew,
+    getRecycleRecipes,
+    recycleWastePills,
+    getDiscoveredRecipesInfo
   });
 
   global.ALCHEMY_SYSTEM = ALCHEMY_SYSTEM;

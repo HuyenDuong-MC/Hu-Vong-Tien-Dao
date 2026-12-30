@@ -8,10 +8,19 @@
   const ALCHEMY_UI = {
     _collapsed: false,
     _evilOpen: false,
+    _recycleOpen: false,
     _capTrackerOpen: false,
     _selectedLine: "tuVi",
     _selectedTierIdx: 0,
     _selectedHerbId: "",
+    _v2MainHerbId: "",
+    _v2Aux1Id: "",
+    _v2Aux2Id: "",
+    _v2CatalystId: "",
+    _v2Beat: null,
+    _v2RafId: 0,
+    _v2KeyHandler: null,
+    _v2VisHandler: null,
 
     _esc(v) {
       if (global.HV_UTILS && typeof global.HV_UTILS.escHtml === "function") return global.HV_UTILS.escHtml(v);
@@ -45,11 +54,188 @@
       return global.gameState || null;
     },
 
+    _getV2Slots() {
+      const aux = [this._v2Aux1Id, this._v2Aux2Id].filter(Boolean);
+      return {
+        mainHerbId: this._v2MainHerbId || "",
+        auxHerbIds: aux,
+        catalystId: this._v2CatalystId || ""
+      };
+    },
+
+    _stopV2Beat(clearState = true) {
+      if (this._v2RafId && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._v2RafId);
+      }
+      this._v2RafId = 0;
+      if (this._v2KeyHandler && typeof document !== "undefined") {
+        document.removeEventListener("keydown", this._v2KeyHandler);
+      }
+      this._v2KeyHandler = null;
+      if (this._v2VisHandler && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", this._v2VisHandler);
+      }
+      this._v2VisHandler = null;
+      if (clearState) this._v2Beat = null;
+    },
+
+    _setupV2Phase(beat, phaseIdx) {
+      const phase = beat.phases[phaseIdx];
+      if (!phase) return;
+      beat.phaseIdx = phaseIdx;
+      beat.elapsed = 0;
+      beat.duration = Math.max(1.2, Number(phase.durationSec || 2.6));
+      beat.cursor = 0.08;
+      beat.dir = 1;
+      beat.zoneStart = Math.max(0.10, Math.min(0.86 - phase.zoneWidth, 0.5 - phase.zoneWidth * 0.5));
+      beat.zoneEnd = beat.zoneStart + phase.zoneWidth;
+      beat.perfStart = 0.5 - phase.perfectWidth * 0.5;
+      beat.perfEnd = 0.5 + phase.perfectWidth * 0.5;
+      beat.phaseLabel = phase.label;
+      beat.speed = phase.speed;
+      beat.jitter = phase.jitter;
+    },
+
+    _finishV2Beat(state, logFn, renderAll) {
+      const beat = this._v2Beat;
+      this._stopV2Beat(true);
+      if (!beat || !state || typeof global.ALCHEMY_SYSTEM === "undefined") return;
+      global.ALCHEMY_SYSTEM.resolveV2ManualBrew(state, beat.lineKey, beat.tierIdx, beat.slots, beat.scores, logFn);
+      if (renderAll) renderAll();
+      else this.render(state);
+    },
+
+    _hitV2Beat(state, logFn, renderAll) {
+      const beat = this._v2Beat;
+      if (!beat || !beat.active || beat.resolving) return;
+      const c = beat.cursor;
+      let pts = 0;
+      let tag = "Hụt";
+      if (c >= beat.perfStart && c <= beat.perfEnd) {
+        pts = 100;
+        tag = "Hoàn Hảo";
+      } else if (c >= beat.zoneStart && c <= beat.zoneEnd) {
+        pts = 70;
+        tag = "Chuẩn";
+      }
+      beat.scores.push(pts);
+      beat.lastResult = `${beat.phaseLabel}: ${tag} (+${pts})`;
+      if (beat.phaseIdx + 1 >= beat.phases.length) {
+        beat.resolving = true;
+        this._finishV2Beat(state, logFn, renderAll);
+        return;
+      }
+      this._setupV2Phase(beat, beat.phaseIdx + 1);
+      this.render(state);
+    },
+
+    _startV2Beat(state, logFn, renderAll) {
+      this._stopV2Beat(true);
+      if (!state || typeof global.ALCHEMY_SYSTEM === "undefined") return false;
+      const slots = this._getV2Slots();
+      const plan = global.ALCHEMY_SYSTEM.getV2BrewPlan(state, this._selectedLine, this._selectedTierIdx, slots);
+      if (!plan.canBrew || !plan.phases.length) {
+        if (logFn) logFn(`[Luyện Đan v2] ${plan.blockReason || "Chưa đủ điều kiện khai lò."}`);
+        return false;
+      }
+      const beat = {
+        active: true,
+        resolving: false,
+        lineKey: this._selectedLine,
+        tierIdx: this._selectedTierIdx,
+        slots,
+        phases: plan.phases,
+        traitLabel: plan.traitEval.label,
+        traitStatus: plan.traitEval.status,
+        pillName: plan.pill ? plan.pill.name : "",
+        scores: [],
+        lastResult: "Canh vùng xanh / tâm vàng rồi bấm Khống Hỏa!",
+        lastTs: 0
+      };
+      this._setupV2Phase(beat, 0);
+      this._v2Beat = beat;
+
+      const tick = (ts) => {
+        const b = this._v2Beat;
+        if (!b || !b.active || b.resolving) {
+          this._stopV2Beat(false);
+          return;
+        }
+        if (typeof document !== "undefined" && document.hidden) {
+          this._stopV2Beat(true);
+          this.render(state);
+          return;
+        }
+        const now = Number.isFinite(ts) ? ts : Date.now();
+        const dt = b.lastTs ? Math.min(0.05, Math.max(0, (now - b.lastTs) / 1000)) : 0.016;
+        b.lastTs = now;
+        b.elapsed += dt;
+        const jitterTerm = b.jitter ? Math.sin(b.elapsed * 19) * b.jitter * dt * 4 : 0;
+        b.cursor += (b.dir * b.speed * dt) + jitterTerm;
+        if (b.cursor >= 0.96) { b.cursor = 0.96; b.dir = -1; }
+        else if (b.cursor <= 0.04) { b.cursor = 0.04; b.dir = 1; }
+
+        const trackEl = typeof document !== "undefined" ? document.getElementById("hv-v2-heat-track") : null;
+        const curEl = typeof document !== "undefined" ? document.getElementById("hv-v2-heat-cursor") : null;
+        const tmrEl = typeof document !== "undefined" ? document.getElementById("hv-v2-heat-timer") : null;
+        if (curEl && trackEl) {
+          const px = Math.round(b.cursor * Math.max(100, trackEl.clientWidth || 260));
+          curEl.style.transform = `translate3d(${px}px,0,0)`;
+        }
+        if (tmrEl) {
+          tmrEl.textContent = `${Math.max(0, b.duration - b.elapsed).toFixed(1)}s`;
+        }
+
+        if (b.elapsed >= b.duration) {
+          b.scores.push(0);
+          b.lastResult = `${b.phaseLabel}: Quá giờ (0)`;
+          if (b.phaseIdx + 1 >= b.phases.length) {
+            b.resolving = true;
+            this._finishV2Beat(state, logFn, renderAll);
+            return;
+          }
+          this._setupV2Phase(b, b.phaseIdx + 1);
+          this.render(state);
+        }
+
+        if (typeof requestAnimationFrame === "function") {
+          this._v2RafId = requestAnimationFrame(tick);
+        }
+      };
+
+      if (typeof document !== "undefined") {
+        this._v2KeyHandler = (ev) => {
+          if (!this._v2Beat || !this._v2Beat.active) return;
+          if (ev.code === "Space") {
+            ev.preventDefault();
+            this._hitV2Beat(state, logFn, renderAll);
+          } else if (ev.code === "Escape") {
+            this._stopV2Beat(true);
+            this.render(state);
+          }
+        };
+        this._v2VisHandler = () => {
+          if (document.hidden && this._v2Beat && this._v2Beat.active) {
+            this._stopV2Beat(true);
+            this.render(state);
+          }
+        };
+        document.addEventListener("keydown", this._v2KeyHandler);
+        document.addEventListener("visibilitychange", this._v2VisHandler);
+      }
+      if (typeof requestAnimationFrame === "function") {
+        this._v2RafId = requestAnimationFrame(tick);
+      }
+      this.render(state);
+      return true;
+    },
+
     _bind(panel) {
       if (panel.dataset.alchemyBound) return;
       panel.dataset.alchemyBound = "1";
       let lastFlamePtrMs = 0;
       let lastBeatPtrMs = 0;
+      let lastV2PtrMs = 0;
       const nowMs = () => (typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now());
 
       panel.addEventListener("pointerdown", (ev) => {
@@ -58,6 +244,14 @@
         const state = this._getState();
         if (!state || typeof global.ALCHEMY_SYSTEM === "undefined") return;
 
+        const v2HitBtn = ev.target.closest("[data-alch-v2-hit]");
+        if (v2HitBtn && !v2HitBtn.disabled && this._v2Beat && this._v2Beat.active) {
+          lastV2PtrMs = nowMs();
+          ev.preventDefault();
+          ev.stopPropagation();
+          this._hitV2Beat(state, logFn, renderAll);
+          return;
+        }
         const flameBeatBtn = ev.target.closest("[data-flame-beat]");
         if (flameBeatBtn && !flameBeatBtn.disabled && typeof global.FLAMES_SYSTEM !== "undefined") {
           lastFlamePtrMs = nowMs();
@@ -85,6 +279,7 @@
 
         if (ev.target.closest("[data-alch-toggle]")) {
           this._collapsed = !this._collapsed;
+          if (this._collapsed) this._stopV2Beat(true);
           this.render(state);
           return;
         }
@@ -93,9 +288,44 @@
           this.render(state);
           return;
         }
+        if (ev.target.closest("[data-alch-recycle-toggle]")) {
+          this._recycleOpen = !this._recycleOpen;
+          this.render(state);
+          return;
+        }
         if (ev.target.closest("[data-alch-cap-toggle]")) {
           this._capTrackerOpen = !this._capTrackerOpen;
           this.render(state);
+          return;
+        }
+        if (ev.target.closest("[data-alch-v2-hit]")) {
+          if (nowMs() - lastV2PtrMs < 400) return;
+          this._hitV2Beat(state, logFn, renderAll);
+          return;
+        }
+        if (ev.target.closest("[data-alch-v2-cancel]")) {
+          this._stopV2Beat(true);
+          this.render(state);
+          return;
+        }
+        const v2ManualBtn = ev.target.closest("[data-alch-v2-manual]");
+        if (v2ManualBtn && !v2ManualBtn.disabled) {
+          this._startV2Beat(state, logFn, renderAll);
+          return;
+        }
+        const v2QuickBtn = ev.target.closest("[data-alch-v2-quick]");
+        if (v2QuickBtn && !v2QuickBtn.disabled) {
+          this._stopV2Beat(true);
+          global.ALCHEMY_SYSTEM.executeV2QuickBrew(state, this._selectedLine, this._selectedTierIdx, this._getV2Slots(), logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
+          return;
+        }
+        const recycleRunBtn = ev.target.closest("[data-alch-recycle-run]");
+        if (recycleRunBtn && !recycleRunBtn.disabled) {
+          global.ALCHEMY_SYSTEM.recycleWastePills(recycleRunBtn.dataset.alchRecycleRun, state, logFn);
+          if (renderAll) renderAll();
+          else this.render(state);
           return;
         }
         const lineBtn = ev.target.closest("[data-alch-line]");
@@ -233,6 +463,30 @@
         const herbSel = ev.target.closest("#alch-herb-select");
         if (herbSel) {
           this._selectedHerbId = String(herbSel.value || "");
+          this.render(this._getState());
+          return;
+        }
+        const v2Main = ev.target.closest("#alch-v2-main");
+        if (v2Main) {
+          this._v2MainHerbId = String(v2Main.value || "");
+          this.render(this._getState());
+          return;
+        }
+        const v2Aux1 = ev.target.closest("#alch-v2-aux1");
+        if (v2Aux1) {
+          this._v2Aux1Id = String(v2Aux1.value || "");
+          this.render(this._getState());
+          return;
+        }
+        const v2Aux2 = ev.target.closest("#alch-v2-aux2");
+        if (v2Aux2) {
+          this._v2Aux2Id = String(v2Aux2.value || "");
+          this.render(this._getState());
+          return;
+        }
+        const v2Cat = ev.target.closest("#alch-v2-cat");
+        if (v2Cat) {
+          this._v2CatalystId = String(v2Cat.value || "");
           this.render(this._getState());
         }
       });
@@ -570,6 +824,113 @@
           }).join("")}</div>`
         : "";
 
+      // Bàn Luyện Đan v2 (3 khe: Chủ Dược + 0-2 Phụ Dược + 0-1 Dẫn Tễ) & Tái luyện Phế Đan
+      let v2DeskHtml = "";
+      let recycleListHtml = "";
+      let recycleBtnHtml = "";
+      if (typeof global.ALCHEMY_SYSTEM.getV2BrewPlan === "function") {
+        const metaV2 = global.ALCHEMY_SYSTEM.ensureAlchemyMeta(state);
+        const discInfo = global.ALCHEMY_SYSTEM.getDiscoveredRecipesInfo(state);
+        const ownedCats = global.ALCHEMY_SYSTEM.getOwnedCatalysts(state);
+        if (this._v2MainHerbId && !ownedHerbs.some((x) => x.herb.id === this._v2MainHerbId)) this._v2MainHerbId = "";
+        if (!this._v2MainHerbId && ownedHerbs.length > 0) this._v2MainHerbId = ownedHerbs[0].herb.id;
+        if (this._v2Aux1Id && !ownedHerbs.some((x) => x.herb.id === this._v2Aux1Id)) this._v2Aux1Id = "";
+        if (this._v2Aux2Id && !ownedHerbs.some((x) => x.herb.id === this._v2Aux2Id)) this._v2Aux2Id = "";
+        if (this._v2CatalystId && !ownedCats.some((x) => x.catalyst.id === this._v2CatalystId)) this._v2CatalystId = "";
+
+        const v2Plan = global.ALCHEMY_SYSTEM.getV2BrewPlan(state, this._selectedLine, this._selectedTierIdx, this._getV2Slots());
+        const herbOptList = ownedHerbs.map(({ herb, count }) => {
+          const tr = herb.trait ? ` • ${herb.trait}` : "";
+          return { id: herb.id, label: `${herb.name} [${herb.rarity || herb.tier}${tr}] (×${count})` };
+        });
+        const makeOpts = (selId, emptyLabel) =>
+          [`<option value="">${this._esc(emptyLabel)}</option>`]
+            .concat(herbOptList.map((o) => `<option value="${this._esc(o.id)}" ${selId === o.id ? "selected" : ""}>${this._esc(o.label)}</option>`))
+            .join("");
+        const catOpts = [`<option value="">Không dùng Dẫn Tễ</option>`]
+          .concat(ownedCats.map(({ catalyst, count }) =>
+            `<option value="${this._esc(catalyst.id)}" ${this._v2CatalystId === catalyst.id ? "selected" : ""}>${this._esc(catalyst.name)} [${this._esc(catalyst.rarity)}] (×${count})</option>`
+          )).join("");
+
+        const beat = this._v2Beat && this._v2Beat.active ? this._v2Beat : null;
+        const v2BeatHtml = beat
+          ? `
+            <div class="hv-alch-v2-beat">
+              <div class="hv-alch-v2-beat-head">
+                <strong>◈ ${this._esc(beat.phaseLabel)} (${beat.phaseIdx + 1}/${beat.phases.length}) — ${this._esc(beat.pillName)}</strong>
+                <span id="hv-v2-heat-timer">${Math.max(0, beat.duration - beat.elapsed).toFixed(1)}s</span>
+              </div>
+              <div id="hv-v2-heat-track" class="hv-v2-heat-track">
+                <div class="hv-v2-heat-zone" style="left:${(beat.zoneStart * 100).toFixed(1)}%;width:${((beat.zoneEnd - beat.zoneStart) * 100).toFixed(1)}%;"></div>
+                <div class="hv-v2-heat-perf" style="left:${(beat.perfStart * 100).toFixed(1)}%;width:${((beat.perfEnd - beat.perfStart) * 100).toFixed(1)}%;"></div>
+                <div id="hv-v2-heat-cursor" class="hv-v2-heat-cursor" style="transform:translate3d(${Math.round(beat.cursor * 260)}px,0,0);"></div>
+              </div>
+              <div class="hv-alch-sub" style="margin-bottom:6px;">${this._esc(beat.lastResult)}</div>
+              <div class="hv-alch-v2-actions">
+                <button type="button" class="cloud-btn is-primary hv-v2-hit-btn" data-alch-v2-hit="1">🔥 KHỐNG HỎA NGAY (Space)</button>
+                <button type="button" class="collapse-toggle-btn" data-alch-v2-cancel="1">Hủy Mẻ Luyện</button>
+              </div>
+            </div>
+          `
+          : `
+            <div class="hv-alch-v2-actions">
+              <button type="button" class="cloud-btn is-sm is-primary" data-alch-v2-manual="1" ${v2Plan.canBrew ? "" : "disabled"}>🔥 Khống Hỏa (3 Nhịp)</button>
+              <button type="button" class="choice-chip" data-alch-v2-quick="1" ${v2Plan.canBrew ? "" : "disabled"}>⚡ Luyện Nhanh (Trần ${this._esc(v2Plan.quickCapLabel)})</button>
+            </div>
+          `;
+
+        const hiddenNote = v2Plan.matchedHiddenRecipe
+          ? `<div class="hv-alch-flame-note">✦ Khớp cổ phương: <strong>${this._esc(v2Plan.matchedHiddenRecipe.name)}</strong> → <b>${this._esc(v2Plan.pill?.name || "")}</b></div>`
+          : "";
+        v2DeskHtml = `
+          <div class="hv-alch-v2-desk">
+            <div class="hv-alch-v2-head">
+              <strong>⚗️ Đan Đài v2 (3 Khe) • Đan Đạo Lv.${metaV2.level}</strong>
+              <span class="hv-furnace-grade-tag">Tàn Phương: ${discInfo.discoveredCount}/${discInfo.totalCount}</span>
+            </div>
+            <div class="hv-alch-v2-slots">
+              <label class="hv-alch-v2-slot">
+                <span>Khe 1 • Chủ Dược (bắt buộc)</span>
+                <select id="alch-v2-main" class="hv-alch-select">${makeOpts(this._v2MainHerbId, "-- Chọn Chủ Dược --")}</select>
+              </label>
+              <label class="hv-alch-v2-slot">
+                <span>Khe 2a • Phụ Dược 1 (tùy chọn)</span>
+                <select id="alch-v2-aux1" class="hv-alch-select">${makeOpts(this._v2Aux1Id, "Không chọn")}</select>
+              </label>
+              <label class="hv-alch-v2-slot">
+                <span>Khe 2b • Phụ Dược 2 (tùy chọn)</span>
+                <select id="alch-v2-aux2" class="hv-alch-select">${makeOpts(this._v2Aux2Id, "Không chọn")}</select>
+              </label>
+              <label class="hv-alch-v2-slot">
+                <span>Khe 3 • Dẫn Tễ (tùy chọn)</span>
+                <select id="alch-v2-cat" class="hv-alch-select">${catOpts}</select>
+              </label>
+            </div>
+            <div class="hv-alch-v2-trait-pill is-${this._esc(v2Plan.traitEval.status)}">
+              <span>Tính Dược: <strong>${this._esc(v2Plan.traitEval.label)}</strong></span>
+              ${v2Plan.traitEval.danVanBonus > 0 ? `<span>• +${Math.round(v2Plan.traitEval.danVanBonus * 100)}% Đan Văn</span>` : ""}
+            </div>
+            ${hiddenNote}
+            ${!v2Plan.canBrew && v2Plan.blockReason ? `<div class="hv-alch-block">🔒 ${this._esc(v2Plan.blockReason)}</div>` : ""}
+            ${v2BeatHtml}
+          </div>
+        `;
+
+        const recycleItems = global.ALCHEMY_SYSTEM.getRecycleRecipes(state);
+        recycleBtnHtml = `<button type="button" class="collapse-toggle-btn" data-alch-recycle-toggle="1">${this._recycleOpen ? "Ẩn" : "Mở"} ♻️ Tái Luyện Phế Đan (${recycleItems.length})</button>`;
+        if (this._recycleOpen) {
+          recycleListHtml = `<div class="hv-alch-v2-recycle-list">${recycleItems.map((it) => `
+            <div class="hv-alch-v2-recycle-row">
+              <div>
+                <div><strong>${this._esc(it.recipe.label)}</strong> ${it.outPill ? this._badge(it.outPill.rarity) : ""}</div>
+                <div class="hv-alch-sub">${this._esc(it.recipe.desc)} (Phế Đan: ${it.wasteHave}/${it.recipe.wasteCount} • Phụ Dược: ${it.auxMatch ? this._esc(it.auxMatch.name) : "Thiếu"} • 💠 ${this._esc(this._fmtLt(it.recipe.linhThach))})</div>
+              </div>
+              <button type="button" class="cloud-btn is-sm is-warn" data-alch-recycle-run="${this._esc(it.recipe.id)}" ${it.canRecycle ? "" : "disabled"}>Tái Luyện</button>
+            </div>
+          `).join("")}</div>`;
+        }
+      }
+
       panel.innerHTML = `
         <div class="collapsible-header-row">
           <div class="section-label" style="margin-bottom:0;">🔥 Lò Luyện Đan (14 Bậc) • Đan Sư Cấp ${st.level} (${st.exp}/${expReq})</div>
@@ -585,6 +946,7 @@
           ${furnaceHtml}
           ${invFurnacesHtml}
           ${flamesHtml}
+          ${v2DeskHtml}
 
           <div class="hv-alch-controls">
             <div class="hv-manual-filter-row">${lineBtns}</div>
@@ -602,9 +964,11 @@
 
           <div class="hv-alch-subbar">
             <button type="button" class="collapse-toggle-btn" data-alch-evil-toggle="1">${this._evilOpen ? "Ẩn" : "Mở"} ◆ Đúc Lò Cực Ác (Linh → Siêu Thoát)</button>
+            ${recycleBtnHtml}
             <button type="button" class="collapse-toggle-btn" data-alch-cap-toggle="1">${this._capTrackerOpen ? "Ẩn" : "Xem"} 🏺 Giới Hạn Drop Thiên+ (tối đa 2 lần)</button>
           </div>
           ${evilListHtml}
+          ${recycleListHtml}
           ${capTrackerHtml}
         </div>
       `;
