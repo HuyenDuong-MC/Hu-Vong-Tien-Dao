@@ -3397,10 +3397,31 @@ return Math.max(base,getHerbHitRadiusWorld());
 }
 return base;
 }
+function closeTownNotice(){var n=typeof document!=="undefined"?document.getElementById("hv-town-notice"):null;if(n&&n.parentNode)n.parentNode.removeChild(n);}
+function showTownNotice(msg,opts){
+if(!msg||typeof document==="undefined")return false;
+opts=opts||{};
+showWildToast(msg);
+if(!rt.stage)return false;
+closeTownNotice();
+rt.tapTarget=null;
+var box=document.createElement("div");
+box.id="hv-town-notice";box.className="hv-linhdi-modal hv-town-notice";box.setAttribute("role","alertdialog");
+box.style.cssText="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;max-width:86%;padding:12px 14px;background:rgba(20,26,32,.96);border:1px solid #d6ae62;border-radius:8px;color:#efe6d5;text-align:center;font-size:13px;line-height:1.4";
+var t=document.createElement("div");t.textContent=msg;box.appendChild(t);
+if(opts.reason){var r=document.createElement("div");r.textContent=opts.reason;r.style.cssText="opacity:.75;font-size:11px;margin-top:4px";box.appendChild(r);}
+var row=document.createElement("div");row.style.cssText="display:flex;gap:8px;justify-content:center;margin-top:10px";
+if(opts.targetSubZoneId){var go=document.createElement("button");go.type="button";go.textContent=opts.actionLabel||"Đi ngay";go.setAttribute("data-town-notice-go","1");go.style.cssText="padding:6px 12px";go.addEventListener("click",function(ev){ev.stopPropagation();closeTownNotice();enterTownSubZone(opts.targetSubZoneId,opts.returnPos||null);});row.appendChild(go);}
+var cl=document.createElement("button");cl.type="button";cl.textContent="Đóng";cl.setAttribute("data-town-notice-close","1");cl.style.cssText="padding:6px 12px";cl.addEventListener("click",function(ev){ev.stopPropagation();closeTownNotice();});row.appendChild(cl);
+box.appendChild(row);
+box.addEventListener("pointerdown",function(ev){ev.stopPropagation();});
+rt.stage.appendChild(box);
+return true;
+}
 function triggerTapAt(clientX,clientY,st){
 var wpt=screenToWorld(clientX,clientY);if(!wpt)return;
 var wx=wpt.x,wy=wpt.y,hit=null,bd=Infinity;
-global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=getTapEntityLimit(e),d=Math.hypot(c.x-wx,c.y-wy);if(d<=lim&&d<bd){bd=d;hit=e;}});
+global.PIXEL_MAP_ENGINE.getVisibleEntities(rt.zone,st,rt.pos).forEach(function(e){var c=global.PIXEL_MAP_ENGINE.getEntityCenter(e,rt.zone),lim=getTapEntityLimit(e),d=Math.hypot(c.x-wx,c.y-wy),dp=d-global.PIXEL_MAP_ENGINE.getEntityPriorityBias(e);if(d<=lim&&dp<bd){bd=dp;hit=e;}});
 if(hit){var hc=global.PIXEL_MAP_ENGINE.getEntityCenter(hit,rt.zone);rt.tapTarget={x:hc.x,y:hc.y,entityId:hit.id};rt.ripples.push({x:hc.x,y:hc.y,life:1});}
 else{rt.tapTarget={x:wx,y:wy,entityId:null};rt.ripples.push({x:wx,y:wy,life:1});}
 if(rt.ripples.length>6)rt.ripples.shift();
@@ -3574,5 +3595,5 @@ lanternTiming:{active:Boolean(rt.lanternTiming&&rt.lanternTiming.active),progres
 }
 global.enterSpecialDomain=enterSpecialDomain;
 global.exitSpecialDomain=exitSpecialDomain;
-global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,worldToScreen:worldToScreen,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,enterTownSubZone:enterTownSubZone,travelToCoord:travelToCoord,enterSpecialDomain:enterSpecialDomain,exitSpecialDomain:exitSpecialDomain,openDomainPortalDialog:openDomainPortalDialog,openDomainClueDialog:openDomainClueDialog,triggerDomainEntity:triggerDomainEntity,cancelDomainIntroFx:cancelDomainIntroFx,isDomainFxLocked:function(){return Boolean(rt.domainFxLocked);},getOuterCoord:function(){return(rt.zone&&rt.zone.outerCoord)||(getSt()&&getSt().outerPos)||{cx:0,cy:0};},getCurrentChunk:function(){return(rt.zone&&rt.zone.chunkData)||null;},getCurrentWeather:function(){return rt.currentWeather?Object.assign({},rt.currentWeather):null;},getHerbHitRadiusWorld:getHerbHitRadiusWorld,getWildHooksState:getWildHooksState,emitWildStepFxTest:emitStepFx,openLinhDiDialog:openLinhDiDialog,closeLinhDiDialog:closeLinhDiDialog,isLinhDiModalOpen:function(){return Boolean(rt.linhDiModal);},isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
+global.PIXEL_MAP={setLegacyDPadHidden:setLegacyDPadHidden,clearKeys:clearKeys,worldToScreen:worldToScreen,screenToWorld:screenToWorld,handleResize:handleResize,setZone:setZone,enterSafeHub:enterSafeHub,enterTownSubZone:enterTownSubZone,showTownNotice:showTownNotice,closeTownNotice:closeTownNotice,travelToCoord:travelToCoord,enterSpecialDomain:enterSpecialDomain,exitSpecialDomain:exitSpecialDomain,openDomainPortalDialog:openDomainPortalDialog,openDomainClueDialog:openDomainClueDialog,triggerDomainEntity:triggerDomainEntity,cancelDomainIntroFx:cancelDomainIntroFx,isDomainFxLocked:function(){return Boolean(rt.domainFxLocked);},getOuterCoord:function(){return(rt.zone&&rt.zone.outerCoord)||(getSt()&&getSt().outerPos)||{cx:0,cy:0};},getCurrentChunk:function(){return(rt.zone&&rt.zone.chunkData)||null;},getCurrentWeather:function(){return rt.currentWeather?Object.assign({},rt.currentWeather):null;},getHerbHitRadiusWorld:getHerbHitRadiusWorld,getWildHooksState:getWildHooksState,emitWildStepFxTest:emitStepFx,openLinhDiDialog:openLinhDiDialog,closeLinhDiDialog:closeLinhDiDialog,isLinhDiModalOpen:function(){return Boolean(rt.linhDiModal);},isInSafeHub:function(){return Boolean(rt.inSafeHub);},closeMapDrawer:closeMapDrawer,syncMapDrawerState:syncMapDrawerState,disconnectMapDrawerObserver:disconnectMapDrawerObserver,setDebugOverlay:setDebugOverlay,triggerAttackAnim:triggerAttackAnim,getEntitySpriteStatus:getEntitySpriteStatus,getMapCacheInfo:getMapCacheInfo,getWrap:function(){return rt.wrap;},init:init,destroy:destroy,sync:sync,interactNearby:interactNearby,getRuntime:function(){return rt;}};
 })(typeof window!=="undefined"?window:globalThis);

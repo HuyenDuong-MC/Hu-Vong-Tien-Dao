@@ -95,7 +95,7 @@
         },
         {
           id: "portal_nha_rieng",
-          nx: 0.14, ny: 0.69, radius: 0.075,
+          nx: 0.17, ny: 0.70, radius: 0.08,
           label: "Ngõ Tư Gia & Phù Sạp",
           targetSubZone: "nha-rieng-in",
           spawn: { nx: 0.68, ny: 0.74, facing: "up" },
@@ -106,7 +106,7 @@
       ],
       colliders: [
         { id: "ht-edge-n", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.24], [0, 0.24]] },
-        { id: "ht-vbl", kind: "wall", pts: [[0, 0.22], [0.37, 0.22], [0.37, 0.44], [0.14, 0.63], [0, 0.63]] },
+        { id: "ht-vbl", kind: "wall", pts: [[0, 0.22], [0.37, 0.22], [0.37, 0.44], [0.14, 0.61], [0, 0.61]] },
         { id: "ht-north-stalls", kind: "wall", pts: [[0.36, 0.22], [0.66, 0.22], [0.66, 0.30], [0.36, 0.30]] },
         { id: "ht-tuu-lau", kind: "wall", pts: [[0.64, 0.22], [1, 0.22], [1, 0.61], [0.87, 0.61], [0.63, 0.47], [0.63, 0.30]] },
         { id: "ht-fg-sw", kind: "wall", pts: [[0, 0.72], [0.34, 0.90], [0.34, 1], [0, 1]] },
@@ -243,7 +243,8 @@
         { id: "tl-brew-nook", kind: "wall", pts: [[0, 0], [0.49, 0], [0.49, 0.36], [0.22, 0.56], [0, 0.56]] },
         { id: "tl-counter", kind: "wall", pts: [[0.51, 0], [1, 0], [1, 0.58], [0.73, 0.60], [0.53, 0.47], [0.53, 0.32]] },
         { id: "tl-table-w", kind: "wall", pts: [[0, 0.54], [0.20, 0.54], [0.20, 0.70], [0, 0.70]] },
-        { id: "tl-table-e", kind: "wall", pts: [[0.76, 0.56], [1, 0.56], [1, 0.86], [0.70, 0.86], [0.70, 0.68]] },
+        // v9.14.2: thu hẹp bàn gỗ phía đông (trước đây phủ x>=0.70,y>=0.56 chặn kín lối tới Bảng Cáo Thị)
+        { id: "tl-table-e", kind: "wall", pts: [[0.86, 0.72], [1, 0.72], [1, 0.86], [0.86, 0.86]] },
         { id: "tl-wall-sw", kind: "wall", pts: [[0, 0.68], [0.22, 0.76], [0.22, 1], [0, 1]] },
         { id: "tl-wall-se", kind: "wall", pts: [[0.35, 0.84], [0.72, 0.84], [0.72, 1], [0.35, 1]] }
       ],
@@ -262,7 +263,7 @@
           kind: "town_npc",
           npcId: "bang-cao-thi",
           name: "Bảng Cáo Thị",
-          nx: 0.81, ny: 0.54, radius: 0.082,
+          nx: 0.81, ny: 0.65, radius: 0.09, // v9.14.2: tâm tương tác dời ra mặt sàn thoáng trước bảng (radius*900 = 81px >= 28)
           iconUrl: "assets/ui/icons/items/archetypes/arch-art-phu-gian-dien.webp",
           hint: "Nhận và trả nhiệm vụ ngày của Hành Trấn"
         },
@@ -500,8 +501,8 @@
       radius: 0.066,
       waypoints: [
         { nx: 0.64, ny: 0.66 },
-        { nx: 0.54, ny: 0.78 },
-        { nx: 0.68, ny: 0.72 }
+        { nx: 0.56, ny: 0.76 },
+        { nx: 0.72, ny: 0.68 }
       ],
       greetings: [
         "Bảng Cáo Thị trong Tửu Lâu ngày nào cũng treo thưởng Linh Thạch cho người nộp thảo và dọn quái vòng ngoài.",
@@ -597,7 +598,7 @@
   }
 
   return Object.freeze({
-    version: "9.14.0",
+    version: "9.14.2",
     TOWN_SUBZONES: TOWN_SUBZONES,
     SUBZONE_IDS: Object.freeze(Object.keys(TOWN_SUBZONES)),
     NPC_DEFS: NPC_DEFS,

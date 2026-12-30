@@ -1092,5 +1092,69 @@ test("17. Gói 4.2.1 (?v=9.14.1): Trường Niên, Dị Biến, Thúc Ủ, batch
   }
 });
 
+test("16) Khu Sau Trấn: Bảng Cáo Thị tới được, Ngõ Tư Gia có thông báo, NPC tuần tra bắt click được", () => {
+  for (const rel of ["js/town-data.js", "js/pixel-map-engine.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  const td = sandbox.TOWN_DATA;
+  const eng = sandbox.PIXEL_MAP_ENGINE;
+  const HIT = eng.HITBOX;
+  // BFS (bước 8px) từ spawn: có tới được vùng kích hoạt (bán kính entity) hay không
+  function reachable(zoneId, ent) {
+    const z = td.getSubZone(zoneId);
+    const W = z.worldSize.w, H = z.worldSize.h, STEP = 8;
+    const sx = Math.round(z.spawn.nx * W - (HIT.ox + HIT.w * 0.5));
+    const sy = Math.round(z.spawn.ny * H - (HIT.oy + HIT.h * 0.5));
+    const lim = ent.radius * Math.min(W, H);
+    const cx = ent.nx * W, cy = ent.ny * H;
+    const seen = new Set([sx + "," + sy]);
+    const q = [[sx, sy]];
+    while (q.length) {
+      const [x, y] = q.shift();
+      if (Math.hypot(x + 16 - cx, y + 16 - cy) <= lim) return true;
+      for (const [dx, dy] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+        const nx = x + dx, ny = y + dy, k = nx + "," + ny;
+        if (seen.has(k) || !eng.canOccupy(z, nx, ny)) continue;
+        seen.add(k); q.push([nx, ny]);
+      }
+    }
+    return false;
+  }
+  // Lỗi 1: Bảng Cáo Thị
+  const tl = td.getSubZone("tuu-lau-in");
+  const board = tl.entities.find((e) => e.npcId === "bang-cao-thi");
+  assert(board, "Bảng Cáo Thị must exist in tuu-lau-in");
+  assert(board.radius * Math.min(tl.worldSize.w, tl.worldSize.h) >= 28, "Bảng Cáo Thị hitbox must be >= 28 world px");
+  assert(!eng.pointInPoly(board.nx, board.ny, tl.colliders[0].pts) && !tl.colliders.some((c) => eng.pointInPoly(board.nx, board.ny, c.pts)), "Bảng Cáo Thị centre must not sit inside a collider");
+  assert.strictEqual(reachable("tuu-lau-in", board), true, "Bảng Cáo Thị must be reachable from spawn");
+  assert(td.COUNTER_NPC_DEFS["bang-cao-thi"], "Bảng Cáo Thị must have a dialog def");
+  // Lỗi 2: Ngõ Tư Gia
+  const ht = td.getSubZone("hau-tran");
+  const gate = ht.entities.find((e) => e.id === "portal_nha_rieng");
+  assert(gate && gate.kind === "town_portal" && gate.targetSubZoneId === "nha-rieng-in", "portal_nha_rieng must target nha-rieng-in");
+  assert(!ht.entities.some((e) => e.kind === "town_sign" && Math.hypot(e.nx - gate.nx, e.ny - gate.ny) < 0.12), "No legacy station near Ngõ Tư Gia");
+  assert.strictEqual(reachable("hau-tran", gate), true, "Ngõ Tư Gia portal must be reachable from spawn");
+  const engSrc = fs.readFileSync(path.join(ROOT, "js/pixel-map-engine.js"), "utf8");
+  const rdrSrc = fs.readFileSync(path.join(ROOT, "js/pixel-map-renderer.js"), "utf8");
+  assert(engSrc.includes("Chưa thuê/mua nhà") && engSrc.includes("showTownNotice"), "Locked home portal must show a visible notice");
+  assert(rdrSrc.includes("function showTownNotice") && rdrSrc.includes("data-town-notice-go"), "Renderer must provide notice with quick-travel button");
+  // Lỗi 3: NPC tuần tra
+  assert.strictEqual(td.NPC_DEFS.length, 3, "Must keep 3 patrol NPCs");
+  const portalsHt = td.getSubZone("hau-tran").entities.filter((e) => e.kind === "town_portal");
+  for (const def of td.NPC_DEFS) {
+    assert(Array.isArray(def.greetings) && def.greetings.length > 0, `${def.id} must have dialog lines`);
+    for (const wp of def.waypoints) {
+      assert(!ht.colliders.some((c) => eng.pointInPoly(wp.nx, wp.ny, c.pts)), `${def.id} waypoint inside collider`);
+      for (const pt of portalsHt) {
+        assert(Math.hypot((wp.nx - pt.nx) * 1600, (wp.ny - pt.ny) * 900) > pt.radius * 900, `${def.id} waypoint overlaps portal ${pt.id}`);
+      }
+    }
+  }
+  assert.strictEqual(typeof eng.getEntityPriorityBias, "function");
+  assert(eng.getEntityPriorityBias({ kind: "town_patrol_npc" }) > eng.getEntityPriorityBias({ kind: "town_portal" }), "Patrol NPC must outrank portal when hit areas overlap");
+  const uiSrc = fs.readFileSync(path.join(ROOT, "js/town-ui.js"), "utf8");
+  assert(uiSrc.includes("town_patrol_npc"), "town-ui must render patrol NPC dialog");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

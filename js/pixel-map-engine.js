@@ -145,13 +145,15 @@ if(herbNodes&&herbNodes.length)return baseList.concat(herbNodes);
 }
 return baseList;
 }
+// v9.14.2: NPC/patrol thắng portal/sign khi chồng vùng bắt (ưu tiên bắt click)
+function getEntityPriorityBias(e){return e&&(e.kind==="town_patrol_npc"||e.kind==="town_npc")?24:0;}
 function findNearbyEntity(z,st,pos,maxD){
 var px=pos.x+16,py=pos.y+16,best=null,bd=Infinity,now=Date.now();
 getVisibleEntities(z,st,pos).forEach(function(e){
 if(e.kind==="wild_mob"&&Number(e._evadedUntil||0)>now)return;
 var lim=getEntityRadiusPx(e,z,maxD);
 var c=getEntityCenter(e,z),d=Math.hypot(c.x-px,c.y-py);
-if(d<=lim&&d<bd){bd=d;best=e;}
+var dp=d-getEntityPriorityBias(e);if(d<=lim&&dp<bd){bd=dp;best=e;}
 });
 return best;
 }
@@ -177,7 +179,9 @@ if(e.kind==="town_portal"){
 if(e.lock==="home"&&global.BREWING_SYSTEM&&typeof global.BREWING_SYSTEM.canEnterHome==="function"){
 var homeChk=global.BREWING_SYSTEM.canEnterHome(st);
 if(!homeChk.ok){
-log("[Tư Gia] "+(homeChk.reason||"Chưa có phòng thuê hoặc nhà riêng. Hãy gặp Chưởng Quầy Tửu Lâu."));
+var homeMsg="Chưa thuê/mua nhà — tới Chưởng Quầy Tửu Lâu";
+log("[Tư Gia] "+homeMsg+". "+(homeChk.reason||""));
+if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.showTownNotice==="function"){global.PIXEL_MAP.showTownNotice(homeMsg,{reason:homeChk.reason||"",actionLabel:"Tới Tửu Lâu",targetSubZoneId:"tuu-lau-in",returnPos:{nx:0.33,ny:0.73,facing:"up"}});}
 return false;
 }
 }
@@ -630,5 +634,5 @@ return{moved:moved,lockedReason:"",interacted:false,edgeTransition:edgeRes&&!edg
 }
 function worldToScreen(wx,wy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.worldToScreen==="function"?global.PIXEL_MAP.worldToScreen(wx,wy):null;}
 function screenToWorld(sx,sy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.screenToWorld==="function"?global.PIXEL_MAP.screenToWorld(sx,sy):null;}
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getWildSurfaceKind:getWildSurfaceKind,getTerrainSpeedMult:getTerrainSpeedMult,getWildStealthState:getWildStealthState,isShelteredUnderShrine:isShelteredUnderShrine,findNearbyWildPoi:findNearbyWildPoi,findNearbyWildMobForStealth:findNearbyWildMobForStealth,alertNearestWildMob:alertNearestWildMob,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getWildSurfaceKind:getWildSurfaceKind,getTerrainSpeedMult:getTerrainSpeedMult,getWildStealthState:getWildStealthState,isShelteredUnderShrine:isShelteredUnderShrine,findNearbyWildPoi:findNearbyWildPoi,findNearbyWildMobForStealth:findNearbyWildMobForStealth,alertNearestWildMob:alertNearestWildMob,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,getEntityPriorityBias:getEntityPriorityBias,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
 })(typeof window!=="undefined"?window:globalThis);
