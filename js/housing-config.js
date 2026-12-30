@@ -60,7 +60,7 @@
       minRealmLabel: "Trúc Cơ (Tầng 3+)",
       deepAging: true,
       brewTimeMult: 0.95,
-      desc: "Viện kín rêu phong (Trúc Cơ+) — 4 vò ủ & mở Ủ Sâu Trần Niên."
+      desc: "Viện kín rêu phong (Trúc Cơ+) — 4 vò ủ & mở Ủ Sâu Trường Niên."
     }),
     Object.freeze({
       tier: 4,
@@ -72,7 +72,7 @@
       minRealmLabel: "Kim Đan (Tầng 4+)",
       deepAging: true,
       brewTimeMult: 0.85,
-      desc: "Phủ đệ cổ (Kim Đan+) — trọn 6 vò ủ, Ủ Sâu Trần Niên & giảm 15% thời gian ủ."
+      desc: "Phủ đệ cổ (Kim Đan+) — trọn 6 vò ủ, Ủ Sâu Trường Niên & giảm 15% thời gian ủ."
     })
   ]);
 

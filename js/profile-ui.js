@@ -130,6 +130,10 @@ function renderProfileHeaderBox(state) {
     : (state.characterName || "Vô Danh Đạo Nhân");
   const safeDisplayName = escapeProfileText(displayName);
 
+  const originLabel = (typeof PROFESSION_SYSTEM !== "undefined" && typeof PROFESSION_SYSTEM.getOriginLabel === "function")
+    ? PROFESSION_SYSTEM.getOriginLabel(state)
+    : "Tán Tu";
+
   box.innerHTML = `
     <div class="profile-hero-card">
       <div class="profile-hero-top">
@@ -142,6 +146,7 @@ function renderProfileHeaderBox(state) {
       <div class="profile-meta-grid">
         <div><span>Linh Căn:</span> <strong>${rootName}</strong></div>
         <div><span>Tính Trạng:</span> <strong>${traitName}</strong></div>
+        <div><span>Xuất thân:</span> <strong>${escapeProfileText(originLabel)}</strong></div>
       </div>
     </div>
   `;

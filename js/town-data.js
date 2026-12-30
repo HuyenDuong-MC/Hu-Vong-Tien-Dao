@@ -419,13 +419,13 @@
         { id: "vat_4", kind: "brew_vat", vatIdx: 4, name: "Vò #5", nx: 0.45, ny: 0.37, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #5" },
         { id: "vat_5", kind: "brew_vat", vatIdx: 5, name: "Vò #6", nx: 0.50, ny: 0.33, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #6" },
         {
-          id: "sign_bep_chung_cat",
-          kind: "town_sign",
-          signId: "bep-chung-cat",
+          id: "station_bep_chung_cat",
+          kind: "town_npc",
+          npcId: "bep-chung-cat",
           name: "Bếp Chưng Cất",
           nx: 0.17, ny: 0.61, radius: 0.068,
           iconUrl: "assets/ui/icons/items/archetypes/arch-wpn-dan-lo-dinh.webp",
-          hint: "Bếp gạch & nồi đồng chưng cất rượu cao phẩm (sắp mở rộng)"
+          hint: "Thúc Ủ Trường Niên bằng Linh Thạch hoặc Men Rượu"
         }
       ],
       lights: [

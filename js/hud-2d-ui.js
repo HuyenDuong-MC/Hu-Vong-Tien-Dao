@@ -423,7 +423,7 @@
       '<div class="hv-hub-scroll">' +
         '<div class="hv-hub-scroll-top">' +
           '<div><h4 class="hv-hub-charname">' + titleTag + esc(s.charName || "Đạo Hữu") + "</h4>" +
-          '<div class="hv-hub-sub">' + esc(m.realmName) + "</div></div>" +
+          '<div class="hv-hub-sub">' + esc(m.realmName) + " • Xuất thân: " + esc((global.PROFESSION_SYSTEM && typeof global.PROFESSION_SYSTEM.getOriginLabel === "function" && typeof gameState !== "undefined") ? global.PROFESSION_SYSTEM.getOriginLabel(gameState) : "Tán Tu") + "</div></div>" +
         "</div>" +
         '<div class="hv-hub-pbars">' +
           '<div class="hv-hub-pbar"><span>Sinh Lực</span><div class="hv-hub-track is-hp"><i style="width:' + pct(s.hp || 0, s.maxHp || 100) + '"></i></div><b>' + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 100) + "</b></div>" +

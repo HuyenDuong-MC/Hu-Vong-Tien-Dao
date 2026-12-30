@@ -139,15 +139,94 @@
     return { ok: true };
   }
 
-  function setSpecialized(state, profId, logFn) {
+  function setSpecialized(state, profId, logFn, nowMs) {
     var log = typeof logFn === "function" ? logFn : function () {};
     if (!state) return { ok: false, reason: "Không có trạng thái." };
     var p = ensureProfessions(state);
     if (!p.learned[profId]) return { ok: false, reason: "Chưa học nghề này." };
+    if (p.specializedId === profId) return { ok: true, unchanged: true };
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var cdMs = (global && global.PROFESSION_CONFIG && Number(global.PROFESSION_CONFIG.SPECIALIZE_COOLDOWN_MS)) || (24 * 3600 * 1000);
+    if (p.specializedId && Number(p.specializedChangedAt || 0) > 0 && (now - Number(p.specializedChangedAt)) < cdMs) {
+      var leftH = Math.max(1, Math.ceil((cdMs - (now - Number(p.specializedChangedAt))) / 3600000));
+      return { ok: false, reason: "Đổi Chuyên Tinh đang hồi chiêu (còn ~" + leftH + " giờ thực)." };
+    }
     p.specializedId = profId;
-    log("[Bách Nghệ] Đã chọn Chuyên Tinh: " + (profId === "brewing" ? "Tửu Đạo" : "Đan Đạo") + ".");
+    p.specializedChangedAt = now;
+    log("[Bách Nghệ] Đã chọn Chuyên Tinh: " + (profId === "brewing" ? "Tửu Đạo" : "Đan Đạo") + " (hồi chiêu đổi 24h).");
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     return { ok: true };
+  }
+
+  function applyStarterProfession(state, profId, logFn, nowMs) {
+    var log = typeof logFn === "function" ? logFn : function () {};
+    if (!state || typeof state !== "object") return { ok: false, reason: "Trạng thái không hợp lệ." };
+    var p = ensureProfessions(state);
+    if (p.starterClaimed) return { ok: false, reason: "Đã chọn nghề khởi đầu trước đó." };
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var cfg = global && global.PROFESSION_CONFIG;
+    var rawId = String(profId || "none").trim();
+    if (!rawId || rawId === "none") {
+      p.starterProfessionId = "none";
+      p.starterClaimed = true;
+      p.maxSlots = Math.max(2, Number(p.maxSlots || 2));
+      log("[Xuất Thân] Bước vào tiên lộ với thân phận Tán Tu (có thể tự bái sư sau).");
+      return { ok: true, starterProfessionId: "none", starterLabel: (cfg && cfg.STARTER_NONE_LABEL) || "Tán Tu" };
+    }
+    var list = (cfg && Array.isArray(cfg.PROFESSIONS)) ? cfg.PROFESSIONS : [];
+    var def = list.find(function (x) { return x && x.id === rawId; });
+    if (!def) return { ok: false, reason: "Nghề khởi đầu không tồn tại." };
+    if (!def.starterEnabled) return { ok: false, reason: def.starterNote || "Nghề này chưa khai mở." };
+
+    p.learned[rawId] = true;
+    p.primaryId = rawId;
+    p.starterProfessionId = rawId;
+    p.starterClaimed = true;
+    p.maxSlots = Math.max(2, Number(p.maxSlots || 2));
+
+    if (rawId === "brewing") {
+      if (!state.brewState || typeof state.brewState !== "object") {
+        state.brewState = { learned: true, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
+      } else {
+        state.brewState.learned = true;
+      }
+    }
+
+    var kit = def.starterKit || { items: [], freeRentDays: 0 };
+    if (!Array.isArray(state.inventory)) state.inventory = [];
+    if (Array.isArray(kit.items)) {
+      kit.items.forEach(function (itemId) {
+        if (itemId && typeof itemId === "string") state.inventory.push(itemId);
+      });
+    }
+    var freeDays = Math.max(0, Math.floor(Number(kit.freeRentDays || 0)));
+    var grantedRent = false;
+    if (freeDays > 0) {
+      if (!state.townState || typeof state.townState !== "object") {
+        state.townState = { dayKey: "", dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, tavernMealUsed: 0, homeBedRestUsed: 0, visitedSubZones: [], housing: { ownedTier: 0, rentedTier: 0, rentedUntil: 0 }, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
+      }
+      if (!state.townState.housing || typeof state.townState.housing !== "object") {
+        state.townState.housing = { ownedTier: 0, rentedTier: 0, rentedUntil: 0 };
+      }
+      var h = state.townState.housing;
+      if (Number(h.ownedTier || 0) === 0 && Number(h.rentedUntil || 0) <= now) {
+        h.rentedTier = 1;
+        h.rentedUntil = now + freeDays * 24 * 3600 * 1000;
+        grantedRent = true;
+      }
+    }
+    var label = def.starterLabel || def.name;
+    log("[Xuất Thân • " + label + "] Chọn [" + def.name + "] làm Chủ Nghệ!" + (grantedRent ? " Tặng " + freeDays + " ngày Phòng Thuê Tửu Lâu." : ""));
+    return { ok: true, starterProfessionId: rawId, starterLabel: label, grantedRent: grantedRent };
+  }
+
+  function getOriginLabel(state) {
+    var p = state && state.professions;
+    var cfg = global && global.PROFESSION_CONFIG;
+    if (cfg && typeof cfg.getStarterLabel === "function") {
+      return cfg.getStarterLabel(p && p.starterProfessionId);
+    }
+    return "Tán Tu";
   }
 
   function isUnlocked(state, profId) {
@@ -157,13 +236,15 @@
   }
 
   return Object.freeze({
-    version: "9.14.0",
+    version: "9.14.1",
     getPlayerFloor: getPlayerFloor,
     ensureProfessions: ensureProfessions,
     isUnlocked: isUnlocked,
     getProfessionProgress: getProfessionProgress,
     getSummary: getSummary,
     initiateBrewing: initiateBrewing,
-    setSpecialized: setSpecialized
+    setSpecialized: setSpecialized,
+    applyStarterProfession: applyStarterProfession,
+    getOriginLabel: getOriginLabel
   });
 });

@@ -1007,5 +1007,90 @@ test("16. Gói 4.2 (?v=9.14.0): portals[], Nhà Riêng/Hầm Rượu, Bách Ngh�
   }
 });
 
+// 17. Gói 4.2.1 (?v=9.14.1): Trường Niên 1h..168h, worldDecay Dị Biến, Thúc Ủ dailyCap, batchKey, Đơn Khách Quý, Cooldown 24h & Nghề Khởi Đầu
+test("17. Gói 4.2.1 (?v=9.14.1): Trường Niên, Dị Biến, Thúc Ủ, batchKey, Đơn Khách Quý, Cooldown 24h & Nghề Khởi Đầu", () => {
+  const bd = sandbox.BREWING_DATA;
+  const bs = sandbox.BREWING_SYSTEM;
+  const ps = sandbox.PROFESSION_SYSTEM;
+  const pc = sandbox.PROFESSION_CONFIG;
+  const eh = sandbox.ECONOMY_HELPERS;
+
+  // 1) Đủ pham + 8 đại bậc × 4 tiểu phẩm (1h..168h) & hệ số tuyến tính 1.00x -> 2.28x
+  assert.strictEqual(bd.BREW_REALM_TIERS.length, 9, "Must have pham + 8 realm tiers");
+  assert.strictEqual(bd.BREW_SUB_GRADES.length, 4, "Must have 4 sub-grades");
+  assert.strictEqual(bd.getQualityMultipliers("pham", 0, false).buffMult, 1.0);
+  assert.strictEqual(bd.getQualityMultipliers("tien", 3, false).buffMult, 2.28);
+  assert.strictEqual(bd.getQualityMultipliers("tien", 3, false).drunkMult, 0.6);
+
+  // 2) Trần mở khóa theo nhà / brewing.level / Chuyên Tinh + worldDecay gắn diBien mà không mất vò
+  const st = vm.runInContext("createInitialState()", sandbox);
+  const t0 = 1700000000000;
+  st.linhThach = 20000;
+  st.realmIndex = 12;
+  st.professions = { learned: { alchemy: true, brewing: true }, primaryId: "alchemy", secondaryId: "brewing", specializedId: null, specializedChangedAt: 0, starterProfessionId: "", starterClaimed: false, maxSlots: 2 };
+  st.brewState = { learned: true, level: 2, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
+  st.townState.housing = { ownedTier: 3, rentedTier: 0, rentedUntil: 0 };
+  st.worldDecay = 70; // read-only high decay
+  st.inventory = ["tuu-khuc-co", "herb-thanh-tam-thao", "tuu-khuc-co", "phu-duoc-xich-duong-thao"];
+  // Chặn Đặt Mẻ khi thiếu Tửu Phương Xích Hỏa
+  assert.strictEqual(bs.startBrew(st, 0, "brew-xich-hoa", { deepAging: true }, () => {}, t0).ok, false, "Must block brew-xich-hoa without scroll");
+  assert.strictEqual(bs.startBrew(st, 0, "brew-thanh-phong", { deepAging: true }, () => {}, t0).ok, true);
+  const slot0 = st.brewState.vatSlots["0"];
+  const qAt30h = bs.evaluateVatQuality(st, slot0, slot0.readyAt + 30 * 3600000);
+  assert.strictEqual(qAt30h.t, "dia", "At 30h with Tiểu Viện + Lv2 must reach Địa Tửu");
+  assert.strictEqual(qAt30h.d, true, "High worldDecay at Địa Tửu in <Đại Trạch must trigger diBien without losing vat");
+  assert(st.brewState.vatSlots["0"], "Vat must NOT be deleted on diBien");
+  // Trần Tiểu Viện + Lv2 chặn ở Địa (không lên Huyền)
+  const qAt60h = bs.evaluateVatQuality(st, slot0, slot0.readyAt + 60 * 3600000);
+  assert.strictEqual(qAt60h.t, "dia", "Lv2 must cap at Địa Tửu");
+
+  // 3) Thúc Ủ chặn vượt dailyCap (1/vò/ngày)
+  assert.strictEqual(bs.boostVat(st, 0, "boost-lt", () => {}, slot0.readyAt + 2 * 3600000).ok, true);
+  assert.strictEqual(bs.boostVat(st, 0, "boost-lt", () => {}, slot0.readyAt + 2 * 3600000).ok, false, "Must block 2nd boost on same vat same day");
+
+  // 4) Khui vò chốt cứng brewBatchMeta (cap <= 20, không lên tuổi trong túi) + chọn rõ batchKey
+  const col = bs.collectBrew(st, 0, () => {}, slot0.readyAt + 30 * 3600000);
+  assert.strictEqual(col.ok, true);
+  assert(st.brewBatchMeta["thanh-phong-me-tuu"].length >= 1);
+  // Thêm 1 bình Phàm thường để có 2 nhóm batchKey khác nhau
+  st.inventory.push("thanh-phong-me-tuu");
+  const groups = bs.getBrewBatchGroups(st, "thanh-phong-me-tuu");
+  assert(groups.length >= 2, "Must separate Phàm and Địa/Dị Biến into distinct batchKey groups");
+  const diaBatchKey = groups.find(g => g.t === "dia").batchKey;
+  const sellRes = bs.sellWineToTavern(st, "thanh-phong-me-tuu", { qty: 1, batchKey: diaBatchKey }, () => {});
+  assert.strictEqual(sellRes.ok, true);
+  assert(sellRes.price < eh.getItemValuation("thanh-phong-me-tuu").minMarket, "Normal buyback must stay < minMarket");
+
+  // 5) Đơn Khách Quý dailyCap=1 & từ chối chai thiếu phẩm
+  const vip = bs.getDailyVipOrder(st, t0);
+  assert.strictEqual(bs.fulfillVipOrder(st, "pham|0|0", () => {}, t0).ok, false, "VIP order must reject below minTier");
+  st.inventory.push(vip.itemId);
+  bs.pushBrewBatchMeta(st, vip.itemId, { t: vip.minTierId, p: 0, d: false, ageH: 24 });
+  const vipOk = bs.fulfillVipOrder(st, vip.minTierId + "|0|0", () => {}, t0);
+  assert.strictEqual(vipOk.ok, true, "VIP order must accept matching batchKey >= minTier");
+  assert.strictEqual(bs.fulfillVipOrder(st, vip.minTierId + "|0|0", () => {}, t0).ok, false, "VIP order must enforce dailyCap=1");
+
+  // 6) Cooldown đổi Chuyên Tinh 24h
+  assert.strictEqual(ps.setSpecialized(st, "brewing", () => {}, t0).ok, true);
+  assert.strictEqual(ps.setSpecialized(st, "alchemy", () => {}, t0 + 3600000).ok, false, "Must enforce 24h cooldown on switching specialization");
+  assert.strictEqual(ps.setSpecialized(st, "alchemy", () => {}, t0 + 25 * 3600000).ok, true, "Must allow switching specialization after 24h");
+
+  // 7) Chọn Nghề Khởi Đầu: idempotent, khóa forging/talisman, tặng 3 ngày Phòng Thuê cho Tửu Đạo, gói giá trị thấp, giữ maxSlots=2
+  const stNew = vm.runInContext("createInitialState()", sandbox);
+  assert.strictEqual(ps.applyStarterProfession(stNew, "forging", () => {}, t0).ok, false, "Must block forging starter");
+  assert.strictEqual(ps.applyStarterProfession(stNew, "talisman", () => {}, t0).ok, false, "Must block talisman starter");
+  const stRes = ps.applyStarterProfession(stNew, "brewing", () => {}, t0);
+  assert.strictEqual(stRes.ok, true);
+  assert.strictEqual(stRes.grantedRent, true, "Must grant 3-day free rent to brewing starter without house");
+  assert.strictEqual(stNew.professions.maxSlots, 2, "Must keep maxSlots = 2");
+  assert.strictEqual(ps.getOriginLabel(stNew), "Tửu Đồ");
+  assert.strictEqual(ps.applyStarterProfession(stNew, "alchemy", () => {}, t0).ok, false, "applyStarterProfession must be idempotent (1 time only)");
+  for (const pDef of pc.PROFESSIONS) {
+    for (const kitId of (pDef.starterKit && pDef.starterKit.items) || []) {
+      assert(!kitId.startsWith("tan-phuong-") && !kitId.startsWith("tuu-phuong-"), "Starter kit must NEVER grant scroll items");
+    }
+  }
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

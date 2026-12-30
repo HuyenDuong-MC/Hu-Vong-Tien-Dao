@@ -73,7 +73,7 @@
       hpHealPct: 1.0,
       sanityGain: 60,
       toxicityReduce: 12,
-      desc: "Hồi đầy 100% HP, +60 Minh Tâm và dịu -12% Đan Độc."
+      desc: "Hồi đầy 100% HP, +60 Minh Tâm và dịu -12 điểm Đan Độc."
     })
   ]);
 

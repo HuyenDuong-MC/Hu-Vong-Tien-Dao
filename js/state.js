@@ -161,8 +161,9 @@ function createInitialState() {
       activeQuests: [],
       completedDailyIds: []
     },
-    professions: { learned: {}, primaryId: null, secondaryId: null, specializedId: null, maxSlots: 1 },
-    brewState: { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} },
+    professions: { learned: {}, primaryId: null, secondaryId: null, specializedId: null, specializedChangedAt: 0, starterProfessionId: "", starterClaimed: false, maxSlots: 2 },
+    brewState: { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" },
+    brewBatchMeta: {},
     activeDrinkBuff: null,
     drunkState: { value: 0, level: 0, updatedAt: 0 },
     knownRules: {},
@@ -529,7 +530,7 @@ function sanitizeTownState(raw) {
 }
 
 function sanitizeProfessions(raw) {
-  const base = { learned: {}, primaryId: null, secondaryId: null, specializedId: null, maxSlots: 1 };
+  const base = { learned: {}, primaryId: null, secondaryId: null, specializedId: null, specializedChangedAt: 0, starterProfessionId: "", starterClaimed: false, maxSlots: 2 };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const validIds = { alchemy: true, brewing: true, forging: true, talisman: true };
   if (raw.learned && typeof raw.learned === "object" && !Array.isArray(raw.learned)) {
@@ -540,28 +541,43 @@ function sanitizeProfessions(raw) {
   if (typeof raw.primaryId === "string" && validIds[raw.primaryId] && base.learned[raw.primaryId]) base.primaryId = raw.primaryId;
   if (typeof raw.secondaryId === "string" && validIds[raw.secondaryId] && base.learned[raw.secondaryId]) base.secondaryId = raw.secondaryId;
   if (typeof raw.specializedId === "string" && validIds[raw.specializedId] && base.learned[raw.specializedId]) base.specializedId = raw.specializedId;
-  base.maxSlots = Math.max(1, Math.min(4, Math.floor(Number(raw.maxSlots || 1))));
+  const scAt = Number(raw.specializedChangedAt || 0);
+  base.specializedChangedAt = Number.isFinite(scAt) && scAt > 0 ? Math.floor(scAt) : 0;
+  const spId = typeof raw.starterProfessionId === "string" ? raw.starterProfessionId.trim() : "";
+  base.starterProfessionId = (spId === "none" || validIds[spId]) ? spId : "";
+  base.starterClaimed = Boolean(raw.starterClaimed);
+  base.maxSlots = Math.max(2, Math.min(4, Math.floor(Number(raw.maxSlots || 2))));
   return base;
 }
 
 function sanitizeBrewState(raw) {
-  const base = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} };
+  const base = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   base.learned = Boolean(raw.learned);
   base.level = Math.max(1, Math.min(20, Math.floor(Number(raw.level || 1))));
   base.xp = Math.max(0, Math.min(9999999, Math.floor(Number(raw.xp || 0))));
+  base.boostDailyUsed = Math.max(0, Math.min(50, Math.floor(Number(raw.boostDailyUsed || 0))));
+  base.boostDayKey = typeof raw.boostDayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.boostDayKey.trim()) ? raw.boostDayKey.trim() : "";
+  base.vipOrderClaimedKey = typeof raw.vipOrderClaimedKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.vipOrderClaimedKey.trim()) ? raw.vipOrderClaimedKey.trim() : "";
+  const validTiers = { "": true, pham: true, linh: true, chi: true, my: true, dia: true, huyen: true, hoang: true, thien: true, tien: true };
   if (raw.vatSlots && typeof raw.vatSlots === "object" && !Array.isArray(raw.vatSlots)) {
     Object.keys(raw.vatSlots).slice(0, 8).forEach((k) => {
       const idx = Math.floor(Number(k));
       if (!Number.isFinite(idx) || idx < 0 || idx > 5) return;
       const v = raw.vatSlots[k];
       if (!v || typeof v !== "object" || typeof v.recipeId !== "string" || !v.recipeId.trim()) return;
+      const dct = typeof v.decayCheckedTier === "string" ? v.decayCheckedTier.trim() : "";
       base.vatSlots[String(idx)] = {
         recipeId: v.recipeId.trim().slice(0, 48),
         startedAt: Number.isFinite(Number(v.startedAt)) && Number(v.startedAt) > 0 ? Math.floor(Number(v.startedAt)) : 0,
         readyAt: Number.isFinite(Number(v.readyAt)) && Number(v.readyAt) > 0 ? Math.floor(Number(v.readyAt)) : 0,
         spoilAt: Number.isFinite(Number(v.spoilAt)) && Number(v.spoilAt) > 0 ? Math.floor(Number(v.spoilAt)) : 0,
-        deepAging: Boolean(v.deepAging)
+        deepAging: Boolean(v.deepAging),
+        boostedAt: Number.isFinite(Number(v.boostedAt)) && Number(v.boostedAt) > 0 ? Math.floor(Number(v.boostedAt)) : 0,
+        boostCountToday: Math.max(0, Math.min(10, Math.floor(Number(v.boostCountToday || 0)))),
+        bonusAgeMs: Number.isFinite(Number(v.bonusAgeMs)) && Number(v.bonusAgeMs) > 0 ? Math.min(168 * 3600 * 1000, Math.floor(Number(v.bonusAgeMs))) : 0,
+        diBien: Boolean(v.diBien),
+        decayCheckedTier: validTiers[dct] ? dct : ""
       };
     });
   }
@@ -573,6 +589,29 @@ function sanitizeBrewState(raw) {
     });
   }
   return base;
+}
+
+function sanitizeBrewBatchMeta(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const validTiers = { pham: true, linh: true, chi: true, my: true, dia: true, huyen: true, hoang: true, thien: true, tien: true };
+  Object.keys(raw).slice(0, 32).forEach((itemId) => {
+    if (typeof itemId !== "string" || !itemId.trim() || itemId.length > 64) return;
+    const arr = raw[itemId];
+    if (!Array.isArray(arr) || !arr.length) return;
+    const cleaned = [];
+    for (let i = 0; i < arr.length; i++) {
+      const rec = arr[i];
+      if (!rec || typeof rec !== "object") continue;
+      const t = typeof rec.t === "string" && validTiers[rec.t.trim()] ? rec.t.trim() : "pham";
+      const p = Math.max(0, Math.min(3, Math.floor(Number(rec.p || 0))));
+      const d = Boolean(rec.d);
+      const ageH = Math.max(0, Math.min(168, Math.round(Number(rec.ageH || 0) * 10) / 10));
+      cleaned.push({ t, p, d, ageH });
+    }
+    if (cleaned.length) out[itemId.trim()] = cleaned.slice(-20);
+  });
+  return out;
 }
 
 function sanitizeActiveDrinkBuff(raw) {
@@ -839,6 +878,7 @@ function normalizeOuterRingState(state, parsed) {
   state.townState = sanitizeTownState(parsed && parsed.townState ? parsed.townState : state.townState);
   state.professions = sanitizeProfessions(parsed && parsed.professions ? parsed.professions : state.professions);
   state.brewState = sanitizeBrewState(parsed && parsed.brewState ? parsed.brewState : state.brewState);
+  state.brewBatchMeta = sanitizeBrewBatchMeta(parsed && parsed.brewBatchMeta ? parsed.brewBatchMeta : state.brewBatchMeta);
   state.activeDrinkBuff = sanitizeActiveDrinkBuff(parsed && parsed.activeDrinkBuff != null ? parsed.activeDrinkBuff : state.activeDrinkBuff);
   state.drunkState = sanitizeDrunkState(parsed && parsed.drunkState ? parsed.drunkState : state.drunkState);
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))

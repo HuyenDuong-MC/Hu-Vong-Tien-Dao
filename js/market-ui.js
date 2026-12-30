@@ -825,6 +825,12 @@
           const priceEl = root.querySelector("#mkt-sell-price");
           const rawPrice = priceEl?.validity?.badInput ? NaN : priceEl?.value;
           if (!itemId) return;
+          if (typeof BREWING_SYSTEM !== "undefined" && typeof gameState !== "undefined" && typeof BREWING_SYSTEM.getBrewBatchGroups === "function") {
+            const bGrps = BREWING_SYSTEM.getBrewBatchGroups(gameState, itemId);
+            if (bGrps.some((g) => g.t !== "pham" || g.d)) {
+              logFn("[Vạn Bảo Lâu] ⚠ Chợ P2P hiện chưa mang theo phẩm cấp Trường Niên / Dị Biến — người mua sẽ nhận phẩm nền.");
+            }
+          }
           listSubmit.disabled = true;
           try {
             await MARKET_SERVICE.listItem(itemId, rawPrice, logFn);

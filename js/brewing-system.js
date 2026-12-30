@@ -186,19 +186,241 @@
     var deepAging = Boolean(opts.deepAging && hDef.deepAging);
     var baseDur = Math.round(rec.durationMs * Number(hDef.brewTimeMult || 1.0));
     var readyAt = now + baseDur + (deepAging ? DEEP_AGING_EXTRA_MS : 0);
-    var spoilAt = readyAt + (deepAging ? rec.overfermentMs * 2 : rec.overfermentMs);
+    // Ủ Sâu Trường Niên (Tiểu Viện+) không bị quá hạn spoil để tích tuổi đến 168h
+    var spoilAt = deepAging ? 0 : (readyAt + rec.overfermentMs);
 
     bs.vatSlots[key] = {
       recipeId: rec.id,
       startedAt: now,
       readyAt: readyAt,
       spoilAt: spoilAt,
-      deepAging: deepAging
+      deepAging: deepAging,
+      boostedAt: 0,
+      boostCountToday: 0,
+      bonusAgeMs: 0,
+      diBien: false,
+      decayCheckedTier: ""
     };
-    log("[Hầm Rượu] Đặt mẻ [" + rec.name + "]" + (deepAging ? " (Ủ Sâu Trần Niên)" : "") + " vào Vò #" + (idx + 1) + "!");
+    log("[Hầm Rượu] Đặt mẻ [" + rec.name + "]" + (deepAging ? " (Ủ Sâu Trường Niên)" : "") + " vào Vò #" + (idx + 1) + "!");
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     if (global && typeof global.render === "function") global.render();
     return { ok: true, slot: bs.vatSlots[key] };
+  }
+
+  // === TRƯỜNG NIÊN (DATE.NOW()) & RỦI RO WORLD_DECAY ===
+  function getMaxAllowedRealmInfo(state, nowMs) {
+    var bd = global && global.BREWING_DATA;
+    var tiers = (bd && bd.BREW_REALM_TIERS) || [];
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var hTier = getEffectiveHousingTier(state, now);
+    var bs = ensureBrewState(state);
+    var isSpec = Boolean(state && state.professions && state.professions.specializedId === "brewing");
+    var maxOrder = 0;
+    var capReason = "";
+    for (var i = 1; i < tiers.length; i++) {
+      var t = tiers[i];
+      if (hTier < t.minHousingTier) {
+        capReason = "Chạm trần nhà (cần bậc " + t.minHousingTier + " để lên " + t.label + ")";
+        break;
+      }
+      if (bs.level < t.minBrewLevel) {
+        capReason = "Chạm trần Tửu Đạo (cần Lv." + t.minBrewLevel + " để lên " + t.label + ")";
+        break;
+      }
+      if (t.requireSpecialized && !isSpec) {
+        capReason = "Cần Chuyên Tinh Tửu Đạo để đột phá " + t.label;
+        break;
+      }
+      maxOrder = t.order;
+    }
+    return { maxOrder: maxOrder, capReason: capReason, housingTier: hTier, brewLevel: bs.level, isSpecialized: isSpec };
+  }
+
+  function evaluateVatQuality(state, slot, nowMs) {
+    var bd = global && global.BREWING_DATA;
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    if (!slot || !slot.recipeId || !bd || !Array.isArray(bd.BREW_REALM_TIERS)) {
+      return { t: "pham", p: 0, d: false, ageH: 0, step: 0, label: "Phàm Tửu", progressPct: 0, nextTarget: null, capReason: "" };
+    }
+    var readyAt = Number(slot.readyAt || 0);
+    if (now < readyAt) {
+      return { t: "pham", p: 0, d: Boolean(slot.diBien), ageH: 0, step: 0, label: "Đang lên men", progressPct: 0, nextTarget: null, capReason: "" };
+    }
+    var rawAgeMs = Math.max(0, now - readyAt) + Math.max(0, Number(slot.bonusAgeMs || 0));
+    var maxH = Number(bd.MAX_AGE_HOURS || 168);
+    var ageH = Math.min(maxH, Math.round((rawAgeMs / 3600000) * 100) / 100);
+    var capInfo = getMaxAllowedRealmInfo(state, now);
+    var tiers = bd.BREW_REALM_TIERS;
+
+    var bestT = "pham";
+    var bestP = 0;
+    var bestOrder = 0;
+    var prevHours = 0;
+    var nextTarget = null;
+    var hitCapReason = "";
+
+    for (var ti = 1; ti < tiers.length; ti++) {
+      var td = tiers[ti];
+      if (td.order > capInfo.maxOrder) {
+        if (!hitCapReason) hitCapReason = capInfo.capReason;
+        break;
+      }
+      for (var pi = 0; pi < 4; pi++) {
+        var reqH = Number(td.hours[pi]);
+        if (ageH >= reqH) {
+          bestT = td.id;
+          bestP = pi;
+          bestOrder = td.order;
+          prevHours = reqH;
+        } else if (!nextTarget) {
+          nextTarget = {
+            t: td.id,
+            p: pi,
+            label: bd.formatQualityLabel(td.id, pi, false),
+            targetHours: reqH,
+            remainingMs: Math.max(0, Math.round((reqH - ageH) * 3600000))
+          };
+        }
+      }
+    }
+
+    // Kiểm rủi ro worldDecay read-only (1 lần mỗi đại bậc dia..tien nếu hầm chưa đạt Đại Trạch)
+    if (bestOrder >= 4 && !slot.diBien && slot.decayCheckedTier !== bestT) {
+      slot.decayCheckedTier = bestT;
+      var decayVal = (global && global.WORLD_DECAY && typeof global.WORLD_DECAY.getDecay === "function")
+        ? Number(global.WORLD_DECAY.getDecay() || 0)
+        : Number((state && state.worldDecay) || 0);
+      if (decayVal >= 55 && capInfo.housingTier < 4) {
+        slot.diBien = true;
+      }
+    }
+
+    var progressPct = 100;
+    if (nextTarget) {
+      var span = Math.max(0.1, nextTarget.targetHours - prevHours);
+      progressPct = Math.max(0, Math.min(99, Math.round(((ageH - prevHours) / span) * 100)));
+    }
+    var step = bd.getStepForTierSub(bestT, bestP);
+    return {
+      t: bestT,
+      p: bestP,
+      d: Boolean(slot.diBien),
+      ageH: Math.round(ageH * 10) / 10,
+      step: step,
+      order: bestOrder,
+      label: bd.formatQualityLabel(bestT, bestP, Boolean(slot.diBien)),
+      progressPct: progressPct,
+      nextTarget: nextTarget,
+      capReason: nextTarget ? "" : hitCapReason
+    };
+  }
+
+  function makeBatchKey(rec) {
+    if (!rec || typeof rec !== "object") return "pham|0|0";
+    var t = String(rec.t || "pham");
+    var p = Math.max(0, Math.min(3, Math.floor(Number(rec.p || 0))));
+    var d = rec.d ? 1 : 0;
+    return t + "|" + p + "|" + d;
+  }
+
+  function parseBatchKey(key) {
+    var parts = String(key || "pham|0|0").split("|");
+    return {
+      t: parts[0] || "pham",
+      p: Math.max(0, Math.min(3, Math.floor(Number(parts[1] || 0)))),
+      d: parts[2] === "1"
+    };
+  }
+
+  function pushBrewBatchMeta(state, itemId, rec) {
+    if (!state || !itemId || itemId === "hu-tuu-chua") return;
+    if (!state.brewBatchMeta || typeof state.brewBatchMeta !== "object") state.brewBatchMeta = {};
+    if (!Array.isArray(state.brewBatchMeta[itemId])) state.brewBatchMeta[itemId] = [];
+    state.brewBatchMeta[itemId].push({
+      t: String((rec && rec.t) || "pham"),
+      p: Math.max(0, Math.min(3, Math.floor(Number((rec && rec.p) || 0)))),
+      d: Boolean(rec && rec.d),
+      ageH: Math.max(0, Math.min(168, Math.round(Number((rec && rec.ageH) || 0) * 10) / 10))
+    });
+    if (state.brewBatchMeta[itemId].length > 20) {
+      state.brewBatchMeta[itemId] = state.brewBatchMeta[itemId].slice(-20);
+    }
+  }
+
+  function getBrewBatchGroups(state, itemId) {
+    var inv = Array.isArray(state && state.inventory) ? state.inventory : [];
+    var totalCount = 0;
+    for (var i = 0; i < inv.length; i++) {
+      if (inv[i] === itemId) totalCount += 1;
+    }
+    if (totalCount <= 0) return [];
+    var bd = global && global.BREWING_DATA;
+    var metaArr = (state && state.brewBatchMeta && Array.isArray(state.brewBatchMeta[itemId]))
+      ? state.brewBatchMeta[itemId]
+      : [];
+    var map = Object.create(null);
+    var tagged = Math.min(totalCount, metaArr.length);
+    for (var j = 0; j < tagged; j++) {
+      var rec = metaArr[j];
+      var bk = makeBatchKey(rec);
+      if (!map[bk]) {
+        map[bk] = {
+          batchKey: bk,
+          t: rec.t || "pham",
+          p: Number(rec.p || 0),
+          d: Boolean(rec.d),
+          ageH: Number(rec.ageH || 0),
+          count: 0,
+          label: bd ? bd.formatQualityLabel(rec.t, rec.p, rec.d) : bk,
+          order: bd ? bd.getRealmTierDef(rec.t).order : 0,
+          step: bd ? bd.getStepForTierSub(rec.t, rec.p) : 0
+        };
+      }
+      map[bk].count += 1;
+    }
+    var untagged = totalCount - tagged;
+    if (untagged > 0) {
+      var defKey = "pham|0|0";
+      if (!map[defKey]) {
+        map[defKey] = {
+          batchKey: defKey,
+          t: "pham",
+          p: 0,
+          d: false,
+          ageH: 0,
+          count: 0,
+          label: bd ? bd.formatQualityLabel("pham", 0, false) : "Phàm Tửu",
+          order: 0,
+          step: 0
+        };
+      }
+      map[defKey].count += untagged;
+    }
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      if (b.step !== a.step) return b.step - a.step;
+      if (b.d !== a.d) return b.d ? 1 : -1;
+      return b.count - a.count;
+    });
+  }
+
+  function popBrewBatchRecord(state, itemId, batchKey) {
+    if (!state || !itemId || !state.brewBatchMeta || !Array.isArray(state.brewBatchMeta[itemId])) {
+      return batchKey ? parseBatchKey(batchKey) : { t: "pham", p: 0, d: false, ageH: 0 };
+    }
+    var arr = state.brewBatchMeta[itemId];
+    if (batchKey) {
+      for (var i = 0; i < arr.length; i++) {
+        if (makeBatchKey(arr[i]) === batchKey) {
+          var hit = arr.splice(i, 1)[0];
+          if (arr.length === 0) delete state.brewBatchMeta[itemId];
+          return hit;
+        }
+      }
+      return parseBatchKey(batchKey);
+    }
+    var first = arr.shift() || { t: "pham", p: 0, d: false, ageH: 0 };
+    if (arr.length === 0) delete state.brewBatchMeta[itemId];
+    return first;
   }
 
   function collectBrew(state, slotIdx, logFn, nowMs) {
@@ -216,13 +438,22 @@
     var rec = global && global.BREWING_DATA && global.BREWING_DATA.getRecipeById(slot.recipeId);
     var spoiled = Boolean(slot.spoilAt && now > slot.spoilAt);
     var outId = spoiled ? "hu-tuu-chua" : (rec ? rec.outputId : "hu-tuu-chua");
+    var qual = spoiled ? { t: "pham", p: 0, d: false, ageH: 0, label: "Phàm Tửu" } : evaluateVatQuality(state, slot, now);
+
     if (!Array.isArray(state.inventory)) state.inventory = [];
     state.inventory.push(outId);
-    // Nếu Ủ Sâu Trần Niên mà không hỏng -> tặng thêm 1 bình (hoặc ghi dấu buff kéo dài)
     var bonusQty = (!spoiled && slot.deepAging) ? 1 : 0;
     if (bonusQty > 0) state.inventory.push(outId);
+
+    // Chốt cứng phẩm cấp vào brewBatchMeta (miễn hu-tuu-chua; không tự lên tuổi trong túi)
+    if (!spoiled && outId !== "hu-tuu-chua") {
+      for (var q = 0; q < 1 + bonusQty; q++) {
+        pushBrewBatchMeta(state, outId, qual);
+      }
+    }
+
     delete bs.vatSlots[key];
-    var xpAdd = spoiled ? 5 : Number((rec && rec.xpGain) || 15);
+    var xpAdd = spoiled ? 5 : Number((rec && rec.xpGain) || 15) + Math.floor(Number(qual.step || 0) * 1.5);
     bs.xp += xpAdd;
     var reqXp = 40 + (bs.level - 1) * 35;
     while (bs.level < 20 && bs.xp >= reqXp) {
@@ -230,10 +461,80 @@
       bs.level += 1;
       reqXp = 40 + (bs.level - 1) * 35;
     }
-    log("[Hầm Rượu] Khui Vò #" + (Number(key) + 1) + ": thu " + (1 + bonusQty) + " × [" + outId + "]" + (spoiled ? " (quá hạn!)" : (slot.deepAging ? " (Trần Niên!)" : "")) + " • +" + xpAdd + " XP Tửu Đạo.");
+    log("[Hầm Rượu] Khui Vò #" + (Number(key) + 1) + ": thu " + (1 + bonusQty) + " × [" + outId + "]" + (spoiled ? " (quá hạn!)" : " [" + qual.label + "]") + " • +" + xpAdd + " XP Tửu Đạo.");
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     if (global && typeof global.render === "function") global.render();
-    return { ok: true, outId: outId, qty: 1 + bonusQty, spoiled: spoiled, deepAging: Boolean(slot.deepAging) };
+    return { ok: true, outId: outId, qty: 1 + bonusQty, spoiled: spoiled, deepAging: Boolean(slot.deepAging), quality: qual };
+  }
+
+  // === THÚC Ủ TẠI BẾP CHƯNG CẤT ===
+  function syncBoostDay(state, nowMs) {
+    var bs = ensureBrewState(state);
+    var today = (global && global.TOWN_SYSTEM && typeof global.TOWN_SYSTEM.getDayKey === "function")
+      ? global.TOWN_SYSTEM.getDayKey(nowMs)
+      : new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString().slice(0, 10);
+    if (bs.boostDayKey !== today) {
+      bs.boostDayKey = today;
+      bs.boostDailyUsed = 0;
+      Object.keys(bs.vatSlots || {}).forEach(function (k) {
+        if (bs.vatSlots[k]) bs.vatSlots[k].boostCountToday = 0;
+      });
+    }
+    return bs;
+  }
+
+  function boostVat(state, slotIdx, costOptId, logFn, nowMs) {
+    var log = typeof logFn === "function" ? logFn : function () {};
+    if (!state || state.isDead) return { ok: false, reason: "Trạng thái không hợp lệ." };
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var bd = global && global.BREWING_DATA;
+    var cfg = (bd && bd.BOOST_CONFIG) || { dailyCapTotal: 3, dailyCapPerVat: 1, minBonusHours: 0.5, maxBonusHours: 6, costOptions: [] };
+    var bs = syncBoostDay(state, now);
+    if (bs.boostDailyUsed >= cfg.dailyCapTotal) {
+      return { ok: false, reason: "Đã dùng hết " + cfg.dailyCapTotal + " lượt Thúc Ủ hôm nay." };
+    }
+    var key = String(Math.floor(Number(slotIdx)));
+    var slot = bs.vatSlots[key];
+    if (!slot || !slot.recipeId) return { ok: false, reason: "Vò #" + (Number(key) + 1) + " đang trống." };
+    if (slot.spoilAt && now > slot.spoilAt) return { ok: false, reason: "Vò đã quá hạn, hãy khui bỏ trước." };
+    if (Number(slot.boostCountToday || 0) >= cfg.dailyCapPerVat) {
+      return { ok: false, reason: "Vò #" + (Number(key) + 1) + " đã được Thúc Ủ hôm nay (tối đa 1 lần/vò/ngày)." };
+    }
+    var opt = (cfg.costOptions || []).find(function (o) { return o.id === costOptId; }) || (cfg.costOptions && cfg.costOptions[0]);
+    if (!opt) return { ok: false, reason: "Tùy chọn Thúc Ủ không hợp lệ." };
+
+    if (opt.costLt > 0) {
+      var lt = Math.max(0, Math.floor(Number(state.linhThach || 0)));
+      if (lt < opt.costLt) return { ok: false, reason: "Thiếu Linh Thạch (cần " + opt.costLt + " Hạ)." };
+      state.linhThach = lt - opt.costLt;
+    } else if (opt.itemId) {
+      var inv = Array.isArray(state.inventory) ? state.inventory : [];
+      var idx = inv.indexOf(opt.itemId);
+      if (idx < 0) return { ok: false, reason: "Thiếu nguyên liệu [" + opt.label + "]." };
+      inv.splice(idx, 1);
+    }
+
+    var bonusH = 0;
+    if (now < Number(slot.readyAt || 0)) {
+      var remMs = Math.max(0, Number(slot.readyAt) - now);
+      var cutMs = Math.round(remMs * Number(opt.ratio || 0.25));
+      slot.readyAt = Math.max(now, Number(slot.readyAt) - cutMs);
+      bonusH = Math.round((cutMs / 3600000) * 100) / 100;
+    } else {
+      var qBefore = evaluateVatQuality(state, slot, now);
+      var stepSpanH = qBefore.nextTarget ? Math.max(cfg.minBonusHours, (qBefore.nextTarget.remainingMs / 3600000)) : cfg.minBonusHours;
+      bonusH = Math.min(cfg.maxBonusHours, Math.max(cfg.minBonusHours, Math.round(stepSpanH * Number(opt.ratio || 0.25) * 10) / 10));
+      slot.bonusAgeMs = Math.min(168 * 3600 * 1000, Math.max(0, Number(slot.bonusAgeMs || 0)) + Math.round(bonusH * 3600000));
+    }
+    slot.boostedAt = now;
+    slot.boostCountToday = Number(slot.boostCountToday || 0) + 1;
+    bs.boostDailyUsed += 1;
+
+    var qAfter = evaluateVatQuality(state, slot, now);
+    log("[Bếp Chưng Cất] Thúc Ủ Vò #" + (Number(key) + 1) + " bằng " + opt.label + " (+" + bonusH + "h) → " + qAfter.label + ".");
+    if (global && typeof global.saveGameState === "function") global.saveGameState(state);
+    if (global && typeof global.render === "function") global.render();
+    return { ok: true, bonusH: bonusH, quality: qAfter, boostDailyUsed: bs.boostDailyUsed, dailyCapTotal: cfg.dailyCapTotal };
   }
 
   // === TÚY Ý & ACTIVE DRINK BUFF (KHÔNG CỘNG ĐAN ĐỘC) ===
@@ -253,7 +554,7 @@
     return state.activeDrinkBuff;
   }
 
-  function consumeDrink(itemOrState, stateOrItemId, logFn, nowMs) {
+  function consumeDrink(itemOrState, stateOrItemId, logFn, nowMs, batchKey) {
     var log = typeof logFn === "function" ? logFn : function () {};
     var item = null;
     var state = null;
@@ -268,29 +569,42 @@
     }
     if (!item || !state) return { ok: false, reason: "Vật phẩm không hợp lệ." };
     var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var bd = global && global.BREWING_DATA;
+    var batchRec = (item.id !== "hu-tuu-chua") ? popBrewBatchRecord(state, item.id, batchKey) : { t: "pham", p: 0, d: false, ageH: 0 };
+    var mults = bd && typeof bd.getQualityMultipliers === "function"
+      ? bd.getQualityMultipliers(batchRec.t, batchRec.p, batchRec.d)
+      : { step: 0, buffMult: 1, durationMult: 1, drunkMult: 1 };
+    var qLabel = bd && typeof bd.formatQualityLabel === "function"
+      ? bd.formatQualityLabel(batchRec.t, batchRec.p, batchRec.d)
+      : "Phàm Tửu";
+
     var db = item.drinkBuff || null;
     if (db) {
       var curDrunk = getDrunkValue(state, now);
-      var nextDrunk = Math.min(100, Math.round((curDrunk + Number(db.drunkAdd || 10)) * 10) / 10);
+      var drunkAdd = Number(db.drunkAdd || 10) * mults.drunkMult * (batchRec.d ? 1.25 : 1);
+      var nextDrunk = Math.min(100, Math.round((curDrunk + drunkAdd) * 10) / 10);
       state.drunkState = { value: nextDrunk, level: nextDrunk, updatedAt: now };
+      if (batchRec.d) {
+        state.sanity = Math.max(0, Math.round((Number(state.sanity || 0) - 5) * 10) / 10);
+      }
       // 1 khe duy nhất: uống chai mới ghi đè chai cũ, KHÔNG chạm pillToxicity
       state.activeDrinkBuff = {
         id: item.id,
         drinkId: item.id,
-        name: db.name || item.name,
-        expiresAt: now + Number(db.durationMs || 15 * 60 * 1000),
-        atkPct: Number(db.atkPct || 0),
-        defPct: Number(db.defPct || 0),
-        dodgeBonusPct: Number(db.dodgeBonusPct || 0),
-        critBonusPct: Number(db.critBonusPct || 0),
-        moveSpeedPct: Number(db.moveSpeedPct || 0),
-        qiRatePct: Number(db.qiRatePct || 0),
-        sanitySavePct: Number(db.sanitySavePct || 0),
-        summary: db.summary || ""
+        name: (db.name || item.name) + (batchRec.t !== "pham" || batchRec.d ? (" (" + qLabel + ")") : ""),
+        expiresAt: now + Math.round(Number(db.durationMs || 15 * 60 * 1000) * mults.durationMult),
+        atkPct: Number((Number(db.atkPct || 0) * mults.buffMult).toFixed(3)),
+        defPct: Number((Number(db.defPct || 0) * mults.buffMult).toFixed(3)),
+        dodgeBonusPct: Number((Number(db.dodgeBonusPct || 0) * mults.buffMult).toFixed(3)),
+        critBonusPct: Number((Number(db.critBonusPct || 0) * mults.buffMult).toFixed(3)),
+        moveSpeedPct: Number((Number(db.moveSpeedPct || 0) * mults.buffMult).toFixed(3)),
+        qiRatePct: Number((Number(db.qiRatePct || 0) * mults.buffMult).toFixed(3)),
+        sanitySavePct: Number((Number(db.sanitySavePct || 0) * mults.buffMult).toFixed(3)),
+        summary: (db.summary || "") + (mults.step > 0 || batchRec.d ? (" • " + qLabel + " ×" + mults.buffMult) : "")
       };
-      log("[Linh Tửu] Uống [" + item.name + "] → " + (db.summary || db.name) + " • Túy Ý: " + nextDrunk + "/100 (không tăng Đan Độc).");
+      log("[Linh Tửu] Uống [" + item.name + "] (" + qLabel + ") → ×" + mults.buffMult + " • Túy Ý: " + nextDrunk + "/100 (0 Đan Độc).");
     }
-    return { ok: true, drinkId: item.id };
+    return { ok: true, drinkId: item.id, quality: batchRec, mults: mults };
   }
 
   function getHousingStatus(state, nowMs) {
@@ -318,11 +632,11 @@
     var bs = ensureBrewState(state);
     var vat = (bs.vatSlots && bs.vatSlots[String(idx)]) || null;
     var unlocked = idx < unlockedCount || Boolean(vat && vat.recipeId);
-    if (!unlocked) return { unlocked: false, status: "locked", vat: null };
-    if (!vat || !vat.recipeId) return { unlocked: true, status: "empty", vat: null };
-    if (vat.spoilAt > 0 && now >= vat.spoilAt) return { unlocked: true, status: "spoiled", vat: vat };
-    if (now >= vat.readyAt) return { unlocked: true, status: "ready", vat: vat };
-    return { unlocked: true, status: "fermenting", vat: vat };
+    if (!unlocked) return { unlocked: false, status: "locked", vat: null, quality: null };
+    if (!vat || !vat.recipeId) return { unlocked: true, status: "empty", vat: null, quality: null };
+    if (vat.spoilAt > 0 && now >= vat.spoilAt) return { unlocked: true, status: "spoiled", vat: vat, quality: null };
+    if (now >= vat.readyAt) return { unlocked: true, status: "ready", vat: vat, quality: evaluateVatQuality(state, vat, now) };
+    return { unlocked: true, status: "fermenting", vat: vat, quality: null };
   }
 
   // === GIAO THƯƠNG KHO RƯỢU QUÁN (TỬU LÂU) ===
@@ -377,7 +691,7 @@
     var val = eh && typeof eh.getItemValuation === "function" ? eh.getItemValuation(itemId) : null;
     if (!val) return 0;
     var minM = Math.max(2, Math.floor(Number(val.minMarket || 10)));
-    return Math.max(1, Math.min(minM - 2, Math.floor(minM * 0.78)));
+    return Math.max(1, Math.min(minM - 1, Math.floor(minM * 0.78)));
   }
 
   function getWineSellCandidates(state) {
@@ -385,46 +699,67 @@
     var bd = global && global.BREWING_DATA;
     var eh = global && global.ECONOMY_HELPERS;
     if (!bd || typeof bd.getItemById !== "function") return [];
-    var counts = Object.create(null);
+    var seen = Object.create(null);
+    var out = [];
     inv.forEach(function (id) {
+      if (seen[id]) return;
       var it = bd.getItemById(id);
-      if (it && it.isDrink) counts[id] = (counts[id] || 0) + 1;
-    });
-    return Object.keys(counts).map(function (id) {
-      var it = bd.getItemById(id);
+      if (!it || !it.isDrink) return;
+      seen[id] = true;
       var val = eh && typeof eh.getItemValuation === "function" ? eh.getItemValuation(id) : null;
-      return {
-        id: id,
-        name: it.name,
-        rarity: it.rarity || "Phàm",
-        count: counts[id],
-        unitPrice: getWineBuybackPrice(id),
-        minMarket: val ? val.minMarket : 0
-      };
+      var groups = getBrewBatchGroups(state, id);
+      groups.forEach(function (g) {
+        out.push({
+          id: id,
+          batchKey: g.batchKey,
+          qualityLabel: g.label,
+          t: g.t,
+          p: g.p,
+          d: g.d,
+          name: it.name,
+          rarity: it.rarity || "Phàm",
+          count: g.count,
+          unitPrice: getWineBuybackPrice(id),
+          minMarket: val ? val.minMarket : 0
+        });
+      });
     });
+    return out;
   }
 
-  function sellWineToTavern(state, itemId, qtyOrLogFn, maybeLogFn) {
+  function sellWineToTavern(state, itemId, qtyOrOpts, maybeLogFn) {
     var qty = 1;
+    var batchKey = "";
     var log = function () {};
-    if (typeof qtyOrLogFn === "function") {
-      log = qtyOrLogFn;
+    if (typeof qtyOrOpts === "function") {
+      log = qtyOrOpts;
+    } else if (qtyOrOpts && typeof qtyOrOpts === "object") {
+      qty = Math.max(1, Math.floor(Number(qtyOrOpts.qty || 1)));
+      batchKey = String(qtyOrOpts.batchKey || "");
+      if (typeof maybeLogFn === "function") log = maybeLogFn;
     } else {
-      qty = Math.max(1, Math.floor(Number(qtyOrLogFn || 1)));
+      qty = Math.max(1, Math.floor(Number(qtyOrOpts || 1)));
       if (typeof maybeLogFn === "function") log = maybeLogFn;
     }
     if (!state || state.isDead) return { ok: false, reason: "Trạng thái không hợp lệ." };
     var bItem = global && global.BREWING_DATA && global.BREWING_DATA.getItemById(itemId);
     if (!bItem) return { ok: false, reason: "Kho Rượu Quán chỉ thu mua rượu & men." };
     var inv = Array.isArray(state.inventory) ? state.inventory : [];
+    var groups = getBrewBatchGroups(state, itemId);
+    var avail = batchKey
+      ? (groups.find(function (g) { return g.batchKey === batchKey; }) || { count: 0 }).count
+      : inv.filter(function (x) { return x === itemId; }).length;
+    var toSell = Math.min(qty, avail);
+    if (toSell <= 0) return { ok: false, reason: "Không có chai phù hợp trong Kho Đồ." };
+
     var sold = 0;
-    for (var i = 0; i < qty; i++) {
+    for (var i = 0; i < toSell; i++) {
       var idx = inv.indexOf(itemId);
       if (idx < 0) break;
       inv.splice(idx, 1);
+      if (itemId !== "hu-tuu-chua") popBrewBatchRecord(state, itemId, batchKey);
       sold += 1;
     }
-    if (sold <= 0) return { ok: false, reason: "Không có trong Kho Đồ." };
     var unitPrice = getWineBuybackPrice(itemId);
     var total = unitPrice * sold;
     state.linhThach = Math.max(0, Math.floor(Number(state.linhThach || 0))) + total;
@@ -432,6 +767,83 @@
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     if (global && typeof global.render === "function") global.render();
     return { ok: true, qty: sold, price: unitPrice, total: total };
+  }
+
+  // === ĐƠN THU MUA KHÁCH QUÝ (1 ĐƠN TẤT ĐỊNH / NGÀY) ===
+  function _hashSeed(str) {
+    var h = 2166136261 >>> 0;
+    var s = String(str || "");
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+
+  function getDailyVipOrder(state, nowMs) {
+    var bd = global && global.BREWING_DATA;
+    var cfg = (bd && bd.VIP_ORDER_CONFIG) || { dailyCap: 1, affinityGain: 5, eligibleItemIds: ["thanh-phong-me-tuu"], rewardMultByTierOrder: [1, 1.35], rareRumors: [] };
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var dayKey = (global && global.TOWN_SYSTEM && typeof global.TOWN_SYSTEM.getDayKey === "function")
+      ? global.TOWN_SYSTEM.getDayKey(now)
+      : new Date(now).toISOString().slice(0, 10);
+    var h = _hashSeed(dayKey + "vip-brew");
+    var itemIds = cfg.eligibleItemIds || ["thanh-phong-me-tuu"];
+    var itemId = itemIds[h % itemIds.length];
+    var itemDef = bd ? bd.getItemById(itemId) : null;
+    var capInfo = getMaxAllowedRealmInfo(state, now);
+    var targetOrder = Math.max(1, Math.min(Math.max(1, capInfo.maxOrder), 1 + (h % Math.max(1, capInfo.maxOrder))));
+    var tierDef = (bd && bd.BREW_REALM_TIERS && bd.BREW_REALM_TIERS[targetOrder]) || { id: "linh", label: "Linh Tửu", order: 1 };
+    var eh = global && global.ECONOMY_HELPERS;
+    var val = eh && typeof eh.getItemValuation === "function" ? eh.getItemValuation(itemId) : { basePrice: 65, minMarket: 26 };
+    var mult = Number((cfg.rewardMultByTierOrder && cfg.rewardMultByTierOrder[targetOrder]) || 1.5);
+    var normalBp = getWineBuybackPrice(itemId);
+    var rewardLt = Math.max(normalBp + 25, Math.round(Number(val.basePrice || 65) * mult));
+    var bs = ensureBrewState(state);
+    var claimed = bs.vipOrderClaimedKey === dayKey;
+    var eligibleBatches = getBrewBatchGroups(state, itemId).filter(function (g) { return g.order >= targetOrder; });
+    return {
+      dayKey: dayKey,
+      itemId: itemId,
+      itemName: itemDef ? itemDef.name : itemId,
+      itemRarity: itemDef ? itemDef.rarity : "Hạ",
+      minTierId: tierDef.id,
+      minTierOrder: targetOrder,
+      minTierLabel: tierDef.label,
+      rewardLt: rewardLt,
+      affinityGain: Number(cfg.affinityGain || 5),
+      claimed: claimed,
+      eligibleBatches: eligibleBatches
+    };
+  }
+
+  function fulfillVipOrder(state, batchKey, logFn, nowMs) {
+    var log = typeof logFn === "function" ? logFn : function () {};
+    if (!state || state.isDead) return { ok: false, reason: "Trạng thái không hợp lệ." };
+    var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    var order = getDailyVipOrder(state, now);
+    if (order.claimed) return { ok: false, reason: "Đơn Khách Quý hôm nay đã hoàn thành (1 đơn/ngày)." };
+    var chosen = order.eligibleBatches.find(function (g) { return g.batchKey === batchKey; });
+    if (!chosen) {
+      return { ok: false, reason: "Cần chọn đúng 1 bình [" + order.itemName + "] đạt từ " + order.minTierLabel + " trở lên." };
+    }
+    var inv = Array.isArray(state.inventory) ? state.inventory : [];
+    var idx = inv.indexOf(order.itemId);
+    if (idx < 0) return { ok: false, reason: "Không tìm thấy chai rượu trong Kho Đồ." };
+    inv.splice(idx, 1);
+    popBrewBatchRecord(state, order.itemId, batchKey);
+
+    var bs = ensureBrewState(state);
+    bs.vipOrderClaimedKey = order.dayKey;
+    state.linhThach = Math.max(0, Math.floor(Number(state.linhThach || 0))) + order.rewardLt;
+    var ts = global && global.TOWN_SYSTEM ? global.TOWN_SYSTEM.ensureTownState(state, now) : null;
+    if (ts) {
+      ts.npcAffinity["chuong-quay-tuu-lau"] = Math.min(100, Math.floor(Number(ts.npcAffinity["chuong-quay-tuu-lau"] || 0)) + order.affinityGain);
+    }
+    var bd = global && global.BREWING_DATA;
+    var rumors = (bd && bd.VIP_ORDER_CONFIG && bd.VIP_ORDER_CONFIG.rareRumors) || [];
+    var rumor = rumors.length ? rumors[_hashSeed(order.dayKey + "rumor") % rumors.length] : "";
+    log("[Đơn Khách Quý] Giao [" + order.itemName + " • " + chosen.label + "] → +" + order.rewardLt + " Hạ, +" + order.affinityGain + " Thân Mật!");
+    if (global && typeof global.saveGameState === "function") global.saveGameState(state);
+    if (global && typeof global.render === "function") global.render();
+    return { ok: true, rewardLt: order.rewardLt, affinityGain: order.affinityGain, rumor: rumor };
   }
 
   function getDynamicDecayRumor(state) {
@@ -448,12 +860,21 @@
   }
 
   return Object.freeze({
-    version: "9.14.0",
+    version: "9.14.1",
     ensureBrewState: ensureBrewState,
     ensureHousing: ensureHousing,
     getEffectiveHousingTier: getEffectiveHousingTier,
     getHousingStatus: getHousingStatus,
     getVatSlotStatus: getVatSlotStatus,
+    getMaxAllowedRealmInfo: getMaxAllowedRealmInfo,
+    evaluateVatQuality: evaluateVatQuality,
+    makeBatchKey: makeBatchKey,
+    parseBatchKey: parseBatchKey,
+    pushBrewBatchMeta: pushBrewBatchMeta,
+    getBrewBatchGroups: getBrewBatchGroups,
+    popBrewBatchRecord: popBrewBatchRecord,
+    boostVat: boostVat,
+    syncBoostDay: syncBoostDay,
     hasActiveVats: hasActiveVats,
     canEnterHome: canEnterHome,
     getUnlockedVatCount: getUnlockedVatCount,
@@ -474,6 +895,8 @@
     getWineBuybackPrice: getWineBuybackPrice,
     getWineSellCandidates: getWineSellCandidates,
     sellWineToTavern: sellWineToTavern,
+    getDailyVipOrder: getDailyVipOrder,
+    fulfillVipOrder: fulfillVipOrder,
     getDynamicDecayRumor: getDynamicDecayRumor,
     getDynamicTavernRumor: getDynamicDecayRumor
   });

@@ -254,6 +254,83 @@
     Object.freeze({ id: "tuu-phuong-quy-dien", price: 540, dailyCap: 1 })
   ]);
 
+  // === HỆ PHẨM CẤP RƯỢU TRƯỜNG NIÊN (v9.14.1) ===
+  // pham nền + 8 đại bậc × 4 tiểu phẩm (step = 1..32, tối đa 168h = 7 ngày thực)
+  var BREW_SUB_GRADES = Object.freeze(["Chuẩn", "Hạ", "Trung", "Thượng"]);
+  var MAX_AGE_HOURS = 168;
+
+  var BREW_REALM_TIERS = Object.freeze([
+    Object.freeze({ id: "pham", label: "Phàm Tửu", shortLabel: "Phàm", order: 0, minHousingTier: 0, minBrewLevel: 1, requireSpecialized: false, hours: Object.freeze([0, 0, 0, 0]), stepOffset: 0 }),
+    Object.freeze({ id: "linh", label: "Linh Tửu", shortLabel: "Linh", order: 1, minHousingTier: 1, minBrewLevel: 1, requireSpecialized: false, hours: Object.freeze([1, 1.5, 2, 3]), stepOffset: 1 }),
+    Object.freeze({ id: "chi", label: "Chí Tửu", shortLabel: "Chí", order: 2, minHousingTier: 2, minBrewLevel: 1, requireSpecialized: false, hours: Object.freeze([4, 5.5, 7, 9]), stepOffset: 5 }),
+    Object.freeze({ id: "my", label: "Mỹ Tửu", shortLabel: "Mỹ", order: 3, minHousingTier: 3, minBrewLevel: 1, requireSpecialized: false, hours: Object.freeze([12, 15, 18, 21]), stepOffset: 9 }),
+    Object.freeze({ id: "dia", label: "Địa Tửu", shortLabel: "Địa", order: 4, minHousingTier: 3, minBrewLevel: 2, requireSpecialized: false, hours: Object.freeze([24, 30, 36, 42]), stepOffset: 13 }),
+    Object.freeze({ id: "huyen", label: "Huyền Tửu", shortLabel: "Huyền", order: 5, minHousingTier: 3, minBrewLevel: 4, requireSpecialized: false, hours: Object.freeze([48, 54, 60, 66]), stepOffset: 17 }),
+    Object.freeze({ id: "hoang", label: "Hoàng Tửu", shortLabel: "Hoàng", order: 6, minHousingTier: 4, minBrewLevel: 4, requireSpecialized: false, hours: Object.freeze([72, 78, 84, 90]), stepOffset: 21 }),
+    Object.freeze({ id: "thien", label: "Thiên Tửu", shortLabel: "Thiên", order: 7, minHousingTier: 4, minBrewLevel: 5, requireSpecialized: false, hours: Object.freeze([96, 104, 112, 120]), stepOffset: 25 }),
+    Object.freeze({ id: "tien", label: "Tiên Tửu", shortLabel: "Tiên", order: 8, minHousingTier: 4, minBrewLevel: 5, requireSpecialized: true, hours: Object.freeze([132, 144, 156, 168]), stepOffset: 29 })
+  ]);
+
+  var REALM_TIER_BY_ID = Object.create(null);
+  BREW_REALM_TIERS.forEach(function (t) { REALM_TIER_BY_ID[t.id] = t; });
+
+  function getRealmTierDef(tierId) {
+    return REALM_TIER_BY_ID[String(tierId || "pham")] || BREW_REALM_TIERS[0];
+  }
+
+  function getStepForTierSub(tierId, subIdx) {
+    var def = getRealmTierDef(tierId);
+    if (!def || def.id === "pham") return 0;
+    var p = Math.max(0, Math.min(3, Math.floor(Number(subIdx || 0))));
+    return def.stepOffset + p;
+  }
+
+  function getQualityMultipliers(tierId, subIdx, diBien) {
+    var step = getStepForTierSub(tierId, subIdx);
+    var baseBuff = 1 + step * 0.04;
+    var buffMult = Number((baseBuff * (diBien ? 1.2 : 1)).toFixed(2));
+    var durationMult = Number((1 + step * (1.0 / 32)).toFixed(2));
+    var drunkMult = Number(Math.max(0.6, 1 - step * (0.4 / 32)).toFixed(2));
+    return { step: step, buffMult: buffMult, durationMult: durationMult, drunkMult: drunkMult };
+  }
+
+  function formatQualityLabel(tierId, subIdx, diBien) {
+    var def = getRealmTierDef(tierId);
+    if (!def || def.id === "pham") {
+      return diBien ? "Phàm Tửu · Dị Biến" : "Phàm Tửu";
+    }
+    var p = Math.max(0, Math.min(3, Math.floor(Number(subIdx || 0))));
+    var sub = BREW_SUB_GRADES[p] || "Chuẩn";
+    return def.label + " · " + sub + (diBien ? " [Dị Biến]" : "");
+  }
+
+  // Cấu hình Thúc Ủ tại Bếp Chưng Cất (ham-ruou-in)
+  var BOOST_CONFIG = Object.freeze({
+    dailyCapTotal: 3,
+    dailyCapPerVat: 1,
+    stepJumpRatio: 0.25,
+    minBonusHours: 0.5,
+    maxBonusHours: 6,
+    costOptions: Object.freeze([
+      Object.freeze({ id: "boost-lt", label: "35 Linh Thạch", costLt: 35, itemId: null, ratio: 0.22 }),
+      Object.freeze({ id: "boost-khuc-co", label: "1 Tửu Khúc Cổ", costLt: 0, itemId: "tuu-khuc-co", ratio: 0.25 }),
+      Object.freeze({ id: "boost-han-mo", label: "1 Hàn Mộ Khúc", costLt: 0, itemId: "han-mo-khuc", ratio: 0.35 })
+    ])
+  });
+
+  // Cấu hình Đơn Thu Mua Khách Quý (tuu-lau-in, 1 đơn tất định / dayKey)
+  var VIP_ORDER_CONFIG = Object.freeze({
+    dailyCap: 1,
+    affinityGain: 5,
+    eligibleItemIds: Object.freeze(["thanh-phong-me-tuu", "xich-hoa-thiet-tuu", "thanh-tam-vong-uu-tuu", "quy-dien-me-hon-tuu"]),
+    rewardMultByTierOrder: Object.freeze([1.0, 1.35, 1.65, 2.0, 2.4, 2.8, 3.2, 3.7, 4.3]),
+    rareRumors: Object.freeze([
+      "Khách quý ghé tai thì thầm: Ở vòng ngoài d ≥ 4 hướng Tây Bắc khi Sương Đục nổi lên, Hồn Ảnh Chi thường mọc sát bia nứt và ít bị Linh Dị để mắt.",
+      "Khách quý tiết lộ: Khi Suy Tàn vượt 50%, Quỷ Diện Hoa ở U Minh Cổ Trạch nở rộ — mang theo Tàng Khí Ẩn Tức Đan sẽ tránh được Hộ Dược Linh Dị.",
+      "Khách quý dặn nhỏ: Hầm Rượu bậc Tiểu Viện trở lên ủ qua mốc Địa Tửu khi Suy Tàn cao dễ sinh Dị Biến — uy lực tăng 20% nhưng nên thủ sẵn Thanh Tâm Đan."
+    ])
+  });
+
   // Đăng ký tự động 10 item mới vào ITEM_DATA.smAndItems
   var itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
   if (itemDataRef && Array.isArray(itemDataRef.smAndItems)) {
@@ -270,10 +347,19 @@
   var RECIPE_MAP = new Map(BREW_RECIPES.map(function (x) { return [x.id, x]; }));
 
   global.BREWING_DATA = Object.freeze({
-    version: "9.14.0",
+    version: "9.14.1",
     items: BREWING_ITEMS,
     recipes: BREW_RECIPES,
     tavernWineShop: TAVERN_WINE_SHOP,
+    BREW_REALM_TIERS: BREW_REALM_TIERS,
+    BREW_SUB_GRADES: BREW_SUB_GRADES,
+    MAX_AGE_HOURS: MAX_AGE_HOURS,
+    BOOST_CONFIG: BOOST_CONFIG,
+    VIP_ORDER_CONFIG: VIP_ORDER_CONFIG,
+    getRealmTierDef: getRealmTierDef,
+    getStepForTierSub: getStepForTierSub,
+    getQualityMultipliers: getQualityMultipliers,
+    formatQualityLabel: formatQualityLabel,
     getItemById: function (id) { return id ? ITEM_MAP.get(String(id)) || null : null; },
     getRecipeById: function (id) { return id ? RECIPE_MAP.get(String(id)) || null : null; }
   });

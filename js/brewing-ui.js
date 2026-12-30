@@ -98,7 +98,42 @@
         var colBtn = ev.target.closest("[data-brew-collect]");
         if (colBtn && !colBtn.disabled && bs) {
           var resC = bs.collectBrew(st, self._vatIdx, self._logFn);
-          self._feedback = resC.ok ? ("Đã khui vò: thu " + resC.qty + " × " + resC.outId + "!") : (resC.reason || "Chưa chín.");
+          self._feedback = resC.ok ? ("Đã khui vò: thu " + resC.qty + " × " + resC.outId + (resC.quality ? " [" + resC.quality.label + "]" : "") + "!") : (resC.reason || "Chưa chín.");
+          self.render();
+          return;
+        }
+        var openBoostBtn = ev.target.closest("[data-brew-open-boost]");
+        if (openBoostBtn) {
+          self._mode = "boost";
+          self._feedback = "";
+          self.render();
+          return;
+        }
+        var boostDoBtn = ev.target.closest("[data-brew-boost-slot]");
+        if (boostDoBtn && !boostDoBtn.disabled && bs) {
+          var bSlot = Number(boostDoBtn.dataset.brewBoostSlot || 0);
+          var bOpt = boostDoBtn.dataset.brewBoostOpt || "boost-lt";
+          var resBoost = bs.boostVat(st, bSlot, bOpt, self._logFn);
+          self._feedback = resBoost.ok ? ("Đã Thúc Ủ Vò #" + (bSlot + 1) + " (+" + resBoost.bonusH + "h) → " + resBoost.quality.label) : (resBoost.reason || "Không thể Thúc Ủ.");
+          self.render();
+          return;
+        }
+        var drinkPickBtn = ev.target.closest("[data-brew-drink-pick]");
+        if (drinkPickBtn && !drinkPickBtn.disabled) {
+          var dId = drinkPickBtn.dataset.brewDrinkPick || self._pickerItemId;
+          var bKey = drinkPickBtn.dataset.brewBatchKey || "";
+          if (typeof global.useSmOrItem === "function") {
+            global.useSmOrItem(dId, { batchKey: bKey });
+            self._feedback = "Đã uống 1 bình (" + bKey + ")!";
+          } else if (bs) {
+            var it = global.BREWING_DATA && global.BREWING_DATA.getItemById(dId);
+            var invIdx = Array.isArray(st.inventory) ? st.inventory.indexOf(dId) : -1;
+            if (invIdx >= 0 && it) {
+              st.inventory.splice(invIdx, 1);
+              bs.consumeDrink(it, st, self._logFn, Date.now(), bKey);
+              self._feedback = "Đã uống 1 bình!";
+            }
+          }
           self.render();
           return;
         }
@@ -146,12 +181,29 @@
       return this._open("vat", { vatIdx: vatIdx }, state, logFn);
     },
 
+    openBoost(state, logFn) {
+      return this._open("boost", {}, state, logFn);
+    },
+
+    openDrinkPicker(itemId, state, logFn) {
+      this._pickerItemId = String(itemId || "");
+      return this._open("drinkpicker", {}, state, logFn);
+    },
+
     openProfessions(state, logFn) {
       return this._open("professions", {}, state, logFn);
     },
 
     openQuickTravel(state, logFn) {
       return this._open("quicktravel", {}, state, logFn);
+    },
+
+    _fmtRemMs(ms) {
+      var m = Math.max(1, Math.ceil(Number(ms || 0) / 60000));
+      if (m < 60) return m + " phút";
+      var h = Math.floor(m / 60);
+      var rm = m % 60;
+      return rm > 0 ? (h + "h " + rm + "p") : (h + "h");
     },
 
     _renderVatBody(st) {
@@ -178,13 +230,29 @@
         var ready = now >= Number(slot.readyAt || 0);
         var leftMin = Math.max(0, Math.ceil((Number(slot.readyAt || 0) - now) / 60000));
         var spoiled = Boolean(slot.spoilAt && now > slot.spoilAt);
+        var qual = (!spoiled && ready) ? bs.evaluateVatQuality(st, slot, now) : null;
+        var progHtml = "";
+        if (qual) {
+          var nextTxt = qual.nextTarget
+            ? ("Tiếp theo: <b>" + this._esc(qual.nextTarget.label) + "</b> (còn ~" + this._fmtRemMs(qual.nextTarget.remainingMs) + ")")
+            : (qual.capReason ? ("🔒 " + this._esc(qual.capReason)) : "✦ Đã đạt đỉnh Trường Niên 168h!");
+          progHtml = '<div style="margin-top:6px;">' +
+            '<div class="hv-town-sub">Phẩm hiện tại: <strong>' + this._esc(qual.label) + "</strong> (ủ " + qual.ageH + "h)</div>" +
+            '<div style="height:6px;background:rgba(148,163,184,0.18);border-radius:4px;overflow:hidden;margin:4px 0;"><div style="height:100%;width:' + qual.progressPct + '%;background:' + (qual.d ? "#e58b73" : "#5ff5dc") + ';"></div></div>' +
+            '<div class="hv-town-sub">' + nextTxt + "</div></div>";
+        }
         return statusBar +
           '<div class="hv-town-row">' +
             '<div class="hv-town-row-left">' + this._icon(rec ? rec.outputId : "hu-tuu-chua", "Trung", rec ? rec.name : "Rượu") +
-            '<div class="hv-town-row-info"><div><strong>' + this._esc(rec ? rec.name : slot.recipeId) + "</strong>" + (slot.deepAging ? ' <span class="hv-town-chip">Trần Niên</span>' : "") + "</div>" +
-            '<div class="hv-town-sub">' + (spoiled ? "⚠ Đã quá hạn — sẽ ra Hủ Tửu Chua." : (ready ? "✦ Đã ủ chín — sẵn sàng khui vò!" : ("⏳ Đang lên men (còn ~" + leftMin + " phút thực)."))) + "</div></div></div>" +
+            '<div class="hv-town-row-info"><div><strong>' + this._esc(rec ? rec.name : slot.recipeId) + "</strong>" +
+            (slot.deepAging ? ' <span class="hv-town-chip">Trường Niên</span>' : "") +
+            (slot.diBien ? ' <span class="hv-town-chip" style="border-color:#e58b73;color:#f6b8a6;">Dị Biến</span>' : "") + "</div>" +
+            '<div class="hv-town-sub">' + (spoiled ? "⚠ Đã quá hạn — sẽ ra Hủ Tửu Chua." : (ready ? "✦ Đã ủ chín — có thể khui ngay hoặc để tiếp tích Trường Niên." : ("⏳ Đang lên men (còn ~" + leftMin + " phút thực)."))) + "</div>" +
+            progHtml + "</div></div>" +
+            '<div class="hv-town-btn-row" style="flex-direction:column;gap:4px;">' +
             '<button type="button" class="hv-town-btn is-primary" data-brew-collect="1" ' + (ready ? "" : "disabled") + ">" + (ready ? "Khui Vò" : "Đang Ủ") + "</button>" +
-          "</div>";
+            (!spoiled ? '<button type="button" class="hv-town-btn" data-brew-open-boost="1" style="font-size:11px;">🔥 Thúc Ủ</button>' : "") +
+            "</div></div>";
       }
 
       if (this._vatIdx >= unlocked) {
@@ -197,25 +265,100 @@
 
       var inv = Array.isArray(st.inventory) ? st.inventory : [];
       var deepOpt = hDef.deepAging
-        ? '<label class="hv-town-bal" style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" data-brew-deep-toggle="1" ' + (this._deepAging ? "checked" : "") + ' /> <span>Ủ Sâu <b>Trần Niên</b> (+20 phút, thu ×2 bình khi chín)</span></label>'
-        : '<div class="hv-town-sub">Nâng lên Tiểu Viện (Bậc 3+) để mở Ủ Sâu Trần Niên.</div>';
+        ? '<label class="hv-town-bal" style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" data-brew-deep-toggle="1" ' + (this._deepAging ? "checked" : "") + ' /> <span>Ủ Sâu <b>Trường Niên</b> (+20 phút, thu ×2 bình &amp; mở khóa ủ lâu đến 168h)</span></label>'
+        : '<div class="hv-town-sub">Nâng lên Tiểu Viện (Bậc 3+) để mở Ủ Sâu Trường Niên.</div>';
 
       var recRows = bd.recipes.map(function (r) {
         var canUnlock = bs.isRecipeUnlocked(st, r);
         var hasY = inv.indexOf(r.yeastId) !== -1;
         var hasH = inv.indexOf(r.herbId) !== -1;
+        var hasScroll = r.unlockedByDefault ? true : Boolean(bState.discoveredBrews && bState.discoveredBrews[r.id]);
         var canStart = canUnlock && hasY && hasH;
         var outItem = bd.getItemById(r.outputId);
+        var scrollTag = r.scrollId ? (" • Phương: " + (hasScroll ? "✓" : "×")) : "";
         return '<div class="hv-town-row">' +
           '<div class="hv-town-row-left">' + this._icon(r.outputId, outItem ? outItem.rarity : "Hạ", r.name) +
           '<div class="hv-town-row-info"><div><strong>' + this._esc(r.name) + "</strong> " + this._badge(outItem ? outItem.rarity : "Hạ") + "</div>" +
           '<div class="hv-town-sub">' + this._esc(r.desc) + "</div>" +
-          '<div class="hv-town-sub">Men: ' + (hasY ? "✓" : "✗") + " • Thảo: " + (hasH ? "✓" : "✗") + (canUnlock ? "" : " • 🔒 Chưa mở") + "</div></div></div>" +
+          '<div class="hv-town-sub">Men: ' + (hasY ? "✓" : "×") + " • Thảo: " + (hasH ? "✓" : "×") + scrollTag + (canUnlock ? "" : " • 🔒 Chưa mở") + "</div></div></div>" +
           '<button type="button" class="hv-town-btn is-primary" data-brew-start="' + this._esc(r.id) + '" ' + (canStart ? "" : "disabled") + ">Đặt Mẻ</button>" +
         "</div>";
       }, this).join("");
 
       return statusBar + deepOpt + '<div class="hv-town-sec-title">🍶 Chọn Công Thức Ủ Cho Vò #' + (this._vatIdx + 1) + '</div><div class="hv-town-list">' + recRows + "</div>";
+    },
+
+    _renderBoostBody(st) {
+      var bs = global.BREWING_SYSTEM;
+      var bd = global.BREWING_DATA;
+      if (!bs || !bd) return "";
+      var now = Date.now();
+      var cfg = bd.BOOST_CONFIG || { dailyCapTotal: 3, dailyCapPerVat: 1, costOptions: [] };
+      var bState = bs.syncBoostDay(st, now);
+      var remTotal = Math.max(0, cfg.dailyCapTotal - bState.boostDailyUsed);
+      var lt = Math.max(0, Math.floor(Number(st.linhThach || 0)));
+      var inv = Array.isArray(st.inventory) ? st.inventory : [];
+      var head = '<div class="hv-town-bal">🔥 Lượt Thúc Ủ hôm nay: <strong>' + remTotal + "/" + cfg.dailyCapTotal + "</strong> (tối đa 1 lần/vò/ngày) • Linh Thạch: <b>" + lt.toLocaleString("vi-VN") + " Hạ</b></div>" +
+        '<div class="hv-town-sub" style="margin:0 0 6px;">Vò đang lên men: rút ngắn thời gian chín • Vò đã chín: cộng tuổi Trường Niên (tối đa +' + (cfg.maxBonusHours || 6) + "h/lần).</div>";
+      var activeKeys = Object.keys(bState.vatSlots || {}).filter(function (k) { return bState.vatSlots[k] && bState.vatSlots[k].recipeId; });
+      if (!activeKeys.length) {
+        return head + '<div class="hv-town-empty">Chưa có vò rượu nào đang ủ trong hầm để Thúc Ủ.</div>';
+      }
+      var rows = activeKeys.map(function (k) {
+        var idx = Number(k);
+        var slot = bState.vatSlots[k];
+        var rec = bd.getRecipeById(slot.recipeId);
+        var isFermenting = now < Number(slot.readyAt || 0);
+        var qual = bs.evaluateVatQuality(st, slot, now);
+        var vatDone = Number(slot.boostCountToday || 0) >= cfg.dailyCapPerVat;
+        var btns = (cfg.costOptions || []).map(function (opt) {
+          var canPay = opt.costLt > 0 ? (lt >= opt.costLt) : (opt.itemId ? inv.indexOf(opt.itemId) >= 0 : true);
+          var dis = (remTotal <= 0 || vatDone || !canPay) ? "disabled" : "";
+          var deltaTxt = "";
+          if (isFermenting) {
+            var remMs = Math.max(0, Number(slot.readyAt) - now);
+            var cutMin = Math.max(1, Math.round((remMs * Number(opt.ratio || 0.25)) / 60000));
+            deltaTxt = " (-" + cutMin + "p)";
+          } else {
+            var minH = Number(cfg.minBonusHours || 0.5);
+            var maxH = Number(cfg.maxBonusHours || 6);
+            var stepSpanH = qual.nextTarget ? Math.max(minH, (qual.nextTarget.remainingMs / 3600000)) : minH;
+            var bonusH = Math.min(maxH, Math.max(minH, Math.round(stepSpanH * Number(opt.ratio || 0.25) * 10) / 10));
+            deltaTxt = " (+" + bonusH + "h)";
+          }
+          return '<button type="button" class="hv-town-btn" style="font-size:11px;padding:4px 7px;" data-brew-boost-slot="' + idx + '" data-brew-boost-opt="' + this._esc(opt.id) + '" ' + dis + ">" + this._esc(opt.label + deltaTxt) + "</button>";
+        }, this).join("");
+        var subState = isFermenting
+          ? ("Đang lên men (còn ~" + Math.max(1, Math.ceil((Number(slot.readyAt) - now) / 60000)) + "p)")
+          : (this._esc(qual.label) + " (" + qual.ageH + "h)");
+        return '<div class="hv-town-row" style="flex-direction:column;align-items:stretch;gap:6px;">' +
+          '<div class="hv-town-row-left">' + this._icon(rec ? rec.outputId : "thanh-phong-me-tuu", "Trung", rec ? rec.name : "Vò") +
+          '<div class="hv-town-row-info"><div><strong>Vò #' + (idx + 1) + " • " + this._esc(rec ? rec.name : slot.recipeId) + "</strong></div>" +
+          '<div class="hv-town-sub">Hiện tại: <b>' + subState + "</b>" + (vatDone ? " • Đã thúc hôm nay" : "") + "</div></div></div>" +
+          '<div class="hv-town-btn-row">' + btns + "</div></div>";
+      }, this).join("");
+      return head + '<div class="hv-town-list">' + rows + "</div>";
+    },
+
+    _renderDrinkPickerBody(st) {
+      var bs = global.BREWING_SYSTEM;
+      var bd = global.BREWING_DATA;
+      if (!bs || !bd) return "";
+      var itemId = this._pickerItemId || "";
+      var item = bd.getItemById(itemId);
+      var groups = bs.getBrewBatchGroups(st, itemId);
+      if (!groups.length) return '<div class="hv-town-empty">Không còn bình rượu này trong Kho Đồ.</div>';
+      var rows = groups.map(function (g) {
+        var m = bd.getQualityMultipliers(g.t, g.p, g.d);
+        var effDrunk = Number((m.drunkMult * (g.d ? 1.25 : 1)).toFixed(2));
+        var warnHtml = g.d ? ' <span style="color:#f6b8a6;font-weight:600;">• ⚠ -5 Minh Tâm</span>' : "";
+        return '<div class="hv-town-row">' +
+          '<div class="hv-town-row-left">' + this._icon(itemId, item ? item.rarity : "Hạ", item ? item.name : itemId) +
+          '<div class="hv-town-row-info"><div><strong>' + this._esc(g.label) + "</strong> <b>×" + g.count + "</b></div>" +
+          '<div class="hv-town-sub">Hiệu lực ×' + m.buffMult + " • Thời lượng ×" + m.durationMult + " • Say ×" + effDrunk + warnHtml + "</div></div></div>" +
+          '<button type="button" class="hv-town-btn is-primary" data-brew-drink-pick="' + this._esc(itemId) + '" data-brew-batch-key="' + this._esc(g.batchKey) + '">Uống 1</button></div>';
+      }, this).join("");
+      return '<div class="hv-town-sub">Chọn rõ phẩm cấp bình <strong>' + this._esc(item ? item.name : itemId) + '</strong> muốn uống (0 cộng Đan Độc):</div><div class="hv-town-list">' + rows + "</div>";
     },
 
     _renderProfessionsBody(st) {
@@ -272,10 +415,16 @@
       if (!this._root) return;
       var st = this._state || (typeof gameState !== "undefined" ? gameState : global.gameState);
       var title = this._mode === "professions" ? "📜 Bách Nghệ • Đan Đạo & Tửu Đạo"
-        : (this._mode === "quicktravel" ? "⚡ Vào Nhanh Phân Khu Trấn" : ("🍶 Hầm Rượu • Vò #" + (this._vatIdx + 1)));
+        : (this._mode === "quicktravel" ? "⚡ Vào Nhanh Phân Khu Trấn"
+          : (this._mode === "boost" ? "🔥 Bếp Chưng Cất • Thúc Ủ Trường Niên"
+            : (this._mode === "drinkpicker" ? "🍶 Chọn Phẩm Rượu Để Uống"
+              : ("🍶 Hầm Rượu • Vò #" + (this._vatIdx + 1)))));
       var fb = this._feedback ? '<div class="hv-town-feedback">' + this._esc(this._feedback) + "</div>" : "";
       var body = this._mode === "professions" ? this._renderProfessionsBody(st)
-        : (this._mode === "quicktravel" ? this._renderQuickTravelBody(st) : this._renderVatBody(st));
+        : (this._mode === "quicktravel" ? this._renderQuickTravelBody(st)
+          : (this._mode === "boost" ? this._renderBoostBody(st)
+            : (this._mode === "drinkpicker" ? this._renderDrinkPickerBody(st)
+              : this._renderVatBody(st))));
 
       this._root.innerHTML =
         '<div class="hv-town-sheet">' +

@@ -510,6 +510,56 @@ function renderInitModal() {
     }
   }
 
+  // 2c. Chọn Nghề Khởi Đầu (1 lần duy nhất khi tạo nhân vật mới — không hiện lại cho save cũ)
+  let starterBox = document.getElementById("starter-prof-choices");
+  if (!starterBox && traitPreview && traitPreview.parentElement) {
+    const sBlock = document.createElement("div");
+    sBlock.className = "sub-section";
+    sBlock.innerHTML = `
+      <div class="section-label">2c. Chọn Nghề Khởi Đầu (1 lần — có thể học thêm nghề thứ 2 sau)</div>
+      <div id="starter-prof-choices" class="choice-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;"></div>
+    `;
+    traitPreview.parentElement.after(sBlock);
+    starterBox = document.getElementById("starter-prof-choices");
+  }
+  if (starterBox && typeof PROFESSION_CONFIG !== "undefined" && Array.isArray(PROFESSION_CONFIG.PROFESSIONS)) {
+    const selId = typeof gameState._pendingStarterProfId === "string" ? gameState._pendingStarterProfId : "none";
+    const rootNameNow = gameState.root && gameState.root.name ? String(gameState.root.name) : "";
+    starterBox.innerHTML = "";
+    PROFESSION_CONFIG.PROFESSIONS.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isCompat = Boolean(rootNameNow && Array.isArray(p.starterAffinityRoots) && p.starterAffinityRoots.includes(rootNameNow));
+      const isSel = selId === p.id;
+      btn.className = `choice-chip ${isSel ? "is-selected" : ""}`;
+      btn.disabled = !p.starterEnabled;
+      btn.style.textAlign = "left";
+      btn.style.padding = "6px 8px";
+      if (!p.starterEnabled) btn.style.opacity = "0.58";
+      const compatBadge = isCompat ? ' <span style="color:#5ff5dc;font-size:10px;border:1px solid rgba(95,245,220,0.45);border-radius:4px;padding:0 4px;">Tương hợp</span>' : "";
+      const lockBadge = !p.starterEnabled ? ' <span style="color:#94a3b8;font-size:10px;">🔒</span>' : "";
+      btn.innerHTML = `<strong>${p.name} • ${p.starterLabel || ""}</strong>${compatBadge}${lockBadge}<br><small style="color:#b8c1c9;line-height:1.25;display:inline-block;">${p.starterNote || ""}</small>`;
+      if (p.starterEnabled) {
+        btn.addEventListener("click", () => {
+          gameState._pendingStarterProfId = p.id;
+          render();
+        });
+      }
+      starterBox.appendChild(btn);
+    });
+    const noneBtn = document.createElement("button");
+    noneBtn.type = "button";
+    noneBtn.className = `choice-chip ${selId === "none" ? "is-selected" : ""}`;
+    noneBtn.style.gridColumn = "1 / -1";
+    noneBtn.style.padding = "6px 8px";
+    noneBtn.innerHTML = `<strong>Chưa chọn (Tán Tu)</strong> — <small>Tự do khám phá, sau này tự vào Hành Trấn bái sư</small>`;
+    noneBtn.addEventListener("click", () => {
+      gameState._pendingStarterProfId = "none";
+      render();
+    });
+    starterBox.appendChild(noneBtn);
+  }
+
   document.getElementById("attr-points").textContent = String(gameState.freeAttrPoints);
   const attrList = document.getElementById("attr-list");
   attrList.className = "option-list nv-grid-2col attr-grid";
@@ -808,7 +858,16 @@ function renderInventoryPanel(blockedByMinigame) {
       }
       const useBtn = ev.target.closest("button[data-inv-use]");
       if (useBtn && !useBtn.disabled) {
-        if (typeof useSmOrItem === "function") useSmOrItem(useBtn.dataset.invUse);
+        const useId = useBtn.dataset.invUse;
+        const isDrinkItem = typeof BREWING_DATA !== "undefined" && Boolean(BREWING_DATA.getItemById(useId)?.isDrink);
+        if (isDrinkItem && typeof BREWING_SYSTEM !== "undefined" && typeof BREWING_UI !== "undefined" && typeof BREWING_UI.openDrinkPicker === "function") {
+          const grps = BREWING_SYSTEM.getBrewBatchGroups(gameState, useId);
+          if (grps.length > 1 || (grps.length === 1 && (grps[0].t !== "pham" || grps[0].d))) {
+            BREWING_UI.openDrinkPicker(useId, gameState, typeof addLog === "function" ? addLog : null);
+            return;
+          }
+        }
+        if (typeof useSmOrItem === "function") useSmOrItem(useId);
         render();
       }
     });

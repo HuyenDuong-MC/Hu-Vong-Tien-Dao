@@ -873,6 +873,16 @@ function startGame(customName) {
     applyEquipmentStatsAndSync(gameState, false);
   }
 
+  if (typeof PROFESSION_SYSTEM !== "undefined" && typeof PROFESSION_SYSTEM.applyStarterProfession === "function") {
+    const chosenStarter = (typeof gameState._pendingStarterProfId === "string" && gameState._pendingStarterProfId)
+      ? gameState._pendingStarterProfId
+      : "none";
+    if (!gameState.professions || !gameState.professions.starterClaimed) {
+      PROFESSION_SYSTEM.applyStarterProfession(gameState, chosenStarter, addLog);
+    }
+    delete gameState._pendingStarterProfId;
+  }
+
   const branch = getCurrentBranch();
   const displayName =
     typeof getDisplayCharacterName === "function"
@@ -880,7 +890,7 @@ function startGame(customName) {
       : (gameState.characterName || "Vô Danh Đạo Nhân");
 
   addLog(
-    `Nhập đạo (${displayName}): ${branch.name} | ${gameState.root.name} (${gameState.root.quality}) | Tính trạng: ${gameState.innateTrait.name}. Kho đồ hiện trống.`
+    `Nhập đạo (${displayName}): ${branch.name} | ${gameState.root.name} (${gameState.root.quality}) | Tính trạng: ${gameState.innateTrait.name}.`
   );
   syncTaintThresholds();
 }
@@ -2393,7 +2403,7 @@ function performSmite() {
   syncTaintThresholds();
 }
 
-function useSmOrItem(itemId) {
+function useSmOrItem(itemId, opts) {
   if (gameState.isDead || Number(gameState.hp) <= 0) return;
   if (gameState.activeMinigame || gameState.activeTribulation) return;
   if (!gameState.inventory.includes(itemId)) {
@@ -2492,7 +2502,8 @@ function useSmOrItem(itemId) {
     }
     const invIdxD = gameState.inventory.indexOf(itemId);
     if (invIdxD >= 0) gameState.inventory.splice(invIdxD, 1);
-    const dRes = BREWING_SYSTEM.consumeDrink(item, gameState, addLog);
+    const batchKey = opts && typeof opts === "object" ? String(opts.batchKey || "") : "";
+    const dRes = BREWING_SYSTEM.consumeDrink(item, gameState, addLog, Date.now(), batchKey);
     if (dRes && dRes.ok) {
       const deff = item.effect || {};
       if (Number(deff.hpGain || 0) > 0) healPlayerHp(Number(deff.hpGain));
