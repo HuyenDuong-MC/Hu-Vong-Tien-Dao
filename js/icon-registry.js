@@ -129,7 +129,9 @@
     ]);
     assign(BASE_ARCH + "arch-art-phu-gian-dien.webp", [
       "pb-u-minh-phan", "pb-ngoc-gian-tran-tam", "pb-thien-khuyet-ho-tam",
-      "pb-lk-huyen-mach-ho-phu", "pb-dai-thien-luc-dao-quy"
+      "pb-lk-huyen-mach-ho-phu", "pb-dai-thien-luc-dao-quy",
+      "tan-phuong-bang-tam-giai-doc", "tan-phuong-ngu-tang-bo-khi",
+      "tan-phuong-tang-khi-an-tuc", "tan-phuong-tinh-gioi-ho-dao"
     ]);
     assign(BASE_ARCH + "arch-art-mat-na.webp", [
       "pb-quy-di-tien-mat", "pb-mat-na-dong-tien-tam-truc-loa"

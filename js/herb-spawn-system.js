@@ -508,8 +508,9 @@
       }
     }
 
-    // 4. Rơi Tàn Phương Dị Đan (node Địa/Huyền+ hoặc khi chạm Hộ Dược Linh Dị, không trùng công thức đã mở)
-    var discoveredRecipe = null;
+    // 4. Rơi cuộn Tàn Phương Dị Đan (node Địa/Huyền+ hoặc khi chạm Hộ Dược Linh Dị)
+    // Ưu tiên công thức chưa học và chưa có cuộn trong kho; người chơi dùng cuộn để học hoặc giao dịch bản dư.
+    var droppedScroll = null;
     var v2Cfg = global && global.ALCHEMY_V2_CONFIG;
     if (v2Cfg && Array.isArray(v2Cfg.HIDDEN_RECIPES) && v2Cfg.HIDDEN_RECIPE_DROP) {
       var dropCfg = v2Cfg.HIDDEN_RECIPE_DROP;
@@ -524,13 +525,17 @@
         var lockedPool = v2Cfg.HIDDEN_RECIPES.filter(function (rec) {
           return rec && rec.id && !state.alchemyMeta.discoveredRecipes[rec.id];
         });
-        if (lockedPool.length > 0) {
+        var freshPool = lockedPool.filter(function (rec) {
+          return state.inventory.indexOf(rec.id) === -1;
+        });
+        var candidatePool = freshPool.length > 0 ? freshPool : lockedPool;
+        if (candidatePool.length > 0) {
           var dropChance = Number(dropCfg.baseChance || 0.16) + (guardianTriggered ? Number(dropCfg.guardianBonus || 0.12) : 0);
           if (rand() < dropChance) {
-            var pickedRec = lockedPool[Math.floor(rand() * lockedPool.length)];
-            state.alchemyMeta.discoveredRecipes[pickedRec.id] = true;
-            discoveredRecipe = pickedRec;
-            log("[Tàn Phương Dị Đan] Phát hiện cổ phương ẩn: [" + pickedRec.name + "] — đã mở khóa trên Đan Đài!");
+            var pickedRec = candidatePool[Math.floor(rand() * candidatePool.length)];
+            state.inventory.push(pickedRec.id);
+            droppedScroll = pickedRec;
+            log("[Tàn Phương Dị Đan] Nhặt được cuộn cổ phương [" + pickedRec.name + "] — dùng trong Kho Đồ để lĩnh hội hoặc giao dịch!");
           }
         }
       }
@@ -545,7 +550,8 @@
       seedDrop: seedDrop,
       guardianTriggered: guardianTriggered,
       guardianMode: guardianMode,
-      discoveredRecipe: discoveredRecipe ? discoveredRecipe.id : null
+      droppedScroll: droppedScroll ? droppedScroll.id : null,
+      discoveredRecipe: null
     };
   }
 

@@ -840,16 +840,16 @@
 
         const v2Plan = global.ALCHEMY_SYSTEM.getV2BrewPlan(state, this._selectedLine, this._selectedTierIdx, this._getV2Slots());
         const herbOptList = ownedHerbs.map(({ herb, count }) => {
-          const tr = herb.trait ? ` • ${herb.trait}` : "";
-          return { id: herb.id, label: `${herb.name} [${herb.rarity || herb.tier}${tr}] (×${count})` };
+          const rar = herb.rarity || herb.tier || "Phàm";
+          return { id: herb.id, label: `${herb.name} [${rar}] ×${count}` };
         });
         const makeOpts = (selId, emptyLabel) =>
           [`<option value="">${this._esc(emptyLabel)}</option>`]
             .concat(herbOptList.map((o) => `<option value="${this._esc(o.id)}" ${selId === o.id ? "selected" : ""}>${this._esc(o.label)}</option>`))
             .join("");
-        const catOpts = [`<option value="">Không dùng Dẫn Tễ</option>`]
+        const catOpts = [`<option value="">Không dùng</option>`]
           .concat(ownedCats.map(({ catalyst, count }) =>
-            `<option value="${this._esc(catalyst.id)}" ${this._v2CatalystId === catalyst.id ? "selected" : ""}>${this._esc(catalyst.name)} [${this._esc(catalyst.rarity)}] (×${count})</option>`
+            `<option value="${this._esc(catalyst.id)}" ${this._v2CatalystId === catalyst.id ? "selected" : ""}>${this._esc(catalyst.name)} [${this._esc(catalyst.rarity)}] ×${count}</option>`
           )).join("");
 
         const beat = this._v2Beat && this._v2Beat.active ? this._v2Beat : null;
@@ -858,7 +858,7 @@
             <div class="hv-alch-v2-beat">
               <div class="hv-alch-v2-beat-head">
                 <strong>◈ ${this._esc(beat.phaseLabel)} (${beat.phaseIdx + 1}/${beat.phases.length}) — ${this._esc(beat.pillName)}</strong>
-                <span id="hv-v2-heat-timer">${Math.max(0, beat.duration - beat.elapsed).toFixed(1)}s</span>
+                <span id="hv-v2-heat-timer" class="hv-v2-heat-timer">${Math.max(0, beat.duration - beat.elapsed).toFixed(1)}s</span>
               </div>
               <div id="hv-v2-heat-track" class="hv-v2-heat-track">
                 <div class="hv-v2-heat-zone" style="left:${(beat.zoneStart * 100).toFixed(1)}%;width:${((beat.zoneEnd - beat.zoneStart) * 100).toFixed(1)}%;"></div>
@@ -867,7 +867,7 @@
               </div>
               <div class="hv-alch-sub" style="margin-bottom:6px;">${this._esc(beat.lastResult)}</div>
               <div class="hv-alch-v2-actions">
-                <button type="button" class="cloud-btn is-primary hv-v2-hit-btn" data-alch-v2-hit="1">🔥 KHỐNG HỎA NGAY (Space)</button>
+                <button type="button" class="cloud-btn is-primary hv-v2-hit-btn" data-alch-v2-hit="1">🔥 KHỐNG HỎA NGAY <span class="hv-v2-kbd-hint">(Space)</span></button>
                 <button type="button" class="collapse-toggle-btn" data-alch-v2-cancel="1">Hủy Mẻ Luyện</button>
               </div>
             </div>
@@ -888,27 +888,28 @@
               <strong>⚗️ Đan Đài v2 (3 Khe) • Đan Đạo Lv.${metaV2.level}</strong>
               <span class="hv-furnace-grade-tag">Tàn Phương: ${discInfo.discoveredCount}/${discInfo.totalCount}</span>
             </div>
+            <div class="hv-alch-v2-note">Khe 1–3 phối tính dược cho mẻ đan bên dưới (tách riêng với 🌿 Linh Thảo Dẫn Dược cũ). Bonus Đan Văn / toxMult lưu cục bộ (chợ/P2P mặc định toxMult = 1).</div>
             <div class="hv-alch-v2-slots">
               <label class="hv-alch-v2-slot">
-                <span>Khe 1 • Chủ Dược (bắt buộc)</span>
+                <span>Khe 1 • Chủ Dược*</span>
                 <select id="alch-v2-main" class="hv-alch-select">${makeOpts(this._v2MainHerbId, "-- Chọn Chủ Dược --")}</select>
               </label>
               <label class="hv-alch-v2-slot">
-                <span>Khe 2a • Phụ Dược 1 (tùy chọn)</span>
+                <span>Khe 2a • Phụ Dược</span>
                 <select id="alch-v2-aux1" class="hv-alch-select">${makeOpts(this._v2Aux1Id, "Không chọn")}</select>
               </label>
               <label class="hv-alch-v2-slot">
-                <span>Khe 2b • Phụ Dược 2 (tùy chọn)</span>
+                <span>Khe 2b • Phụ Dược</span>
                 <select id="alch-v2-aux2" class="hv-alch-select">${makeOpts(this._v2Aux2Id, "Không chọn")}</select>
               </label>
               <label class="hv-alch-v2-slot">
-                <span>Khe 3 • Dẫn Tễ (tùy chọn)</span>
+                <span>Khe 3 • Dẫn Tễ</span>
                 <select id="alch-v2-cat" class="hv-alch-select">${catOpts}</select>
               </label>
             </div>
             <div class="hv-alch-v2-trait-pill is-${this._esc(v2Plan.traitEval.status)}">
               <span>Tính Dược: <strong>${this._esc(v2Plan.traitEval.label)}</strong></span>
-              ${v2Plan.traitEval.danVanBonus > 0 ? `<span>• +${Math.round(v2Plan.traitEval.danVanBonus * 100)}% Đan Văn</span>` : ""}
+              ${v2Plan.traitEval.danVanBonus > 0 ? `<span class="hv-v2-dv-badge">+${Math.round(v2Plan.traitEval.danVanBonus * 100)}% Đan Văn</span>` : ""}
             </div>
             ${hiddenNote}
             ${!v2Plan.canBrew && v2Plan.blockReason ? `<div class="hv-alch-block">🔒 ${this._esc(v2Plan.blockReason)}</div>` : ""}

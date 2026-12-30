@@ -1266,7 +1266,8 @@ function foeRetaliate() {
     Number(gameState.dmgReduceHits || 0) > 0 ? Number(gameState.dmgReducePct || 0.3) : 0,
     Number(diffEff?.dmgReducePct || 0)
   );
-  const playerBuffMult = Math.max(0.2, 1 - buffReducePct);
+  const pillDefReducePct = Math.max(0, Math.min(0.45, Number(diffEff?.defBonusPct || 0)));
+  const playerBuffMult = Math.max(0.2, (1 - buffReducePct) * (1 - pillDefReducePct));
   const baseIncoming = Math.round(foe.atk * c.retaliateMult * zoneMutAtk * lowHpAtkMult * affixMods.atkMult * supStatus.dmgTakenMult * playerBuffMult);
   if (Number(gameState.dmgReduceHits || 0) > 0) {
     gameState.dmgReduceHits = Math.max(0, Number(gameState.dmgReduceHits) - 1);
@@ -1964,6 +1965,12 @@ function performBreakthrough(bypassTribulation = false) {
   if (!bypassTribulation && failChance > 0 && typeof ATTR_SYSTEM !== "undefined") {
     failChance = Math.max(0.01, failChance * (1 - ATTR_SYSTEM.getDerived(gameState).breakthroughRiskReduction));
   }
+  if (!bypassTribulation && failChance > 0 && typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getEffectiveStats === "function") {
+    const diffBtBonus = Math.max(0, Number(DIFFICULTY_SYSTEM.getEffectiveStats(gameState)?.breakthroughBonusPct || 0));
+    if (diffBtBonus > 0) {
+      failChance = Math.max(0.01, failChance - diffBtBonus);
+    }
+  }
 
   gameState.xp -= realm.xpReq;
 
@@ -2411,6 +2418,35 @@ function useSmOrItem(itemId) {
   const isConsumable =
     typeof item.consumable === "boolean" ? item.consumable : !String(item.id).startsWith("sm-");
   const isSparringNow = Boolean(gameState.currentFoe?.isSparring || gameState.sparringSnapshot);
+
+  // Alchemy v2.1: Cuộn Tàn Phương Dị Đan — học lần đầu mở khóa công thức, đã học thì chặn tiêu hao (không chạm pillBatchMeta)
+  if (item.isRecipeScroll) {
+    if (isSparringNow) {
+      addLog(`[Hư Ảnh] Không thể lĩnh hội [${item.name}] khi đang Tỷ Thí Hư Ảnh.`);
+      if (typeof render === "function") render();
+      return;
+    }
+    const recId = String(item.recipeId || item.id);
+    if (!gameState.alchemyMeta || typeof gameState.alchemyMeta !== "object") {
+      gameState.alchemyMeta = { xp: 0, level: 1, discoveredRecipes: {} };
+    }
+    if (!gameState.alchemyMeta.discoveredRecipes || typeof gameState.alchemyMeta.discoveredRecipes !== "object") {
+      gameState.alchemyMeta.discoveredRecipes = {};
+    }
+    if (gameState.alchemyMeta.discoveredRecipes[recId]) {
+      addLog(`[Tàn Phương] Đạo hữu đã lĩnh hội [${item.name}] — không tiêu hao cuộn dư, có thể ký gửi Vạn Bảo Lâu hoặc giao dịch P2P.`);
+      if (typeof render === "function") render();
+      return;
+    }
+    const invIdx = gameState.inventory.indexOf(itemId);
+    if (invIdx >= 0) gameState.inventory.splice(invIdx, 1);
+    gameState.alchemyMeta.discoveredRecipes[recId] = true;
+    addLog(`[Tàn Phương Dị Đan] Lĩnh hội thành công [${item.name}] — đã mở khóa cổ phương trên Đan Đài v2!`);
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return;
+  }
+
   const eff = item.effect || {};
   const hasPermanentEffect = Boolean(
     eff.xpGain ||
@@ -2475,7 +2511,7 @@ function useSmOrItem(itemId) {
       gameState.activePillBuffs.push({
         id: `${itemId}-${Date.now()}`,
         name: b.name || item.name,
-        turnsLeft: Math.max(1, Math.floor(Number(b.turns || 3))),
+        remainingTurns: Math.max(1, Math.floor(Number(b.turns || 3))),
         atkPct: Math.round(atkPct * 100) / 100,
         defPct: Number(b.defPct || 0),
         hpPct: Number(b.hpPct || 0),

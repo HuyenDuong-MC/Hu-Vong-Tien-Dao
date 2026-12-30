@@ -788,5 +788,82 @@ test("13. Gói 3.2 Alchemy v2: resolveHerbDef, chặn trùng khe, trait matrix, 
   assert.strictEqual(alch.getV2BrewPlan(noFurnSt, "tuVi", 0, { mainHerbId: "thao-pham" }).canBrew, false, "Must stay locked without equipped furnace");
 });
 
+test("14) Alchemy v2.1: 4 cuộn Tàn Phương giao dịch được & wiring remainingTurns + breakthroughBonusPct/defBonusPct", () => {
+  const scrollIds = [
+    "tan-phuong-bang-tam-giai-doc",
+    "tan-phuong-ngu-tang-bo-khi",
+    "tan-phuong-tang-khi-an-tuc",
+    "tan-phuong-tinh-gioi-ho-dao"
+  ];
+  assert(Array.isArray(sandbox.ALCHEMY_DATA.recipeScrolls) && sandbox.ALCHEMY_DATA.recipeScrolls.length === 4, "Must have 4 recipe scrolls");
+  let iconReg = sandbox.HV_ICON_REGISTRY;
+  if (!iconReg) {
+    const icCtx = { window: {}, globalThis: {} };
+    icCtx.window = icCtx;
+    icCtx.globalThis = icCtx;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js/icon-registry.js"), "utf8"), icCtx);
+    iconReg = icCtx.HV_ICON_REGISTRY;
+  }
+  for (const sid of scrollIds) {
+    const sc = sandbox.ALCHEMY_DATA.getRecipeScrollById(sid);
+    assert(sc && sc.isRecipeScroll === true, `Missing recipe scroll ${sid}`);
+    assert.strictEqual(sandbox.ECONOMY_HELPERS.isTradeable(sid, {}), true, `${sid} must be tradeable`);
+    assert.strictEqual(sandbox.ECONOMY_HELPERS.isSoulbound(sid), false, `${sid} must not be soulbound`);
+    const ic = iconReg.resolveIcon(sid, { rarity: sc.rarity });
+    assert(ic && ic.src && fs.existsSync(path.join(ROOT, ic.src)), `Icon missing for ${sid}: ${ic && ic.src}`);
+  }
+
+  // harvestNode rơi cuộn vào inventory (KHÔNG tự bật discoveredRecipes)
+  const dropSt = vm.runInContext("createInitialState()", sandbox);
+  dropSt.inventory = [];
+  dropSt.alchemyMeta = { xp: 0, level: 1, discoveredRecipes: {} };
+  const fakeNode = { nodeKey: "z:test:1", herbId: "phu-duoc-huyen-bang-hoa", name: "Huyền Băng Hoa", rarity: "Địa", trait: "hàn", chebyshev: 3, biomeId: "han-suong-coc", expireAtMs: Date.now() + 60000 };
+  const hRes = sandbox.HERB_SPAWN_SYSTEM.harvestNode(fakeNode, { id: "han-suong-coc", name: "Hàn Sương Cốc" }, dropSt, () => {}, { rng: () => 0.01 });
+  assert(hRes.droppedScroll && scrollIds.includes(hRes.droppedScroll), "harvestNode must drop a tan-phuong-* scroll");
+  assert(dropSt.inventory.includes(hRes.droppedScroll), "Dropped scroll must be added to inventory");
+  assert.strictEqual(Boolean(dropSt.alchemyMeta.discoveredRecipes[hRes.droppedScroll]), false, "Drop must NOT auto-learn recipe");
+
+  // useSmOrItem: học lần đầu tiêu 1 cuộn & mở khóa, không chạm pillBatchMeta; lần 2 chặn tiêu hao
+  const scrollCheck = vm.runInContext(`(function(){
+    gameState = createInitialState();
+    gameState.started = true;
+    gameState.hp = 100; gameState.maxHp = 100;
+    gameState.inventory = ["tan-phuong-bang-tam-giai-doc", "tan-phuong-bang-tam-giai-doc"];
+    gameState.pillBatchMeta = { "dan-tuvi-pham": [{ grade: "Cực", purity: 1.12, toxMult: 0.55 }] };
+    useSmOrItem("tan-phuong-bang-tam-giai-doc");
+    const learnedFirst = Boolean(gameState.alchemyMeta && gameState.alchemyMeta.discoveredRecipes["tan-phuong-bang-tam-giai-doc"]);
+    const leftAfterFirst = gameState.inventory.filter(x => x === "tan-phuong-bang-tam-giai-doc").length;
+    const batchUntouched = Boolean(gameState.pillBatchMeta["dan-tuvi-pham"] && gameState.pillBatchMeta["dan-tuvi-pham"].length === 1);
+    useSmOrItem("tan-phuong-bang-tam-giai-doc");
+    const leftAfterSecond = gameState.inventory.filter(x => x === "tan-phuong-bang-tam-giai-doc").length;
+    return { learnedFirst, leftAfterFirst, batchUntouched, leftAfterSecond };
+  })()`, sandbox);
+  assert.strictEqual(scrollCheck.learnedFirst, true, "First scroll use must unlock discoveredRecipes");
+  assert.strictEqual(scrollCheck.leftAfterFirst, 1, "First scroll use must consume exactly 1 scroll");
+  assert.strictEqual(scrollCheck.batchUntouched, true, "Scroll use must NOT touch pillBatchMeta");
+  assert.strictEqual(scrollCheck.leftAfterSecond, 1, "Duplicate scroll use must block consumption");
+
+  // Wiring 5 đan: remainingTurns (không dùng turnsLeft), breakthroughBonusPct & defBonusPct
+  const wireCheck = vm.runInContext(`(function(){
+    gameState = createInitialState();
+    gameState.started = true;
+    gameState.hp = 100; gameState.maxHp = 100; gameState.sanity = 80;
+    gameState.inventory = ["dan-pha-canh-truc-co", "dan-di-doc-bien"];
+    useSmOrItem("dan-pha-canh-truc-co");
+    useSmOrItem("dan-di-doc-bien");
+    const allHaveRem = (gameState.activePillBuffs || []).every(b => Number(b.remainingTurns) > 0 && b.turnsLeft === undefined);
+    const eff = DIFFICULTY_SYSTEM.getEffectiveStats(gameState);
+    return { allHaveRem, bt: eff.breakthroughBonusPct, def: eff.defBonusPct, atk: eff.atkMult };
+  })()`, sandbox);
+  assert.strictEqual(wireCheck.allHaveRem, true, "activePillBuffs must use remainingTurns (not turnsLeft)");
+  assert(wireCheck.bt >= 0.12, `Expected breakthroughBonusPct >= 0.12, got ${wireCheck.bt}`);
+  assert(wireCheck.def >= 0.14, `Expected defBonusPct >= 0.14, got ${wireCheck.def}`);
+  assert(wireCheck.atk >= 1.2, `Expected atkMult >= 1.2, got ${wireCheck.atk}`);
+
+  const engineSrc = fs.readFileSync(path.join(ROOT, "js/engine.js"), "utf8");
+  assert(engineSrc.includes("breakthroughBonusPct"), "js/engine.js must wire breakthroughBonusPct into breakthrough");
+  assert(engineSrc.includes("defBonusPct"), "js/engine.js must wire defBonusPct into foeRetaliate");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

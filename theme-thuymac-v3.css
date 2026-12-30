@@ -835,18 +835,31 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
   gap: 6px;
   margin-bottom: 8px;
 }
+.hv-alch-v2-note {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #9ca3af;
+  margin-bottom: 8px;
+}
 .hv-alch-v2-slots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
   gap: 6px;
   margin-bottom: 8px;
 }
 .hv-alch-v2-slot {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 3px;
   font-size: 12px;
   min-width: 0;
+}
+.hv-alch-v2-slot > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hv-alch-v2-slot select {
   width: 100%;
@@ -855,14 +868,29 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
 }
 .hv-alch-v2-trait-pill {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: 6px;
   font-size: 12px;
+  line-height: 1.35;
   border: 1px solid rgba(139, 149, 158, 0.35);
   background: #1d2126;
   margin-bottom: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.hv-v2-dv-badge {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(201, 162, 94, 0.16);
+  border: 1px solid rgba(201, 162, 94, 0.45);
+  color: #ebd6ab;
 }
 .hv-alch-v2-trait-pill.is-harmony { border-color: #6fb7b0; color: #b7e4df; }
 .hv-alch-v2-trait-pill.is-clash { border-color: #c27874; color: #f3c4c0; }
@@ -887,6 +915,14 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
   gap: 8px;
   font-size: 12px;
   margin-bottom: 6px;
+}
+.hv-v2-heat-timer,
+#hv-v2-heat-timer {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #ebd6ab;
 }
 .hv-v2-heat-track {
   position: relative;
@@ -927,6 +963,9 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
   width: 100%;
   font-weight: 700;
   font-size: 14px;
+}
+@media (max-width: 639px) {
+  .hv-v2-kbd-hint { display: none; }
 }
 .hv-alch-v2-recycle-list {
   display: flex;

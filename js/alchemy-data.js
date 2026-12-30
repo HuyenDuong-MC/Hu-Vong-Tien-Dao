@@ -499,10 +499,63 @@
     };
   });
 
+  // 4 Cuộn Tàn Phương Dị Đan giao dịch được (khớp 100% ID của ALCHEMY_V2_CONFIG.HIDDEN_RECIPES)
+  const RECIPE_SCROLL_SPECS = [
+    {
+      id: "tan-phuong-bang-tam-giai-doc",
+      name: "Tàn Phương: Băng Tâm Giải Độc Đan",
+      rarity: "Linh",
+      outputPillId: "dan-thanh-doc-linh",
+      desc: "Cuộn cổ phương ghi chép bí quyết phối Chủ Dược [Trung+] + Phụ Dược [hàn] luyện Băng Tâm Giải Độc Đan. Dùng để lĩnh hội trên Đan Đài v2; bản dư giao dịch được."
+    },
+    {
+      id: "tan-phuong-ngu-tang-bo-khi",
+      name: "Tàn Phương: Ngũ Tạng Bổ Khí Cao",
+      rarity: "Thượng",
+      outputPillId: "dan-di-ho-tang",
+      desc: "Cuộn cổ phương ghi chép bí quyết phối Chủ Dược [Trung+] + Phụ Dược [ôn] luyện Ngũ Tạng Bổ Khí Cao. Dùng để lĩnh hội trên Đan Đài v2; bản dư giao dịch được."
+    },
+    {
+      id: "tan-phuong-tang-khi-an-tuc",
+      name: "Tàn Phương: Tàng Khí Ẩn Tức Đan",
+      rarity: "Trung",
+      outputPillId: "dan-di-tang-khi",
+      desc: "Cuộn cổ phương ghi chép bí quyết phối Chủ Dược [Hạ+] + Phụ Dược [âm-sát] luyện Tàng Khí Ẩn Tức Đan. Dùng để lĩnh hội trên Đan Đài v2; bản dư giao dịch được."
+    },
+    {
+      id: "tan-phuong-tinh-gioi-ho-dao",
+      name: "Tàn Phương: Tịnh Giới Hộ Đạo Đan",
+      rarity: "Thiên",
+      outputPillId: "dan-di-tu-tinh-thien",
+      desc: "Cuộn cổ phương thiên phẩm phối Chủ Dược [Địa+] + 2 Phụ Dược [hàn + âm-sát] + Dẫn Tễ luyện Tịnh Giới Hộ Đạo Đan. Dùng để lĩnh hội trên Đan Đài v2; bản dư giao dịch được."
+    }
+  ];
+
+  const RECIPE_SCROLLS = RECIPE_SCROLL_SPECS.map((sc) => ({
+    id: sc.id,
+    recipeId: sc.id,
+    outputPillId: sc.outputPillId,
+    name: sc.name,
+    rarity: sc.rarity,
+    tier: sc.rarity,
+    tag: "Tàn Phương • Cổ Phương Đan Đạo",
+    isRecipeScroll: true,
+    consumable: true,
+    stackable: true,
+    is_tradeable: true,
+    is_soulbound: false,
+    condText: "Dùng để lĩnh hội Cổ Phương (bản dư giao dịch được)",
+    canUse: (state) => Boolean(state && !state.isDead),
+    effect: {},
+    desc: sc.desc,
+    origin: "Hái Linh Thảo Địa+ / Hộ Dược Linh Dị"
+  }));
+
   const FURNACES = buildFurnaces();
   const PILLS = buildPills();
   const FURNACE_MAP = new Map(FURNACES.map((f) => [f.id, f]));
   const PILL_MAP = new Map([...PILLS, ...SPECIAL_PILLS].map((p) => [p.id, p]));
+  const RECIPE_SCROLL_MAP = new Map(RECIPE_SCROLLS.map((s) => [s.id, s]));
 
   // Tự động đăng ký vào ITEM_DATA.smAndItems để Kho Đồ, Dùng Nhanh, Thương Hội & Vạn Bảo Lâu nhận diện ngay
   const itemDataRef = typeof ITEM_DATA !== "undefined" ? ITEM_DATA : global.ITEM_DATA;
@@ -516,7 +569,7 @@
         entry.sourceHint = cfg.sourceHint;
       }
     });
-    [...FURNACES, ...PILLS, ...SPECIAL_PILLS].forEach((entry) => {
+    [...FURNACES, ...PILLS, ...SPECIAL_PILLS, ...RECIPE_SCROLLS].forEach((entry) => {
       if (!existing.has(entry.id)) {
         itemDataRef.smAndItems.push(entry);
         existing.add(entry.id);
@@ -531,6 +584,7 @@
     furnaces: FURNACES,
     pills: PILLS,
     specialPills: SPECIAL_PILLS,
+    recipeScrolls: RECIPE_SCROLLS,
     furnaceMaterialDropConfig: FURNACE_MATERIAL_DROP_CONFIG,
     furnaceGradeCapConfig: FURNACE_GRADE_CAP_CONFIG,
     getFurnaceMaterialInfo: (id) => (id ? FURNACE_MATERIAL_DROP_CONFIG.materials[String(id)] || null : null),
@@ -541,6 +595,7 @@
     getFurnaceById: (id) => (id ? FURNACE_MAP.get(String(id)) || null : null),
     getPillById: (id) => (id ? PILL_MAP.get(String(id)) || null : null),
     getSpecialPillById: (id) => (id ? SPECIAL_PILLS.find((p) => p.id === String(id)) || null : null),
+    getRecipeScrollById: (id) => (id ? RECIPE_SCROLL_MAP.get(String(id)) || null : null),
     getPillByLineAndTier: (lineKey, tierIdx) => {
       const safeIdx = Math.max(0, Math.min(PILL_TIERS.length - 1, Math.floor(Number(tierIdx) || 0)));
       const key = tierKeyOf(PILL_TIERS[safeIdx], safeIdx);
