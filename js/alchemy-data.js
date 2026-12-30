@@ -9,7 +9,7 @@
     ? global.TIER_CONFIG.pill
     : [
         "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
-        "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"
+        "Tiên", "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"
       ];
 
   // 14 Lò Luyện Đan (Phàm → Siêu Thoát)
@@ -25,8 +25,8 @@
     ["Địa Tâm Huyền Thiết Lô", 6, 0.24, 0.18, 0.13, "Rèn từ địa tâm thiết, áp chế cuồng bạo của đan dược cao phẩm."],
     ["Thiên Cương Cửu Long Đỉnh", 7, 0.28, 0.22, 0.16, "Cửu long cuốn đỉnh, thiên phẩm hi hữu — mỗi đời chỉ hiện tối đa 2 lần."],
     ["Thái Ất Tiên Khí Đan Lô", 8, 0.32, 0.25, 0.19, "Tiên đỉnh nhiễm đạo vận, mở nắp tỏa tường quang thành đan."],
-    ["Chu Tước Thần Hỏa Đỉnh", 9, 0.36, 0.28, 0.22, "Ẩn chứa tàn hồn thần hỏa Chu Tước, tịnh hóa đan độc tự nhiên."],
-    ["Càn Khôn Thánh Đan Lô", 10, 0.40, 0.31, 0.25, "Thánh khí cổ xưa có thể dung luyện cả linh khí thiên địa."],
+    ["Càn Khôn Thánh Đan Lô", 9, 0.36, 0.28, 0.22, "Thánh khí cổ xưa có thể dung luyện cả linh khí thiên địa."],
+    ["Chu Tước Thần Hỏa Đỉnh", 10, 0.40, 0.31, 0.25, "Ẩn chứa tàn hồn thần hỏa Chu Tước, tịnh hóa đan độc tự nhiên."],
     ["Hư Võng Thiên Đế Đỉnh", 11, 0.44, 0.34, 0.28, "Đế đỉnh trấn áp tà dị, luyện được cả đan dược chạm ngưỡng Đế."],
     ["Tế Đạo Huyết Hồn Lô", 12, 0.48, 0.37, 0.31, "Tế đạo thần đỉnh, mượn quy tắc hư vô nghịch chuyển đan kiếp."],
     ["Trường Sinh Tạo Hóa Đỉnh", 13, 0.52, 0.40, 0.35, "Ẩn chứa tạo hóa trường sinh, giữ trọn dược tính tiên dược cổ đại."],
@@ -152,8 +152,8 @@
       3: 5,  // Tầng 3 -> tối đa Địa (Bậc 6)
       4: 6,  // Tầng 4 -> tối đa Thiên (Bậc 7)
       5: 7,  // Tầng 5 -> tối đa Tiên (Bậc 8)
-      6: 8,  // Tầng 6 -> tối đa Thần (Bậc 9)
-      7: 9,  // Tầng 7 -> tối đa Thánh (Bậc 10)
+      6: 8,  // Tầng 6 -> tối đa Thánh (Bậc 9)
+      7: 9,  // Tầng 7 -> tối đa Thần (Bậc 10)
       8: 10, // Tầng 8 -> tối đa Đế (Bậc 11)
       9: 11  // Tầng 9 (vd: Bất Hủ Thể Tu) -> tối đa Tế Đạo (Bậc 12)
     }),
@@ -163,8 +163,8 @@
       3,          // Địa(6)
       4,          // Thiên(7)
       5,          // Tiên(8)
-      6,          // Thần(9)
-      7,          // Thánh(10)
+      6,          // Thánh(9)
+      7,          // Thần(10)
       8,          // Đế(11)
       9,          // Tế Đạo(12)
       10,         // Trường Sinh(13) — vượt trần T9 hiện hành
@@ -182,7 +182,7 @@
       names: [
         "Tụ Khí Phàm Đan", "Ngưng Linh Hạ Đan", "Thanh Nguyên Trung Đan", "Bồi Nguyên Thượng Đan",
         "Hóa Linh Linh Đan", "Địa Mạch Tụ Nguyên Đan", "Thiên Nguyên Phá Cảnh Đan", "Thái Ất Tiên Nguyên Đan",
-        "Thần Cương Ngộ Đạo Đan", "Thánh Nguyên Vô Cực Đan", "Thiên Đế Đạo Quả Đan", "Tế Đạo Quy Nguyên Đan",
+        "Thánh Nguyên Vô Cực Đan", "Thần Cương Ngộ Đạo Đan", "Thiên Đế Đạo Quả Đan", "Tế Đạo Quy Nguyên Đan",
         "Trường Sinh Bất Lão Đan", "Siêu Thoát Hỗn Độn Đan"
       ],
       xpValues: [38, 72, 130, 230, 410, 720, 1250, 2200, 3800, 6500, 11000, 18500, 30000, 52000],
@@ -196,7 +196,7 @@
       names: [
         "Chỉ Huyết Phàm Hoàn", "Hoạt Huyết Hạ Đan", "Sinh Cơ Trung Đan", "Cửu Hoa Thượng Đan",
         "Hồi Xuân Linh Đan", "Địa Long Tục Cốt Đan", "Thiên Tâm Hộ Mệnh Đan", "Tiên Lộ Hoàn Hồn Đan",
-        "Thần Huyết Bất Hoại Đan", "Thánh Thể Tái Tạo Đan", "Đế Huyết Hồi Sinh Đan", "Tế Đạo Niết Bàn Đan",
+        "Thánh Thể Tái Tạo Đan", "Thần Huyết Bất Hoại Đan", "Đế Huyết Hồi Sinh Đan", "Tế Đạo Niết Bàn Đan",
         "Trường Sinh Tạo Hóa Đan", "Siêu Thoát Bất Tử Đan"
       ],
       hpGain: [26, 42, 68, 105, 160, 230, 320, 430, 560, 720, 920, 1150, 1450, 1900],
@@ -211,7 +211,7 @@
       names: [
         "An Thần Phàm Hoàn", "Thanh Tâm Hạ Đan", "Tịnh Ý Trung Đan", "Định Hồn Thượng Đan",
         "Băng Tâm Linh Đan", "Địa Tịnh Trấn Sát Đan", "Thiên Thanh Phá Vọng Đan", "Tiên Tâm Tẩy Trần Đan",
-        "Thần Thức Trấn Ma Đan", "Thánh Quang Tịnh Thế Đan", "Đế Ấn Khu Tà Đan", "Tế Đạo Tịnh Nguyên Đan",
+        "Thánh Quang Tịnh Thế Đan", "Thần Thức Trấn Ma Đan", "Đế Ấn Khu Tà Đan", "Tế Đạo Tịnh Nguyên Đan",
         "Trường Sinh Minh Kính Đan", "Siêu Thoát Vô Cấu Đan"
       ],
       sanity: [14, 20, 28, 38, 50, 64, 80, 98, 120, 145, 175, 210, 260, 340],

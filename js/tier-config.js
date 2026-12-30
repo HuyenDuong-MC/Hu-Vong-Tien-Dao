@@ -35,6 +35,14 @@
       key: "dia", name: "Địa", color: "#a5b4fc", bg: "rgba(67, 56, 202, 0.44)", border: "rgba(129, 140, 248, 0.75)",
       bandClass: "nv-rarity-band-spirit", priceBase: 560, powerMult: 2.28, lockedSpecial: false
     },
+    "Huyền": {
+      key: "huyen", name: "Huyền", color: "#cbd5e1", bg: "rgba(78, 70, 96, 0.46)", border: "rgba(156, 144, 184, 0.76)",
+      bandClass: "nv-rarity-band-spirit", priceBase: 680, powerMult: 2.42, lockedSpecial: false
+    },
+    "Hoàng": {
+      key: "hoang", name: "Hoàng", color: "#e5d4a1", bg: "rgba(120, 94, 46, 0.46)", border: "rgba(194, 162, 102, 0.78)",
+      bandClass: "nv-rarity-band-spirit", priceBase: 820, powerMult: 2.56, lockedSpecial: false
+    },
     "Thiên": {
       key: "thien", name: "Thiên", color: "#e9d5ff", bg: "rgba(126, 34, 206, 0.45)", border: "rgba(192, 132, 252, 0.78)",
       bandClass: "nv-rarity-band-spirit", priceBase: 980, powerMult: 2.72, lockedSpecial: false
@@ -43,12 +51,12 @@
       key: "tien", name: "Tiên", color: "#fde68a", bg: "rgba(161, 98, 7, 0.46)", border: "rgba(250, 204, 21, 0.78)",
       bandClass: "nv-rarity-band-celestial", priceBase: 1680, powerMult: 3.25, lockedSpecial: false
     },
-    "Thần": {
-      key: "than", name: "Thần", color: "#fed7aa", bg: "rgba(194, 65, 12, 0.48)", border: "rgba(251, 146, 60, 0.82)",
+    "Thánh": {
+      key: "thanh", name: "Thánh", color: "#fed7aa", bg: "rgba(194, 65, 12, 0.48)", border: "rgba(251, 146, 60, 0.82)",
       bandClass: "nv-rarity-band-celestial", priceBase: 2800, powerMult: 3.9, lockedSpecial: false
     },
-    "Thánh": {
-      key: "thanh", name: "Thánh", color: "#fecaca", bg: "rgba(185, 28, 28, 0.48)", border: "rgba(248, 113, 113, 0.85)",
+    "Thần": {
+      key: "than", name: "Thần", color: "#fecaca", bg: "rgba(185, 28, 28, 0.48)", border: "rgba(248, 113, 113, 0.85)",
       bandClass: "nv-rarity-band-celestial", priceBase: 4600, powerMult: 4.65, lockedSpecial: false
     },
     "Đế": {
@@ -85,22 +93,22 @@
     }
   });
 
-  // 14 bậc Đan Dược: Phàm → Siêu Thoát
+  // 14 bậc Đan Dược: Phàm → Siêu Thoát (Tiên < Thánh < Thần)
   const PILL_TIERS = Object.freeze([
     "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
-    "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"
+    "Tiên", "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Siêu Thoát"
   ]);
 
-  // 14 bậc Công Pháp: Hạ → Siêu Thoát
+  // 14 bậc Công Pháp: Hạ → Siêu Thoát (Tiên < Thánh < Thần)
   const MANUAL_TIERS = Object.freeze([
     "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên", "Tiên",
-    "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
+    "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
   ]);
 
-  // 17 bậc Linh Thảo: Phàm → Siêu Thoát
+  // 17 bậc Linh Thảo: Phàm → Siêu Thoát (Tiên < Thánh < Thần)
   const HERB_TIERS = Object.freeze([
     "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
-    "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh",
+    "Tiên", "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh",
     "Trường Sinh Tiên Dược", "Bất Tử Tiên Dược", "Bất Hủ Thánh Dược", "Siêu Thoát"
   ]);
 
@@ -116,9 +124,9 @@
     4: { normal: "Linh",   elite: "Địa",    boss: "Địa",    safeManual: "Linh" },
     5: { normal: "Địa",    elite: "Thiên",  boss: "Thiên",  safeManual: "Địa" },
     6: { normal: "Thiên",  elite: "Tiên",   boss: "Tiên",   safeManual: "Thiên" },
-    7: { normal: "Tiên",   elite: "Thần",   boss: "Thần",   safeManual: "Tiên" },
-    8: { normal: "Thần",   elite: "Thánh",  boss: "Thánh",  safeManual: "Thần" },
-    9: { normal: "Thánh",  elite: "Thánh",  boss: "Thánh",  safeManual: "Thánh" }
+    7: { normal: "Tiên",   elite: "Thánh",  boss: "Thánh",  safeManual: "Tiên" },
+    8: { normal: "Thánh",  elite: "Thần",   boss: "Thần",   safeManual: "Thánh" },
+    9: { normal: "Thần",   elite: "Thần",   boss: "Thần",   safeManual: "Thần" }
   });
 
   // Quy tắc Lò Luyện Đan chuẩn bị cho Đợt 2 (Luyện Đan)
@@ -151,8 +159,10 @@
       if (def.key === lower || tierName.toLowerCase() === lower) return tierName;
     }
     const legacy = {
-      "hoàng": "Linh",
-      "huyền": "Địa",
+      "hoàng": "Hoàng",
+      "hoàng phẩm": "Hoàng",
+      "huyền": "Huyền",
+      "huyền phẩm": "Huyền",
       "phàm phẩm": "Phàm",
       "hạ phẩm": "Hạ",
       "trung phẩm": "Trung",
@@ -216,8 +226,9 @@
   }
 
   const TIER_CONFIG = Object.freeze({
-    version: "2.9.0",
+    version: "9.10.1",
     defs: TIER_DEFS,
+    SCALES,
     pill: PILL_TIERS,
     manual: MANUAL_TIERS,
     herb: HERB_TIERS,
@@ -225,7 +236,7 @@
     furnace: EQUIPMENT_TIERS,
     floorDropCap: FLOOR_DROP_CAP,
     furnaceRules: FURNACE_RULES,
-    naturalMaxTier: "Thánh",
+    naturalMaxTier: "Thần",
     getScale,
     normalizeTierName,
     getTierDef,

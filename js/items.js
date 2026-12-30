@@ -2039,8 +2039,9 @@ const ITEM_DATA = {
 };
 
 const ITEM_RARITY_ORDER = [
-  "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên",
-  "Tiên", "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
+  "Phàm", "Hạ", "Trung", "Thượng", "Linh", "Địa", "Huyền", "Hoàng", "Thiên",
+  "Tiên", "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ",
+  "Trường Sinh Tiên Dược", "Bất Tử Tiên Dược", "Bất Hủ Thánh Dược", "Siêu Thoát"
 ];
 const ITEM_RARITY_BAND_CLASSES = [
   "nv-rarity-band-ground",
@@ -2055,7 +2056,7 @@ function getItemRarityBandClass(rarity) {
   const index = ITEM_RARITY_ORDER.indexOf(String(rarity || ""));
   if (index < 0) return ITEM_RARITY_BAND_CLASSES[0];
   if (index <= 3) return ITEM_RARITY_BAND_CLASSES[0];
-  if (index <= 6) return ITEM_RARITY_BAND_CLASSES[1];
+  if (index <= 8) return ITEM_RARITY_BAND_CLASSES[1];
   return ITEM_RARITY_BAND_CLASSES[2];
 }
 
@@ -2088,7 +2089,8 @@ function inferItemOrigin(item) {
 const LEGACY_ITEM_RARITIES = {
   "Phàm Phẩm": "Phàm",
   "Linh Phẩm": "Linh",
-  "Huyền Phẩm": "Địa"
+  "Huyền Phẩm": "Huyền",
+  "Hoàng Phẩm": "Hoàng"
 };
 
 [...ITEM_DATA.equipment, ...ITEM_DATA.smAndItems].forEach((item) => {

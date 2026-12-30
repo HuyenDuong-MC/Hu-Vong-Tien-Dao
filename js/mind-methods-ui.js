@@ -255,6 +255,11 @@
           })
         : ""
     );
+    const renderGradeBadge = (gradeName) => (
+      typeof global.TIER_CONFIG !== "undefined" && typeof global.TIER_CONFIG.getBadgeHtml === "function"
+        ? global.TIER_CONFIG.getBadgeHtml(gradeName)
+        : `<span class="hv-mind-tag">${esc(gradeName)}</span>`
+    );
 
     const activeHtml = active.activeMethod
       ? `
@@ -264,7 +269,7 @@
               ${renderMindIcon(active.activeMethod, 42)}
               <div class="hv-icon-row__body">
                 <strong>${esc(active.activeMethod.name)}</strong>
-                <span class="hv-mind-tag">${esc(active.activeMethod.gradeName)} • ${esc(active.activeMethod.styleName)}</span>
+                <div class="hv-mind-card-meta">${renderGradeBadge(active.activeMethod.gradeName)} <span>• ${esc(active.activeMethod.styleName)}</span></div>
               </div>
             </div>
             <button type="button" class="hv-mind-btn-sm" data-mind-action="unequip">Tháo</button>
@@ -386,7 +391,7 @@
                     ${renderMindIcon(m, 40)}
                     <div class="hv-icon-row__body">
                       <strong>${esc(m.name)}</strong>
-                      <div class="hv-mind-card-meta">${esc(m.gradeName)} • ${esc(m.branchName)} • ${esc(m.styleName)}</div>
+                      <div class="hv-mind-card-meta">${renderGradeBadge(m.gradeName)} • ${esc(m.branchName)} • ${esc(m.styleName)}</div>
                     </div>
                   </div>
                   ${actionBtn}
@@ -434,9 +439,12 @@
                    <button type="button" class="hv-mind-btn-sm" data-mind-action="item-keep" data-method-id="${m.id}">Giữ lại bán Chợ</button>`;
               return `
                 <div class="hv-mind-bag-row">
-                  <div class="hv-mind-bag-info">
-                    <strong>${esc(m.name)} ×${cnt}</strong>
-                    <span class="hv-mind-card-meta">${esc(m.gradeName)} • ${esc(m.branchName)} • ${owned ? "Đã sở hữu" : "Chưa học"}</span>
+                  <div class="hv-mind-bag-info hv-icon-row">
+                    ${renderMindIcon(m, 34)}
+                    <div class="hv-icon-row__body">
+                      <strong>${esc(m.name)} ×${cnt}</strong>
+                      <div class="hv-mind-card-meta">${renderGradeBadge(m.gradeName)} • ${esc(m.branchName)} • ${owned ? "Đã sở hữu" : "Chưa học"}</div>
+                    </div>
                   </div>
                   <div class="hv-mind-bag-actions">${btns}</div>
                 </div>

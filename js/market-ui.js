@@ -81,6 +81,13 @@
         : String(p);
     },
 
+    _rarBadge(tier) {
+      if (typeof global.TIER_CONFIG !== "undefined" && typeof global.TIER_CONFIG.getBadgeHtml === "function") {
+        return global.TIER_CONFIG.getBadgeHtml(tier);
+      }
+      return `<span class="hv-rar-tag">${this._esc(tier)}</span>`;
+    },
+
     _renderNpcPane(state) {
       const shop = NPC_SHOP.ensureShopState(state);
       const lt = ECONOMY_HELPERS.getLinhThach(state);
@@ -102,7 +109,7 @@
             <div class="hv-shop-info hv-icon-row">
               ${renderNpcIcon(entry.id, val.rarity, val.name)}
               <div class="hv-icon-row__body">
-                <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                <div class="hv-shop-name">${this._esc(val.name)} ${this._rarBadge(val.rarity)}</div>
                 <div class="hv-shop-desc">${this._esc(val.desc)}</div>
               </div>
             </div>
@@ -120,7 +127,7 @@
             <div class="hv-shop-info hv-icon-row">
               ${renderNpcIcon(id, val.rarity, val.name)}
               <div class="hv-icon-row__body">
-                <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                <div class="hv-shop-name">${this._esc(val.name)} ${this._rarBadge(val.rarity)}</div>
                 <div class="hv-shop-desc">${this._esc(val.desc)}</div>
               </div>
             </div>
@@ -140,9 +147,7 @@
           const soldOut = (shop.boughtManualIdx || []).includes(idx) || owned;
           const canBuy = !disabledAll && !soldOut && lt >= price;
           const slotMeta = MANUALS_SYSTEM.slotMeta[m.slot] || { icon: "📜", label: m.group };
-          const badge = typeof TIER_CONFIG !== "undefined"
-            ? TIER_CONFIG.getBadgeHtml(m.tier)
-            : `<span class="hv-rar-tag">${this._esc(m.tier)}</span>`;
+          const badge = this._rarBadge(m.tier);
           return `
             <div class="hv-shop-row ${soldOut ? "is-sold" : ""}">
               <div class="hv-shop-info hv-icon-row">
@@ -188,7 +193,7 @@
               <div class="hv-shop-info hv-icon-row">
                 ${mIcon}
                 <div class="hv-icon-row__body">
-                  <div class="hv-shop-name">${this._esc(m.name)} <span class="hv-rar-tag">${this._esc(m.gradeName)}</span> <span class="hv-rar-tag">${this._esc(m.branchName)}</span> ${softTag}</div>
+                  <div class="hv-shop-name">${this._esc(m.name)} ${this._rarBadge(m.gradeName)} <span class="hv-rar-tag">${this._esc(m.branchName)}</span> ${softTag}</div>
                   <div class="hv-shop-desc">Chủ Tu • ${this._esc(m.styleName)} • Cap ${m.cap} • ${this._esc(statusNote)}</div>
                 </div>
               </div>
@@ -319,7 +324,7 @@
               <div class="hv-shop-info hv-icon-row">
                 ${renderMktIcon(shop.blackMarketId, val.rarity, val.name)}
                 <div class="hv-icon-row__body">
-                  <div class="hv-shop-name">${this._esc(val.name)} <span class="hv-rar-tag">${this._esc(val.rarity)}</span></div>
+                  <div class="hv-shop-name">${this._esc(val.name)} ${this._rarBadge(val.rarity)}</div>
                   <div class="hv-shop-desc">${this._esc(val.desc)}</div>
                 </div>
               </div>
@@ -343,7 +348,7 @@
               <div class="hv-shop-info hv-icon-row">
                 ${renderMktIcon(it.id, it.rarity, it.name)}
                 <div class="hv-icon-row__body">
-                  <div class="hv-shop-name">${this._esc(it.name)} <b>×${it.count}</b> <span class="hv-rar-tag">${this._esc(it.rarity)}</span></div>
+                  <div class="hv-shop-name">${this._esc(it.name)} <b>×${it.count}</b> ${this._rarBadge(it.rarity)}</div>
                   <div class="hv-shop-desc">Giá thu mua NPC: +${this._esc(this._fmtPrice(it.sellPrice))} / món</div>
                 </div>
               </div>
@@ -454,7 +459,7 @@
                   <div class="hv-shop-info hv-icon-row">
                     ${renderVblIcon(row.item_id, row.item_rarity, row.item_name)}
                     <div class="hv-icon-row__body">
-                      <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
+                      <div class="hv-shop-name">${this._esc(row.item_name)} ${this._rarBadge(row.item_rarity)}</div>
                       <div class="hv-shop-desc">Người bán: <b>${this._esc(row.seller_dao_hao)}</b></div>
                     </div>
                   </div>
@@ -471,7 +476,7 @@
               <div class="hv-shop-info hv-icon-row">
                 ${renderVblIcon(row.item_id, row.item_rarity, row.item_name)}
                 <div class="hv-icon-row__body">
-                  <div class="hv-shop-name">${this._esc(row.item_name)} <span class="hv-rar-tag">${this._esc(row.item_rarity)}</span></div>
+                  <div class="hv-shop-name">${this._esc(row.item_name)} ${this._rarBadge(row.item_rarity)}</div>
                   <div class="hv-shop-desc">Đang rao: <b>💠 ${row.price}</b></div>
                 </div>
               </div>
@@ -568,7 +573,7 @@
               <div class="hv-shop-info hv-icon-row">
                 ${renderP2pIcon(o.item_id, o.item_rarity, o.item_name)}
                 <div class="hv-icon-row__body">
-                  <div class="hv-shop-name">${this._esc(o.item_name)} <span class="hv-rar-tag">${this._esc(o.item_rarity)}</span></div>
+                  <div class="hv-shop-name">${this._esc(o.item_name)} ${this._rarBadge(o.item_rarity)}</div>
                   <div class="hv-shop-desc">Từ <b>${this._esc(o.sender_dao_hao)}</b> • Giá: <b>${o.asking_price > 0 ? `💠 ${o.asking_price}` : "Tặng miễn phí"}</b>${o.note ? ` • "${this._esc(o.note)}"` : ""}</div>
                 </div>
               </div>

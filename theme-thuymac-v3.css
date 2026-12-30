@@ -760,23 +760,24 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
   background: rgba(207, 169, 98, 0.56);
 }
 
-/* --- v9.10.0: Khung Icon Thủy Mặc Trầm (45 WebP, không blur, không neon) --- */
+/* --- v9.10.1: Khung Icon Thủy Mặc Trầm (nền lót dịu #1d2126 + viền 1px theo TIER_CONFIG, không blur) --- */
 .hv-icon {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border: 1px solid #4d5258;
-  border-radius: 5px;
-  background: #17191b;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 6px;
+  background: #1d2126;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 3px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   vertical-align: middle;
   box-sizing: border-box;
 }
 .hv-icon--sm {
   background: #161819 !important;
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.65);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 .hv-icon__img {
   display: block;
@@ -807,6 +808,7 @@ body[data-corruption-level="2"]:not(.hv-lite-ui) {
 }
 .hv-icon-row {
   display: flex;
+  flex-direction: row !important;
   align-items: center;
   gap: 8px;
   min-width: 0;

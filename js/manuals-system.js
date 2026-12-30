@@ -10,7 +10,7 @@
     ? global.TIER_CONFIG.manual
     : [
         "Hạ", "Trung", "Thượng", "Linh", "Địa", "Thiên", "Tiên",
-        "Thần", "Thánh", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
+        "Thánh", "Thần", "Đế", "Tế Đạo", "Trường Sinh", "Bất Hủ", "Siêu Thoát"
       ];
 
   const _mf=(v,d=0)=>v!=null&&v!==""&&Number.isFinite(Number(v))?Number(v):d;
@@ -51,8 +51,8 @@
     ["Hậu Thổ Trấn Nguyên Quyết", 0.25, { canCot: 10, khiHuyet: 35, linhLuc: 10 }, "Lấy địa mạch làm nền, hộ thể kiên cố khi bế quan."],
     ["Cửu Tiêu Ngự Lôi Tâm Pháp", 0.32, { linhLuc: 15, sucManh: 10, tocDo: 6 }, "Dẫn thiên lôi tôi luyện chân khí, công phá dữ dội."],
     ["Thái Thanh Tiên Khí Lục", 0.40, { linhLuc: 22, triTue: 12, minhTam: 20 }, "Tiên khí mờ ảo, tẩy rửa tạp chất trong thức hải."],
-    ["Thái Cổ Thần Ma Diễn Đạo Kinh", 0.49, { sucManh: 24, canCot: 20, linhLuc: 24, khiHuyet: 60 }, "Diễn hóa thần ma chi lực, khí huyết cuồn cuộn như biển."],
-    ["Vạn Pháp Quy Tông Thánh Điển", 0.58, { linhLuc: 32, triTue: 22, canCot: 22, sucManh: 22 }, "Thánh điển dung hợp bách gia, lĩnh ngộ vượt bậc."],
+    ["Vạn Pháp Quy Tông Thánh Điển", 0.49, { sucManh: 24, canCot: 20, linhLuc: 24, khiHuyet: 60 }, "Thánh điển dung hợp bách gia, lĩnh ngộ vượt bậc."],
+    ["Thái Cổ Thần Ma Diễn Đạo Kinh", 0.58, { linhLuc: 32, triTue: 22, canCot: 22, sucManh: 22 }, "Diễn hóa thần ma chi lực, khí huyết cuồn cuộn như biển."],
     ["Hư Võng Thiên Đế Kinh", 0.68, { linhLuc: 40, sucManh: 32, canCot: 30, khiHuyet: 90 }, "Đế kinh cổ xưa trấn áp một phương tinh vực."],
     ["Tế Đạo Quy Khư Chú", 0.78, { linhLuc: 50, triTue: 36, minhTam: 40, sucManh: 36 }, "Lấy hư vô tế đạo, xoay chuyển quy tắc linh khí."],
     ["Trường Sinh Bất Lão Tiên Quyết", 0.86, { khiHuyet: 130, canCot: 45, linhLuc: 52, minhTam: 45 }, "Sinh cơ miên man bất tuyệt, trường tồn cùng nhật nguyệt."],
@@ -69,8 +69,8 @@
     ["Địa Tâm Dung Nham Quyết", 2, 0.22, "Dẫn địa hỏa trầm ổn, giảm mạnh nguy cơ phản hỏa nổ lò."],
     ["Thiên Cương Ly Hỏa Kinh", 2, 0.27, "Ly hỏa tinh thuần rèn luyện linh thảo cao phẩm không hao tổn."],
     ["Cửu Chuyển Tiên Hỏa Điển", 3, 0.32, "Cửu chuyển khống hỏa pháp môn, khai mở đan văn tiên phẩm."],
-    ["Chu Tước Thần Viêm Quyết", 3, 0.37, "Mượn ý cảnh thần điểu Chu Tước, tịnh hóa tạp chất đan lò."],
-    ["Thánh Hỏa Luyện Thiên Lục", 4, 0.42, "Thánh hỏa dung luyện vạn vật, thành đan dễ xuất hiện dị tượng."],
+    ["Thánh Hỏa Luyện Thiên Lục", 3, 0.37, "Thánh hỏa dung luyện vạn vật, thành đan dễ xuất hiện dị tượng."],
+    ["Chu Tước Thần Viêm Quyết", 4, 0.42, "Mượn ý cảnh thần điểu Chu Tước, tịnh hóa tạp chất đan lò."],
     ["Phần Thiên Đế Viêm Kinh", 4, 0.47, "Đế viêm ngự lò, áp chế mọi cuồng bạo của tiên thảo cực phẩm."],
     ["Tế Hỏa Phần Đạo Chú", 5, 0.51, "Lấy đạo hỏa tế luyện đan tâm, hóa giải phản phệ luyện đan."],
     ["Trường Sinh Đan Hỏa Quyết", 5, 0.55, "Ngọn lửa ôn nhuận trường sinh, giữ trọn dược lực bất tử thảo."],
@@ -87,8 +87,8 @@
     ["Độn Địa Tàng Hình Kinh", 0.07, 0.07, 0.13, "Ẩn giấu khí tức trước quỷ dị, né tránh đòn hiểm."],
     ["Thiên Cương Hộ Tâm Ấn", 0.09, 0.09, 0.16, "Kết ấn hộ tâm ngăn dị hóa, phản đòn sắc bén."],
     ["Súc Địa Thành Thốn Tiên Bộ", 0.11, 0.11, 0.19, "Một bước vượt trăm trượng, thân pháp bậc tiên nhân."],
-    ["Thần Thức Trảm Tà Bí Thuật", 0.13, 0.13, 0.22, "Thần thức sắc như đao, đánh thẳng yếu huyệt yêu tà."],
-    ["Bất Động Minh Vương Thánh Ấn", 0.15, 0.15, 0.25, "Tâm như bàn thạch giữa Hắc Triều, vạn tà khó xâm."],
+    ["Bất Động Minh Vương Thánh Ấn", 0.13, 0.13, 0.22, "Tâm như bàn thạch giữa Hắc Triều, vạn tà khó xâm."],
+    ["Thần Thức Trảm Tà Bí Thuật", 0.15, 0.15, 0.25, "Thần thức sắc như đao, đánh thẳng yếu huyệt yêu tà."],
     ["Hư Không Đế Bộ", 0.17, 0.17, 0.28, "Đạp nát hư không né kiếp nạn, ra tay tất trúng tử huyệt."],
     ["Tế Đạo Tịnh Thế Bí Lục", 0.19, 0.19, 0.31, "Tẩy trừ ô nhiễm căn nguyên, xoay chuyển họa thành phúc."],
     ["Trường Sinh Du Thần Pháp", 0.21, 0.21, 0.34, "Thần du thái hư, tránh né sát kiếp như trở bàn tay."],
@@ -202,7 +202,7 @@
   }
 
   function getSafeManualTierIndex(floor) {
-    // T1: Hạ(0) .. T9: Thánh(8); được phép vượt tới +2 bậc không bị phản phệ
+    // T1: Hạ(0) .. T9: Thần(8); được phép vượt tới +2 bậc không bị phản phệ
     return Math.max(0, Math.min(8, Math.floor(_mf(floor, 1)) - 1));
   }
 
@@ -273,7 +273,7 @@
       active,
       floor,
       safeMaxIdx,
-      safeMaxTierName: MANUAL_TIERS[safeMaxIdx] || "Thánh",
+      safeMaxTierName: MANUAL_TIERS[safeMaxIdx] || "Thần",
       maxExcess,
       damageTakenBonus,
       mutGainPerTurn,
@@ -500,14 +500,14 @@
       }
     }
 
-    // 2. Drop nguyên quyển Công Pháp theo floorDropCap (T1–T9 tự nhiên tối đa tới Thánh; Đế+ khóa vào Boss ẩn / T9 Vượt Cấp)
+    // 2. Drop nguyên quyển Công Pháp theo floorDropCap (T1–T9 tự nhiên tối đa tới Thần; Đế+ khóa vào Boss ẩn / T9 Vượt Cấp)
     const baseDropChance = isBoss ? 0.34 : (isElite ? 0.18 : 0.085);
     const dropChance = Math.min(0.75, baseDropChance * (1 + luckBonus));
     if (Math.random() < dropChance) {
       const cap = typeof global.TIER_CONFIG !== "undefined"
         ? global.TIER_CONFIG.getFloorDropCap(floor, "manual", kind)
         : { index: Math.min(8, floor - 1 + (isBoss ? 1 : 0)) };
-      let maxIdx = Math.max(0, Math.min(8, Math.floor(_mf(cap?.index, Math.min(8, floor - 1 + (isBoss ? 1 : 0)))))); // Khóa rơi tự nhiên tối đa tới Thánh (index 8)
+      let maxIdx = Math.max(0, Math.min(8, Math.floor(_mf(cap?.index, Math.min(8, floor - 1 + (isBoss ? 1 : 0)))))); // Khóa rơi tự nhiên tối đa tới Thần (index 8)
 
       // Ngoại lệ duy nhất: Boss ẩn hoặc Vượt Cấp tại T9 có tỷ lệ nhỏ chạm bậc Đế (index 9)
       if (floor >= 9 && (isOver || foe.isHiddenBoss) && Math.random() < 0.08) {
@@ -560,7 +560,7 @@
       else if (r < 0.65) targetIdx = 10; // Tế Đạo (31%)
       else targetIdx = 9;                // Đế (35%)
     } else if (floor === 8) {
-      targetIdx = Math.random() < 0.55 ? 9 : 8; // Đế hoặc Thánh
+      targetIdx = Math.random() < 0.55 ? 9 : 8; // Đế hoặc Thần
     } else {
       const boost = Math.random() < 0.35 ? 2 : 1;
       targetIdx = Math.min(MANUAL_TIERS.length - 1, safeBase + boost);

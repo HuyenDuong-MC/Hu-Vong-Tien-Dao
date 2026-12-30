@@ -35,27 +35,10 @@
     "", "下", "中", "上", "靈", "地", "玄", "黃", "天", "仙", "聖"
   ]);
 
-  // Viền thủy mặc trầm cho đủ 19 nhãn phẩm chất (tuyệt đối không neon)
-  const tierFrameMap = Object.freeze({
-    "Phàm": { cls: "hv-tier-pham", border: "#4d5258", bg: "#17191b", seal: "#8b8f94" },
-    "Hạ": { cls: "hv-tier-ha", border: "#5a6066", bg: "#171a1c", seal: "#9aa0a6" },
-    "Trung": { cls: "hv-tier-trung", border: "#4a6357", bg: "#161b19", seal: "#88a898" },
-    "Thượng": { cls: "hv-tier-thuong", border: "#567063", bg: "#161c19", seal: "#9dbbae" },
-    "Linh": { cls: "hv-tier-linh", border: "#3d6152", bg: "#151d1a", seal: "#7fa896" },
-    "Địa": { cls: "hv-tier-dia", border: "#786240", bg: "#1b1915", seal: "#b69c6d" },
-    "Huyền": { cls: "hv-tier-huyen", border: "#665c4a", bg: "#1a1816", seal: "#a89c84" },
-    "Hoàng": { cls: "hv-tier-hoang", border: "#8c744e", bg: "#1d1a14", seal: "#c7ae7e" },
-    "Thiên": { cls: "hv-tier-thien", border: "#8f3a32", bg: "#1d1615", seal: "#c97b72" },
-    "Tiên": { cls: "hv-tier-tien", border: "#9a8560", bg: "#1d1b16", seal: "#d4c198" },
-    "Trường Sinh": { cls: "hv-tier-truong-sinh", border: "#4e7060", bg: "#151c19", seal: "#98bfac" },
-    "Thánh": { cls: "hv-tier-thanh", border: "#9c483d", bg: "#1e1615", seal: "#d18b80" },
-    "Đế": { cls: "hv-tier-de", border: "#9e7c44", bg: "#1e1a13", seal: "#d9b97e" },
-    "Thần": { cls: "hv-tier-than", border: "#962b23", bg: "#1e1414", seal: "#d47d74" },
-    "Tế Đạo": { cls: "hv-tier-te-dao", border: "#7a221d", bg: "#1d1313", seal: "#c46c64" },
-    "Siêu Thoát": { cls: "hv-tier-sieu-thoat", border: "#b5a68a", bg: "#1b1916", seal: "#dfd3bb" },
-    "Bất Tử Tiên Dược": { cls: "hv-tier-bat-tu-duoc", border: "#8f3a32", bg: "#1d1514", seal: "#cfa08e" },
-    "Trường Sinh Tiên Dược": { cls: "hv-tier-truong-sinh-duoc", border: "#527866", bg: "#151d19", seal: "#9cc4b0" },
-    "Bất Hủ Thánh Dược": { cls: "hv-tier-bat-hu-duoc", border: "#a38348", bg: "#1e1a13", seal: "#dec186" }
+  const DEFAULT_TIER_FALLBACK = Object.freeze({
+    key: "pham",
+    color: "#cbd5e1",
+    border: "rgba(148, 163, 184, 0.55)"
   });
 
   // Helper gom nhanh danh sách ID -> 1 archetype để dễ bảo trì
@@ -327,8 +310,15 @@
   }
 
   function resolveTierFrame(rarity) {
-    const key = String(rarity || "").trim();
-    return tierFrameMap[key] || tierFrameMap["Phàm"];
+    const def = (global.TIER_CONFIG && typeof global.TIER_CONFIG.getTierDef === "function")
+      ? global.TIER_CONFIG.getTierDef(rarity)
+      : DEFAULT_TIER_FALLBACK;
+    return {
+      cls: `hv-tier-${def.key || "pham"}`,
+      border: def.border || DEFAULT_TIER_FALLBACK.border,
+      bg: "#1d2126",
+      seal: def.color || DEFAULT_TIER_FALLBACK.color
+    };
   }
 
   function renderIcon(id, meta) {
@@ -366,10 +356,9 @@
   }
 
   const HV_ICON_REGISTRY = Object.freeze({
-    version: "9.10.0",
+    version: "9.10.1",
     branchAlias,
     mindGradeSeals,
-    tierFrameMap,
     exactItemId,
     normalizeBranch,
     resolveIcon,

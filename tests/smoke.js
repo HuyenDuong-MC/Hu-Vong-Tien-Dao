@@ -559,6 +559,61 @@ test("10. Không trùng ID trong js/items.js & 100% asset trong HV_ICON_REGISTRY
 
   const smHtml = iconReg.renderIcon("sm-bach-quy-da-hanh-thien", { rarity: "Thiên", size: 38 });
   assert(smHtml.includes("hv-icon--sm") && smHtml.includes("#161819"), "sm-* icons must wrap in dark #161819 surface");
+  assert.strictEqual(iconReg.tierFrameMap, undefined, "HV_ICON_REGISTRY must not carry duplicate tierFrameMap");
+  const iconRegSrc = fs.readFileSync(path.join(ROOT, "js/icon-registry.js"), "utf8");
+  assert(!/\btierFrameMap\b/.test(iconRegSrc), "js/icon-registry.js must not declare tierFrameMap");
+});
+
+// 11. Đồng bộ độ hiếm TIER_CONFIG (SCALES 14/14/17, Thánh < Thần), economy-config & quy-dien-hoa
+test("11. TIER_CONFIG (14/14/17, Thánh < Thần), economy-config tăng nghiêm ngặt, quy-dien-hoa giữ Huyền", () => {
+  const tc = sandbox.TIER_CONFIG;
+  assert(tc && tc.SCALES, "TIER_CONFIG.SCALES must exist");
+  assert.strictEqual(tc.SCALES.pill.length, 14, "pill scale must stay 14");
+  assert.strictEqual(tc.SCALES.manual.length, 14, "manual scale must stay 14");
+  assert.strictEqual(tc.SCALES.herb.length, 17, "herb scale must stay 17");
+  for (const k of ["pill", "manual", "herb"]) {
+    const arr = tc.SCALES[k];
+    assert(arr.indexOf("Thánh") > -1 && arr.indexOf("Thần") > -1, `${k} must include Thánh & Thần`);
+    assert(arr.indexOf("Thánh") < arr.indexOf("Thần"), `${k}: Thánh must precede Thần`);
+  }
+  assert.strictEqual(tc.normalizeTierName("huyền"), "Huyền");
+  assert.strictEqual(tc.normalizeTierName("hoàng"), "Hoàng");
+
+  const lex = vm.runInContext("({ ITEM_DATA: typeof ITEM_DATA !== 'undefined' ? ITEM_DATA : null, ITEM_RARITY_ORDER: typeof ITEM_RARITY_ORDER !== 'undefined' ? ITEM_RARITY_ORDER : null })", sandbox);
+  const smItems = (lex.ITEM_DATA && lex.ITEM_DATA.smAndItems) || [];
+  const seedQdh = smItems.find((x) => x.id === "seed-quy-dien-hoa");
+  const herbQdh = smItems.find((x) => x.id === "herb-quy-dien-hoa");
+  assert(seedQdh && seedQdh.rarity === "Huyền", `seed-quy-dien-hoa expected Huyền, got ${seedQdh?.rarity}`);
+  assert(herbQdh && herbQdh.rarity === "Huyền", `herb-quy-dien-hoa expected Huyền, got ${herbQdh?.rarity}`);
+
+  const order = lex.ITEM_RARITY_ORDER;
+  assert(Array.isArray(order), "ITEM_RARITY_ORDER must exist");
+  assert(order.indexOf("Thánh") < order.indexOf("Thần"), "ITEM_RARITY_ORDER: Thánh < Thần");
+  for (const special of ["Trường Sinh Tiên Dược", "Bất Tử Tiên Dược", "Bất Hủ Thánh Dược"]) {
+    assert(order.includes(special), `ITEM_RARITY_ORDER missing ${special}`);
+  }
+
+  const bp = sandbox.ECONOMY_CONFIG.rarityBasePrices;
+  assert(bp["Địa"] < bp["Huyền"] && bp["Huyền"] < bp["Hoàng"] && bp["Hoàng"] < bp["Thiên"], "Địa < Huyền < Hoàng < Thiên price order broken");
+  assert(bp["Tiên"] < bp["Thánh"] && bp["Thánh"] < bp["Thần"] && bp["Thần"] < bp["Đế"], "Tiên < Thánh < Thần < Đế price order broken");
+
+  // Không còn chéo tên Thánh <-> Thần trên 4 hệ array-indexed (18 ID)
+  const checkCrossed = [
+    ...sandbox.ALCHEMY_DATA.furnaces.filter((x) => x.tierIndex === 8 || x.tierIndex === 9),
+    ...sandbox.ALCHEMY_DATA.pills.filter((x) => x.tierIndex === 8 || x.tierIndex === 9),
+    ...sandbox.HERB_DATA.herbs.filter((x) => x.tierIndex === 8 || x.tierIndex === 9),
+    ...sandbox.HERB_DATA.seeds.filter((x) => x.tierIndex === 8 || x.tierIndex === 9),
+    ...sandbox.MANUALS_SYSTEM.getAllManuals().filter((x) => x.tierIndex === 7 || x.tierIndex === 8)
+  ];
+  assert.strictEqual(checkCrossed.length, 18, `Expected 18 Thánh/Thần entries across 4 systems, got ${checkCrossed.length}`);
+  for (const entry of checkCrossed) {
+    const tier = entry.tier || entry.rarity;
+    if (tier === "Thánh") {
+      assert(!/Thần/u.test(entry.name), `Thánh entry ${entry.id} has crossed name: ${entry.name}`);
+    } else if (tier === "Thần") {
+      assert(!/Thánh/u.test(entry.name), `Thần entry ${entry.id} has crossed name: ${entry.name}`);
+    }
+  }
 });
 
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
