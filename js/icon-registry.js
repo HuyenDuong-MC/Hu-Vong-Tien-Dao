@@ -131,7 +131,8 @@
       "pb-u-minh-phan", "pb-ngoc-gian-tran-tam", "pb-thien-khuyet-ho-tam",
       "pb-lk-huyen-mach-ho-phu", "pb-dai-thien-luc-dao-quy",
       "tan-phuong-bang-tam-giai-doc", "tan-phuong-ngu-tang-bo-khi",
-      "tan-phuong-tang-khi-an-tuc", "tan-phuong-tinh-gioi-ho-dao"
+      "tan-phuong-tang-khi-an-tuc", "tan-phuong-tinh-gioi-ho-dao",
+      "tuu-phuong-xich-hoa", "tuu-phuong-quy-dien"
     ]);
     assign(BASE_ARCH + "arch-art-mat-na.webp", [
       "pb-quy-di-tien-mat", "pb-mat-na-dong-tien-tam-truc-loa"
@@ -146,7 +147,8 @@
       "vp-kim-than-ho-mach-cao", "vp-nhuc-than-ban-nhuoc-dan", "vp-hoi-xuan-linh-tieu",
       "vp-thien-lo-giai-doc-hoan", "vp-ho-mach-linh-dan", "vp-tay-tuy-dan",
       "vp-hon-dang-dan-dan",
-      "vp-cuu-chuyen-ho-dao-dan"
+      "vp-cuu-chuyen-ho-dao-dan",
+      "kho-thit-linh-thu"
     ]);
     assign(BASE_ARCH + "arch-con-dan-tinh-tam.webp", [
       "ho-than-dan", "thanh-tam-dan", "vp-dao-tam-thanh-tuy",
@@ -156,13 +158,15 @@
     ]);
     assign(BASE_ARCH + "arch-con-dan-huyet-ta.webp", [
       "vp-huyet-hoan", "vp-minh-hon-ngung-thach", "vp-cuong-huyet-dan",
-      "dan-phe-tap-duoc", "dan-di-bao-nguyen", "dan-di-am-sat-quy", "dan-di-doc-bien"
+      "dan-phe-tap-duoc", "dan-di-bao-nguyen", "dan-di-am-sat-quy", "dan-di-doc-bien",
+      "hu-tuu-chua"
     ]);
     assign(BASE_ARCH + "arch-con-linh-dich-ngoc.webp", [
       "vp-tu-linh-ngoc-dich", "vp-tinh-tran-ngoc-lo", "vp-ho-tam-ngoc-bich",
       "vp-cuu-menh-huyet-ngoc", "vp-thanh-minh-dan-lo", "vp-thien-tang-huyen-tinh",
       "vp-tinh-the-linh-lo",
-      "dan-pha-canh-truc-co", "dan-pha-canh-kim-dan", "dan-pha-canh-nguyen-anh"
+      "dan-pha-canh-truc-co", "dan-pha-canh-kim-dan", "dan-pha-canh-nguyen-anh",
+      "thanh-phong-me-tuu", "xich-hoa-thiet-tuu", "thanh-tam-vong-uu-tuu", "quy-dien-me-hon-tuu"
     ]);
     assign(BASE_ARCH + "arch-con-dan-duong.webp", [
       "dan-di-ho-tang"
@@ -174,10 +178,11 @@
       "vp-pha-hu-loi-sat-phu"
     ]);
 
-    // --- 4 Phôi Nguyên Liệu (16 isMaterial trong js/items.js + mat-an-ky-vuc-chu + 10 Phụ Dược) ---
+    // --- 4 Phôi Nguyên Liệu (16 isMaterial trong js/items.js + mat-an-ky-vuc-chu + 10 Phụ Dược + 2 Men) ---
     assign(BASE_ARCH + "arch-mat-hat-giong.webp", [
       "seed-thanh-tam-thao", "seed-huyet-linh-chi",
-      "seed-quy-dien-hoa", "seed-nhan-can-thao"
+      "seed-quy-dien-hoa", "seed-nhan-can-thao",
+      "tuu-khuc-co", "han-mo-khuc"
     ]);
     assign(BASE_ARCH + "arch-mat-linh-thao.webp", [
       "mat-nhan-can-thao", "herb-thanh-tam-thao",

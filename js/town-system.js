@@ -40,11 +40,11 @@
 
   function ensureTownState(state, nowMs) {
     if (!state || typeof state !== "object") {
-      return { dayKey: getDayKey(nowMs), dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
+      return { dayKey: getDayKey(nowMs), dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, tavernMealUsed: 0, homeBedRestUsed: 0, visitedSubZones: [], housing: { ownedTier: 0, rentedTier: 0, rentedUntil: 0 }, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
     }
     var today = getDayKey(nowMs);
     if (!state.townState || typeof state.townState !== "object" || Array.isArray(state.townState)) {
-      state.townState = { dayKey: today, dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
+      state.townState = { dayKey: today, dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, tavernMealUsed: 0, homeBedRestUsed: 0, visitedSubZones: [], housing: { ownedTier: 0, rentedTier: 0, rentedUntil: 0 }, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
     }
     var ts = state.townState;
     if (ts.dayKey !== today) {
@@ -52,6 +52,8 @@
       ts.dailyStockUsed = {};
       ts.buybackUsed = 0;
       ts.tavernRestUsed = 0;
+      ts.tavernMealUsed = 0;
+      ts.homeBedRestUsed = 0;
       ts.completedDailyIds = [];
       ts.activeQuests = (Array.isArray(ts.activeQuests) ? ts.activeQuests : []).filter(function (q) {
         return q && q.dayKey === today;
@@ -61,8 +63,14 @@
     if (!ts.npcAffinity || typeof ts.npcAffinity !== "object" || Array.isArray(ts.npcAffinity)) ts.npcAffinity = {};
     if (!Array.isArray(ts.activeQuests)) ts.activeQuests = [];
     if (!Array.isArray(ts.completedDailyIds)) ts.completedDailyIds = [];
+    if (!Array.isArray(ts.visitedSubZones)) ts.visitedSubZones = [];
+    if (!ts.housing || typeof ts.housing !== "object" || Array.isArray(ts.housing)) {
+      ts.housing = { ownedTier: 0, rentedTier: 0, rentedUntil: 0 };
+    }
     ts.buybackUsed = Math.max(0, Math.floor(Number(ts.buybackUsed || 0)));
     ts.tavernRestUsed = Math.max(0, Math.floor(Number(ts.tavernRestUsed || 0)));
+    ts.tavernMealUsed = Math.max(0, Math.floor(Number(ts.tavernMealUsed || 0)));
+    ts.homeBedRestUsed = Math.max(0, Math.floor(Number(ts.homeBedRestUsed || 0)));
     return ts;
   }
 

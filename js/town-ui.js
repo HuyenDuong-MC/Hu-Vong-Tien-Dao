@@ -104,12 +104,78 @@
           return;
         }
         if (ev.target.closest("[data-town-rumor]")) {
-          var rumors = (global.NPC_SHOP_CONFIG && global.NPC_SHOP_CONFIG.TAVERN_RUMORS) || [];
-          if (rumors.length) {
-            self._rumorIdx = (self._rumorIdx + 1) % rumors.length;
-            self._feedbackMsg = "Tin đồn: " + rumors[self._rumorIdx];
+          if (global.BREWING_SYSTEM && typeof global.BREWING_SYSTEM.getDynamicTavernRumor === "function") {
+            self._rumorIdx += 1;
+            self._feedbackMsg = "Tin đồn: " + global.BREWING_SYSTEM.getDynamicTavernRumor(st, self._rumorIdx);
+          } else {
+            var rumors = (global.NPC_SHOP_CONFIG && global.NPC_SHOP_CONFIG.TAVERN_RUMORS) || [];
+            if (rumors.length) {
+              self._rumorIdx = (self._rumorIdx + 1) % rumors.length;
+              self._feedbackMsg = "Tin đồn: " + rumors[self._rumorIdx];
+            }
           }
           self.render();
+          return;
+        }
+        var rentBtn = ev.target.closest("[data-town-rent-days]");
+        if (rentBtn && !rentBtn.disabled && global.BREWING_SYSTEM) {
+          var resR = global.BREWING_SYSTEM.rentTavernRoom(st, Number(rentBtn.dataset.townRentDays || 3), self._logFn);
+          self._feedbackMsg = resR.ok ? ("Đã thuê phòng " + resR.days + " ngày (tốn " + resR.costLt + " Hạ)!") : (resR.reason || "Không thể thuê phòng.");
+          self.render();
+          return;
+        }
+        var buyHouseBtn = ev.target.closest("[data-town-buy-house]");
+        if (buyHouseBtn && !buyHouseBtn.disabled && global.BREWING_SYSTEM) {
+          var resH = global.BREWING_SYSTEM.buyHouseTier(st, Number(buyHouseBtn.dataset.townBuyHouse || 2), self._logFn);
+          self._feedbackMsg = resH.ok ? ("Đã mua " + resH.tierName + " thành công!") : (resH.reason || "Chưa đủ điều kiện mua nhà.");
+          self.render();
+          return;
+        }
+        if (ev.target.closest("[data-town-init-brewing]") && global.PROFESSION_SYSTEM) {
+          var resIB = global.PROFESSION_SYSTEM.initiateBrewing(st, self._logFn);
+          self._feedbackMsg = resIB.ok ? "Đã bái sư nhập môn Tửu Đạo! Vào Hầm Rượu để ủ mẻ đầu tiên." : (resIB.reason || "Chưa đủ điều kiện bái sư.");
+          self.render();
+          return;
+        }
+        var wineBuyBtn = ev.target.closest("[data-town-wine-buy]");
+        if (wineBuyBtn && !wineBuyBtn.disabled && global.BREWING_SYSTEM) {
+          var resWB = global.BREWING_SYSTEM.buyTavernWineItem(st, wineBuyBtn.dataset.townWineBuy, self._logFn);
+          self._feedbackMsg = resWB.ok ? "Đã mua vật phẩm từ Kho Rượu Quán!" : (resWB.reason || "Không thể mua.");
+          self.render();
+          return;
+        }
+        var wineSellBtn = ev.target.closest("[data-town-wine-sell]");
+        if (wineSellBtn && !wineSellBtn.disabled && global.BREWING_SYSTEM) {
+          var wQty = Number(wineSellBtn.dataset.townWineQty || 1);
+          var resWS = global.BREWING_SYSTEM.sellWineToTavern(st, wineSellBtn.dataset.townWineSell, wQty, self._logFn);
+          self._feedbackMsg = resWS.ok ? ("Đã bán " + resWS.qty + " vò rượu, nhận +" + resWS.total + " Hạ.") : (resWS.reason || "Không thể bán.");
+          self.render();
+          return;
+        }
+        if (ev.target.closest("[data-town-home-rest]") && global.BREWING_SYSTEM) {
+          var resHR = global.BREWING_SYSTEM.useHomeBedRest(st, self._logFn);
+          self._feedbackMsg = resHR.ok ? ("Đã nghỉ tại tư gia (" + resHR.used + "/" + resHR.dailyCap + ").") : (resHR.reason || "Không thể nghỉ.");
+          self.render();
+          return;
+        }
+        if (ev.target.closest("[data-town-open-prof]")) {
+          self.close();
+          if (global.BREWING_UI && typeof global.BREWING_UI.openProfessions === "function") {
+            global.BREWING_UI.openProfessions(st, self._logFn);
+          }
+          return;
+        }
+        if (ev.target.closest("[data-town-open-qt]")) {
+          self.close();
+          if (global.BREWING_UI && typeof global.BREWING_UI.openQuickTravel === "function") {
+            global.BREWING_UI.openQuickTravel(st, self._logFn);
+          }
+          return;
+        }
+        if (ev.target.closest("[data-town-open-inv]")) {
+          self.close();
+          if (typeof global.switchTab === "function") global.switchTab("inventory");
+          else if (typeof switchTab === "function") switchTab("inventory");
           return;
         }
         var mktBtn = ev.target.closest("[data-town-open-market]");
@@ -235,6 +301,55 @@
 
       if (npcId === "chuong-quay-tuu-lau" && ts) {
         var townStT = ts.ensureTownState(st);
+        var bs = global.BREWING_SYSTEM;
+        var ps = global.PROFESSION_SYSTEM;
+        var hc = global.HOUSING_CONFIG;
+        var hStatus = bs && typeof bs.getHousingStatus === "function" ? bs.getHousingStatus(st) : { effectiveTier: 0, ownedTier: 0, tierName: "Khách Trọ", vatSlots: 0, rentedUntil: 0, rentActive: false };
+        var rentLeftTxt = hStatus.rentActive && hStatus.rentedUntil > Date.now()
+          ? (" • Còn " + Math.max(1, Math.ceil((hStatus.rentedUntil - Date.now()) / 3600000)) + "h thuê")
+          : (hStatus.ownedTier > 0 ? " • Sở hữu vĩnh viễn" : "");
+
+        var houseHtml = '<div class="hv-town-sec-title">🏠 Lưu Trú &amp; Tư Gia (' + this._esc(hStatus.tierName) + ' • ' + hStatus.vatSlots + ' vò' + rentLeftTxt + ')</div><div class="hv-town-list">';
+        if (hStatus.ownedTier === 0 && hc && hc.HOUSING_TIERS && hc.HOUSING_TIERS[1]) {
+          var t1 = hc.HOUSING_TIERS[1];
+          (t1.rentOptions || []).forEach(function (ro) {
+            var canR = lt >= ro.costLt;
+            houseHtml += '<div class="hv-town-row">' +
+              '<div class="hv-town-row-info"><div><strong>Thuê ' + this._esc(t1.name) + ' (' + ro.days + ' ngày)</strong></div>' +
+              '<div class="hv-town-sub">Mở Hầm Rượu ' + t1.vatSlots + ' vò • <b>' + ro.costLt + ' Hạ</b></div></div>' +
+              '<button type="button" class="hv-town-btn is-primary" data-town-rent-days="' + ro.days + '" ' + (canR ? "" : "disabled") + '>Thuê</button></div>';
+          }, this);
+        }
+        if (hc && Array.isArray(hc.HOUSING_TIERS)) {
+          hc.HOUSING_TIERS.forEach(function (tDef) {
+            if (tDef.tier < 2 || tDef.tier <= hStatus.ownedTier) return;
+            var realmFloor = Math.floor(Math.max(0, Number(st.realmIndex || 0)) / 4);
+            var canBuyH = lt >= tDef.buyCostLt && realmFloor >= Number(tDef.minRealmFloor || 0);
+            var reqTxt = tDef.minRealmName ? (" • Yêu cầu " + tDef.minRealmName) : "";
+            houseHtml += '<div class="hv-town-row">' +
+              '<div class="hv-town-row-info"><div><strong>Mua ' + this._esc(tDef.name) + '</strong></div>' +
+              '<div class="hv-town-sub">' + this._esc(tDef.desc) + ' • <b>' + tDef.buyCostLt.toLocaleString("vi-VN") + ' Hạ</b>' + reqTxt + '</div></div>' +
+              '<button type="button" class="hv-town-btn" data-town-buy-house="' + tDef.tier + '" ' + (canBuyH ? "" : "disabled") + '>Mua Đứt</button></div>';
+          }, this);
+        }
+        houseHtml += "</div>";
+
+        var brewInitHtml = "";
+        if (ps && typeof ps.isUnlocked === "function") {
+          var isBrewOpen = ps.isUnlocked(st, "brewing");
+          if (!isBrewOpen) {
+            var initCfg = (global.PROFESSION_CONFIG && global.PROFESSION_CONFIG.BREWING_INITIATION) || { costLt: 80, reqItemId: "herb-thanh-tam-thao", reqItemQty: 1 };
+            var hasHerb = Array.isArray(st.inventory) && st.inventory.indexOf(initCfg.reqItemId) >= 0;
+            var canInit = lt >= initCfg.costLt && hasHerb;
+            brewInitHtml = '<div class="hv-town-sec-title">🏺 Bái Sư Nhập Môn Tửu Đạo</div><div class="hv-town-list">' +
+              '<div class="hv-town-row"><div class="hv-town-row-info"><div><strong>Học Nghề Ủ Linh Tửu</strong></div>' +
+              '<div class="hv-town-sub">Lễ bái sư: <b>' + initCfg.costLt + ' Hạ</b> + <b>1 Thanh Tâm Thảo</b> ' + (hasHerb ? "(Đã có thảo)" : "(Thiếu thảo)") + '</div></div>' +
+              '<button type="button" class="hv-town-btn is-primary" data-town-init-brewing="1" ' + (canInit ? "" : "disabled") + '>Bái Sư</button></div></div>';
+          } else {
+            brewInitHtml = '<div class="hv-town-btn-row" style="margin-top:6px;"><button type="button" class="hv-town-btn" data-town-open-prof="1">📜 Xem Bách Nghệ (Tửu Đạo đã mở)</button></div>';
+          }
+        }
+
         var srvRows = (shopCfg.TAVERN_SERVICES || []).map(function (svc) {
           var used = Math.max(0, Math.floor(Number(townStT.dailyStockUsed[svc.id] || 0)));
           var rem = Math.max(0, svc.dailyCap - used);
@@ -245,10 +360,66 @@
             '<button type="button" class="hv-town-btn is-primary" data-town-tavern="' + this._esc(svc.id) + '" ' + (canUse ? "" : "disabled") + ">Nghỉ</button>" +
             "</div>";
         }, this).join("");
-        return intro + balBar +
+        return intro + balBar + houseHtml + brewInitHtml +
           '<div class="hv-town-sec-title">🍵 Nghỉ Dưỡng Tửu Lâu (HP: ' + Math.round(Number(st.hp || 0)) + "/" + Math.round(Number(st.maxHp || 100)) + " • Minh Tâm: " + Math.round(Number(st.sanity || 0)) + '%)</div>' +
           '<div class="hv-town-list">' + srvRows + "</div>" +
           '<div class="hv-town-btn-row" style="margin-top:8px;"><button type="button" class="hv-town-btn" data-town-rumor="1">🕯️ Hỏi Tin Đồn Quanh Trấn</button></div>';
+      }
+
+      if (npcId === "kho-ruou-quan" && global.BREWING_SYSTEM) {
+        var bsK = global.BREWING_SYSTEM;
+        var wStock = bsK.getTavernWineStock(st);
+        var wBuyRows = wStock.map(function (row) {
+          var canB = row.remaining > 0 && lt >= row.price;
+          return '<div class="hv-town-row">' +
+            '<div class="hv-town-row-left">' + this._icon(row.id, row.rarity, row.name) +
+            '<div class="hv-town-row-info"><div><strong>' + this._esc(row.name) + "</strong> " + this._badge(row.rarity) + "</div>" +
+            '<div class="hv-town-sub">Giá: <b>' + row.price + " Hạ</b> • Còn hôm nay: <b>" + row.remaining + "/" + row.dailyCap + "</b></div></div></div>" +
+            '<button type="button" class="hv-town-btn is-primary" data-town-wine-buy="' + this._esc(row.id) + '" ' + (canB ? "" : "disabled") + ">" + (row.remaining > 0 ? "Mua" : "Hết") + "</button>" +
+            "</div>";
+        }, this).join("");
+
+        var wCands = bsK.getWineSellCandidates(st);
+        var wSellRows = wCands.length
+          ? wCands.map(function (c) {
+              return '<div class="hv-town-row">' +
+                '<div class="hv-town-row-left">' + this._icon(c.id, c.rarity, c.name) +
+                '<div class="hv-town-row-info"><div><strong>' + this._esc(c.name) + "</strong> " + this._badge(c.rarity) + " <b>×" + c.count + "</b></div>" +
+                '<div class="hv-town-sub">Quán thu: <b>' + c.unitPrice + " Hạ/vò</b> (dưới sàn chợ " + c.minMarket + " Hạ)</div></div></div>" +
+                '<div class="hv-town-btn-row">' +
+                '<button type="button" class="hv-town-btn" data-town-wine-sell="' + this._esc(c.id) + '" data-town-wine-qty="1">Bán 1</button>' +
+                (c.count > 1 ? '<button type="button" class="hv-town-btn" data-town-wine-sell="' + this._esc(c.id) + '" data-town-wine-qty="' + c.count + '">Hết</button>' : "") +
+                "</div></div>";
+            }, this).join("")
+          : '<div class="hv-town-empty">Chưa có Linh Tửu nào trong Kho Đồ để bán cho quán.</div>';
+
+        return intro + balBar +
+          '<div class="hv-town-sec-title">🏺 Mua Men Rượu, Tửu Phương &amp; Đồ Nhắm</div><div class="hv-town-list">' + wBuyRows + "</div>" +
+          '<div class="hv-town-sec-title">💰 Bán Linh Tửu Cho Quán</div><div class="hv-town-list">' + wSellRows + "</div>";
+      }
+
+      if (npcId === "home-bed" && global.BREWING_SYSTEM) {
+        var townStB = ts ? ts.ensureTownState(st) : { homeBedRestUsed: 0 };
+        var bedCfg = (global.HOUSING_CONFIG && global.HOUSING_CONFIG.BED_REST) || { dailyCap: 2, hpPct: 0.45, sanityGain: 20 };
+        var usedB = Math.max(0, Math.floor(Number(townStB.homeBedRestUsed || 0)));
+        var remB = Math.max(0, bedCfg.dailyCap - usedB);
+        return intro +
+          '<div class="hv-town-sec-title">🛏️ Giường Nghỉ Tư Gia (Miễn Phí)</div>' +
+          '<div class="hv-town-list"><div class="hv-town-row">' +
+          '<div class="hv-town-row-info"><div><strong>Chợp Mắt Dưỡng Thần</strong></div>' +
+          '<div class="hv-town-sub">Hồi +' + Math.round(bedCfg.hpPct * 100) + '% HP &amp; +' + bedCfg.sanityGain + ' Minh Tâm • Còn hôm nay: <b>' + remB + '/' + bedCfg.dailyCap + '</b></div></div>' +
+          '<button type="button" class="hv-town-btn is-primary" data-town-home-rest="1" ' + (remB > 0 ? "" : "disabled") + '>Nghỉ Ngơi</button>' +
+          '</div></div>';
+      }
+
+      if (npcId === "home-chest") {
+        return intro +
+          '<div class="hv-town-sec-title">📦 Rương Đồ &amp; Bách Nghệ</div>' +
+          '<div class="hv-town-btn-row">' +
+          '<button type="button" class="hv-town-btn is-primary" data-town-open-inv="1">🎒 Mở Kho Đồ</button>' +
+          '<button type="button" class="hv-town-btn" data-town-open-prof="1">📜 Mở Bách Nghệ</button>' +
+          '<button type="button" class="hv-town-btn" data-town-open-qt="1">⚡ Vào Nhanh</button>' +
+          '</div>';
       }
 
       if (npcId === "bang-cao-thi" && ts) {
@@ -286,6 +457,10 @@
       var title = (cDef && cDef.name) || (pDef && pDef.name) || ent.name || "Hậu Trấn";
       var sub = (cDef && cDef.subtitle) || (pDef && pDef.title) || ent.hint || "";
       var fb = this._feedbackMsg ? '<div class="hv-town-feedback">' + this._esc(this._feedbackMsg) + "</div>" : "";
+      var quickBar = '<div class="hv-town-btn-row" style="margin:0 12px 6px;gap:6px;">' +
+        '<button type="button" class="hv-town-btn" data-town-open-qt="1" style="padding:3px 8px;font-size:11px;">⚡ Vào Nhanh</button>' +
+        '<button type="button" class="hv-town-btn" data-town-open-prof="1" style="padding:3px 8px;font-size:11px;">📜 Bách Nghệ</button>' +
+        '</div>';
 
       this._root.innerHTML =
         '<div class="hv-town-sheet">' +
@@ -293,6 +468,7 @@
             '<div><div class="hv-town-title">' + this._esc(title) + '</div>' + (sub ? '<div class="hv-town-sub">' + this._esc(sub) + "</div>" : "") + "</div>" +
             '<button type="button" class="hv-town-close" data-town-close="1" aria-label="Đóng">✕</button>' +
           "</div>" +
+          quickBar +
           fb +
           '<div class="hv-town-body">' + this._renderBody(ent, st) + "</div>" +
         "</div>";

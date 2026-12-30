@@ -1013,7 +1013,11 @@ function scalePlayerDamage(dmg) {
       mindDmgBonus += (Number(ms.taintToAtkPct) / 100) * taintRatio;
     }
   }
-  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus + mindDmgBonus;
+  const drinkBuff = (typeof BREWING_SYSTEM !== "undefined" && typeof BREWING_SYSTEM.getActiveDrinkBuff === "function")
+    ? BREWING_SYSTEM.getActiveDrinkBuff(gameState)
+    : null;
+  const drinkAtkBonus = drinkBuff ? Number(drinkBuff.atkPct || 0) : 0;
+  const eqMult = 1 + Number(eqEff.dmgMultBonus || 0) + stanceBonus + srBonus + mindDmgBonus + drinkAtkBonus;
   const organMult = typeof ORGAN_SYSTEM !== "undefined" ? safeFiniteNum(ORGAN_SYSTEM.getCombatMultipliers(gameState).outgoing, 1) : 1;
   const weatherDmgMult = typeof WEATHER_SYSTEM !== "undefined" ? Number(WEATHER_SYSTEM.getEffects(gameState).dmgMult || 1) : 1;
   const diffStats = (typeof DIFFICULTY_SYSTEM !== "undefined" && typeof DIFFICULTY_SYSTEM.getEffectiveStats === "function")
@@ -1267,7 +1271,11 @@ function foeRetaliate() {
     Number(diffEff?.dmgReducePct || 0)
   );
   const pillDefReducePct = Math.max(0, Math.min(0.45, Number(diffEff?.defBonusPct || 0)));
-  const playerBuffMult = Math.max(0.2, (1 - buffReducePct) * (1 - pillDefReducePct));
+  const drinkBuffDef = (typeof BREWING_SYSTEM !== "undefined" && typeof BREWING_SYSTEM.getActiveDrinkBuff === "function")
+    ? BREWING_SYSTEM.getActiveDrinkBuff(gameState)
+    : null;
+  const drinkDefPct = drinkBuffDef ? Math.max(-0.25, Math.min(0.35, Number(drinkBuffDef.defPct || 0))) : 0;
+  const playerBuffMult = Math.max(0.2, (1 - buffReducePct) * (1 - pillDefReducePct) * (1 - drinkDefPct));
   const baseIncoming = Math.round(foe.atk * c.retaliateMult * zoneMutAtk * lowHpAtkMult * affixMods.atkMult * supStatus.dmgTakenMult * playerBuffMult);
   if (Number(gameState.dmgReduceHits || 0) > 0) {
     gameState.dmgReduceHits = Math.max(0, Number(gameState.dmgReduceHits) - 1);
@@ -2443,6 +2451,89 @@ function useSmOrItem(itemId) {
     gameState.alchemyMeta.discoveredRecipes[recId] = true;
     addLog(`[Tàn Phương Dị Đan] Lĩnh hội thành công [${item.name}] — đã mở khóa cổ phương trên Đan Đài v2!`);
     if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return;
+  }
+
+  // Gói 4.2: Cuộn Tửu Phương — học lần đầu mở công thức ủ rượu, đã học thì chặn tiêu hao (KHÔNG chạm pillBatchMeta)
+  if (item.isBrewScroll) {
+    if (isSparringNow) {
+      addLog(`[Hư Ảnh] Không thể lĩnh hội [${item.name}] khi đang Tỷ Thí Hư Ảnh.`);
+      if (typeof render === "function") render();
+      return;
+    }
+    const brewId = String(item.brewRecipeId || item.id);
+    if (!gameState.brewState || typeof gameState.brewState !== "object") {
+      gameState.brewState = { vats: [], discoveredBrews: {} };
+    }
+    if (!gameState.brewState.discoveredBrews || typeof gameState.brewState.discoveredBrews !== "object") {
+      gameState.brewState.discoveredBrews = {};
+    }
+    if (gameState.brewState.discoveredBrews[brewId]) {
+      addLog(`[Tửu Phương] Đạo hữu đã thuộc [${item.name}] — giữ lại cuộn dư để bán Vạn Bảo Lâu hoặc P2P.`);
+      if (typeof render === "function") render();
+      return;
+    }
+    const invIdxB = gameState.inventory.indexOf(itemId);
+    if (invIdxB >= 0) gameState.inventory.splice(invIdxB, 1);
+    gameState.brewState.discoveredBrews[brewId] = true;
+    addLog(`[Tửu Phương] Đã lĩnh hội [${item.name}] — mở khóa công thức mới trong Hầm Rượu!`);
+    if (typeof saveGameState === "function") saveGameState(gameState);
+    if (typeof render === "function") render();
+    return;
+  }
+
+  // Gói 4.2: Linh Tửu — dùng activeDrinkBuff + drunkState riêng, TUYỆT ĐỐI KHÔNG tăng pillToxicity & KHÔNG chạm pillBatchMeta
+  if (item.isDrink && typeof BREWING_SYSTEM !== "undefined" && typeof BREWING_SYSTEM.consumeDrink === "function") {
+    if (isSparringNow) {
+      addLog(`[Hư Ảnh] Không thể uống [${item.name}] trong Tỷ Thí Hư Ảnh.`);
+      if (typeof render === "function") render();
+      return;
+    }
+    const invIdxD = gameState.inventory.indexOf(itemId);
+    if (invIdxD >= 0) gameState.inventory.splice(invIdxD, 1);
+    const dRes = BREWING_SYSTEM.consumeDrink(item, gameState, addLog);
+    if (dRes && dRes.ok) {
+      const deff = item.effect || {};
+      if (Number(deff.hpGain || 0) > 0) healPlayerHp(Number(deff.hpGain));
+      if (Number(deff.sanityGain || 0) !== 0) {
+        gameState.sanity = clamp(Number(gameState.sanity || 0) + Number(deff.sanityGain), 0, Number(gameState.maxSanity || 100));
+      }
+      if (Number(deff.ghost || 0) !== 0) {
+        gameState.ghostTaint = clamp(Number(gameState.ghostTaint || 0) + Number(deff.ghost), 0, 100);
+      }
+      if (Number(deff.shieldGain || 0) > 0) {
+        gameState.shield = Number(gameState.shield || 0) + Number(deff.shieldGain);
+      }
+      if (typeof saveGameState === "function") saveGameState(gameState);
+    }
+    if (typeof render === "function") render();
+    return;
+  }
+
+  // Gói 4.2: Thực phẩm/đồ nhắm Tửu Lâu — hồi nhẹ, KHÔNG tăng pillToxicity & KHÔNG chạm pillBatchMeta
+  if (item.isFood) {
+    if (!isSparringNow) {
+      const invIdxF = gameState.inventory.indexOf(itemId);
+      if (invIdxF >= 0) gameState.inventory.splice(invIdxF, 1);
+    }
+    const feff = item.effect || {};
+    const fNotes = [];
+    if (Number(feff.hpGain || 0) > 0) {
+      healPlayerHp(Number(feff.hpGain));
+      fNotes.push("+" + Math.round(Number(feff.hpGain)) + " HP");
+    }
+    if (Number(feff.sanityGain || 0) > 0) {
+      gameState.sanity = clamp(Number(gameState.sanity || 0) + Number(feff.sanityGain), 0, Number(gameState.maxSanity || 100));
+      fNotes.push("+" + Math.round(Number(feff.sanityGain)) + " Minh Tâm");
+    }
+    if (Number(feff.drunkReduce || 0) > 0 && gameState.drunkState) {
+      gameState.drunkState.level = Math.max(0, Number(gameState.drunkState.level || 0) - Number(feff.drunkReduce));
+      gameState.drunkState.updatedAt = Date.now();
+      fNotes.push("-" + Number(feff.drunkReduce) + " Say");
+    }
+    addLog(`[Tửu Lâu] Thưởng thức [${item.name}] (${fNotes.join(", ") || "ấm bụng"}, 0 Đan Độc).`);
+    if (!isSparringNow && typeof saveGameState === "function") saveGameState(gameState);
     if (typeof render === "function") render();
     return;
   }

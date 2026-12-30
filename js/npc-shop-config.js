@@ -41,7 +41,7 @@
       costLt: 45,
       dailyCap: 3,
       toxicityReduce: 35,
-      desc: "Châm cứu dẫn khí, xả -35% Đan Độc tích tụ."
+      desc: "Châm cứu dẫn khí, xả thẳng -35 điểm Đan Độc (về tối thiểu 0%)."
     }),
     Object.freeze({
       id: "clinic-organ",

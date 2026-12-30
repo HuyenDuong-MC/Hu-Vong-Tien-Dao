@@ -148,7 +148,23 @@ function createInitialState() {
     pillBatchMeta: {},
     stealthPillUntil: 0,
     activeSubZoneId: "",
-    townState: { dayKey: "", dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] },
+    townState: {
+      dayKey: "",
+      dailyStockUsed: {},
+      buybackUsed: 0,
+      tavernRestUsed: 0,
+      tavernMealUsed: 0,
+      homeBedRestUsed: 0,
+      visitedSubZones: [],
+      housing: { ownedTier: 0, rentedTier: 0, rentedUntil: 0 },
+      npcAffinity: {},
+      activeQuests: [],
+      completedDailyIds: []
+    },
+    professions: { learned: {}, primaryId: null, secondaryId: null, specializedId: null, maxSlots: 1 },
+    brewState: { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} },
+    activeDrinkBuff: null,
+    drunkState: { value: 0, level: 0, updatedAt: 0 },
     knownRules: {},
     ghostDomainTier: 0,
     activeDomain: null,
@@ -434,16 +450,47 @@ function sanitizeActiveSubZoneId(raw, stRef) {
   }
   const valid = (typeof TOWN_DATA !== "undefined" && TOWN_DATA && typeof TOWN_DATA.isSubZoneId === "function")
     ? TOWN_DATA.isSubZoneId(s)
-    : (s === "hau-tran" || s === "van-bao-lau-in" || s === "tuu-lau-in");
+    : (s === "hau-tran" || s === "van-bao-lau-in" || s === "tuu-lau-in" || s === "nha-rieng-in" || s === "ham-ruou-in");
   return valid ? s : "";
 }
 
 function sanitizeTownState(raw) {
-  const base = { dayKey: "", dailyStockUsed: {}, buybackUsed: 0, tavernRestUsed: 0, npcAffinity: {}, activeQuests: [], completedDailyIds: [] };
+  const base = {
+    dayKey: "",
+    dailyStockUsed: {},
+    buybackUsed: 0,
+    tavernRestUsed: 0,
+    tavernMealUsed: 0,
+    homeBedRestUsed: 0,
+    visitedSubZones: [],
+    housing: { ownedTier: 0, rentedTier: 0, rentedUntil: 0 },
+    npcAffinity: {},
+    activeQuests: [],
+    completedDailyIds: []
+  };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   base.dayKey = typeof raw.dayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dayKey.trim()) ? raw.dayKey.trim() : "";
   base.buybackUsed = Number.isFinite(Number(raw.buybackUsed)) ? Math.max(0, Math.min(200, Math.floor(Number(raw.buybackUsed)))) : 0;
   base.tavernRestUsed = Number.isFinite(Number(raw.tavernRestUsed)) ? Math.max(0, Math.min(50, Math.floor(Number(raw.tavernRestUsed)))) : 0;
+  base.tavernMealUsed = Number.isFinite(Number(raw.tavernMealUsed)) ? Math.max(0, Math.min(50, Math.floor(Number(raw.tavernMealUsed)))) : 0;
+  base.homeBedRestUsed = Number.isFinite(Number(raw.homeBedRestUsed)) ? Math.max(0, Math.min(50, Math.floor(Number(raw.homeBedRestUsed)))) : 0;
+  if (Array.isArray(raw.visitedSubZones)) {
+    const seenSub = new Set();
+    raw.visitedSubZones.slice(0, 16).forEach((id) => {
+      if (typeof id !== "string" || !id.trim()) return;
+      const k = id.trim().slice(0, 48);
+      if (!seenSub.has(k)) { seenSub.add(k); base.visitedSubZones.push(k); }
+    });
+  }
+  if (raw.housing && typeof raw.housing === "object" && !Array.isArray(raw.housing)) {
+    base.housing = {
+      ownedTier: Math.max(0, Math.min(4, Math.floor(Number(raw.housing.ownedTier || 0)))),
+      rentedTier: Math.max(0, Math.min(1, Math.floor(Number(raw.housing.rentedTier || 0)))),
+      rentedUntil: Number.isFinite(Number(raw.housing.rentedUntil)) && Number(raw.housing.rentedUntil) > 0
+        ? Math.floor(Number(raw.housing.rentedUntil))
+        : 0
+    };
+  }
   if (raw.dailyStockUsed && typeof raw.dailyStockUsed === "object" && !Array.isArray(raw.dailyStockUsed)) {
     Object.keys(raw.dailyStockUsed).slice(0, 40).forEach((k) => {
       if (typeof k !== "string" || !k.trim() || k.length > 64) return;
@@ -479,6 +526,86 @@ function sanitizeTownState(raw) {
     });
   }
   return base;
+}
+
+function sanitizeProfessions(raw) {
+  const base = { learned: {}, primaryId: null, secondaryId: null, specializedId: null, maxSlots: 1 };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const validIds = { alchemy: true, brewing: true, forging: true, talisman: true };
+  if (raw.learned && typeof raw.learned === "object" && !Array.isArray(raw.learned)) {
+    Object.keys(raw.learned).forEach((k) => {
+      if (validIds[k] && raw.learned[k]) base.learned[k] = true;
+    });
+  }
+  if (typeof raw.primaryId === "string" && validIds[raw.primaryId] && base.learned[raw.primaryId]) base.primaryId = raw.primaryId;
+  if (typeof raw.secondaryId === "string" && validIds[raw.secondaryId] && base.learned[raw.secondaryId]) base.secondaryId = raw.secondaryId;
+  if (typeof raw.specializedId === "string" && validIds[raw.specializedId] && base.learned[raw.specializedId]) base.specializedId = raw.specializedId;
+  base.maxSlots = Math.max(1, Math.min(4, Math.floor(Number(raw.maxSlots || 1))));
+  return base;
+}
+
+function sanitizeBrewState(raw) {
+  const base = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  base.learned = Boolean(raw.learned);
+  base.level = Math.max(1, Math.min(20, Math.floor(Number(raw.level || 1))));
+  base.xp = Math.max(0, Math.min(9999999, Math.floor(Number(raw.xp || 0))));
+  if (raw.vatSlots && typeof raw.vatSlots === "object" && !Array.isArray(raw.vatSlots)) {
+    Object.keys(raw.vatSlots).slice(0, 8).forEach((k) => {
+      const idx = Math.floor(Number(k));
+      if (!Number.isFinite(idx) || idx < 0 || idx > 5) return;
+      const v = raw.vatSlots[k];
+      if (!v || typeof v !== "object" || typeof v.recipeId !== "string" || !v.recipeId.trim()) return;
+      base.vatSlots[String(idx)] = {
+        recipeId: v.recipeId.trim().slice(0, 48),
+        startedAt: Number.isFinite(Number(v.startedAt)) && Number(v.startedAt) > 0 ? Math.floor(Number(v.startedAt)) : 0,
+        readyAt: Number.isFinite(Number(v.readyAt)) && Number(v.readyAt) > 0 ? Math.floor(Number(v.readyAt)) : 0,
+        spoilAt: Number.isFinite(Number(v.spoilAt)) && Number(v.spoilAt) > 0 ? Math.floor(Number(v.spoilAt)) : 0,
+        deepAging: Boolean(v.deepAging)
+      };
+    });
+  }
+  if (raw.discoveredBrews && typeof raw.discoveredBrews === "object" && !Array.isArray(raw.discoveredBrews)) {
+    Object.keys(raw.discoveredBrews).slice(0, 32).forEach((k) => {
+      if (typeof k === "string" && k.trim() && k.length <= 48 && raw.discoveredBrews[k]) {
+        base.discoveredBrews[k.trim()] = true;
+      }
+    });
+  }
+  return base;
+}
+
+function sanitizeActiveDrinkBuff(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const expiresAt = Number(raw.expiresAt || 0);
+  if (!Number.isFinite(expiresAt) || expiresAt <= 0) return null;
+  const did = typeof raw.id === "string" && raw.id.trim()
+    ? raw.id.trim().slice(0, 48)
+    : (typeof raw.drinkId === "string" ? raw.drinkId.trim().slice(0, 48) : "");
+  return {
+    id: did,
+    drinkId: did,
+    name: typeof raw.name === "string" ? raw.name.trim().slice(0, 64) : "Linh Tửu",
+    atkPct: clamp(Number(raw.atkPct || 0), -0.5, 0.5),
+    defPct: clamp(Number(raw.defPct || 0), -0.5, 0.5),
+    dodgeBonusPct: clamp(Number(raw.dodgeBonusPct || 0), 0, 0.5),
+    critBonusPct: clamp(Number(raw.critBonusPct || 0), 0, 0.5),
+    moveSpeedPct: clamp(Number(raw.moveSpeedPct || 0), 0, 0.5),
+    qiRatePct: clamp(Number(raw.qiRatePct || 0), 0, 0.5),
+    sanitySavePct: clamp(Number(raw.sanitySavePct || 0), 0, 0.5),
+    summary: typeof raw.summary === "string" ? raw.summary.trim().slice(0, 120) : "",
+    expiresAt: Math.floor(expiresAt)
+  };
+}
+
+function sanitizeDrunkState(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { value: 0, level: 0, updatedAt: 0 };
+  const lv = Math.max(0, Math.min(100, Math.round(Number(raw.value != null ? raw.value : raw.level || 0) * 10) / 10));
+  return {
+    value: lv,
+    level: lv,
+    updatedAt: Number.isFinite(Number(raw.updatedAt)) && Number(raw.updatedAt) > 0 ? Math.floor(Number(raw.updatedAt)) : 0
+  };
 }
 
 function pruneHarvestedHerbs(rawMap, nowMs = Date.now()) {
@@ -710,6 +837,10 @@ function normalizeOuterRingState(state, parsed) {
     : 0;
   state.activeSubZoneId = sanitizeActiveSubZoneId(parsed && parsed.activeSubZoneId != null ? parsed.activeSubZoneId : state.activeSubZoneId, state);
   state.townState = sanitizeTownState(parsed && parsed.townState ? parsed.townState : state.townState);
+  state.professions = sanitizeProfessions(parsed && parsed.professions ? parsed.professions : state.professions);
+  state.brewState = sanitizeBrewState(parsed && parsed.brewState ? parsed.brewState : state.brewState);
+  state.activeDrinkBuff = sanitizeActiveDrinkBuff(parsed && parsed.activeDrinkBuff != null ? parsed.activeDrinkBuff : state.activeDrinkBuff);
+  state.drunkState = sanitizeDrunkState(parsed && parsed.drunkState ? parsed.drunkState : state.drunkState);
   const rawKnown = (parsed && parsed.knownRules && typeof parsed.knownRules === "object" && !Array.isArray(parsed.knownRules))
     ? parsed.knownRules
     : (state.knownRules && typeof state.knownRules === "object" && !Array.isArray(state.knownRules) ? state.knownRules : {});

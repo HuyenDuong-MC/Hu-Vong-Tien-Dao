@@ -1,8 +1,8 @@
 /*
- * js/town-data.js — Dữ liệu Data-Driven cho Khu Sau Trấn (Gói 4.1, ?v=9.13.0)
- * Gồm: TOWN_SUBZONES (hau-tran, van-bao-lau-in, tuu-lau-in), NPC_DEFS (3 NPC tuần tra),
- * SIGN_DEFS (biển tạm sạp phụ) và thông số thoại/điểm tương tác.
- * KHÔNG đưa vào LAYERED_ZONE_CONFIGS (14 map) hay LANDMARK_COORDS (15 map R=6).
+ * js/town-data.js — Dữ liệu Data-Driven cho Khu Sau Trấn & Tư Gia / Hầm Rượu (Gói 4.2, ?v=9.14.0)
+ * - Chuẩn hóa hệ cửa portals[] dùng chung cho cả 5 sub-zone:
+ *   hau-tran, van-bao-lau-in, tuu-lau-in, nha-rieng-in, ham-ruou-in.
+ * - KHÔNG đưa vào LAYERED_ZONE_CONFIGS (14 map) hay LANDMARK_COORDS (15 map R=6).
  */
 (function (root, factory) {
   var exported = factory();
@@ -21,11 +21,33 @@
     fo: "#8b9baa", ac: "#7fd1c9"
   });
 
-  // 3 Sub-zone an toàn nối sau Hành Trấn Biên Giới (đều safeHub:true, isSubZone:true, isWildChunk:false)
+  // Helper chuyển portals[] -> entities kind:"town_portal" để pixel-map-engine dùng chung 1 cơ chế
+  function withPortals(cfg) {
+    var portals = Array.isArray(cfg.portals) ? cfg.portals : [];
+    var portalEnts = portals.map(function (p) {
+      return {
+        id: p.id,
+        kind: "town_portal",
+        name: p.label,
+        targetSubZoneId: p.targetSubZone || "",
+        returnPos: p.spawn || null,
+        lock: p.lock || null,
+        quickTravel: p.quickTravel !== false,
+        nx: p.nx,
+        ny: p.ny,
+        radius: Number(p.radius || 0.078),
+        hint: p.hint || ("Chuyển tới " + p.label)
+      };
+    });
+    cfg.entities = portalEnts.concat(Array.isArray(cfg.entities) ? cfg.entities : []);
+    return Object.freeze(cfg);
+  }
+
   var TOWN_SUBZONES = Object.freeze({
-    "hau-tran": Object.freeze({
+    "hau-tran": withPortals({
       id: "hau-tran",
       name: "Hậu Trấn • Phố Cổ Phía Sau",
+      shortName: "Hậu Trấn",
       safeHub: true,
       isSubZone: true,
       isInterior: false,
@@ -34,57 +56,65 @@
       hasStructures: false,
       structuresAbove: false,
       chaosTier: 0,
-      layoutVersion: 1,
+      layoutVersion: 2,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
-      layers: {
-        ground: "assets/maps/hau-tran/ground.webp"
-      },
-      spawn: { nx: 0.72, ny: 0.77, facing: "up" },
+      layers: { ground: "assets/maps/hau-tran/ground.webp" },
+      spawn: { nx: 0.67, ny: 0.72, facing: "up" },
       palette: BASE_PALETTE,
-      colliders: [
-        // Mép ngoài khung bản đồ
-        { id: "ht-edge-n", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.24], [0, 0.24]] },
-        // Vạn Bảo Lâu (trên-trái)
-        { id: "ht-vbl", kind: "wall", pts: [[0, 0.22], [0.37, 0.22], [0.37, 0.44], [0.14, 0.63], [0, 0.63]] },
-        // Sạp Dược Phố + Sạp Thiết Khí (cạnh bắc giữa)
-        { id: "ht-north-stalls", kind: "wall", pts: [[0.36, 0.22], [0.66, 0.22], [0.66, 0.30], [0.36, 0.30]] },
-        // Tửu Lâu + hàng chum rượu (trên-phải)
-        { id: "ht-tuu-lau", kind: "wall", pts: [[0.64, 0.22], [1, 0.22], [1, 0.61], [0.87, 0.61], [0.63, 0.47], [0.63, 0.30]] },
-        // Mái nhà tiền cảnh góc dưới-trái
-        { id: "ht-fg-sw", kind: "wall", pts: [[0, 0.72], [0.34, 0.90], [0.34, 1], [0, 1]] },
-        // Mái nhà tiền cảnh góc dưới-phải
-        { id: "ht-fg-se", kind: "wall", pts: [[0.82, 0.85], [1, 0.74], [1, 1], [0.82, 1]] },
-        // Mép trái & phải
-        { id: "ht-edge-w", kind: "wall", pts: [[0, 0.60], [0.04, 0.60], [0.04, 0.76], [0, 0.76]] },
-        { id: "ht-edge-e", kind: "wall", pts: [[0.96, 0.58], [1, 0.58], [1, 0.78], [0.96, 0.78]] }
-      ],
-      entities: [
+      portals: [
         {
           id: "portal_to_old_town",
-          kind: "town_portal",
-          name: "Về Hành Trấn Cũ",
-          targetSubZoneId: "",
-          returnPos: { nx: 0.31, ny: 0.33 },
           nx: 0.67, ny: 0.77, radius: 0.08,
+          label: "Về Hành Trấn Cũ",
+          targetSubZone: "",
+          spawn: { nx: 0.31, ny: 0.33, facing: "down" },
+          lock: null,
+          quickTravel: true,
           hint: "Trở lại quảng trường Hành Trấn Biên Giới"
         },
         {
           id: "portal_van_bao_lau",
-          kind: "town_portal",
-          name: "Vào Vạn Bảo Lâu",
-          targetSubZoneId: "van-bao-lau-in",
           nx: 0.27, ny: 0.50, radius: 0.078,
+          label: "Vào Vạn Bảo Lâu",
+          targetSubZone: "van-bao-lau-in",
+          spawn: { nx: 0.66, ny: 0.73, facing: "up" },
+          lock: null,
+          quickTravel: true,
           hint: "Bước vào đại sảnh Vạn Bảo Lâu (Chợ & Thu Mua)"
         },
         {
           id: "portal_tuu_lau",
-          kind: "town_portal",
-          name: "Vào Tửu Lâu",
-          targetSubZoneId: "tuu-lau-in",
           nx: 0.75, ny: 0.55, radius: 0.078,
-          hint: "Bước vào Tửu Lâu (Nghỉ ngơi, Tin đồn & Bảng Cáo Thị)"
+          label: "Vào Tửu Lâu",
+          targetSubZone: "tuu-lau-in",
+          spawn: { nx: 0.33, ny: 0.73, facing: "up" },
+          lock: null,
+          quickTravel: true,
+          hint: "Bước vào Tửu Lâu (Thuê phòng, Bái sư Tửu Đạo, Kho Rượu & Cáo Thị)"
         },
+        {
+          id: "portal_nha_rieng",
+          nx: 0.14, ny: 0.69, radius: 0.075,
+          label: "Ngõ Tư Gia & Phù Sạp",
+          targetSubZone: "nha-rieng-in",
+          spawn: { nx: 0.68, ny: 0.74, facing: "up" },
+          lock: "home",
+          quickTravel: true,
+          hint: "Lối về Nhà Riêng & Hầm Rượu (cần thuê Phòng Tửu Lâu hoặc mua Tiểu Xá)"
+        }
+      ],
+      colliders: [
+        { id: "ht-edge-n", kind: "wall", pts: [[0, 0], [1, 0], [1, 0.24], [0, 0.24]] },
+        { id: "ht-vbl", kind: "wall", pts: [[0, 0.22], [0.37, 0.22], [0.37, 0.44], [0.14, 0.63], [0, 0.63]] },
+        { id: "ht-north-stalls", kind: "wall", pts: [[0.36, 0.22], [0.66, 0.22], [0.66, 0.30], [0.36, 0.30]] },
+        { id: "ht-tuu-lau", kind: "wall", pts: [[0.64, 0.22], [1, 0.22], [1, 0.61], [0.87, 0.61], [0.63, 0.47], [0.63, 0.30]] },
+        { id: "ht-fg-sw", kind: "wall", pts: [[0, 0.72], [0.34, 0.90], [0.34, 1], [0, 1]] },
+        { id: "ht-fg-se", kind: "wall", pts: [[0.82, 0.85], [1, 0.74], [1, 1], [0.82, 1]] },
+        { id: "ht-edge-w", kind: "wall", pts: [[0, 0.60], [0.04, 0.60], [0.04, 0.76], [0, 0.76]] },
+        { id: "ht-edge-e", kind: "wall", pts: [[0.96, 0.58], [1, 0.58], [1, 0.78], [0.96, 0.78]] }
+      ],
+      entities: [
         {
           id: "npc_duoc_pho",
           kind: "town_npc",
@@ -102,15 +132,6 @@
           nx: 0.58, ny: 0.34, radius: 0.07,
           iconUrl: "assets/ui/icons/items/archetypes/arch-wpn-kiem-linh.webp",
           hint: "Sạp rèn đang thu xếp hàng hóa"
-        },
-        {
-          id: "sign_quy_thi",
-          kind: "town_sign",
-          signId: "phu-sap-quy-thi",
-          name: "Ngõ Tư Gia & Phù Sạp",
-          nx: 0.14, ny: 0.69, radius: 0.068,
-          iconUrl: "assets/ui/icons/items/archetypes/arch-con-phu-luc.webp",
-          hint: "Lối về Nhà Riêng / Hầm Rượu & khu nghề phụ (Gói 4.2)"
         }
       ],
       lights: [
@@ -122,9 +143,10 @@
       ]
     }),
 
-    "van-bao-lau-in": Object.freeze({
+    "van-bao-lau-in": withPortals({
       id: "van-bao-lau-in",
       name: "Vạn Bảo Lâu • Tầng Trệt",
+      shortName: "Vạn Bảo Lâu",
       safeHub: true,
       isSubZone: true,
       isInterior: true,
@@ -133,26 +155,30 @@
       hasStructures: false,
       structuresAbove: false,
       chaosTier: 0,
-      layoutVersion: 1,
+      layoutVersion: 2,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
-      layers: {
-        ground: "assets/maps/van-bao-lau-in/ground.webp"
-      },
+      layers: { ground: "assets/maps/van-bao-lau-in/ground.webp" },
       spawn: { nx: 0.66, ny: 0.73, facing: "up" },
       palette: BASE_PALETTE,
+      portals: [
+        {
+          id: "portal_vbl_exit",
+          nx: 0.72, ny: 0.80, radius: 0.082,
+          label: "Ra Sân Hậu Trấn",
+          targetSubZone: "hau-tran",
+          spawn: { nx: 0.32, ny: 0.56, facing: "down" },
+          lock: null,
+          quickTravel: false,
+          hint: "Bước ra trước cửa Vạn Bảo Lâu ở Hậu Trấn"
+        }
+      ],
       colliders: [
-        // Tường trên-trái + Quầy cầm đồ có song sắt
         { id: "vbl-counter", kind: "wall", pts: [[0, 0], [0.51, 0], [0.51, 0.35], [0.22, 0.59], [0, 0.59]] },
-        // Cầu thang đóng ván góc bắc
         { id: "vbl-stairs", kind: "wall", pts: [[0.50, 0], [0.64, 0], [0.64, 0.43], [0.50, 0.43]] },
-        // Kệ trưng bày & tường trên-phải + Bàn giám định
         { id: "vbl-shelves", kind: "wall", pts: [[0.62, 0], [1, 0], [1, 0.68], [0.80, 0.68], [0.60, 0.53], [0.60, 0.42]] },
-        // Tường cắt dưới-trái + thùng gỗ góc trái
         { id: "vbl-wall-sw", kind: "wall", pts: [[0, 0.57], [0.22, 0.57], [0.47, 0.90], [0.47, 1], [0, 1]] },
-        // Tường cắt dưới-đáy (chừa cửa ra ở nx 0.65..0.78)
         { id: "vbl-wall-s", kind: "wall", pts: [[0.45, 0.90], [0.66, 0.87], [0.66, 1], [0.45, 1]] },
-        // Tường cắt dưới-phải bên phải cửa ra
         { id: "vbl-wall-se", kind: "wall", pts: [[0.79, 0.67], [1, 0.67], [1, 1], [0.76, 1], [0.76, 0.82]] }
       ],
       entities: [
@@ -173,15 +199,6 @@
           nx: 0.65, ny: 0.57, radius: 0.08,
           iconUrl: "assets/ui/icons/items/archetypes/arch-art-an-la-ban.webp",
           hint: "Nghe giám định sư chỉ dẫn về phẩm chất & giá thị trường"
-        },
-        {
-          id: "portal_vbl_exit",
-          kind: "town_portal",
-          name: "Ra Sân Hậu Trấn",
-          targetSubZoneId: "hau-tran",
-          returnPos: { nx: 0.32, ny: 0.56 },
-          nx: 0.72, ny: 0.80, radius: 0.082,
-          hint: "Bước ra trước cửa Vạn Bảo Lâu ở Hậu Trấn"
         }
       ],
       lights: [
@@ -192,9 +209,10 @@
       ]
     }),
 
-    "tuu-lau-in": Object.freeze({
+    "tuu-lau-in": withPortals({
       id: "tuu-lau-in",
       name: "Tửu Lâu • Tầng Trệt",
+      shortName: "Tửu Lâu",
       safeHub: true,
       isSubZone: true,
       isInterior: true,
@@ -203,26 +221,30 @@
       hasStructures: false,
       structuresAbove: false,
       chaosTier: 0,
-      layoutVersion: 1,
+      layoutVersion: 2,
       worldAspect: 16 / 9,
       worldSize: { w: 1600, h: 900 },
-      layers: {
-        ground: "assets/maps/tuu-lau-in/ground.webp"
-      },
+      layers: { ground: "assets/maps/tuu-lau-in/ground.webp" },
       spawn: { nx: 0.33, ny: 0.73, facing: "up" },
       palette: BASE_PALETTE,
+      portals: [
+        {
+          id: "portal_tl_exit",
+          nx: 0.28, ny: 0.79, radius: 0.082,
+          label: "Ra Sân Hậu Trấn",
+          targetSubZone: "hau-tran",
+          spawn: { nx: 0.70, ny: 0.59, facing: "down" },
+          lock: null,
+          quickTravel: false,
+          hint: "Bước ra trước cửa Tửu Lâu ở Hậu Trấn"
+        }
+      ],
       colliders: [
-        // Góc ủ rượu trên-trái + chum đất
         { id: "tl-brew-nook", kind: "wall", pts: [[0, 0], [0.49, 0], [0.49, 0.36], [0.22, 0.56], [0, 0.56]] },
-        // Quầy tửu lâu trên-phải
         { id: "tl-counter", kind: "wall", pts: [[0.51, 0], [1, 0], [1, 0.58], [0.73, 0.60], [0.53, 0.47], [0.53, 0.32]] },
-        // Bàn ghế góc trái
         { id: "tl-table-w", kind: "wall", pts: [[0, 0.54], [0.20, 0.54], [0.20, 0.70], [0, 0.70]] },
-        // Bàn ghế góc phải
         { id: "tl-table-e", kind: "wall", pts: [[0.76, 0.56], [1, 0.56], [1, 0.86], [0.70, 0.86], [0.70, 0.68]] },
-        // Tường cắt dưới-trái bên trái cửa ra
         { id: "tl-wall-sw", kind: "wall", pts: [[0, 0.68], [0.22, 0.76], [0.22, 1], [0, 1]] },
-        // Tường cắt dưới-đáy bên phải cửa ra
         { id: "tl-wall-se", kind: "wall", pts: [[0.35, 0.84], [0.72, 0.84], [0.72, 1], [0.35, 1]] }
       ],
       entities: [
@@ -233,7 +255,7 @@
           name: "Chưởng Quầy Tửu Lâu",
           nx: 0.61, ny: 0.55, radius: 0.088,
           iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp",
-          hint: "Nghỉ dưỡng hồi HP / Minh Tâm & hỏi tin đồn quanh trấn"
+          hint: "Thuê phòng / Mua nhà, Bái sư Tửu Đạo, Nghỉ dưỡng & Dò tin đồn"
         },
         {
           id: "npc_bang_cao_thi",
@@ -245,22 +267,13 @@
           hint: "Nhận và trả nhiệm vụ ngày của Hành Trấn"
         },
         {
-          id: "sign_u_linh_tuu",
-          kind: "town_sign",
-          signId: "goc-u-linh-tuu",
+          id: "npc_kho_ruou_quan",
+          kind: "town_npc",
+          npcId: "kho-ruou-quan",
           name: "Kho Rượu Quán",
-          nx: 0.30, ny: 0.50, radius: 0.075,
+          nx: 0.30, ny: 0.50, radius: 0.08,
           iconUrl: "assets/ui/icons/items/archetypes/arch-mat-linh-dich.webp",
-          hint: "Nơi mua/bán rượu ủ sẵn & tửu phương (Gói 4.2)"
-        },
-        {
-          id: "portal_tl_exit",
-          kind: "town_portal",
-          name: "Ra Sân Hậu Trấn",
-          targetSubZoneId: "hau-tran",
-          returnPos: { nx: 0.70, ny: 0.59 },
-          nx: 0.28, ny: 0.79, radius: 0.082,
-          hint: "Bước ra trước cửa Tửu Lâu ở Hậu Trấn"
+          hint: "Mua men, rượu ủ sẵn, Tửu Phương, Khô Thịt & bán lại rượu"
         }
       ],
       lights: [
@@ -269,15 +282,167 @@
         { x: 0.68, y: 0.39, r: 0.065, color: "255,158,72", alpha: 0.26, kind: "lantern" },
         { x: 0.79, y: 0.35, r: 0.06, color: "255,158,72", alpha: 0.24, kind: "lantern" }
       ]
+    }),
+
+    // === GÓI 4.2: NHÀ RIÊNG (TƯ GIA) ===
+    "nha-rieng-in": withPortals({
+      id: "nha-rieng-in",
+      name: "Nhà Riêng • Tư Gia",
+      shortName: "Nhà Riêng",
+      safeHub: true,
+      isSubZone: true,
+      isInterior: true,
+      isLayered: true,
+      isWildChunk: false,
+      hasStructures: false,
+      structuresAbove: false,
+      chaosTier: 0,
+      layoutVersion: 1,
+      worldAspect: 16 / 9,
+      worldSize: { w: 1600, h: 900 },
+      layers: { ground: "assets/maps/nha-rieng-in/ground.webp" },
+      spawn: { nx: 0.67, ny: 0.73, facing: "up" },
+      palette: BASE_PALETTE,
+      portals: [
+        {
+          id: "portal_down_cellar",
+          nx: 0.56, ny: 0.45, radius: 0.078,
+          label: "Xuống Hầm Rượu",
+          targetSubZone: "ham-ruou-in",
+          spawn: { nx: 0.72, ny: 0.68, facing: "left" },
+          lock: null,
+          quickTravel: true,
+          hint: "Bước xuống cầu thang đá vào Hầm Rượu riêng"
+        },
+        {
+          id: "portal_home_exit",
+          nx: 0.72, ny: 0.80, radius: 0.082,
+          label: "Ra Hậu Trấn",
+          targetSubZone: "hau-tran",
+          spawn: { nx: 0.20, ny: 0.67, facing: "right" },
+          lock: null,
+          quickTravel: false,
+          hint: "Ra lại ngõ Tư Gia ở Hậu Trấn"
+        }
+      ],
+      colliders: [
+        // Giường ngủ + bàn trà góc trên-trái
+        { id: "nr-bed-table", kind: "wall", pts: [[0, 0], [0.43, 0], [0.43, 0.46], [0.24, 0.62], [0, 0.62]] },
+        // Vách ngăn & cột gỗ bên trái hốc cửa sập (chừa lối đi rộng vào cửa sập ở nx 0.50..0.63)
+        { id: "nr-pillar", kind: "wall", pts: [[0.42, 0], [0.50, 0], [0.50, 0.49], [0.46, 0.51], [0.42, 0.47]] },
+        // Mép bắc sau cửa sập
+        { id: "nr-trap-back", kind: "wall", pts: [[0.50, 0], [0.64, 0], [0.64, 0.37], [0.50, 0.37]] },
+        // Rương sắt + giá cuộn sách góc trên-phải
+        { id: "nr-chest-shelf", kind: "wall", pts: [[0.64, 0], [1, 0], [1, 0.65], [0.80, 0.65], [0.64, 0.48]] },
+        // Tường cắt dưới-trái
+        { id: "nr-wall-sw", kind: "wall", pts: [[0, 0.60], [0.16, 0.60], [0.48, 0.90], [0.48, 1], [0, 1]] },
+        // Tường đáy bên trái cửa ra
+        { id: "nr-wall-s", kind: "wall", pts: [[0.46, 0.88], [0.67, 0.86], [0.67, 1], [0.46, 1]] },
+        // Tường đáy bên phải cửa ra
+        { id: "nr-wall-se", kind: "wall", pts: [[0.79, 0.65], [1, 0.65], [1, 1], [0.76, 1], [0.76, 0.82]] }
+      ],
+      entities: [
+        {
+          id: "station_home_bed",
+          kind: "town_npc",
+          npcId: "home-bed",
+          name: "Giường Nghỉ",
+          nx: 0.35, ny: 0.52, radius: 0.08,
+          iconUrl: "assets/ui/icons/items/archetypes/arch-con-dan-tinh-tam.webp",
+          hint: "Nghỉ dưỡng miễn phí hồi HP & Minh Tâm (2 lần/ngày)"
+        },
+        {
+          id: "station_home_chest",
+          kind: "town_npc",
+          npcId: "home-chest",
+          name: "Rương & Bách Nghệ",
+          nx: 0.68, ny: 0.52, radius: 0.08,
+          iconUrl: "assets/ui/icons/items/archetypes/arch-con-hop-di-vat.webp",
+          hint: "Mở nhanh Kho Đồ / Động Phủ & bảng Bách Nghệ"
+        }
+      ],
+      lights: [
+        { x: 0.24, y: 0.44, r: 0.065, color: "255,158,72", alpha: 0.28, kind: "brazier" },
+        { x: 0.615, y: 0.23, r: 0.06, color: "95,245,220", alpha: 0.25, kind: "lantern" }
+      ]
+    }),
+
+    // === GÓI 4.2: HẦM RƯỢU RIÊNG (6 CHUM Ủ LINH TỬU) ===
+    "ham-ruou-in": withPortals({
+      id: "ham-ruou-in",
+      name: "Hầm Rượu • Tầng Hầm",
+      shortName: "Hầm Rượu",
+      safeHub: true,
+      isSubZone: true,
+      isInterior: true,
+      isLayered: true,
+      isWildChunk: false,
+      hasStructures: false,
+      structuresAbove: false,
+      chaosTier: 0,
+      layoutVersion: 1,
+      worldAspect: 16 / 9,
+      worldSize: { w: 1600, h: 900 },
+      layers: { ground: "assets/maps/ham-ruou-in/ground.webp" },
+      spawn: { nx: 0.68, ny: 0.66, facing: "left" },
+      palette: BASE_PALETTE,
+      portals: [
+        {
+          id: "portal_up_home",
+          nx: 0.76, ny: 0.67, radius: 0.08,
+          label: "Lên Nhà Riêng",
+          targetSubZone: "nha-rieng-in",
+          spawn: { nx: 0.56, ny: 0.52, facing: "down" },
+          lock: null,
+          quickTravel: false,
+          hint: "Bước lên cầu thang đá trở lại Nhà Riêng"
+        }
+      ],
+      colliders: [
+        // Bệ gỗ 6 chum rượu + bếp gạch chưng cất dọc tường trái-bắc
+        { id: "hr-vats-hearth", kind: "wall", pts: [[0, 0], [0.55, 0], [0.55, 0.34], [0.22, 0.58], [0.10, 0.66], [0, 0.66]] },
+        // Kệ bình gốm tường trên-phải
+        { id: "hr-racks", kind: "wall", pts: [[0.54, 0], [0.76, 0], [0.76, 0.50], [0.64, 0.48], [0.54, 0.36]] },
+        // Cầu thang gỗ-đá & tay vịn góc Đông-Nam (chừa chân bậc thang ở nx 0.71..0.80, ny 0.62..0.72)
+        { id: "hr-stairs-rail", kind: "wall", pts: [[0.76, 0], [1, 0], [1, 0.70], [0.83, 0.68], [0.76, 0.52]] },
+        // Tường cắt dưới-trái
+        { id: "hr-wall-sw", kind: "wall", pts: [[0, 0.64], [0.14, 0.64], [0.49, 0.92], [0.49, 1], [0, 1]] },
+        // Tường cắt dưới-phải
+        { id: "hr-wall-se", kind: "wall", pts: [[0.48, 0.91], [0.82, 0.72], [1, 0.70], [1, 1], [0.48, 1]] }
+      ],
+      entities: [
+        // 6 chum đất niêm vải đỏ (vatSlot 0..5) từ trái sang phải bám sát ảnh thực tế
+        { id: "vat_0", kind: "brew_vat", vatIdx: 0, name: "Vò #1", nx: 0.25, ny: 0.53, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #1" },
+        { id: "vat_1", kind: "brew_vat", vatIdx: 1, name: "Vò #2", nx: 0.30, ny: 0.49, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #2" },
+        { id: "vat_2", kind: "brew_vat", vatIdx: 2, name: "Vò #3", nx: 0.35, ny: 0.45, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #3" },
+        { id: "vat_3", kind: "brew_vat", vatIdx: 3, name: "Vò #4", nx: 0.40, ny: 0.41, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #4" },
+        { id: "vat_4", kind: "brew_vat", vatIdx: 4, name: "Vò #5", nx: 0.45, ny: 0.37, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #5" },
+        { id: "vat_5", kind: "brew_vat", vatIdx: 5, name: "Vò #6", nx: 0.50, ny: 0.33, radius: 0.055, iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp", hint: "Chạm để ủ hoặc khui Vò #6" },
+        {
+          id: "sign_bep_chung_cat",
+          kind: "town_sign",
+          signId: "bep-chung-cat",
+          name: "Bếp Chưng Cất",
+          nx: 0.17, ny: 0.61, radius: 0.068,
+          iconUrl: "assets/ui/icons/items/archetypes/arch-wpn-dan-lo-dinh.webp",
+          hint: "Bếp gạch & nồi đồng chưng cất rượu cao phẩm (sắp mở rộng)"
+        }
+      ],
+      lights: [
+        { x: 0.225, y: 0.35, r: 0.06, color: "95,245,220", alpha: 0.26, kind: "lantern" },
+        { x: 0.405, y: 0.20, r: 0.06, color: "95,245,220", alpha: 0.26, kind: "lantern" },
+        { x: 0.155, y: 0.61, r: 0.055, color: "255,158,72", alpha: 0.26, kind: "brazier" },
+        { x: 0.77, y: 0.40, r: 0.055, color: "255,158,72", alpha: 0.24, kind: "brazier" }
+      ]
     })
   });
 
-  // 3 NPC tuần tra sống động trong sân Hậu Trấn (KHÔNG lưu tọa độ vào save)
+  // 3 NPC tuần tra sống động trong sân Hậu Trấn (rút gọn nhãn & giãn waypoints đỡ chồng chữ)
   var NPC_DEFS = Object.freeze([
     Object.freeze({
       id: "patrol-tuan-tra",
       zoneId: "hau-tran",
-      name: "Tuần Tra Hành Trấn",
+      name: "Tuần Tra",
       title: "Hộ Vệ Cổng Sau",
       role: "guard",
       spriteUrl: "assets/sprites/entities/shop.png",
@@ -287,21 +452,21 @@
       stopRadiusPx: 92,
       radius: 0.068,
       waypoints: [
-        { nx: 0.48, ny: 0.46 },
-        { nx: 0.62, ny: 0.62 },
-        { nx: 0.46, ny: 0.74 },
-        { nx: 0.36, ny: 0.58 }
+        { nx: 0.56, ny: 0.46 },
+        { nx: 0.64, ny: 0.62 },
+        { nx: 0.48, ny: 0.74 },
+        { nx: 0.38, ny: 0.62 }
       ],
       greetings: [
         "Đêm xuống sương vòng ngoài đặc quánh, đi săn xa nhớ thủ sẵn Tẩy Độc Thảo Hoàn.",
-        "Hậu Trấn tuy yên ắng nhưng ngõ Quỷ Thị phía tây vẫn chưa được khai mở, chớ tự ý lách vào.",
+        "Ngõ Tư Gia phía tây nay đã mở — thuê phòng ở Tửu Lâu hoặc mua Tiểu Xá là vào được Nhà Riêng & Hầm Rượu.",
         "Nghe nói dạo này ngoài R=6 hay mọc Huyền Băng Hoa sau cơn mưa — cẩn thận Hộ Dược Linh Dị."
       ]
     }),
     Object.freeze({
       id: "patrol-duoc-dong",
       zoneId: "hau-tran",
-      name: "Dược Đồng Lão Trần",
+      name: "Dược Đồng",
       title: "Phụ Việc Dược Phố",
       role: "herbalist",
       spriteUrl: "assets/sprites/entities/shop.png",
@@ -311,20 +476,20 @@
       stopRadiusPx: 88,
       radius: 0.066,
       waypoints: [
-        { nx: 0.42, ny: 0.48 },
-        { nx: 0.54, ny: 0.45 },
-        { nx: 0.42, ny: 0.58 }
+        { nx: 0.37, ny: 0.47 },
+        { nx: 0.46, ny: 0.42 },
+        { nx: 0.34, ny: 0.57 }
       ],
       greetings: [
         "Mẻ Xích Dương Thảo mới phơi sáng nay đã lên kệ Dược Phố, mỗi ngày chỉ chia ít phần thôi.",
-        "Luyện đan bị hụt nhịp ra Phế Đan Hỗn Tạp? Đừng vội vứt — mang vào Vạn Bảo Lâu bán rác hoặc gom 3 viên tái luyện Dị Đan!",
+        "Rượu linh thảo ủ ở Hầm Rượu dùng buff riêng, không cộng Đan Độc — rất hợp kẹp cùng đan dược!",
         "Nếu Đan Độc tích quá cao hay Ngũ Tạng bị thương, ghé Y Quán ngay sau lưng tôi để điều tức."
       ]
     }),
     Object.freeze({
       id: "patrol-lu-khach",
       zoneId: "hau-tran",
-      name: "Lữ Khách Áo Xám",
+      name: "Lữ Khách",
       title: "Kẻ Săn Tin Vòng Ngoài",
       role: "wanderer",
       spriteUrl: "assets/sprites/entities/shop.png",
@@ -340,38 +505,29 @@
       ],
       greetings: [
         "Bảng Cáo Thị trong Tửu Lâu ngày nào cũng treo thưởng Linh Thạch cho người nộp thảo và dọn quái vòng ngoài.",
-        "Tàn Phương Dị Đan hái được ngoài hoang dã dùng lần đầu để học, nhặt dư thì mang vào Vạn Bảo Lâu ký gửi được giá lắm.",
-        "Chủ Tửu Lâu đang ủ mẻ linh tửu mới ở góc chum tây-bắc, nghe đâu phải tới đợt sau mới mở bán."
+        "Tàn Phương Dị Đan và Tửu Phương nhặt dư đều ký gửi lên Vạn Bảo Lâu được giá lắm.",
+        "Muốn bái sư Tửu Đạo? Ghé Chưởng Quầy Tửu Lâu mang theo 80 Hạ và 1 Thanh Tâm Thảo."
       ]
     })
   ]);
 
-  // Thông tin các biển chờ / công trình sắp mở
   var SIGN_DEFS = Object.freeze({
     "thiet-khi": Object.freeze({
       id: "thiet-khi",
       title: "Sạp Thiết Khí • Đang Thu Xếp",
-      badge: "Sắp Khai Mở",
+      badge: "Khí Đạo • Chờ Mở",
       iconUrl: "assets/ui/icons/items/archetypes/arch-wpn-kiem-linh.webp",
-      body: "Lò rèn và giá binh khí đang được thu xếp lại sau trận sương đục. Giai đoạn kế tiếp sẽ mở bán phôi binh khí giới hạn ngày và dịch vụ tôi luyện trang bị."
+      body: "Lò rèn và giá binh khí đang được thu xếp lại sau trận sương đục. Giai đoạn kế tiếp sẽ mở Khí Đạo và dịch vụ tôi luyện trang bị."
     }),
-    "phu-sap-quy-thi": Object.freeze({
-      id: "phu-sap-quy-thi",
-      title: "Ngõ Tư Gia & Phù Sạp",
-      badge: "Gói 4.2",
-      iconUrl: "assets/ui/icons/items/archetypes/arch-con-phu-luc.webp",
-      body: "Lối về Nhà Riêng / Hầm Rượu & khu nghề phụ — mở ở Gói 4.2."
-    }),
-    "goc-u-linh-tuu": Object.freeze({
-      id: "goc-u-linh-tuu",
-      title: "Kho Rượu Quán",
-      badge: "Gói 4.2",
-      iconUrl: "assets/ui/icons/items/archetypes/arch-mat-linh-dich.webp",
-      body: "Nơi mua/bán rượu ủ sẵn & tửu phương — mở ở Gói 4.2. Tự ủ rượu tại Hầm Rượu Nhà Riêng."
+    "bep-chung-cat": Object.freeze({
+      id: "bep-chung-cat",
+      title: "Bếp Chưng Cất Rượu",
+      badge: "Mở Rộng Sau",
+      iconUrl: "assets/ui/icons/items/archetypes/arch-wpn-dan-lo-dinh.webp",
+      body: "Nồi đồng và bếp gạch dùng để chưng cất nâng phẩm rượu sau khi ủ chín. Tính năng Chưng Cất / Nâng Phẩm sẽ khai mở ở đợt cập nhật sau."
     })
   });
 
-  // Hồ sơ NPC đứng quầy
   var COUNTER_NPC_DEFS = Object.freeze({
     "duoc-pho-y-quan": Object.freeze({
       id: "duoc-pho-y-quan",
@@ -397,9 +553,16 @@
     "chuong-quay-tuu-lau": Object.freeze({
       id: "chuong-quay-tuu-lau",
       name: "Chưởng Quầy Tửu Lâu",
-      subtitle: "Nghỉ dưỡng hồi HP / Minh Tâm • Nghe tin đồn",
+      subtitle: "Thuê Phòng / Mua Nhà • Bái Sư Tửu Đạo • Nghỉ Dưỡng & Tin Đồn",
       iconUrl: "assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp",
-      greeting: "Mời đạo hữu ngồi tạm chén trà ấm cho tỉnh thần. Ngoài cổng thành sương gió dày lắm."
+      greeting: "Mời đạo hữu ngồi tạm chén trà ấm. Cần thuê phòng, mua nhà ở Ngõ Tư Gia hay bái sư học nghề Ủ Rượu cứ hỏi lão."
+    }),
+    "kho-ruou-quan": Object.freeze({
+      id: "kho-ruou-quan",
+      name: "Kho Rượu Quán • Tửu Lâu",
+      subtitle: "Mua Men / Rượu ủ sẵn / Tửu Phương / Đồ nhậu • Thu mua rượu",
+      iconUrl: "assets/ui/icons/items/archetypes/arch-mat-linh-dich.webp",
+      greeting: "Rượu ủ sẵn, Tửu Khúc, Khô Thịt Linh Thú và cổ phương đều bày ở đây. Muốn tự ủ mẻ riêng thì xuống Hầm Rượu Nhà Riêng nhé!"
     }),
     "bang-cao-thi": Object.freeze({
       id: "bang-cao-thi",
@@ -407,6 +570,20 @@
       subtitle: "Ủy thác hàng ngày • Làm mới theo ngày",
       iconUrl: "assets/ui/icons/items/archetypes/arch-art-phu-gian-dien.webp",
       greeting: "Các việc vặt và ủy thác dọn quái quanh Hành Trấn được dán mới mỗi ngày."
+    }),
+    "home-bed": Object.freeze({
+      id: "home-bed",
+      name: "Giường Nghỉ • Nhà Riêng",
+      subtitle: "Hồi HP & Minh Tâm miễn phí (2 lần/ngày)",
+      iconUrl: "assets/ui/icons/items/archetypes/arch-con-dan-tinh-tam.webp",
+      greeting: "Chăn vải thô tuy cũ nhưng ấm áp, tách biệt khỏi màn sương âm ngoài phố."
+    }),
+    "home-chest": Object.freeze({
+      id: "home-chest",
+      name: "Rương Đồ & Bách Nghệ",
+      subtitle: "Lối tắt Kho Đồ / Động Phủ & Bảng Bách Nghệ",
+      iconUrl: "assets/ui/icons/items/archetypes/arch-con-hop-di-vat.webp",
+      greeting: "Sắp xếp hành trang hoặc xem tiến độ các nghề Đan Đạo, Tửu Đạo."
     })
   });
 
@@ -420,7 +597,7 @@
   }
 
   return Object.freeze({
-    version: "9.13.0",
+    version: "9.14.0",
     TOWN_SUBZONES: TOWN_SUBZONES,
     SUBZONE_IDS: Object.freeze(Object.keys(TOWN_SUBZONES)),
     NPC_DEFS: NPC_DEFS,

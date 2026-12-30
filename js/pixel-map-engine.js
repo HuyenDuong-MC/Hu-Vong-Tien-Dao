@@ -174,10 +174,24 @@ function interact(e,z,st,logFn){
 if(!e||!z||isLocked(st))return false;
 var log=typeof logFn==="function"?logFn:function(){};
 if(e.kind==="town_portal"){
+if(e.lock==="home"&&global.BREWING_SYSTEM&&typeof global.BREWING_SYSTEM.canEnterHome==="function"){
+var homeChk=global.BREWING_SYSTEM.canEnterHome(st);
+if(!homeChk.ok){
+log("[Tư Gia] "+(homeChk.reason||"Chưa có phòng thuê hoặc nhà riêng. Hãy gặp Chưởng Quầy Tửu Lâu."));
+return false;
+}
+}
 if(global.PIXEL_MAP&&typeof global.PIXEL_MAP.enterTownSubZone==="function"){
 return global.PIXEL_MAP.enterTownSubZone(e.targetSubZoneId||"",e.returnPos||null);
 }
 return false;
+}
+if(e.kind==="brew_vat"){
+if(global.BREWING_UI&&typeof global.BREWING_UI.openVat==="function"){
+return global.BREWING_UI.openVat(Number(e.vatIdx||0),st,log);
+}
+log("[Hầm Rượu] "+(e.name||"Vò Rượu")+" chưa thể tương tác.");
+return true;
 }
 if(e.kind==="town_npc"||e.kind==="town_patrol_npc"||e.kind==="town_sign"){
 if(global.TOWN_UI&&typeof global.TOWN_UI.openForEntity==="function"){

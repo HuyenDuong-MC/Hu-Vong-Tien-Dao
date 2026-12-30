@@ -33,7 +33,8 @@ herb_node:{url:"assets/ui/icons/items/archetypes/arch-mat-linh-thao.webp",anchor
 town_portal:{url:"assets/sprites/entities/portal.png",anchorX:0.5,anchorY:0.93,h:34,shRx:13,shRy:4.5,floatSpeed:1.6,aura:true},
 town_npc:{url:"assets/sprites/entities/shop.png",anchorX:0.5,anchorY:0.92,h:32,shRx:12,shRy:4.2,floatSpeed:1.4,aura:false},
 town_patrol_npc:{url:"assets/sprites/entities/shop.png",anchorX:0.5,anchorY:0.95,h:42,shRx:13,shRy:4.5,aura:false},
-town_sign:{url:"assets/ui/icons/items/archetypes/arch-con-phu-luc.webp",anchorX:0.5,anchorY:0.90,h:26,shRx:10,shRy:3.6,floatSpeed:1.2,aura:false}
+town_sign:{url:"assets/ui/icons/items/archetypes/arch-con-phu-luc.webp",anchorX:0.5,anchorY:0.90,h:26,shRx:10,shRy:3.6,floatSpeed:1.2,aura:false},
+brew_vat:{url:"assets/ui/icons/items/archetypes/arch-con-linh-dich-ngoc.webp",anchorX:0.5,anchorY:0.90,h:28,shRx:11,shRy:4.0,floatSpeed:1.3,aura:false}
 };
 var QUY_NHAN_INTRO_FIRST_TIME_ONLY=true;
 var DUST_MAX=12;
@@ -1244,6 +1245,55 @@ var done=e.kind==="leyline"&&Boolean(st&&st.leylineScoutDoneForEntry);
 var imgUrl=(e.hasCustomAsset===true&&e.assetPath)?e.assetPath:(e.spriteUrl||e.iconUrl||spec.url);
 var entry=loadLayerImage(imgUrl);
 ctx.save();
+if(e.kind==="brew_vat"){
+var vIdx=Number(e.vatIdx||0);
+var vInfo=(global.BREWING_SYSTEM&&typeof global.BREWING_SYSTEM.getVatSlotStatus==="function")
+  ?global.BREWING_SYSTEM.getVatSlotStatus(st,vIdx,Date.now())
+  :{unlocked:false,status:"locked",vat:null};
+var bobV=Math.sin(t*1.3+phase)*1.6;
+var rVat=15;
+var cyV=footY-18+bobV;
+ctx.fillStyle="rgba(8,10,12,0.42)";
+ctx.beginPath();ctx.ellipse(footX,footY,rVat*0.9,rVat*0.34,0,0,Math.PI*2);ctx.fill();
+var strokeCol="#525b66";
+var fillBg="rgba(20,24,28,0.82)";
+var badgeTxt="Vò "+(vIdx+1);
+var badgeCol="#94a3b8";
+if(!vInfo.unlocked){
+strokeCol="#475569";fillBg="rgba(16,19,23,0.72)";badgeTxt="🔒 Vò "+(vIdx+1);badgeCol="#64748b";
+}else if(vInfo.status==="ready"){
+strokeCol="#5ff5dc";fillBg="rgba(18,34,34,0.90)";badgeTxt="✦ Chín • Vò "+(vIdx+1);badgeCol="#7ff7e2";
+drawSoftWashEllipse(ctx,footX,footY,26,10,0,"rgba(95,245,220,0.34)","rgba(95,245,220,0.12)","rgba(95,245,220,0)");
+}else if(vInfo.status==="spoiled"){
+strokeCol="#d97757";fillBg="rgba(34,20,18,0.90)";badgeTxt="⚠ Chua • Vò "+(vIdx+1);badgeCol="#f4a28c";
+}else if(vInfo.status==="fermenting"){
+strokeCol="#d6ae62";fillBg="rgba(28,25,19,0.88)";badgeTxt="⏳ Ủ • Vò "+(vIdx+1);badgeCol="#f2d38a";
+}else{
+strokeCol="#8fa3b0";fillBg="rgba(22,26,30,0.86)";badgeTxt="○ Trống • Vò "+(vIdx+1);badgeCol="#d5dde5";
+}
+ctx.fillStyle=fillBg;
+ctx.beginPath();ctx.arc(footX,cyV,rVat,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle=strokeCol;ctx.lineWidth=1.6;
+ctx.beginPath();ctx.arc(footX,cyV,rVat,0,Math.PI*2);ctx.stroke();
+if(entry&&entry.status==="ready"&&entry.img&&entry.img.naturalHeight>0){
+ctx.save();
+ctx.globalAlpha=vInfo.unlocked?1:0.35;
+ctx.beginPath();ctx.arc(footX,cyV,rVat-2.2,0,Math.PI*2);ctx.clip();
+var iszV=(rVat-2)*1.9;
+ctx.imageSmoothingEnabled=true;
+ctx.drawImage(entry.img,footX-iszV*0.5,cyV-iszV*0.5,iszV,iszV);
+ctx.restore();
+}
+ctx.font="600 11px sans-serif";
+ctx.textAlign="center";ctx.textBaseline="middle";
+var twV=ctx.measureText(badgeTxt).width;
+var bxV=footX-twV*0.5-5,byV=cyV-rVat-16,bwV=twV+10,bhV=16;
+ctx.fillStyle="rgba(16,20,24,0.86)";ctx.fillRect(bxV,byV,bwV,bhV);
+ctx.strokeStyle=strokeCol;ctx.lineWidth=1;ctx.strokeRect(bxV,byV,bwV,bhV);
+ctx.fillStyle=badgeCol;ctx.fillText(badgeTxt,footX,byV+bhV*0.5+0.5);
+ctx.restore();
+return;
+}
 if(e.kind==="town_portal"||e.kind==="town_npc"||e.kind==="town_sign"){
 var bobT=Math.sin(t*(spec.floatSpeed||1.4)+phase)*2.0;
 var rCirc=e.kind==="town_portal"?18:16;
@@ -1448,7 +1498,7 @@ if(e.kind==="town_patrol_npc"&&e.name){
 ctx.restore();
 }
 function drawLayeredWeatherTint(ctx,tr,st){
-if(rt.zone&&(rt.zone.isSpecialDomain||global.WEATHER_ENGINE))return;
+if(rt.zone&&(rt.zone.isSpecialDomain||rt.zone.isInterior||global.WEATHER_ENGINE))return;
 if(typeof WEATHER_SYSTEM==="undefined"||typeof WEATHER_SYSTEM.getCurrent!=="function")return;
 var w=WEATHER_SYSTEM.getCurrent(st);
 var wid=String((w&&w.id)||"");
@@ -1504,7 +1554,7 @@ rt.weatherFlashAlpha=0;
 rt.weatherBoltPts=null;
 }
 function resolveOuterWeather(z,st){
-if(!z||z.isSpecialDomain){resetWeatherPool();return null;}
+if(!z||z.isSpecialDomain||z.isInterior){resetWeatherPool();return null;}
 if(!global.WEATHER_ENGINE||typeof global.WEATHER_ENGINE.resolveFromState!=="function")return null;
 var coordKey=(z.outerCoord&&Number.isFinite(z.outerCoord.cx)&&Number.isFinite(z.outerCoord.cy))?(z.outerCoord.cx+","+z.outerCoord.cy):(rt.outerCoordKey||"0,0");
 var biomeId=z.biomeId||z.id||"unknown";
@@ -1562,7 +1612,7 @@ p.alpha=0.22+Math.random()*0.30;
 }
 }
 function updateAndDrawOuterWeather(ctx,z,st,cw,ch,dt){
-if(!z||z.isSpecialDomain){resetWeatherPool();return;}
+if(!z||z.isSpecialDomain||z.isInterior){resetWeatherPool();return;}
 var w=resolveOuterWeather(z,st);
 if(!w)return;
 var rm=isReducedMotion();
@@ -1720,7 +1770,7 @@ rt.weatherChip.setAttribute("aria-expanded",rt.weatherTipOpen?"true":"false");
 }
 function updateWeatherChip(z,st,ovOpen,drawerOpen){
 if(!rt.weatherChip||!rt.weatherTip)return;
-if(!z||z.isSpecialDomain||ovOpen||drawerOpen){
+if(!z||z.isSpecialDomain||z.isInterior||ovOpen||drawerOpen){
 rt.weatherChip.hidden=true;
 closeWeatherTip();
 return;
@@ -2582,7 +2632,7 @@ var hasAct=Boolean(usePoi||near);
 rt.actBtn.disabled=Boolean(lock||ovOpen||drawerOpen||!hasAct||rt.lanternTiming.active);
 rt.actBtn.hidden=Boolean(lock||ovOpen||drawerOpen||!hasAct||rt.lanternTiming.active);
 if(usePoi)rt.actBtn.textContent=nearPoi.label;
-else if(near)rt.actBtn.textContent=near.kind==="city_gate"?"◈ Mở Cổng Thành":(near.kind==="portal"?"◈ Đổi Khu":(near.kind==="herb_node"?"🌿 Hái "+near.name:(near.kind==="town_portal"?"◈ "+near.name:(near.kind==="town_npc"||near.kind==="town_patrol_npc"?"💬 "+near.name:"✦ "+near.name))));
+else if(near)rt.actBtn.textContent=near.kind==="city_gate"?"◈ Mở Cổng Thành":(near.kind==="portal"?"◈ Đổi Khu":(near.kind==="herb_node"?"🌿 Hái "+near.name:(near.kind==="brew_vat"?"🏺 "+near.name:(near.kind==="town_portal"?"◈ "+near.name:(near.kind==="town_npc"||near.kind==="town_patrol_npc"?"💬 "+near.name:"✦ "+near.name)))));
 }
 updateWeatherChip(rt.zone,st,ovOpen,drawerOpen);
 }
@@ -2677,6 +2727,7 @@ return true;
 function applyTownSubZoneSwitch(st,targetSubZoneId,returnPos){
 if(!st||!global.PIXEL_MAP_DATA)return false;
 if(global.TOWN_UI&&typeof global.TOWN_UI.close==="function")global.TOWN_UI.close();
+if(global.BREWING_UI&&typeof global.BREWING_UI.close==="function")global.BREWING_UI.close();
 var safeId=global.PIXEL_MAP_DATA.SAFE_HUB_ID||"hanh-tran-bien-gioi";
 var subId=String(targetSubZoneId||"").trim();
 var z=subId&&typeof global.PIXEL_MAP_DATA.getTownSubZone==="function"?global.PIXEL_MAP_DATA.getTownSubZone(subId):null;
@@ -2688,6 +2739,11 @@ if(!z)return false;
 st.outerPos={cx:0,cy:0};
 st.pixelMapSafeHub=true;
 st.activeSubZoneId=subId;
+if(subId){
+if(!st.townState||typeof st.townState!=="object")st.townState={dayKey:"",dailyStockUsed:{},buybackUsed:0,tavernRestUsed:0,tavernMealUsed:0,homeBedRestUsed:0,visitedSubZones:[],housing:{ownedTier:0,rentedTier:0,rentedUntil:0},npcAffinity:{},activeQuests:[],completedDailyIds:[]};
+if(!Array.isArray(st.townState.visitedSubZones))st.townState.visitedSubZones=[];
+if(st.townState.visitedSubZones.indexOf(subId)<0)st.townState.visitedSubZones.push(subId);
+}
 rt.outerCoordKey="0,0";
 rt.inSafeHub=true;
 rt.activeMapId=z.id;
@@ -3108,7 +3164,7 @@ checkPendingWildMobClear(st);
 var transitioning=stepTransition(dt,st);
 var res=transitioning?{moved:false,lockedReason:"",interacted:false}:global.PIXEL_MAP_ENGINE.step(rt,st,dt,getDir(),getLog());
 if(rt.zone&&rt.zone.isSubZone&&global.TOWN_SYSTEM&&typeof global.TOWN_SYSTEM.updateNpcPatrol==="function"){
-var townDlgOpen=Boolean(global.TOWN_UI&&typeof global.TOWN_UI.isOpen==="function"&&global.TOWN_UI.isOpen());
+var townDlgOpen=Boolean((global.TOWN_UI&&typeof global.TOWN_UI.isOpen==="function"&&global.TOWN_UI.isOpen())||(global.BREWING_UI&&typeof global.BREWING_UI.isOpen==="function"&&global.BREWING_UI.isOpen()));
 global.TOWN_SYSTEM.updateNpcPatrol(dt,rt.zone,rt.pos,townDlgOpen||Boolean(res.lockedReason));
 }
 if(res.edgeTransition){

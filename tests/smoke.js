@@ -875,8 +875,8 @@ test("15) Gói 4.1 Khu Sau Trấn: 3 sub-zones safeHub, activeSubZoneId ngoài (
   const shopCfg = sandbox.NPC_SHOP_CONFIG;
   const eh = sandbox.ECONOMY_HELPERS;
 
-  // 1) 3 sub-zone tồn tại, safeHub:true, isSubZone:true, isWildChunk:false, 0 herb spawn, không ảnh hưởng 14 LAYERED_ZONE_CONFIGS & 15 LANDMARK_COORDS
-  assert.strictEqual(td.SUBZONE_IDS.length, 3, "Must define exactly 3 town sub-zones");
+  // 1) Sub-zones tồn tại, safeHub:true, isSubZone:true, isWildChunk:false, 0 herb spawn, không ảnh hưởng 14 LAYERED_ZONE_CONFIGS & 15 LANDMARK_COORDS
+  assert(td.SUBZONE_IDS.length >= 3 && td.SUBZONE_IDS.includes("hau-tran") && td.SUBZONE_IDS.includes("van-bao-lau-in") && td.SUBZONE_IDS.includes("tuu-lau-in"), "Must define core town sub-zones");
   assert.strictEqual(Object.keys(sandbox.PIXEL_MAP_DATA.LAYERED_ZONE_CONFIGS).length, 14, "Must keep 14 LAYERED_ZONE_CONFIGS");
   assert.strictEqual(sandbox.OUTER_RING_DATA.LANDMARK_COORDS.length, 15, "Must keep 15 LANDMARK_COORDS");
   for (const id of td.SUBZONE_IDS) {
@@ -933,6 +933,78 @@ test("15) Gói 4.1 Khu Sau Trấn: 3 sub-zones safeHub, activeSubZoneId ngoài (
   assert.strictEqual(dirty.dayKey, "");
   assert.strictEqual(dirty.buybackUsed, 200);
   assert.strictEqual(dirty.npcCoords, undefined, "Must NOT persist NPC patrol coordinates in townState");
+});
+
+// 16. Gói 4.2 (?v=9.14.0): portals[], Nhà Riêng & Hầm Rượu, Bách Nghệ bảo lưu Đan Đạo, Ủ Linh Tửu, activeDrinkBuff 0 Đan Độc & anti-flip
+test("16. Gói 4.2 (?v=9.14.0): portals[], Nhà Riêng/Hầm Rượu, Bách Nghệ, Ủ Linh Tửu, 0 Đan Độc & anti-flip 10 món mới", () => {
+  for (const rel of ["js/housing-config.js", "js/profession-config.js", "js/profession-system.js", "js/brewing-data.js", "js/brewing-system.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  const td = sandbox.TOWN_DATA;
+  const ps = sandbox.PROFESSION_SYSTEM;
+  const bs = sandbox.BREWING_SYSTEM;
+  const bd = sandbox.BREWING_DATA;
+  const eh = sandbox.ECONOMY_HELPERS;
+
+  // 1) Đủ 5 sub-zone, portals[] chuẩn hóa, nha-rieng-in & ham-ruou-in có isInterior:true + ảnh .webp tồn tại + 6 vò rượu
+  assert.strictEqual(td.SUBZONE_IDS.length, 5, "Must define exactly 5 town sub-zones");
+  const zHome = td.getSubZone("nha-rieng-in");
+  const zCellar = td.getSubZone("ham-ruou-in");
+  assert(zHome && zHome.isInterior === true && Array.isArray(zHome.portals) && zHome.portals.length >= 2);
+  assert(zCellar && zCellar.isInterior === true && Array.isArray(zCellar.portals) && zCellar.portals.length >= 1);
+  const vats = zCellar.entities.filter(e => e.kind === "brew_vat");
+  assert.strictEqual(vats.length, 6, "ham-ruou-in must have exactly 6 brew_vat entities");
+
+  // 2) Bách Nghệ bảo lưu Đan Đạo v9.12.1 + Bái sư Tửu Đạo (80 Hạ + 1 Thanh Tâm Thảo)
+  const st = vm.runInContext("createInitialState()", sandbox);
+  st.linhThach = 5000;
+  st.realmIndex = 8; // Kim Đan floor 2
+  st.inventory = ["herb-thanh-tam-thao", "tuu-khuc-co", "tuu-khuc-co", "herb-thanh-tam-thao", "phu-duoc-xich-duong-thao"];
+  st.alchemyMeta = { xp: 120, level: 3, discoveredRecipes: {} };
+  assert.strictEqual(ps.isUnlocked(st, "alchemy"), true, "Đan Đạo must remain unlocked when alchemyMeta has progress");
+  assert.strictEqual(ps.isUnlocked(st, "brewing"), false, "Tửu Đạo starts locked before initiation");
+  const initRes = ps.initiateBrewing(st, () => {});
+  assert.strictEqual(initRes.ok, true, "Brewing initiation must succeed with 80 Hạ + 1 Thanh Tâm Thảo");
+  assert.strictEqual(ps.isUnlocked(st, "brewing"), true);
+
+  // 3) Khóa cổng Nhà Riêng -> Thuê phòng -> Ủ rượu theo Date.now() -> Hết hạn thuê vẫn cho vào rút vò nhưng chặn đặt mẻ mới
+  const t0 = 1700000000000;
+  assert.strictEqual(bs.canEnterHome(st, t0).ok, false, "Cannot enter home without rent or ownership");
+  const rentRes = bs.rentRoom(st, 3, () => {}, t0);
+  assert.strictEqual(rentRes.ok, true);
+  assert.strictEqual(bs.canEnterHome(st, t0).ok, true);
+  const startRes = bs.startBrew(st, 0, "brew-thanh-phong", { deepAging: false }, () => {}, t0);
+  assert.strictEqual(startRes.ok, true, "Must start brew in slot 0");
+  // Giả lập hết hạn thuê sau 4 ngày nhưng vò đang ủ -> vẫn cho vào khui (và ra Hủ Tửu Chua nếu quá hạn spoilAt)
+  const tExpired = t0 + 4 * 24 * 3600 * 1000;
+  assert.strictEqual(bs.canEnterHome(st, tExpired).ok, true, "Expired rent must still allow entering to collect active vats");
+  const startBlocked = bs.startBrew(st, 1, "brew-thanh-phong", {}, () => {}, tExpired);
+  assert.strictEqual(startBlocked.ok, false, "Expired rent must block starting new brew");
+  const collectSpoiled = bs.collectBrew(st, 0, () => {}, tExpired);
+  assert.strictEqual(collectSpoiled.ok, true);
+  assert.strictEqual(collectSpoiled.spoiled, true, "Over-fermented vat must spoil into hu-tuu-chua");
+  assert(st.inventory.includes("hu-tuu-chua"));
+
+  // 4) Uống rượu: activeDrinkBuff ghi đè 1 khe, 0 pillToxicity, không chạm pillBatchMeta
+  st.pillToxicity = 12;
+  st.pillBatchMeta = { "dan-tuvi-pham": [{ grade: "Cực", purity: 1.1, toxMult: 0.6 }] };
+  const item1 = bd.getItemById("thanh-phong-me-tuu");
+  const item2 = bd.getItemById("xich-hoa-thiet-tuu");
+  assert.strictEqual(bs.consumeDrink(item1, st, () => {}, t0).ok, true);
+  assert.strictEqual(bs.getActiveDrinkBuff(st, t0 + 1000).id, "thanh-phong-me-tuu");
+  assert.strictEqual(bs.consumeDrink(item2, st, () => {}, t0 + 2000).ok, true);
+  assert.strictEqual(bs.getActiveDrinkBuff(st, t0 + 3000).id, "xich-hoa-thiet-tuu", "New drink must overwrite previous activeDrinkBuff");
+  assert.strictEqual(st.pillToxicity, 12, "Drinking wine must NEVER increase pillToxicity");
+  assert.strictEqual(st.pillBatchMeta["dan-tuvi-pham"].length, 1, "Drinking wine must NEVER touch pillBatchMeta");
+
+  // 5) Đủ 10 món mới đăng ký vào ITEM_DATA + anti-flip buyback < minMarket
+  assert.strictEqual(bd.items.length, 10, "Must define exactly 10 new brewing/tavern items");
+  for (const it of bd.items) {
+    const val = eh.getItemValuation(it.id);
+    const bp = bs.getWineBuybackPrice(it.id);
+    assert(val && val.minMarket > 0, `Missing valuation for ${it.id}`);
+    assert(bp > 0 && bp < val.minMarket, `Wine buyback for ${it.id} (${bp}) must be strictly < minMarket (${val.minMarket})`);
+  }
 });
 
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
