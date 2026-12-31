@@ -1315,5 +1315,88 @@ test("20. Tab Hồ Sơ (?v=9.15.1): save cũ thiếu trường không crash, nú
   assert(afterAtk > beforeAtk, `Derived ATK must increase after allocating sucManh (${beforeAtk} -> ${afterAtk})`);
 });
 
+test("21. Chuyển động mượt (?v=9.15.2): axis-separated slide, kẹp dt<=0.05s, ổn định hướng mặt & BETA_SAVE_EPOCH=2 + reset revision khi DB rỗng", () => {
+  const eng = sandbox.PIXEL_MAP_ENGINE;
+  assert(eng && eng.MOVE_CONFIG && eng.MOVE_CONFIG.MAX_DT === 0.05, "MOVE_CONFIG.MAX_DT must be 0.05");
+
+  // 1) Axis-separated slide: collider chặn trục X nhưng mở trục Y -> trượt êm dọc cạnh, không xuyên tường
+  const wallZone = {
+    id: "test-slide-zone",
+    isLayered: true,
+    worldSize: { w: 400, h: 400 },
+    spawn: { nx: 0.25, ny: 0.5, facing: "right" },
+    colliders: [{ id: "wall-r", pts: [[0.5, 0.0], [0.65, 0.0], [0.65, 1.0], [0.5, 1.0]] }],
+    entities: []
+  };
+  const pSlide = { zoneId: wallZone.id, x: 174, y: 180, facing: "right" };
+  assert.strictEqual(eng.canOccupy(wallZone, pSlide.x, pSlide.y), true, "Start pos must be valid");
+  const slideRes = eng.moveWithSlide(wallZone, pSlide, 30, 14);
+  assert.strictEqual(eng.canOccupy(wallZone, pSlide.x, pSlide.y), true, "Slide must NEVER tunnel into collider");
+  assert.strictEqual(slideRes.blockedX, true, "X axis must detect wall collision");
+  assert(slideRes.dy > 10, `Y axis must slide freely along wall (got dy=${slideRes.dy})`);
+  assert(pSlide.x + eng.HITBOX.ox + eng.HITBOX.w * 0.5 + 8 <= 200.5, "Must not penetrate wall X boundary");
+
+  // 2) Kẹp dt <= 0.05s khi spike lớn (dt = 2.5s) & ổn định hướng mặt gần trục dọc
+  const spikeSt = vm.runInContext("createInitialState()", ctx);
+  spikeSt.started = true;
+  spikeSt.hp = 100;
+  const rtSpike = { zone: wallZone, pos: { zoneId: wallZone.id, x: 80, y: 180, facing: "up" }, velX: 0, velY: 0, speedRatio: 0, trail: [] };
+  const startX = rtSpike.pos.x;
+  eng.step(rtSpike, spikeSt, 2.5, { dx: 1, dy: 0 }, () => {});
+  const movedX = rtSpike.pos.x - startX;
+  assert(movedX > 0 && movedX <= eng.MOVE_CONFIG.LAYERED_SPEED * 0.05 + 0.5, `Spike dt=2.5s must clamp to dt<=0.05s (movedX=${movedX})`);
+
+  const facePos = { facing: "up" };
+  eng.updateFacingStable(facePos, 25, -180);
+  assert.strictEqual(facePos.facing, "up", "Small horizontal wobble near vertical must not flip facing left/right");
+
+  // 3) BETA_SAVE_EPOCH = 2: dọn save cũ (thiếu saveEpoch hoặc saveEpoch < 2), giữ sb-*, reset revision = 0 & khởi tạo sạch khi DB rỗng
+  assert.strictEqual(vm.runInContext("BETA_SAVE_EPOCH", ctx), 2, "BETA_SAVE_EPOCH must equal 2");
+  const stMock = makeMockStorage();
+  const curEpochStr = vm.runInContext("SAVE_EPOCH", ctx);
+  stMock.setItem("sb-test-auth-token", JSON.stringify({ access_token: "keep-auth" }));
+  stMock.setItem("hvtd_save_epoch", curEpochStr);
+  stMock.setItem("hvtd_beta_save_epoch", "1");
+  stMock.setItem("tu_tien_hu_vong_save_v1", JSON.stringify({ started: true, realmIndex: 12, save_epoch: curEpochStr, saveEpoch: 1, cloudMeta: { revision: 9, userId: "u-1" } }));
+  stMock.setItem("tu_tien_hu_vong_world_v1", JSON.stringify({ decay: 55 }));
+  const envBeta = createBrowserSandbox(stMock);
+  assert.strictEqual(stMock.getItem("sb-test-auth-token"), JSON.stringify({ access_token: "keep-auth" }), "Must preserve Supabase sb-* token");
+  assert.strictEqual(stMock.getItem("tu_tien_hu_vong_save_v1"), null, "Old beta save must be wiped on boot");
+  assert.strictEqual(stMock.getItem("tu_tien_hu_vong_world_v1"), null, "Old world decay cache must be wiped on boot");
+  assert.strictEqual(stMock.getItem("hvtd_beta_save_epoch"), "2", "hvtd_beta_save_epoch must update to 2");
+  assert(vm.runInContext("consumeBetaSaveResetNotice()", envBeta.ctx).length > 0, "Must queue 1 short toast notice when old save was wiped");
+
+  // Save cũ chèn lại với saveEpoch thiếu -> loadGameState tự dọn & dựng state mới với revision = 0
+  stMock.setItem("tu_tien_hu_vong_save_v1", JSON.stringify({ started: true, realmIndex: 8, save_epoch: curEpochStr, cloudMeta: { revision: 5 } }));
+  const reloaded = vm.runInContext("loadGameState()", envBeta.ctx);
+  assert.strictEqual(reloaded.started, false, "Outdated save without saveEpoch must reset to fresh initial state");
+  assert.strictEqual(reloaded.saveEpoch, 2, "Fresh state must stamp saveEpoch = 2");
+  assert.strictEqual(reloaded.cloudMeta.revision, 0, "Fresh state must reset cloudMeta.revision = 0");
+
+  // 4) Cloud guard & reset revision = 0 khi DB rỗng / save cũ
+  const cs = envBeta.ctx.CLOUD_SERVICE || vm.runInContext("CLOUD_SERVICE", envBeta.ctx);
+  cs._session = { user: { id: "u-beta-1", email: "tester@example.com" } };
+  cs._profile = { dao_hao: "Tester", is_banned: false };
+  cs._serverRevision = 7;
+  vm.runInContext(`
+    gameState = createInitialState();
+    gameState.started = true;
+    gameState.realmIndex = 5;
+    gameState.saveEpoch = 1;
+    gameState.cloudMeta = { revision: 7, userId: "u-beta-1", daoHao: "Tester", lastSyncAt: 1000 };
+  `, envBeta.ctx);
+  const ovChk = cs.validateLocalOverwriteAllowed(vm.runInContext("gameState", envBeta.ctx), null, 0);
+  assert.strictEqual(ovChk.ok, false, "Outdated saveEpoch=1 must be blocked from overwriting empty DB");
+  assert.strictEqual(ovChk.code, "EPOCH_MISMATCH");
+  cs._handleBlockedLocalOverwrite("Beta reset", null, false);
+  assert.strictEqual(cs._serverRevision, 0, "_serverRevision must reset to 0 on empty DB reset");
+  assert.strictEqual(vm.runInContext("gameState.started", envBeta.ctx), false, "gameState must reset to fresh initial state");
+  assert.strictEqual(vm.runInContext("gameState.cloudMeta.revision", envBeta.ctx), 0, "gameState.cloudMeta.revision must reset to 0");
+  assert.strictEqual(vm.runInContext("gameState.saveEpoch", envBeta.ctx), 2, "gameState.saveEpoch must be 2");
+  assert.strictEqual(stMock.getItem("sb-test-auth-token"), JSON.stringify({ access_token: "keep-auth" }), "Cloud wipe must preserve sb-* token");
+  const payload = cs.buildSyncPayload(vm.runInContext("gameState", envBeta.ctx));
+  assert.strictEqual(payload.saveEpoch, 2, "buildSyncPayload must stamp saveEpoch = 2");
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

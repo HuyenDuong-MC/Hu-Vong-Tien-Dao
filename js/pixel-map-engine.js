@@ -1,9 +1,25 @@
 (function(global){
 "use strict";
 var TS=32,SPEED=112,HIT={w:18,h:16,ox:7,oy:12};
+var MOVE_CONFIG={
+MAX_DT:0.05,
+TILE_SPEED:112,
+LAYERED_SPEED:220,
+ACCEL_TIME:0.11,
+DECEL_TIME:0.12,
+ARRIVAL_RADIUS_TILE:34,
+ARRIVAL_RADIUS_LAYERED:58,
+ARRIVAL_STOP_DIST:8,
+MIN_ARRIVAL_MULT:0.24,
+STOP_EPS:2.5,
+FACING_HYSTERESIS:1.25,
+FACING_MIN_SPEED:18,
+SLIDE_SUBSTEPS:4
+};
 var FACES=["up","down","left","right"];
 var claimed=new Set();
 var pendingWildMob=null;
+function resetMotionState(rt){if(!rt)return;rt.velX=0;rt.velY=0;rt.speedRatio=0;rt.stuckSec=0;}
 function setPendingWildMob(obj){pendingWildMob=obj?Object.assign({},obj):null;}
 function getPendingWildMob(){return pendingWildMob;}
 function markPendingWildMobVictory(){if(pendingWildMob)pendingWildMob.victory=true;}
@@ -157,11 +173,46 @@ var dp=d-getEntityPriorityBias(e);if(d<=lim&&dp<bd){bd=dp;best=e;}
 });
 return best;
 }
+function slideAxis(z,pos,delta,isX){
+if(delta===0)return{moved:0,blocked:false};
+var tx=isX?(pos.x+delta):pos.x;
+var ty=isX?pos.y:(pos.y+delta);
+if(canOccupy(z,tx,ty)){
+if(isX)pos.x=tx;else pos.y=ty;
+return{moved:delta,blocked:false};
+}
+var lo=0,hi=1;
+for(var s=0;s<MOVE_CONFIG.SLIDE_SUBSTEPS;s++){
+var mid=(lo+hi)*0.5;
+var mx=isX?(pos.x+delta*mid):pos.x;
+var my=isX?pos.y:(pos.y+delta*mid);
+if(canOccupy(z,mx,my))lo=mid;else hi=mid;
+}
+var applied=delta*lo;
+if(applied!==0){
+if(isX)pos.x+=applied;else pos.y+=applied;
+}
+return{moved:applied,blocked:true};
+}
 function moveWithSlide(z,pos,dx,dy){
 var ox=pos.x,oy=pos.y;
-if(dx!==0&&canOccupy(z,pos.x+dx,pos.y))pos.x+=dx;
-if(dy!==0&&canOccupy(z,pos.x,pos.y+dy))pos.y+=dy;
-return Math.hypot(pos.x-ox,pos.y-oy);
+var rx=slideAxis(z,pos,dx,true);
+var ry=slideAxis(z,pos,dy,false);
+return{dist:Math.hypot(pos.x-ox,pos.y-oy),dx:pos.x-ox,dy:pos.y-oy,blockedX:rx.blocked,blockedY:ry.blocked};
+}
+function updateFacingStable(pos,vx,vy){
+var spd=Math.hypot(vx,vy);
+if(spd<MOVE_CONFIG.FACING_MIN_SPEED)return;
+var ax=Math.abs(vx),ay=Math.abs(vy),h=MOVE_CONFIG.FACING_HYSTERESIS;
+var cur=pos.facing||"down";
+var isVert=(cur==="up"||cur==="down");
+if(isVert){
+if(ax>ay*h){pos.facing=vx<0?"left":"right";}
+else if(ay>=MOVE_CONFIG.FACING_MIN_SPEED*0.35){pos.facing=vy<0?"up":"down";}
+}else{
+if(ay>ax*h){pos.facing=vy<0?"up":"down";}
+else if(ax>=MOVE_CONFIG.FACING_MIN_SPEED*0.35){pos.facing=vx<0?"left":"right";}
+}
 }
 function openTabIfFound(keys,logFn,msg){
 if(typeof document!=="undefined"){
@@ -580,41 +631,82 @@ best._alertUntil=now+(Number(durationMs)||4800);
 return best;
 }
 function step(rt,st,dtSec,inp,logFn){
-var dt=Math.min(0.05,Math.max(0,_f(dtSec,0)));
+var dt=Math.min(MOVE_CONFIG.MAX_DT,Math.max(0,_f(dtSec,0)));
 var lock=isLocked(st);
-if(!lock&&isHudOverlayOpen()){rt.tapTarget=null;return{moved:false,lockedReason:"",interacted:false};}
-if(lock){rt.tapTarget=null;return{moved:false,lockedReason:lock,interacted:false};}
+if(!lock&&isHudOverlayOpen()){rt.tapTarget=null;resetMotionState(rt);return{moved:false,lockedReason:"",interacted:false,speedRatio:0};}
+if(lock){rt.tapTarget=null;resetMotionState(rt);return{moved:false,lockedReason:lock,interacted:false,speedRatio:0};}
 var z=rt.zone,pos=rt.pos;
 stepWildMobs(z,dt);
-var spd=(z&&z.isLayered?220:SPEED)*getTerrainSpeedMult(z,pos.x,pos.y);
-var vx=_f(inp&&inp.dx,0),vy=_f(inp&&inp.dy,0);
-if(vx!==0||vy!==0){rt.tapTarget=null;}
-else if(rt.tapTarget){
+var spd=(z&&z.isLayered?MOVE_CONFIG.LAYERED_SPEED:MOVE_CONFIG.TILE_SPEED)*getTerrainSpeedMult(z,pos.x,pos.y);
+var inX=_f(inp&&inp.dx,0),inY=_f(inp&&inp.dy,0);
+var targetVx=0,targetVy=0,hasInput=false,dirX=0,dirY=0;
+if(inX!==0||inY!==0){
+rt.tapTarget=null;
+var inLen=Math.hypot(inX,inY)||1;
+var mag=inLen>1?1:inLen;
+dirX=inX/inLen;dirY=inY/inLen;
+targetVx=dirX*spd*mag;targetVy=dirY*spd*mag;
+hasInput=true;
+}else if(rt.tapTarget){
 if(rt.tapTarget.entityId){
 var te=getVisibleEntities(z,st,pos).find(function(x){return x.id===rt.tapTarget.entityId;});
 if(!te){rt.tapTarget=null;}
 else{
 var tc=getEntityCenter(te,z),td=Math.hypot(tc.x-(pos.x+16),tc.y-(pos.y+16));
 var trigR=getEntityRadiusPx(te,z,40);
-if(td<=trigR){rt.tapTarget=null;var ok=interact(te,z,st,logFn);return{moved:false,lockedReason:"",interacted:ok};}
-vx=tc.x-(pos.x+16);vy=tc.y-(pos.y+16);
+if(td<=trigR){rt.tapTarget=null;resetMotionState(rt);var ok=interact(te,z,st,logFn);return{moved:false,lockedReason:"",interacted:ok,speedRatio:0};}
+dirX=(tc.x-(pos.x+16))/(td||1);dirY=(tc.y-(pos.y+16))/(td||1);
+var entArrR=(z&&z.isLayered?MOVE_CONFIG.ARRIVAL_RADIUS_LAYERED:MOVE_CONFIG.ARRIVAL_RADIUS_TILE)*0.5;
+var remEnt=Math.max(0,td-trigR);
+var entMult=remEnt<entArrR?(0.55+0.45*(remEnt/entArrR)):1;
+targetVx=dirX*spd*entMult;targetVy=dirY*spd*entMult;
+hasInput=true;
 }
 }else{
 var gx=rt.tapTarget.x-(pos.x+16),gy=rt.tapTarget.y-(pos.y+16),gd=Math.hypot(gx,gy);
-if(gd<=8)rt.tapTarget=null;else{vx=gx;vy=gy;}
+if(gd<=MOVE_CONFIG.ARRIVAL_STOP_DIST){rt.tapTarget=null;}
+else{
+dirX=gx/gd;dirY=gy/gd;
+var arrR=z&&z.isLayered?MOVE_CONFIG.ARRIVAL_RADIUS_LAYERED:MOVE_CONFIG.ARRIVAL_RADIUS_TILE;
+var arrMult=gd<arrR?(MOVE_CONFIG.MIN_ARRIVAL_MULT+(1-MOVE_CONFIG.MIN_ARRIVAL_MULT)*(gd/arrR)):1;
+targetVx=dirX*spd*arrMult;targetVy=dirY*spd*arrMult;
+hasInput=true;
 }
+}
+}
+var curVx=_f(rt.velX,0),curVy=_f(rt.velY,0);
+if(dt>0){
+var tau=hasInput?MOVE_CONFIG.ACCEL_TIME:MOVE_CONFIG.DECEL_TIME;
+var k=tau>0?(3/tau):25;
+var blend=1-Math.exp(-k*dt);
+curVx+=(targetVx-curVx)*blend;
+curVy+=(targetVy-curVy)*blend;
+if(!hasInput&&Math.hypot(curVx,curVy)<MOVE_CONFIG.STOP_EPS){curVx=0;curVy=0;}
 }
 var moved=false;
 var edgeRes=null;
-if((vx!==0||vy!==0)&&dt>0){
-var len=Math.hypot(vx,vy)||1;
-vx/=len;vy/=len;
-if(Math.abs(vx)>Math.abs(vy))pos.facing=vx<0?"left":"right";else pos.facing=vy<0?"up":"down";
-var dist=moveWithSlide(z,pos,vx*spd*dt,vy*spd*dt);
-if(dist>0.15){moved=true;rt.stuckSec=0;rt.walkPhase=(rt.walkPhase||0)+dt*9;}
-else if(rt.tapTarget){rt.stuckSec=(rt.stuckSec||0)+dt;if(rt.stuckSec>0.42){rt.tapTarget=null;rt.stuckSec=0;}}
-edgeRes=checkEdgeCrossing(z,pos,vx,vy);
+if((curVx!==0||curVy!==0)&&dt>0){
+var slide=moveWithSlide(z,pos,curVx*dt,curVy*dt);
+if(slide.blockedX&&Math.abs(slide.dx)<0.05)curVx=0;
+if(slide.blockedY&&Math.abs(slide.dy)<0.05)curVy=0;
+var curSpd=Math.hypot(curVx,curVy);
+var ratio=spd>0?Math.min(1,curSpd/spd):0;
+if(slide.dist>0.05){
+moved=true;rt.stuckSec=0;
+rt.walkPhase=(rt.walkPhase||0)+dt*(4.5+4.5*ratio);
+}else if(rt.tapTarget&&hasInput){
+rt.stuckSec=(rt.stuckSec||0)+dt;
+if(rt.stuckSec>0.42){rt.tapTarget=null;rt.stuckSec=0;curVx=0;curVy=0;}
 }
+updateFacingStable(pos,curVx,curVy);
+var ex=hasInput?dirX:(curSpd>0?curVx/curSpd:0);
+var ey=hasInput?dirY:(curSpd>0?curVy/curSpd:0);
+edgeRes=checkEdgeCrossing(z,pos,ex,ey);
+}else{
+curVx=0;curVy=0;
+}
+rt.velX=curVx;rt.velY=curVy;
+rt.speedRatio=spd>0?Math.min(1,Math.hypot(curVx,curVy)/spd):0;
 if(Array.isArray(rt.trail)){
 for(var i=rt.trail.length-1;i>=0;i--){rt.trail[i].life-=dt;if(rt.trail[i].life<=0)rt.trail.splice(i,1);}
 if(moved){
@@ -630,9 +722,9 @@ var savedPos={zoneId:z.id,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.fac
 if(z&&z.isLayered)savedPos.layoutVersion=z.layoutVersion||1;
 st.pixelMapPos=savedPos;
 stepFogVeil(rt,st,dt);
-return{moved:moved,lockedReason:"",interacted:false,edgeTransition:edgeRes&&!edgeRes.blocked?edgeRes:null,edgeBlocked:edgeRes&&edgeRes.blocked?edgeRes.blocked:null};
+return{moved:moved,lockedReason:"",interacted:false,speedRatio:rt.speedRatio,edgeTransition:edgeRes&&!edgeRes.blocked?edgeRes:null,edgeBlocked:edgeRes&&edgeRes.blocked?edgeRes.blocked:null};
 }
 function worldToScreen(wx,wy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.worldToScreen==="function"?global.PIXEL_MAP.worldToScreen(wx,wy):null;}
 function screenToWorld(sx,sy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.screenToWorld==="function"?global.PIXEL_MAP.screenToWorld(sx,sy):null;}
-global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,getWildSurfaceKind:getWildSurfaceKind,getTerrainSpeedMult:getTerrainSpeedMult,getWildStealthState:getWildStealthState,isShelteredUnderShrine:isShelteredUnderShrine,findNearbyWildPoi:findNearbyWildPoi,findNearbyWildMobForStealth:findNearbyWildMobForStealth,alertNearestWildMob:alertNearestWildMob,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,getEntityPriorityBias:getEntityPriorityBias,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
+global.PIXEL_MAP_ENGINE={TILE_SIZE:TS,HITBOX:HIT,MOVE_CONFIG:MOVE_CONFIG,pointInPoly:pointInPoly,isLocked:isLocked,tileIdAt:tileIdAt,isSolidAtTile:isSolidAtTile,canOccupy:canOccupy,moveWithSlide:moveWithSlide,updateFacingStable:updateFacingStable,resetMotionState:resetMotionState,getWildSurfaceKind:getWildSurfaceKind,getTerrainSpeedMult:getTerrainSpeedMult,getWildStealthState:getWildStealthState,isShelteredUnderShrine:isShelteredUnderShrine,findNearbyWildPoi:findNearbyWildPoi,findNearbyWildMobForStealth:findNearbyWildMobForStealth,alertNearestWildMob:alertNearestWildMob,getSpawnPos:getSpawnPos,ensurePos:ensurePos,getSenseRadiusPx:getSenseRadiusPx,isHiddenClaimed:isHiddenClaimed,getEntityCenter:getEntityCenter,getEntityRadiusPx:getEntityRadiusPx,getVisibleEntities:getVisibleEntities,findNearbyEntity:findNearbyEntity,getEntityPriorityBias:getEntityPriorityBias,interact:interact,step:step,stepFogVeil:stepFogVeil,isHudOverlayOpen:isHudOverlayOpen,worldToScreen:worldToScreen,screenToWorld:screenToWorld,setPendingWildMob:setPendingWildMob,getPendingWildMob:getPendingWildMob,markPendingWildMobVictory:markPendingWildMobVictory,clearPendingWildMob:clearPendingWildMob};
 })(typeof window!=="undefined"?window:globalThis);

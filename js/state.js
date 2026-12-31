@@ -1,5 +1,8 @@
 const SAVE_EPOCH = "v3.1.3-hell-wipe";
 const SAVE_EPOCH_KEY = "hvtd_save_epoch";
+const BETA_SAVE_EPOCH = 2;
+const BETA_SAVE_EPOCH_KEY = "hvtd_beta_save_epoch";
+const BETA_SAVE_RESET_TOAST_MSG = "Đợt Beta mới đã mở — dữ liệu cũ đã được làm mới.";
 const SAVE_STORAGE_KEY = "tu_tien_hu_vong_save_v1";
 const SAVE_BACKUP_KEY = "tu_tien_hu_vong_save_v1_backup";
 const SAVE_CORRUPT_KEY = "tu_tien_hu_vong_save_v1_corrupt";
@@ -10,9 +13,79 @@ const LOCAL_GAME_SAVE_KEYS = [
   "tu_tien_hu_vong_world_v1"
 ];
 
-function wipeLocalGameSavesPreserveAuth() {
+let _betaSaveResetNoticePending = false;
+let _betaSaveResetToastBound = false;
+
+function hasLegacyLocalGameSave() {
   if (typeof localStorage === "undefined") return false;
   try {
+    for (let i = 0; i < LOCAL_GAME_SAVE_KEYS.length; i++) {
+      if (localStorage.getItem(LOCAL_GAME_SAVE_KEYS[i]) != null) return true;
+    }
+    if (typeof localStorage.length === "number" && typeof localStorage.key === "function") {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && !k.startsWith("sb-") && k.startsWith("tu_tien_hu_vong_")) return true;
+      }
+    }
+  } catch (_) {}
+  return false;
+}
+
+function showBetaSaveResetToastNow() {
+  if (!_betaSaveResetNoticePending) return false;
+  _betaSaveResetNoticePending = false;
+  if (typeof triggerGameFeedback === "function") {
+    triggerGameFeedback("cloud", BETA_SAVE_RESET_TOAST_MSG);
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    const toast = document.getElementById("nv-feedback-toast");
+    if (toast) {
+      toast.textContent = BETA_SAVE_RESET_TOAST_MSG;
+      toast.classList.remove("is-visible");
+      void toast.offsetWidth;
+      toast.classList.add("is-visible");
+      if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+        window.clearTimeout(toast.__betaResetTimer);
+        toast.__betaResetTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 3200);
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function scheduleBetaSaveResetToast() {
+  if (!_betaSaveResetNoticePending || typeof document === "undefined") return;
+  if (document.readyState === "loading") {
+    if (_betaSaveResetToastBound) return;
+    _betaSaveResetToastBound = true;
+    const onReady = () => {
+      document.removeEventListener("DOMContentLoaded", onReady);
+      _betaSaveResetToastBound = false;
+      if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+        window.setTimeout(() => showBetaSaveResetToastNow(), 120);
+      } else {
+        showBetaSaveResetToastNow();
+      }
+    };
+    document.addEventListener("DOMContentLoaded", onReady);
+  } else if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
+    window.setTimeout(() => showBetaSaveResetToastNow(), 120);
+  }
+}
+
+function consumeBetaSaveResetNotice() {
+  const pending = _betaSaveResetNoticePending;
+  _betaSaveResetNoticePending = false;
+  return pending ? BETA_SAVE_RESET_TOAST_MSG : "";
+}
+
+function wipeLocalGameSavesPreserveAuth(opts) {
+  if (typeof localStorage === "undefined") return false;
+  try {
+    const hadOldSave = hasLegacyLocalGameSave();
     // Chỉ xóa các key lưu dữ liệu game cục bộ — TUYỆT ĐỐI giữ nguyên key bắt đầu bằng "sb-" của Supabase Auth
     LOCAL_GAME_SAVE_KEYS.forEach((key) => {
       if (typeof key === "string" && !key.startsWith("sb-")) {
@@ -30,6 +103,11 @@ function wipeLocalGameSavesPreserveAuth() {
       extraKeys.forEach((k) => localStorage.removeItem(k));
     }
     localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+    localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
+    if (hadOldSave || (opts && opts.forceToast)) {
+      _betaSaveResetNoticePending = true;
+      scheduleBetaSaveResetToast();
+    }
     return true;
   } catch (_) {
     return false;
@@ -39,7 +117,9 @@ function wipeLocalGameSavesPreserveAuth() {
 function enforceSaveEpochWipe() {
   if (typeof localStorage === "undefined") return false;
   try {
-    if (localStorage.getItem(SAVE_EPOCH_KEY) === SAVE_EPOCH) return false;
+    const strMatch = localStorage.getItem(SAVE_EPOCH_KEY) === SAVE_EPOCH;
+    const betaNum = Math.floor(Number(localStorage.getItem(BETA_SAVE_EPOCH_KEY)) || 0);
+    if (strMatch && betaNum >= BETA_SAVE_EPOCH) return false;
     return wipeLocalGameSavesPreserveAuth();
   } catch (_) {
     return false;
@@ -254,6 +334,7 @@ function createInitialState() {
     furnaceWear: {},
     activePillBuffs: [],
     save_epoch: SAVE_EPOCH,
+    saveEpoch: BETA_SAVE_EPOCH,
     floorSpawnPity: {},
     equippedTitle: null,
     unlockedTitles: [],
@@ -331,6 +412,7 @@ function saveGameState(state = gameState) {
   if (typeof localStorage === "undefined" || !state) return;
   try {
     state.save_epoch = state.save_epoch || SAVE_EPOCH;
+    state.saveEpoch = BETA_SAVE_EPOCH;
     state.clearedChunks = sanitizeClearedChunksMap(state.clearedChunks, Date.now());
     state.herbNodesHarvested = pruneHarvestedHerbs(state.herbNodesHarvested, Date.now());
     state.alchemyMeta = sanitizeAlchemyMeta(state.alchemyMeta);
@@ -343,6 +425,7 @@ function saveGameState(state = gameState) {
     const compact = {
       ...state,
       save_epoch: state.save_epoch || SAVE_EPOCH,
+      saveEpoch: BETA_SAVE_EPOCH,
       logs: Array.isArray(state.logs) ? state.logs.slice(0, 80) : []
     };
     delete compact._pendingWildMobClear;
@@ -1391,6 +1474,8 @@ function sanitizeLoadedState(parsed) {
   merged.save_epoch = typeof parsed.save_epoch === "string" && parsed.save_epoch.trim()
     ? parsed.save_epoch.trim()
     : (storedEpochNow === SAVE_EPOCH ? SAVE_EPOCH : "");
+  const parsedBetaEpoch = Math.floor(Number(parsed.saveEpoch) || 0);
+  merged.saveEpoch = parsedBetaEpoch > 0 ? parsedBetaEpoch : 0;
 
   const rawSparCd = Number(parsed.sparringSanityCooldownUntil);
   merged.sparringSanityCooldownUntil = Number.isFinite(rawSparCd) && rawSparCd > 0 ? Math.floor(rawSparCd) : 0;
@@ -1449,6 +1534,11 @@ function loadGameState() {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
     if (!raw) return applySafeStateFallbacks(base);
     const parsed = JSON.parse(raw);
+    const parsedBetaEpoch = Math.floor(Number(parsed && parsed.saveEpoch) || 0);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsedBetaEpoch < BETA_SAVE_EPOCH) {
+      wipeLocalGameSavesPreserveAuth({ forceToast: true });
+      return applySafeStateFallbacks(createInitialState());
+    }
     return sanitizeLoadedState(parsed);
   } catch (err) {
     // Không âm thầm reset: giữ bản save lỗi lại để cứu, rồi báo ra console.
@@ -1474,11 +1564,12 @@ function importGameSaveJson(rawInput, currentUserId = null) {
     return { ok: false, code: "INVALID_JSON", message: "Dữ liệu save không đúng định dạng." };
   }
   const epoch = typeof parsed.save_epoch === "string" ? parsed.save_epoch.trim() : "";
-  if (!epoch || epoch !== SAVE_EPOCH) {
+  const betaEpoch = Math.floor(Number(parsed.saveEpoch) || 0);
+  if (!epoch || epoch !== SAVE_EPOCH || betaEpoch < BETA_SAVE_EPOCH) {
     return {
       ok: false,
       code: "EPOCH_MISMATCH",
-      message: `Không thể nhập save: thiếu hoặc sai phiên bản SAVE_EPOCH (yêu cầu ${SAVE_EPOCH}).`
+      message: `Không thể nhập save: thiếu hoặc sai phiên bản SAVE_EPOCH / BETA_SAVE_EPOCH (yêu cầu ${SAVE_EPOCH}, epoch >= ${BETA_SAVE_EPOCH}).`
     };
   }
   const activeUid = currentUserId || (typeof CLOUD_SERVICE !== "undefined" ? CLOUD_SERVICE._session?.user?.id : null) || null;
@@ -1493,7 +1584,8 @@ function importGameSaveJson(rawInput, currentUserId = null) {
   if (typeof localStorage !== "undefined") {
     try {
       localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
-      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify({ ...parsed, save_epoch: SAVE_EPOCH }));
+      localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
+      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify({ ...parsed, save_epoch: SAVE_EPOCH, saveEpoch: BETA_SAVE_EPOCH }));
     } catch (_) {
       return { ok: false, code: "STORAGE_ERROR", message: "Không thể ghi save vào bộ nhớ cục bộ." };
     }

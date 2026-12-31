@@ -351,6 +351,7 @@ const CLOUD_SERVICE = {
     return {
       ...cloned,
       save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (cloned.save_epoch || ""),
+      saveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(cloned.saveEpoch) || 0)),
       worldDecay,
       branch: String(cloned.branchId || "luyen-khi"),
       realmScore: this.computeRealmScore(state),
@@ -538,7 +539,18 @@ const CLOUD_SERVICE = {
         this._lastSyncedAt = 0;
         this._equippedTitle = null;
         this._pendingConflict = null;
-        if (localIsDead) {
+        const reqBeta = typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : 0;
+        const localBeta = Math.floor(Number(gameState?.saveEpoch) || 0);
+        const staleAfterServerWipe = (reqBeta > 0 && localBeta < reqBeta) || (sameUser && localRev > 0);
+        if (staleAfterServerWipe) {
+          this._handleBlockedLocalOverwrite(
+            typeof BETA_SAVE_RESET_TOAST_MSG !== "undefined"
+              ? BETA_SAVE_RESET_TOAST_MSG
+              : "Đợt Beta mới đã mở — dữ liệu cũ đã được làm mới.",
+            null,
+            false
+          );
+        } else if (localIsDead) {
           this._persistMetaToLocal();
           this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
         } else if (localHasRun) {
@@ -555,6 +567,13 @@ const CLOUD_SERVICE = {
             if (this._session?.user?.id !== uid) return;
           }
         } else {
+          if (typeof createInitialState === "function" && (!gameState || typeof gameState !== "object")) {
+            gameState = createInitialState();
+          }
+          if (gameState && typeof gameState === "object") {
+            if (typeof BETA_SAVE_EPOCH !== "undefined") gameState.saveEpoch = BETA_SAVE_EPOCH;
+            if (typeof SAVE_EPOCH !== "undefined") gameState.save_epoch = SAVE_EPOCH;
+          }
           this._persistMetaToLocal();
           this._lastStatusMsg = "Sẵn sàng đồng bộ khi Nhập Đạo";
         }
@@ -660,16 +679,26 @@ const CLOUD_SERVICE = {
   validateLocalOverwriteAllowed(state = gameState, cloudSaveData = null, cloudRevision = this._serverRevision) {
     const expectedEpoch = typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : "";
     const stateEpoch = typeof state?.save_epoch === "string" ? state.save_epoch.trim() : "";
+    const expectedBeta = typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : 0;
+    const stateBeta = Math.floor(Number(state?.saveEpoch) || 0);
     let storedEpoch = expectedEpoch;
-    if (typeof localStorage !== "undefined" && typeof SAVE_EPOCH_KEY !== "undefined") {
+    let storedBeta = expectedBeta;
+    if (typeof localStorage !== "undefined") {
       try {
-        storedEpoch = localStorage.getItem(SAVE_EPOCH_KEY);
+        if (typeof SAVE_EPOCH_KEY !== "undefined") storedEpoch = localStorage.getItem(SAVE_EPOCH_KEY);
+        if (typeof BETA_SAVE_EPOCH_KEY !== "undefined") {
+          storedBeta = Math.floor(Number(localStorage.getItem(BETA_SAVE_EPOCH_KEY)) || 0);
+        }
       } catch (_) {
         storedEpoch = expectedEpoch;
+        storedBeta = expectedBeta;
       }
     }
-    // (a) Local save phải khớp SAVE_EPOCH
-    if (expectedEpoch && (stateEpoch !== expectedEpoch || storedEpoch !== expectedEpoch)) {
+    // (a) Local save phải khớp SAVE_EPOCH & BETA_SAVE_EPOCH
+    if (
+      (expectedEpoch && (stateEpoch !== expectedEpoch || storedEpoch !== expectedEpoch)) ||
+      (expectedBeta > 0 && (stateBeta < expectedBeta || storedBeta < expectedBeta))
+    ) {
       return {
         ok: false,
         code: "EPOCH_MISMATCH",
@@ -729,13 +758,25 @@ const CLOUD_SERVICE = {
         if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
           localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
         }
+        if (typeof BETA_SAVE_EPOCH_KEY !== "undefined" && typeof BETA_SAVE_EPOCH !== "undefined") {
+          localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
+        }
       } catch (_) {}
     }
 
     if (cloudRow && cloudRow.save_data) {
       this.applyCloudSave(cloudRow);
     } else if (typeof createInitialState === "function" && typeof gameState !== "undefined" && gameState) {
+      this._serverRevision = 0;
+      this._lastSyncedAt = 0;
+      this._equippedTitle = null;
       const fresh = createInitialState();
+      fresh.cloudMeta = {
+        revision: 0,
+        lastSyncAt: 0,
+        userId: this._session?.user?.id || null,
+        daoHao: this._profile?.dao_hao || ""
+      };
       Object.keys(gameState).forEach((k) => delete gameState[k]);
       Object.assign(gameState, fresh);
       this._suppressSaveHook = true;
@@ -786,6 +827,7 @@ const CLOUD_SERVICE = {
     const mergedRaw = {
       ...raw,
       save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (raw.save_epoch || ""),
+      saveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(raw.saveEpoch) || 0)),
       equippedTitle: eqTitle,
       unlockedTitles: [...this._unlockedTitles],
       cloudMeta: baseCloudMeta
@@ -799,6 +841,9 @@ const CLOUD_SERVICE = {
         try {
           if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
             localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+          }
+          if (typeof BETA_SAVE_EPOCH_KEY !== "undefined" && typeof BETA_SAVE_EPOCH !== "undefined") {
+            localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
           }
           if (typeof SAVE_STORAGE_KEY !== "undefined") {
             localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(mergedRaw));
