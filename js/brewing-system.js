@@ -20,10 +20,10 @@
 
   function ensureBrewState(state) {
     if (!state || typeof state !== "object") {
-      return { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} };
+      return { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, masteryByRecipe: {} };
     }
     if (!state.brewState || typeof state.brewState !== "object" || Array.isArray(state.brewState)) {
-      state.brewState = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {} };
+      state.brewState = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, masteryByRecipe: {} };
     }
     var bs = state.brewState;
     bs.learned = Boolean(bs.learned || (state.professions && state.professions.learned && state.professions.learned.brewing));
@@ -31,6 +31,7 @@
     bs.xp = Math.max(0, Math.floor(Number(bs.xp || 0)));
     if (!bs.vatSlots || typeof bs.vatSlots !== "object" || Array.isArray(bs.vatSlots)) bs.vatSlots = {};
     if (!bs.discoveredBrews || typeof bs.discoveredBrews !== "object" || Array.isArray(bs.discoveredBrews)) bs.discoveredBrews = {};
+    if (!bs.masteryByRecipe || typeof bs.masteryByRecipe !== "object" || Array.isArray(bs.masteryByRecipe)) bs.masteryByRecipe = {};
     return bs;
   }
 
@@ -150,9 +151,74 @@
     return Boolean(bs.discoveredBrews[recipe.id]);
   }
 
-  function startBrew(state, slotIdx, recipeId, opts, logFn, nowMs) {
-    var log = typeof logFn === "function" ? logFn : function () {};
-    opts = opts || {};
+  function getCraftConfig() {
+    return (global && global.CRAFT_CONFIG) || null;
+  }
+
+  function getMasteryThreshold() {
+    var cc = getCraftConfig();
+    return (cc && cc.BREW && Number(cc.BREW.MASTERY_PERFECT_THRESHOLD)) || 3;
+  }
+
+  function getRecipeMastery(state, recipeId) {
+    var bs = ensureBrewState(state);
+    var key = String(recipeId || "").trim();
+    if (!key) return 0;
+    return Math.max(0, Math.floor(Number(bs.masteryByRecipe[key] || 0)));
+  }
+
+  function canQuickMasteryBrew(state, recipeId) {
+    return getRecipeMastery(state, recipeId) >= getMasteryThreshold();
+  }
+
+  function isTruongNienExempt(recipeOrId) {
+    var cc = getCraftConfig();
+    var list = (cc && cc.BREW && Array.isArray(cc.BREW.EXEMPT_TRUONG_NIEN_IDS)) ? cc.BREW.EXEMPT_TRUONG_NIEN_IDS : ["hu-tuu-chua"];
+    if (!recipeOrId) return false;
+    if (typeof recipeOrId === "string") return list.indexOf(recipeOrId) !== -1;
+    return list.indexOf(recipeOrId.outputId) !== -1 || list.indexOf(recipeOrId.id) !== -1;
+  }
+
+  function computeEffectiveDiBienChance(baseChance, resist) {
+    var cc = getCraftConfig();
+    var maxResist = (cc && cc.BREW && Number(cc.BREW.MAX_DIBIEN_RESIST)) || 0.30;
+    var r = Math.max(0, Math.min(maxResist, Number(resist || 0)));
+    var b = Math.max(0, Math.min(1, Number(baseChance || 0)));
+    return Math.max(0, Math.min(1, Number((b * (1 - r)).toFixed(4))));
+  }
+
+  function normalizeCraftResult(raw, rec) {
+    if (!raw || typeof raw !== "object") return null;
+    var cc = getCraftConfig();
+    var maxBonusMs = (cc && cc.BREW && Number(cc.BREW.MAX_BONUS_AGE_MS)) || (30 * 60 * 1000);
+    var maxResist = (cc && cc.BREW && Number(cc.BREW.MAX_DIBIEN_RESIST)) || 0.30;
+    var score = Math.max(0, Math.min(100, Math.round(Number(raw.score || 0))));
+    var tierDef = null;
+    if (raw.tier && cc && typeof cc.getQualityTierById === "function") {
+      tierDef = cc.getQualityTierById(raw.tier);
+    } else if (cc && typeof cc.resolveQualityTier === "function") {
+      tierDef = cc.resolveQualityTier(score);
+    }
+    var tierId = (tierDef && tierDef.id) || (raw.tier === "perfect" || raw.tier === "good" || raw.tier === "normal" ? raw.tier : "normal");
+    var bonusMs = raw.bonusAgeMs != null ? Number(raw.bonusAgeMs) : (tierDef ? Number(tierDef.bonusAgeMs || 0) : 0);
+    var resist = raw.diBienResist != null ? Number(raw.diBienResist) : (tierDef ? Number(tierDef.diBienResist || 0) : 0);
+    bonusMs = Math.max(0, Math.min(maxBonusMs, Math.floor(Number.isFinite(bonusMs) ? bonusMs : 0)));
+    resist = Math.max(0, Math.min(maxResist, Number.isFinite(resist) ? resist : 0));
+    if (isTruongNienExempt(rec)) {
+      bonusMs = 0;
+      resist = 0;
+    }
+    return {
+      tier: tierId,
+      label: (tierDef && tierDef.label) || String(raw.label || tierId),
+      score: score,
+      bonusAgeMs: bonusMs,
+      diBienResist: Number(resist.toFixed(4)),
+      mode: String(raw.mode || "manual")
+    };
+  }
+
+  function validateStartBrew(state, slotIdx, recipeId, nowMs) {
     if (!state || state.isDead) return { ok: false, reason: "Trạng thái không hợp lệ." };
     var now = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
     var tier = getEffectiveHousingTier(state, now);
@@ -168,17 +234,44 @@
     var rec = global && global.BREWING_DATA && global.BREWING_DATA.getRecipeById(recipeId);
     if (!rec) return { ok: false, reason: "Không tìm thấy công thức ủ rượu." };
     if (!isRecipeUnlocked(state, rec)) return { ok: false, reason: "Chưa mở khóa công thức [" + rec.name + "]." };
-    // Đối chiếu herbId qua ALCHEMY_SYSTEM.resolveHerbDef
     if (global && global.ALCHEMY_SYSTEM && typeof global.ALCHEMY_SYSTEM.resolveHerbDef === "function") {
       if (!global.ALCHEMY_SYSTEM.resolveHerbDef(rec.herbId)) return { ok: false, reason: "Thảo dược công thức không hợp lệ." };
     }
     var inv = Array.isArray(state.inventory) ? state.inventory : [];
+    if (inv.indexOf(rec.yeastId) < 0) return { ok: false, reason: "Thiếu men [" + rec.yeastId + "]." };
+    if (inv.indexOf(rec.herbId) < 0) return { ok: false, reason: "Thiếu linh thảo [" + rec.herbId + "]." };
+    return { ok: true, reason: "", recipe: rec, tier: tier, slotIdx: idx, key: key, now: now };
+  }
+
+  function startBrew(state, slotIdx, recipeId, opts, logFn, nowMs, craftResultArg) {
+    var log = typeof logFn === "function" ? logFn : function () {};
+    opts = opts || {};
+    var chk = validateStartBrew(state, slotIdx, recipeId, nowMs);
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+
+    var bs = ensureBrewState(state);
+    var rec = chk.recipe;
+    var tier = chk.tier;
+    var idx = chk.slotIdx;
+    var key = chk.key;
+    var now = chk.now;
+
+    var rawCraft = craftResultArg || opts.craftResult || null;
+    if (opts.mode === "quick_mastery") {
+      if (!canQuickMasteryBrew(state, rec.id)) {
+        return { ok: false, reason: "Cần đạt " + getMasteryThreshold() + "/" + getMasteryThreshold() + " Hoàn Hảo công thức này để mở Ủ Nhanh Thuần Thục." };
+      }
+      var cc = getCraftConfig();
+      rawCraft = (cc && typeof cc.buildQuickMasteryResult === "function")
+        ? cc.buildQuickMasteryResult()
+        : { tier: "good", label: "Thuận Tay", score: 75, bonusAgeMs: 15 * 60 * 1000, diBienResist: 0.15, mode: "quick_mastery" };
+    }
+    var craft = normalizeCraftResult(rawCraft, rec);
+
+    // Trừ nguyên liệu (chỉ xảy ra sau khi mọi điều kiện & chế tác đã chốt)
+    var inv = state.inventory;
     var yIdx = inv.indexOf(rec.yeastId);
-    if (yIdx < 0) return { ok: false, reason: "Thiếu men [" + rec.yeastId + "]." };
-    var hIdx = inv.indexOf(rec.herbId);
-    if (hIdx < 0) return { ok: false, reason: "Thiếu linh thảo [" + rec.herbId + "]." };
-    // Trừ nguyên liệu
-    inv.splice(yIdx, 1);
+    if (yIdx >= 0) inv.splice(yIdx, 1);
     var hIdx2 = inv.indexOf(rec.herbId);
     if (hIdx2 >= 0) inv.splice(hIdx2, 1);
 
@@ -189,6 +282,7 @@
     // Ủ Sâu Trường Niên (Tiểu Viện+) không bị quá hạn spoil để tích tuổi đến 168h
     var spoilAt = deepAging ? 0 : (readyAt + rec.overfermentMs);
 
+    var bonusAgeMs = craft ? Math.min(168 * 3600 * 1000, craft.bonusAgeMs) : 0;
     bs.vatSlots[key] = {
       recipeId: rec.id,
       startedAt: now,
@@ -197,14 +291,25 @@
       deepAging: deepAging,
       boostedAt: 0,
       boostCountToday: 0,
-      bonusAgeMs: 0,
+      bonusAgeMs: bonusAgeMs,
       diBien: false,
-      decayCheckedTier: ""
+      decayCheckedTier: "",
+      craftQuality: craft ? craft.tier : null,
+      craftScore: craft ? craft.score : 0,
+      craftDiBienResist: craft ? craft.diBienResist : 0
     };
-    log("[Hầm Rượu] Đặt mẻ [" + rec.name + "]" + (deepAging ? " (Ủ Sâu Trường Niên)" : "") + " vào Vò #" + (idx + 1) + "!");
+
+    if (craft && craft.tier === "perfect" && craft.mode !== "quick_mastery") {
+      bs.masteryByRecipe[rec.id] = Math.min(999, getRecipeMastery(state, rec.id) + 1);
+    }
+
+    var craftTag = craft
+      ? (" [" + craft.label + (bonusAgeMs > 0 ? (" +" + Math.round(bonusAgeMs / 60000) + "p") : "") + "]")
+      : "";
+    log("[Hầm Rượu] Đặt mẻ [" + rec.name + "]" + (deepAging ? " (Ủ Sâu Trường Niên)" : "") + craftTag + " vào Vò #" + (idx + 1) + "!");
     if (global && typeof global.saveGameState === "function") global.saveGameState(state);
     if (global && typeof global.render === "function") global.render();
-    return { ok: true, slot: bs.vatSlots[key] };
+    return { ok: true, slot: bs.vatSlots[key], craft: craft, mastery: getRecipeMastery(state, rec.id) };
   }
 
   // === TRƯỜNG NIÊN (DATE.NOW()) & RỦI RO WORLD_DECAY ===
@@ -245,6 +350,10 @@
     var readyAt = Number(slot.readyAt || 0);
     if (now < readyAt) {
       return { t: "pham", p: 0, d: Boolean(slot.diBien), ageH: 0, step: 0, label: "Đang lên men", progressPct: 0, nextTarget: null, capReason: "" };
+    }
+    var recDef = bd && typeof bd.getRecipeById === "function" ? bd.getRecipeById(slot.recipeId) : null;
+    if (isTruongNienExempt(slot.recipeId) || isTruongNienExempt(recDef)) {
+      return { t: "pham", p: 0, d: false, ageH: 0, step: 0, order: 0, label: "Phàm Tửu (Miễn Trường Niên)", progressPct: 0, nextTarget: null, capReason: "Hủ Tửu Chua miễn Trường Niên" };
     }
     var rawAgeMs = Math.max(0, now - readyAt) + Math.max(0, Number(slot.bonusAgeMs || 0));
     var maxH = Number(bd.MAX_AGE_HOURS || 168);
@@ -291,7 +400,11 @@
         ? Number(global.WORLD_DECAY.getDecay() || 0)
         : Number((state && state.worldDecay) || 0);
       if (decayVal >= 55 && capInfo.housingTier < 4) {
-        slot.diBien = true;
+        var resist = Math.max(0, Math.min(0.30, Number(slot.craftDiBienResist || 0)));
+        var effChance = computeEffectiveDiBienChance(1.0, resist);
+        if (effChance >= 1.0 || Math.random() < effChance) {
+          slot.diBien = true;
+        }
       }
     }
 
@@ -860,7 +973,7 @@
   }
 
   return Object.freeze({
-    version: "9.14.1",
+    version: "9.15.0",
     ensureBrewState: ensureBrewState,
     ensureHousing: ensureHousing,
     getEffectiveHousingTier: getEffectiveHousingTier,
@@ -884,6 +997,12 @@
     buyHouseTier: buyHouse,
     useHomeBedRest: useHomeBedRest,
     isRecipeUnlocked: isRecipeUnlocked,
+    validateStartBrew: validateStartBrew,
+    getRecipeMastery: getRecipeMastery,
+    canQuickMasteryBrew: canQuickMasteryBrew,
+    normalizeCraftResult: normalizeCraftResult,
+    computeEffectiveDiBienChance: computeEffectiveDiBienChance,
+    isTruongNienExempt: isTruongNienExempt,
     startBrew: startBrew,
     collectBrew: collectBrew,
     getDrunkValue: getDrunkValue,

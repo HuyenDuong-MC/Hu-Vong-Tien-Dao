@@ -88,10 +88,59 @@
           self.render();
           return;
         }
+        var manualBtn = ev.target.closest("[data-brew-manual]");
+        if (manualBtn && !manualBtn.disabled && bs) {
+          var recIdM = manualBtn.dataset.brewManual;
+          var chkM = typeof bs.validateStartBrew === "function"
+            ? bs.validateStartBrew(st, self._vatIdx, recIdM)
+            : { ok: true, recipe: global.BREWING_DATA && global.BREWING_DATA.getRecipeById(recIdM) };
+          if (!chkM.ok) {
+            self._feedback = chkM.reason || "Chưa đủ điều kiện mở bàn ủ.";
+            self.render();
+            return;
+          }
+          if (global.CRAFT_STAGE && typeof global.CRAFT_STAGE.openCraftStage === "function") {
+            var vIdxSnap = self._vatIdx;
+            var deepSnap = self._deepAging;
+            var resOpen = global.CRAFT_STAGE.openCraftStage("brew", {
+              vatIdx: vIdxSnap,
+              recipe: chkM.recipe,
+              deepAging: deepSnap,
+              onConfirm: function (craftResult) {
+                var resPut = bs.startBrew(st, vIdxSnap, recIdM, { deepAging: deepSnap }, self._logFn, Date.now(), craftResult);
+                self._feedback = resPut.ok
+                  ? ("Đã đặt mẻ thủ công [" + (craftResult ? craftResult.label : "Bình Thường") + "] vào Vò #" + (vIdxSnap + 1) + "!")
+                  : (resPut.reason || "Không thể đặt mẻ.");
+                if (self.isOpen()) self.render();
+              },
+              onCancel: function () {
+                self._feedback = "Đã hủy thao tác ủ — kho nguyên liệu giữ nguyên.";
+                if (self.isOpen()) self.render();
+              }
+            });
+            if (!resOpen || !resOpen.ok) {
+              self._feedback = (resOpen && resOpen.reason) || "Không thể mở bàn thao tác.";
+              self.render();
+            }
+          } else {
+            self._feedback = "Bàn thao tác thủ công chưa sẵn sàng.";
+            self.render();
+          }
+          return;
+        }
+        var qmBtn = ev.target.closest("[data-brew-quick-mastery]");
+        if (qmBtn && !qmBtn.disabled && bs) {
+          var resQM = bs.startBrew(st, self._vatIdx, qmBtn.dataset.brewQuickMastery, { deepAging: self._deepAging, mode: "quick_mastery" }, self._logFn);
+          self._feedback = resQM.ok
+            ? "Đã Ủ Nhanh Thuần Thục (Thuận Tay • +15p Trường Niên) vào Vò #" + (self._vatIdx + 1) + "!"
+            : (resQM.reason || "Chưa mở khóa Ủ Nhanh Thuần Thục.");
+          self.render();
+          return;
+        }
         var startBtn = ev.target.closest("[data-brew-start]");
         if (startBtn && !startBtn.disabled && bs) {
           var resS = bs.startBrew(st, self._vatIdx, startBtn.dataset.brewStart, { deepAging: self._deepAging }, self._logFn);
-          self._feedback = resS.ok ? "Đã đặt mẻ ủ vào Vò #" + (self._vatIdx + 1) + "!" : (resS.reason || "Không thể đặt mẻ.");
+          self._feedback = resS.ok ? "Đã đặt mẻ ủ nhanh vào Vò #" + (self._vatIdx + 1) + "!" : (resS.reason || "Không thể đặt mẻ.");
           self.render();
           return;
         }
@@ -241,13 +290,23 @@
             '<div style="height:6px;background:rgba(148,163,184,0.18);border-radius:4px;overflow:hidden;margin:4px 0;"><div style="height:100%;width:' + qual.progressPct + '%;background:' + (qual.d ? "#e58b73" : "#5ff5dc") + ';"></div></div>' +
             '<div class="hv-town-sub">' + nextTxt + "</div></div>";
         }
+        var craftChip = "";
+        if (slot.craftQuality) {
+          var cc = global.CRAFT_CONFIG;
+          var tDef = cc && typeof cc.getQualityTierById === "function" ? cc.getQualityTierById(slot.craftQuality) : null;
+          var cLbl = tDef ? tDef.label : slot.craftQuality;
+          var cCol = tDef ? tDef.color : "#6ee7b7";
+          var rPct = Math.round(Number(slot.craftDiBienResist || 0) * 100);
+          craftChip = ' <span class="hv-town-chip" style="border-color:' + cCol + ';color:' + cCol + ';">' + this._esc(cLbl) + (rPct > 0 ? (" • -" + rPct + "% Dị Biến") : "") + "</span>";
+        }
         return statusBar +
           '<div class="hv-town-row">' +
             '<div class="hv-town-row-left">' + this._icon(rec ? rec.outputId : "hu-tuu-chua", "Trung", rec ? rec.name : "Rượu") +
             '<div class="hv-town-row-info"><div><strong>' + this._esc(rec ? rec.name : slot.recipeId) + "</strong>" +
             (slot.deepAging ? ' <span class="hv-town-chip">Trường Niên</span>' : "") +
+            craftChip +
             (slot.diBien ? ' <span class="hv-town-chip" style="border-color:#e58b73;color:#f6b8a6;">Dị Biến</span>' : "") + "</div>" +
-            '<div class="hv-town-sub">' + (spoiled ? "⚠ Đã quá hạn — sẽ ra Hủ Tửu Chua." : (ready ? "✦ Đã ủ chín — có thể khui ngay hoặc để tiếp tích Trường Niên." : ("⏳ Đang lên men (còn ~" + leftMin + " phút thực)."))) + "</div>" +
+            '<div class="hv-town-sub">' + (spoiled ? "⚠ Đã quá hạn — sẽ ra Hủ Tửu Chua (miễn Trường Niên)." : (ready ? "✦ Đã ủ chín — có thể khui ngay hoặc để tiếp tích Trường Niên." : ("⏳ Đang lên men (còn ~" + leftMin + " phút thực)."))) + "</div>" +
             progHtml + "</div></div>" +
             '<div class="hv-town-btn-row" style="flex-direction:column;gap:4px;">' +
             '<button type="button" class="hv-town-btn is-primary" data-brew-collect="1" ' + (ready ? "" : "disabled") + ">" + (ready ? "Khui Vò" : "Đang Ủ") + "</button>" +
@@ -265,27 +324,37 @@
 
       var inv = Array.isArray(st.inventory) ? st.inventory : [];
       var deepOpt = hDef.deepAging
-        ? '<label class="hv-town-bal" style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" data-brew-deep-toggle="1" ' + (this._deepAging ? "checked" : "") + ' /> <span>Ủ Sâu <b>Trường Niên</b> (+20 phút, thu ×2 bình &amp; mở khóa ủ lâu đến 168h)</span></label>'
+        ? '<label class="hv-town-bal" style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:8px 10px;border-radius:8px;border:1px solid ' + (this._deepAging ? "rgba(110,231,183,0.55);background:rgba(16,185,129,0.12);" : "rgba(148,163,184,0.28);background:rgba(255,255,255,0.03);") + '"><input type="checkbox" data-brew-deep-toggle="1" style="width:18px;height:18px;flex-shrink:0;accent-color:#6ee7b7;cursor:pointer;" ' + (this._deepAging ? "checked" : "") + ' /> <span>Ủ Sâu <b>Trường Niên</b> (+20 phút, thu ×2 bình &amp; mở khóa ủ lâu đến 168h)</span></label>'
         : '<div class="hv-town-sub">Nâng lên Tiểu Viện (Bậc 3+) để mở Ủ Sâu Trường Niên.</div>';
 
+      var masteryReq = (global.CRAFT_CONFIG && global.CRAFT_CONFIG.BREW && Number(global.CRAFT_CONFIG.BREW.MASTERY_PERFECT_THRESHOLD)) || 3;
       var recRows = bd.recipes.map(function (r) {
         var canUnlock = bs.isRecipeUnlocked(st, r);
         var hasY = inv.indexOf(r.yeastId) !== -1;
         var hasH = inv.indexOf(r.herbId) !== -1;
         var hasScroll = r.unlockedByDefault ? true : Boolean(bState.discoveredBrews && bState.discoveredBrews[r.id]);
         var canStart = canUnlock && hasY && hasH;
+        var mastery = typeof bs.getRecipeMastery === "function" ? bs.getRecipeMastery(st, r.id) : 0;
+        var masteryReady = mastery >= masteryReq;
         var outItem = bd.getItemById(r.outputId);
         var scrollTag = r.scrollId ? (" • Phương: " + (hasScroll ? "✓" : "×")) : "";
-        return '<div class="hv-town-row">' +
+        var masteryBadge = '<span class="hv-town-chip ' + (masteryReady ? "is-done" : "") + '" data-brew-mastery-badge="' + this._esc(r.id) + '">' +
+          (masteryReady ? "★ " : "") + "Quen Tay " + mastery + "/" + masteryReq + "</span>";
+        var qmLabel = masteryReady ? "⚡ Ủ Nhanh Thuần Thục (+15p)" : ("Thuần Thục (" + mastery + "/" + masteryReq + ")");
+        return '<div class="hv-town-row" style="flex-direction:column;align-items:stretch;gap:8px;">' +
           '<div class="hv-town-row-left">' + this._icon(r.outputId, outItem ? outItem.rarity : "Hạ", r.name) +
-          '<div class="hv-town-row-info"><div><strong>' + this._esc(r.name) + "</strong> " + this._badge(outItem ? outItem.rarity : "Hạ") + "</div>" +
+          '<div class="hv-town-row-info"><div><strong>' + this._esc(r.name) + "</strong> " + this._badge(outItem ? outItem.rarity : "Hạ") + " " + masteryBadge + "</div>" +
           '<div class="hv-town-sub">' + this._esc(r.desc) + "</div>" +
           '<div class="hv-town-sub">Men: ' + (hasY ? "✓" : "×") + " • Thảo: " + (hasH ? "✓" : "×") + scrollTag + (canUnlock ? "" : " • 🔒 Chưa mở") + "</div></div></div>" +
-          '<button type="button" class="hv-town-btn is-primary" data-brew-start="' + this._esc(r.id) + '" ' + (canStart ? "" : "disabled") + ">Đặt Mẻ</button>" +
+          '<div class="hv-town-btn-row" style="flex-wrap:wrap;gap:6px;">' +
+            '<button type="button" class="hv-town-btn is-primary" style="flex:1 1 100%;min-height:44px;" data-brew-manual="' + this._esc(r.id) + '" ' + (canStart ? "" : "disabled") + ">🥄 Đặt Mẻ Thủ Công</button>" +
+            '<button type="button" class="hv-town-btn" style="flex:1 1 140px;min-height:44px;font-size:12px;' + (masteryReady ? "border-color:#6ee7b7;color:#a7f3d0;" : "opacity:0.6;") + '" data-brew-quick-mastery="' + this._esc(r.id) + '" ' + (canStart && masteryReady ? "" : "disabled") + ">" + this._esc(qmLabel) + "</button>" +
+            '<button type="button" class="hv-town-btn" style="flex:1 1 115px;min-height:44px;font-size:12px;" data-brew-start="' + this._esc(r.id) + '" ' + (canStart ? "" : "disabled") + ">Đặt Mẻ Nhanh (+0)</button>" +
+          "</div>" +
         "</div>";
       }, this).join("");
 
-      return statusBar + deepOpt + '<div class="hv-town-sec-title">🍶 Chọn Công Thức Ủ Cho Vò #' + (this._vatIdx + 1) + '</div><div class="hv-town-list">' + recRows + "</div>";
+      return statusBar + deepOpt + '<div class="hv-town-sec-title">🍶 Chọn Công Thức Ủ Cho Vò #' + (this._vatIdx + 1) + '</div><div class="hv-town-sub" style="margin:0 0 6px;">Thủ công đạt <b>Hoàn Hảo</b>: +30p Trường Niên, -30% Dị Biến &amp; tích Quen Tay (Hủ Tửu Chua miễn Trường Niên).</div><div class="hv-town-list">' + recRows + "</div>";
     },
 
     _renderBoostBody(st) {

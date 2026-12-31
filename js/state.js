@@ -162,7 +162,7 @@ function createInitialState() {
       completedDailyIds: []
     },
     professions: { learned: {}, primaryId: null, secondaryId: null, specializedId: null, specializedChangedAt: 0, starterProfessionId: "", starterClaimed: false, maxSlots: 2 },
-    brewState: { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" },
+    brewState: { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, masteryByRecipe: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" },
     brewBatchMeta: {},
     activeDrinkBuff: null,
     drunkState: { value: 0, level: 0, updatedAt: 0 },
@@ -551,7 +551,7 @@ function sanitizeProfessions(raw) {
 }
 
 function sanitizeBrewState(raw) {
-  const base = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
+  const base = { learned: false, level: 1, xp: 0, vatSlots: {}, discoveredBrews: {}, masteryByRecipe: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   base.learned = Boolean(raw.learned);
   base.level = Math.max(1, Math.min(20, Math.floor(Number(raw.level || 1))));
@@ -560,6 +560,7 @@ function sanitizeBrewState(raw) {
   base.boostDayKey = typeof raw.boostDayKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.boostDayKey.trim()) ? raw.boostDayKey.trim() : "";
   base.vipOrderClaimedKey = typeof raw.vipOrderClaimedKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.vipOrderClaimedKey.trim()) ? raw.vipOrderClaimedKey.trim() : "";
   const validTiers = { "": true, pham: true, linh: true, chi: true, my: true, dia: true, huyen: true, hoang: true, thien: true, tien: true };
+  const validCraftQ = { normal: true, good: true, perfect: true };
   if (raw.vatSlots && typeof raw.vatSlots === "object" && !Array.isArray(raw.vatSlots)) {
     Object.keys(raw.vatSlots).slice(0, 8).forEach((k) => {
       const idx = Math.floor(Number(k));
@@ -567,6 +568,9 @@ function sanitizeBrewState(raw) {
       const v = raw.vatSlots[k];
       if (!v || typeof v !== "object" || typeof v.recipeId !== "string" || !v.recipeId.trim()) return;
       const dct = typeof v.decayCheckedTier === "string" ? v.decayCheckedTier.trim() : "";
+      const cq = typeof v.craftQuality === "string" && validCraftQ[v.craftQuality.trim()] ? v.craftQuality.trim() : null;
+      const cScore = Number.isFinite(Number(v.craftScore)) ? Math.max(0, Math.min(100, Math.round(Number(v.craftScore)))) : 0;
+      const cResist = Number.isFinite(Number(v.craftDiBienResist)) ? Math.max(0, Math.min(0.30, Number(v.craftDiBienResist))) : 0;
       base.vatSlots[String(idx)] = {
         recipeId: v.recipeId.trim().slice(0, 48),
         startedAt: Number.isFinite(Number(v.startedAt)) && Number(v.startedAt) > 0 ? Math.floor(Number(v.startedAt)) : 0,
@@ -577,7 +581,10 @@ function sanitizeBrewState(raw) {
         boostCountToday: Math.max(0, Math.min(10, Math.floor(Number(v.boostCountToday || 0)))),
         bonusAgeMs: Number.isFinite(Number(v.bonusAgeMs)) && Number(v.bonusAgeMs) > 0 ? Math.min(168 * 3600 * 1000, Math.floor(Number(v.bonusAgeMs))) : 0,
         diBien: Boolean(v.diBien),
-        decayCheckedTier: validTiers[dct] ? dct : ""
+        decayCheckedTier: validTiers[dct] ? dct : "",
+        craftQuality: cq,
+        craftScore: cScore,
+        craftDiBienResist: cResist
       };
     });
   }
@@ -585,6 +592,16 @@ function sanitizeBrewState(raw) {
     Object.keys(raw.discoveredBrews).slice(0, 32).forEach((k) => {
       if (typeof k === "string" && k.trim() && k.length <= 48 && raw.discoveredBrews[k]) {
         base.discoveredBrews[k.trim()] = true;
+      }
+    });
+  }
+  if (raw.masteryByRecipe && typeof raw.masteryByRecipe === "object" && !Array.isArray(raw.masteryByRecipe)) {
+    Object.keys(raw.masteryByRecipe).slice(0, 32).forEach((k) => {
+      if (typeof k === "string" && k.trim() && k.length <= 48) {
+        const cnt = Math.floor(Number(raw.masteryByRecipe[k] || 0));
+        if (Number.isFinite(cnt) && cnt > 0) {
+          base.masteryByRecipe[k.trim()] = Math.min(999, cnt);
+        }
       }
     });
   }

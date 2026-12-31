@@ -291,7 +291,7 @@
   <script src="js/foe-art.js?v=3.1.5"></script>
   <script src="js/outer-ring-data.js?v=9.3.0"></script>
   <script src="js/outer-ring-gen.js?v=9.5.0"></script>
-  <script src="js/state.js?v=9.14.1"></script>
+  <script src="js/state.js?v=9.15.0"></script>
   <script src="js/world-decay.js?v=8.0.0"></script>
   <script src="js/organ-damage.js?v=1.8.21"></script>
   <script src="js/ngu-quy.js?v=9.9.0"></script>
@@ -339,14 +339,17 @@
   <script src="js/housing-config.js?v=9.14.1"></script>
   <script src="js/profession-config.js?v=9.14.1"></script>
   <script src="js/profession-system.js?v=9.14.1"></script>
-  <script src="js/brewing-system.js?v=9.14.1"></script>
+  <script src="js/craft-config.js?v=9.15.0"></script>
+  <script src="js/craft-stage.js?v=9.15.0"></script>
+  <script src="js/craft-brew-adapter.js?v=9.15.0"></script>
+  <script src="js/brewing-system.js?v=9.15.0"></script>
   <script src="js/herb-spawn-config.js?v=9.11.0"></script>
   <script src="js/herb-spawn-system.js?v=9.12.1"></script>
   <script src="js/pixel-map-engine.js?v=9.14.2"></script>
   <script src="js/weather-engine.js?v=9.6.0"></script>
   <script src="js/pixel-map-renderer.js?v=9.14.2"></script>
   <script src="js/town-ui.js?v=9.14.1"></script>
-  <script src="js/brewing-ui.js?v=9.14.1"></script>
+  <script src="js/brewing-ui.js?v=9.15.0"></script>
   <script src="js/linh-dien-data.js?v=1.0.0"></script>
   <script src="js/linh-dien-engine.js?v=9.9.0"></script>
   <script src="js/hud-2d-ui.js?v=9.14.1"></script>
@@ -376,5 +379,17 @@
   <script src="js/cloud-ui.js?v=9.9.0"></script>
   <script src="js/market-service.js?v=3.1.6"></script>
   <script src="js/market-ui.js?v=9.14.1"></script>
+  <script>
+    (function () {
+      var h = (window.location && window.location.hostname) || "";
+      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+      if (h && h !== "localhost" && h !== "127.0.0.1" && h !== "0.0.0.0") {
+        var s = document.createElement("script");
+        s.defer = true;
+        s.src = "/_vercel/insights/script.js";
+        document.head.appendChild(s);
+      }
+    })();
+  </script>
 </body>
 </html>

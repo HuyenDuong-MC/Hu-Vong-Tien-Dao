@@ -1156,5 +1156,103 @@ test("16) Khu Sau Trấn: Bảng Cáo Thị tới được, Ngõ Tư Gia có th�
   assert(uiSrc.includes("town_patrol_npc"), "town-ui must render patrol NPC dialog");
 });
 
+// 19. Gói 4.2b (?v=9.15.0): Bàn thao tác tay craft-stage + Adapter Ủ Rượu + Quen Tay + Clamp + Miễn hu-tuu-chua + Save cũ
+test("19. Gói 4.2b (?v=9.15.0): craft-config, adapter brew, tương thích startBrew, miễn hu-tuu-chua, kẹp trần, Quen Tay 3/3, save cũ & hủy không mất đồ", () => {
+  for (const rel of ["js/craft-config.js", "js/craft-stage.js", "js/craft-brew-adapter.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  const cc = sandbox.CRAFT_CONFIG;
+  const cs = sandbox.CRAFT_STAGE;
+  const cba = sandbox.CRAFT_BREW_ADAPTER;
+  const bs = sandbox.BREWING_SYSTEM;
+
+  // 1) Kiểm craft-config & đăng ký adapter "brew"
+  assert(cc && cc.BREW && cc.BREW.STIR_BEATS === 3, "CRAFT_CONFIG.BREW.STIR_BEATS must be 3");
+  assert.strictEqual(cc.BREW.MASTERY_PERFECT_THRESHOLD, 3, "MASTERY_PERFECT_THRESHOLD must be 3");
+  assert.strictEqual(cc.resolveQualityTier(40).id, "normal");
+  assert.strictEqual(cc.resolveQualityTier(70).id, "good");
+  assert.strictEqual(cc.resolveQualityTier(92).id, "perfect");
+  assert.strictEqual(cc.getQualityTierById("good").bonusAgeMs, 15 * 60 * 1000);
+  assert.strictEqual(cc.getQualityTierById("perfect").bonusAgeMs, 30 * 60 * 1000);
+  assert.strictEqual(cc.getQualityTierById("perfect").diBienResist, 0.30);
+  assert(cs.getCraftAdapter("brew"), "Adapter 'brew' must be registered in CRAFT_STAGE");
+  assert(cba && typeof cba.evaluateCraftResult === "function");
+
+  // 2) Tương thích ngược startBrew không truyền craftResult
+  const st = vm.runInContext("createInitialState()", sandbox);
+  const t0 = 1700000000000;
+  st.professions = { learned: { alchemy: true, brewing: true }, primaryId: "alchemy", secondaryId: "brewing", specializedId: "brewing", specializedChangedAt: 0, starterProfessionId: "", starterClaimed: false, maxSlots: 2 };
+  st.brewState = { learned: true, level: 5, xp: 0, vatSlots: {}, discoveredBrews: {}, masteryByRecipe: {}, boostDailyUsed: 0, boostDayKey: "", vipOrderClaimedKey: "" };
+  st.townState.housing = { ownedTier: 3, rentedTier: 0, rentedUntil: 0 };
+  st.inventory = [
+    "tuu-khuc-co", "herb-thanh-tam-thao",
+    "tuu-khuc-co", "herb-thanh-tam-thao",
+    "tuu-khuc-co", "herb-thanh-tam-thao",
+    "tuu-khuc-co", "herb-thanh-tam-thao",
+    "tuu-khuc-co", "herb-thanh-tam-thao"
+  ];
+  const legacyRes = bs.startBrew(st, 0, "brew-thanh-phong", { deepAging: true }, () => {}, t0);
+  assert.strictEqual(legacyRes.ok, true, "Legacy startBrew without craftResult must succeed");
+  assert.strictEqual(legacyRes.slot.craftQuality, null);
+  assert.strictEqual(legacyRes.slot.craftScore, 0);
+  assert.strictEqual(legacyRes.slot.craftDiBienResist, 0);
+  assert.strictEqual(legacyRes.slot.bonusAgeMs, 0);
+
+  // 3) Chặn hu-tuu-chua nhận bonus Trường Niên & kẹp trần bonusAgeMs / diBienResist
+  const exemptNorm = bs.normalizeCraftResult({ tier: "perfect", score: 100, bonusAgeMs: 99999999, diBienResist: 0.99 }, { id: "hu-tuu-chua", outputId: "hu-tuu-chua" });
+  assert.strictEqual(exemptNorm.bonusAgeMs, 0, "hu-tuu-chua must receive 0 bonusAgeMs");
+  assert.strictEqual(exemptNorm.diBienResist, 0, "hu-tuu-chua must receive 0 diBienResist");
+  const evalExempt = bs.evaluateVatQuality(st, { recipeId: "hu-tuu-chua", readyAt: t0, bonusAgeMs: 30 * 60 * 1000 }, t0 + 10 * 3600000);
+  assert.strictEqual(evalExempt.t, "pham", "hu-tuu-chua must stay pham and never gain Truong Nien");
+
+  const clampedNorm = bs.normalizeCraftResult({ tier: "perfect", score: 150, bonusAgeMs: 999 * 60 * 1000, diBienResist: 0.95 }, { id: "brew-thanh-phong", outputId: "thanh-phong-me-tuu" });
+  assert.strictEqual(clampedNorm.bonusAgeMs, 30 * 60 * 1000, "bonusAgeMs must clamp at 30m");
+  assert.strictEqual(clampedNorm.diBienResist, 0.30, "diBienResist must clamp at 0.30");
+  assert.strictEqual(bs.computeEffectiveDiBienChance(1.0, 0.30), 0.7, "30% diBienResist must reduce 1.0 -> 0.70");
+  assert.strictEqual(bs.computeEffectiveDiBienChance(0.5, 0.30), 0.35, "30% diBienResist must reduce 0.50 -> 0.35");
+
+  // 4) Hủy giữa chừng không trừ nguyên liệu
+  const invBeforeCancel = st.inventory.slice();
+  const preChk = bs.validateStartBrew(st, 1, "brew-thanh-phong", t0);
+  assert.strictEqual(preChk.ok, true, "validateStartBrew must pass without deducting");
+  assert.deepStrictEqual(st.inventory, invBeforeCancel, "Cancelling before confirm must NEVER deduct inventory");
+  assert(!st.brewState.vatSlots["1"], "Cancelling must NEVER create a vatSlot");
+
+  // 5) Mở khóa Quen Tay tại 3 lần Hoàn Hảo & Ủ Nhanh Thuần Thục (+15m, 0.15 resist)
+  assert.strictEqual(bs.startBrew(st, 1, "brew-thanh-phong", { mode: "quick_mastery" }, () => {}, t0).ok, false, "quick_mastery must be blocked before 3 Perfect");
+  const perfectCraft = cba.evaluateCraftResult(60, 1.0, { id: "brew-thanh-phong", outputId: "thanh-phong-me-tuu" });
+  assert.strictEqual(perfectCraft.tier, "perfect");
+  for (let i = 1; i <= 3; i++) {
+    const r = bs.startBrew(st, i, "brew-thanh-phong", { deepAging: true }, () => {}, t0, perfectCraft);
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(r.slot.craftQuality, "perfect");
+    assert.strictEqual(r.slot.bonusAgeMs, 30 * 60 * 1000);
+    assert.strictEqual(r.slot.craftDiBienResist, 0.30);
+  }
+  assert.strictEqual(bs.getRecipeMastery(st, "brew-thanh-phong"), 3, "Mastery must reach 3 after 3 Perfect manual brews");
+  assert.strictEqual(bs.canQuickMasteryBrew(st, "brew-thanh-phong"), true);
+
+  // Giải phóng vò #1 để test Ủ Nhanh Thuần Thục
+  delete st.brewState.vatSlots["1"];
+  const qmRes = bs.startBrew(st, 1, "brew-thanh-phong", { deepAging: true, mode: "quick_mastery" }, () => {}, t0);
+  assert.strictEqual(qmRes.ok, true, "quick_mastery must succeed at mastery >= 3");
+  assert.strictEqual(qmRes.slot.craftQuality, "good");
+  assert.strictEqual(qmRes.slot.bonusAgeMs, 15 * 60 * 1000);
+  assert.strictEqual(qmRes.slot.craftDiBienResist, 0.15);
+
+  // 6) Fallback save cũ thiếu masteryByRecipe / craftQuality / craftScore / craftDiBienResist
+  const oldSaveSanitized = sandbox.sanitizeBrewState({
+    learned: true,
+    level: 2,
+    xp: 10,
+    vatSlots: { "0": { recipeId: "brew-thanh-phong", startedAt: t0, readyAt: t0 + 900000, spoilAt: 0, deepAging: true } },
+    discoveredBrews: {}
+  });
+  assert.strictEqual(JSON.stringify(oldSaveSanitized.masteryByRecipe), "{}", "Old save missing masteryByRecipe must fallback to {}");
+  assert.strictEqual(oldSaveSanitized.vatSlots["0"].craftQuality, null);
+  assert.strictEqual(oldSaveSanitized.vatSlots["0"].craftScore, 0);
+  assert.strictEqual(oldSaveSanitized.vatSlots["0"].craftDiBienResist, 0);
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);
