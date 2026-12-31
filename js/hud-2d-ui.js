@@ -126,6 +126,7 @@
         '<div class="hv-hud-slots" data-el="slots"></div>' +
         '<button type="button" class="hv-hud-menu hv-hud-bag" data-act="toggle" aria-label="Mở Giao Diện Tổng">' +
           '<img src="' + UI_SPR.bag + '" class="hv-bag-img" alt="" draggable="false">' +
+          '<span class="hv-hud-bag-dot" data-el="bagDot" hidden></span>' +
         "</button>" +
       "</div>" +
       '<div class="hv-compass-overlay" data-el="compassModal" hidden></div>' +
@@ -213,6 +214,12 @@
     else if (act === "clear-slot" && ui.api.onAssign) ui.api.onAssign(Number(t.dataset.idx), null);
     else if (act === "autofill" && ui.api.onAutofill) ui.api.onAutofill();
     else if (act === "jump-tab" && ui.api.onJumpTab) ui.api.onJumpTab(t.dataset.tab);
+    else if (act === "profile-breakthrough" && ui.api.onProfileBreakthrough) {
+      if (!t.disabled) ui.api.onProfileBreakthrough();
+    }
+    else if (act === "profile-add-attr" && ui.api.onProfileAddAttr) {
+      if (!t.disabled) ui.api.onProfileAddAttr(t.dataset.attr, Number(t.dataset.delta || 1));
+    }
     else if (act === "ld-seed" && ui.api.onLdSelectSeed) ui.api.onLdSelectSeed(t.dataset.seed);
     else if (act === "ld-unlock" && ui.api.onLdUnlock) ui.api.onLdUnlock(Number(t.dataset.idx));
     else if (act === "ld-plant" && ui.api.onLdPlant) ui.api.onLdPlant(Number(t.dataset.idx), t.dataset.seed);
@@ -333,6 +340,11 @@
       if (ui.els.coordPill.textContent !== coordTxt) ui.els.coordPill.textContent = coordTxt;
     }
 
+    if (ui.els.bagDot) {
+      var showBagDot = Boolean((v.hubMeta && v.hubMeta.hasBadge) || (v.linhDien && v.linhDien.hasBadge));
+      ui.els.bagDot.hidden = !showBagDot;
+    }
+
     ui.root.classList.toggle("is-tainted", s.ghostTaint >= 50 || s.mutTaint >= 50);
     ui.root.style.setProperty("--hud-decay", String(s.decayRatio));
   }
@@ -363,12 +375,15 @@
       var icoHtml = t.iconImg
         ? '<img src="' + esc(t.iconImg) + '" class="hv-hub-tab-img" alt="" draggable="false">'
         : '<span class="hv-hub-tab-ico">' + esc(t.ico || "•") + "</span>";
-      var hasDot = t.id === "garden" && v.linhDien && v.linhDien.hasBadge;
+      var hasGardenDot = t.id === "garden" && v.linhDien && v.linhDien.hasBadge;
+      var hasProfileDot = t.id === "profile" && v.hubMeta && v.hubMeta.hasBadge;
+      var hasDot = Boolean(hasGardenDot || hasProfileDot);
+      var dotLabel = hasProfileDot ? "Có điểm cộng hoặc đủ điều kiện Đột Phá" : "Có ô sẵn sàng";
       return '<button type="button" role="tab" class="hv-hub-tab' + (active ? " is-active" : "") +
         '" aria-selected="' + active + '" data-act="' + act + '" data-tab="' + esc(target) + '">' +
         icoHtml +
         '<span class="hv-hub-tab-lbl">' + esc(t.label) + "</span>" +
-        (hasDot ? '<span class="hv-hub-dot" aria-label="Có ô sẵn sàng"></span>' : "") + "</button>";
+        (hasDot ? '<span class="hv-hub-dot' + (hasProfileDot ? " is-profile" : "") + '" aria-label="' + esc(dotLabel) + '"></span>' : "") + "</button>";
     };
     return g1.map(renderBtn).join("") +
       (g2.length ? '<div class="hv-hub-sep" aria-hidden="true"></div>' + g2.map(renderBtn).join("") : "");
@@ -377,6 +392,22 @@
   function hubProfileHtml(v) {
     var s = v.snap || {};
     var m = v.hubMeta || { realmName: "Phàm Thai", xp: 0, xpReq: 45, statsLeft: [], statsRight: [], equipped6: [] };
+    var bt = m.breakthrough || {
+      xp: Math.floor(m.xp || 0),
+      xpReq: Math.max(1, Math.ceil(m.xpReq || 50)),
+      xpPct: Math.max(0, Math.min(100, Math.round(((m.xp || 0) / Math.max(1, m.xpReq || 50)) * 100))),
+      canBreak: false,
+      reason: "Chưa đủ Tu Vi để đột phá"
+    };
+    var freePts = Math.max(0, Math.floor(Number(m.freeAttrPoints || 0)));
+    var allocAttrs = Array.isArray(m.allocAttrs) ? m.allocAttrs : [];
+    var derivedSummary = Array.isArray(m.derivedSummary) ? m.derivedSummary : [];
+    var secInfo = m.secondaryInfo || {
+      rootText: "Chưa khai linh căn",
+      traitText: "Chưa có",
+      manualsText: "Chưa trang bị",
+      injuryText: "Tạng phủ ổn định • Đan độc: 0%"
+    };
     var leftEq = (m.equipped6 || []).filter(function (e) { return e.side === "left"; });
     var rightEq = (m.equipped6 || []).filter(function (e) { return e.side === "right"; });
     var eqSlotHtml = function (e) {
@@ -386,13 +417,6 @@
       return '<div class="hv-hub-eq' + (e.filled ? " is-filled" : " is-empty") + '" title="' + esc(e.fullTitle || e.label) + '">' +
         ico +
         '<span class="hv-hub-eq-lbl">' + esc(e.label) + "</span></div>";
-    };
-    var statRowHtml = function (stItem) {
-      var ico = stItem.iconImg
-        ? '<img src="' + esc(stItem.iconImg) + '" class="hv-hub-stat-ico" alt="" draggable="false">'
-        : esc(stItem.ico || "");
-      return '<div class="hv-hub-stat"><span class="hv-hub-stat-k">' + ico + '<span>' + esc(stItem.label) +
-        '</span></span><strong class="hv-hub-stat-v">' + esc(stItem.val) + "</strong></div>";
     };
     var quick6 = [0, 1, 2, 4, 5, 6].map(function (idx) {
       var sl = v.slots[idx];
@@ -410,40 +434,89 @@
     var mt = Math.floor(s.mutTaint || 0);
     var decayPct = Math.round((s.decayRatio || 0) * 100);
     var titleTag = v.titleId ? '<span class="hv-hub-titletag">[' + esc(v.titleId) + "]</span> " : "";
+    var originLabel = (global.PROFESSION_SYSTEM && typeof global.PROFESSION_SYSTEM.getOriginLabel === "function" && typeof gameState !== "undefined")
+      ? global.PROFESSION_SYSTEM.getOriginLabel(gameState)
+      : "Tán Tu";
 
-    return '<div class="hv-hub-grid">' +
-      '<div class="hv-hub-charcol">' +
-        '<div class="hv-hub-eqcol">' + leftEq.map(eqSlotHtml).join("") + "</div>" +
-        '<div class="hv-hub-arch-wrap">' +
-          '<div class="hv-hub-arch"><img src="assets/sprites/player/idle.png" class="hv-hub-char-img" alt="" draggable="false"></div>' +
-          '<div class="hv-hub-arch-cap">' + esc(m.realmName) + "</div>" +
+    var derivedHtml = derivedSummary.map(function (d) {
+      return '<span class="hv-prof-chip"><span>' + esc(d.label) + '</span><b>' + esc(d.val) + "</b></span>";
+    }).join("");
+
+    var allocRowsHtml = allocAttrs.map(function (row) {
+      var bonusHtml = row.bonus > 0 ? ' <small class="hv-prof-bonus">(+' + row.bonus + ")</small>" : "";
+      var btn5Html = freePts >= 5
+        ? '<button type="button" class="hv-prof-add-btn is-five" data-act="profile-add-attr" data-attr="' + esc(row.key) + '" data-delta="5"' +
+          (row.canAdd5 ? "" : " disabled") + ' aria-label="Cộng 5 điểm ' + esc(row.label) + '">+5</button>'
+        : "";
+      return '<div class="hv-prof-attr-row" data-attr-row="' + esc(row.key) + '">' +
+        '<span class="hv-prof-attr-name">' + esc(row.label) + "</span>" +
+        '<strong class="hv-prof-attr-val" data-attr-val="' + esc(row.key) + '">' + row.val + bonusHtml + "</strong>" +
+        '<div class="hv-prof-attr-btns">' +
+          '<button type="button" class="hv-prof-add-btn" data-act="profile-add-attr" data-attr="' + esc(row.key) + '" data-delta="1"' +
+          (row.canAdd1 ? "" : " disabled") + ' aria-label="Cộng 1 điểm ' + esc(row.label) + '">+</button>' +
+          btn5Html +
         "</div>" +
-        '<div class="hv-hub-eqcol">' + rightEq.map(eqSlotHtml).join("") + "</div>" +
+      "</div>";
+    }).join("");
+
+    return '<div class="hv-prof-wrap">' +
+      '<div class="hv-prof-primary">' +
+        '<section class="hv-prof-card hv-prof-realm-card" aria-label="Cảnh giới và Đột phá">' +
+          '<div class="hv-prof-head-row">' +
+            '<div class="hv-prof-head-info">' +
+              '<h4 class="hv-prof-charname">' + titleTag + esc(s.charName || "Đạo Hữu") + "</h4>" +
+              '<div class="hv-prof-realm-name" data-el="profileRealm">' + esc(m.realmName) + ' <span class="hv-prof-origin">• ' + esc(originLabel) + "</span></div>" +
+            "</div>" +
+          "</div>" +
+          '<div class="hv-prof-xp-block">' +
+            '<div class="hv-prof-xp-meta"><span>Tiến độ Tu Vi</span><strong data-el="profileXpText">' + bt.xp + " / " + bt.xpReq + " (" + bt.xpPct + "%)</strong></div>" +
+            '<div class="hv-prof-xp-track" role="progressbar" aria-valuenow="' + bt.xpPct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + bt.xpPct + '%"></i></div>' +
+          "</div>" +
+          '<div class="hv-prof-bt-row">' +
+            '<button type="button" class="hv-prof-bt-btn' + (bt.canBreak ? " is-ready" : " is-locked") + '" data-act="profile-breakthrough" data-el="profileBreakthroughBtn"' +
+              (bt.canBreak ? "" : " disabled") + '>Đột Phá</button>' +
+            '<div class="hv-prof-bt-reason' + (bt.canBreak ? " is-ready" : "") + '" data-el="profileBreakthroughReason">' + esc(bt.reason) + "</div>" +
+          "</div>" +
+        "</section>" +
+        '<section class="hv-prof-card hv-prof-stats-card" aria-label="Chỉ số và cộng điểm">' +
+          '<div class="hv-prof-stats-head">' +
+            '<span class="hv-prof-sec-title">Chỉ Số &amp; Cộng Điểm</span>' +
+            '<span class="hv-prof-free-pts' + (freePts > 0 ? " has-points" : "") + '" data-el="profileFreePts">Điểm chưa cộng: <strong>' + freePts + "</strong></span>" +
+          "</div>" +
+          (derivedHtml ? '<div class="hv-prof-derived-strip" data-el="profileDerived">' + derivedHtml + "</div>" : "") +
+          '<div class="hv-prof-attr-grid">' + allocRowsHtml + "</div>" +
+        "</section>" +
       "</div>" +
-      '<div class="hv-hub-scroll">' +
-        '<div class="hv-hub-scroll-top">' +
-          '<div><h4 class="hv-hub-charname">' + titleTag + esc(s.charName || "Đạo Hữu") + "</h4>" +
-          '<div class="hv-hub-sub">' + esc(m.realmName) + " • Xuất thân: " + esc((global.PROFESSION_SYSTEM && typeof global.PROFESSION_SYSTEM.getOriginLabel === "function" && typeof gameState !== "undefined") ? global.PROFESSION_SYSTEM.getOriginLabel(gameState) : "Tán Tu") + "</div></div>" +
-        "</div>" +
-        '<div class="hv-hub-pbars">' +
-          '<div class="hv-hub-pbar"><span>Sinh Lực</span><div class="hv-hub-track is-hp"><i style="width:' + pct(s.hp || 0, s.maxHp || 100) + '"></i></div><b>' + Math.ceil(s.hp || 0) + "/" + Math.ceil(s.maxHp || 100) + "</b></div>" +
-          '<div class="hv-hub-pbar"><span>Minh Tâm</span><div class="hv-hub-track is-mind"><i style="width:' + pct(s.mind || 0, 100) + '"></i></div><b>' + Math.floor(s.mind || 0) + "%</b></div>" +
-          '<div class="hv-hub-pbar"><span>Tu Vi</span><div class="hv-hub-track is-xp"><i style="width:' + pct(m.xp || 0, m.xpReq || 1) + '"></i></div><b>' + Math.floor(m.xp || 0) + "/" + Math.ceil(m.xpReq || 1) + "</b></div>" +
-          '<div class="hv-hub-pbar"><span>Suy Tàn</span><div class="hv-hub-track is-decay"><i style="width:' + pct(s.decayRatio || 0, 1) + '"></i></div><b>' + decayPct + "%</b></div>" +
-        "</div>" +
-        '<div class="hv-hub-stats">' +
-          '<div class="hv-hub-statcol">' + (m.statsLeft || []).map(statRowHtml).join("") + "</div>" +
-          '<div class="hv-hub-statcol">' + (m.statsRight || []).map(statRowHtml).join("") + "</div>" +
-        "</div>" +
-      "</div>" +
-      '<div class="hv-hub-sidecol">' +
-        '<div class="hv-hub-bagua">' +
-          '<div class="hv-hub-bagua-ring"><img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' + taintRingSvg(gt, mt, "hv-bagua-svg") + "</div>" +
-          '<div class="hv-hub-bagua-lbl"><span>Dị Hóa <b class="is-di">' + mt + '%</b></span><span>Quỷ Hóa <b class="is-quy">' + gt + "%</b></span></div>" +
-        "</div>" +
-        '<div class="hv-hub-qbox">' +
-          '<div class="hv-hub-qhead"><span>Ô Nhanh (6)</span><button type="button" class="hv-hub-qedit" data-act="tab" data-tab="slots">Gán</button></div>' +
-          '<div class="hv-hub-qgrid">' + quick6 + "</div>" +
+      '<div class="hv-prof-secondary">' +
+        '<section class="hv-prof-card hv-prof-info-card" aria-label="Thông tin phụ">' +
+          '<div class="hv-prof-sec-title">Căn Cơ · Công Pháp · Thương Tích</div>' +
+          '<div class="hv-prof-ro-list">' +
+            '<div class="hv-prof-ro-item"><span>Linh Căn</span><strong>' + esc(secInfo.rootText) + "</strong></div>" +
+            '<div class="hv-prof-ro-item"><span>Tính Trạng</span><strong>' + esc(secInfo.traitText) + "</strong></div>" +
+            '<div class="hv-prof-ro-item"><span>Công Pháp</span><strong>' + esc(secInfo.manualsText) + "</strong></div>" +
+            '<div class="hv-prof-ro-item"><span>Thương Tích &amp; Đan Độc</span><strong>' + esc(secInfo.injuryText) + "</strong></div>" +
+            '<div class="hv-prof-ro-item"><span>Minh Tâm / Suy Tàn</span><strong>' + Math.floor(s.mind || 0) + "% • Suy Tàn " + decayPct + "%</strong></div>" +
+          "</div>" +
+        "</section>" +
+        '<div class="hv-prof-extras">' +
+          '<div class="hv-hub-charcol">' +
+            '<div class="hv-hub-eqcol">' + leftEq.map(eqSlotHtml).join("") + "</div>" +
+            '<div class="hv-hub-arch-wrap">' +
+              '<div class="hv-hub-arch"><img src="assets/sprites/player/idle.png" class="hv-hub-char-img" alt="" draggable="false"></div>' +
+              '<div class="hv-hub-arch-cap">' + esc(m.realmName) + "</div>" +
+            "</div>" +
+            '<div class="hv-hub-eqcol">' + rightEq.map(eqSlotHtml).join("") + "</div>" +
+          "</div>" +
+          '<div class="hv-hub-sidecol">' +
+            '<div class="hv-hub-bagua">' +
+              '<div class="hv-hub-bagua-ring"><img src="' + UI_SPR.yinyang + '" class="hv-yy-img" alt="" draggable="false">' + taintRingSvg(gt, mt, "hv-bagua-svg") + "</div>" +
+              '<div class="hv-hub-bagua-lbl"><span>Dị Hóa <b class="is-di">' + mt + '%</b></span><span>Quỷ Hóa <b class="is-quy">' + gt + "%</b></span></div>" +
+            "</div>" +
+            '<div class="hv-hub-qbox">' +
+              '<div class="hv-hub-qhead"><span>Ô Nhanh (6)</span><button type="button" class="hv-hub-qedit" data-act="tab" data-tab="slots">Gán</button></div>' +
+              '<div class="hv-hub-qgrid">' + quick6 + "</div>" +
+            "</div>" +
+          "</div>" +
         "</div>" +
       "</div>" +
     "</div>";
@@ -599,8 +672,24 @@
     var slotTabSig = v.tab === "slots"
       ? (v.slots.map(function (x) { return x.id || ""; }).join(",") + "|" + (v.skillOptions || []).length + "|" + (v.consumableOptions || []).length)
       : "";
+    var bt = m.breakthrough || {};
+    var sec = m.secondaryInfo || {};
     var profileSig = v.tab === "profile"
-      ? [s.charName || "", v.titleId || "", Math.ceil(s.hp || 0), Math.ceil(s.maxHp || 0), Math.floor(s.mind || 0), Math.floor(s.ghostTaint || 0), Math.floor(s.mutTaint || 0), Math.round((s.decayRatio || 0) * 100), m.realmName, Math.floor(m.xp || 0), Math.ceil(m.xpReq || 0), (m.equipped6 || []).map(function (e) { return e.label; }).join(","), v.slots.map(function (x) { return x.id || ""; }).join(","), ld && ld.hasBadge ? 1 : 0].join("|")
+      ? [
+          s.charName || "", v.titleId || "",
+          Math.ceil(s.hp || 0), Math.ceil(s.maxHp || 0), Math.floor(s.mind || 0),
+          Math.floor(s.ghostTaint || 0), Math.floor(s.mutTaint || 0), Math.round((s.decayRatio || 0) * 100),
+          m.realmName, Math.floor(m.xp || 0), Math.ceil(m.xpReq || 0),
+          bt.xpPct || 0, bt.canBreak ? 1 : 0, bt.reason || "",
+          Math.floor(m.freeAttrPoints || 0),
+          (m.allocAttrs || []).map(function (r) { return r.key + ":" + r.val + ":" + r.bonus + ":" + (r.canAdd1 ? 1 : 0) + (r.canAdd5 ? 1 : 0); }).join(","),
+          (m.derivedSummary || []).map(function (d) { return d.label + ":" + d.val; }).join(","),
+          sec.rootText || "", sec.traitText || "", sec.manualsText || "", sec.injuryText || "",
+          m.hasBadge ? 1 : 0,
+          (m.equipped6 || []).map(function (e) { return e.label; }).join(","),
+          v.slots.map(function (x) { return x.id || ""; }).join(","),
+          ld && ld.hasBadge ? 1 : 0
+        ].join("|")
       : "";
     var gardenSig = v.tab === "garden" && ld
       ? [ld.linhThach, ld.purifyCount, ld.selectedSeed, ld.notice, ld.seeds.map(function (x) { return x.count; }).join(","), ld.plots.map(function (p) { return p.unlocked + ":" + p.state + ":" + p.pct + ":" + p.remText + ":" + p.isWet; }).join(";")].join("|")
@@ -647,15 +736,16 @@
     if (ui.els.hubTitle) ui.els.hubTitle.textContent = titles[v.tab] || "GIAO DIỆN TỔNG";
 
     var bodyTarget = ui.els.bodyMain || ui.els.body;
-    if (ui.lastTab !== v.tab || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
+    var tabChanged = ui.lastTab !== v.tab;
+    if (tabChanged || (v.tab === "slots" && slotTabSig !== ui.lastSlotTabSig) || (v.tab === "profile" && profileSig !== ui.lastProfileSig) || (v.tab === "garden" && gardenSig !== ui.lastGardenSig)) {
       ui.lastTab = v.tab;
       ui.lastSlotTabSig = slotTabSig;
       ui.lastProfileSig = profileSig;
       ui.lastGardenSig = gardenSig;
       ui.els.tabs.innerHTML = hubRailHtml(v);
       if (!isEmbedded && bodyTarget) bodyTarget.innerHTML = bodyHtml(v);
-      if (!isEmbedded && ui.els.body) ui.els.body.scrollTop = 0;
-      if (isEmbedded && ui.els.embedded) ui.els.embedded.scrollTop = 0;
+      if (tabChanged && !isEmbedded && ui.els.body) ui.els.body.scrollTop = 0;
+      if (tabChanged && isEmbedded && ui.els.embedded) ui.els.embedded.scrollTop = 0;
     } else if (v.tab === "status" && bodyTarget) {
       var mk = bodyTarget.querySelector('[data-el="marks"]');
       if (mk) mk.innerHTML = marksHtml(v);

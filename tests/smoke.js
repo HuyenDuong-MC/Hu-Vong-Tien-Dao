@@ -1254,5 +1254,66 @@ test("19. Gói 4.2b (?v=9.15.0): craft-config, adapter brew, tương thích star
   assert.strictEqual(oldSaveSanitized.vatSlots["0"].craftDiBienResist, 0);
 });
 
+test("20. Tab Hồ Sơ (?v=9.15.1): save cũ thiếu trường không crash, nút Đột Phá mờ/sáng kèm lý do, cộng điểm trừ đúng freeAttrPoints & tăng chỉ số", () => {
+  if (!sandbox.HUD2D_UI) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, "js/hud-2d-ui.js"), "utf8"), ctx, { filename: "js/hud-2d-ui.js" });
+  }
+  if (!sandbox.HUD2D_CONTROLLER) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, "js/hud-2d-controller.js"), "utf8"), ctx, { filename: "js/hud-2d-controller.js" });
+  }
+  const ctrl = sandbox.HUD2D_CONTROLLER;
+  assert(ctrl && typeof ctrl.buildHubMeta === "function", "HUD2D_CONTROLLER.buildHubMeta must exist");
+
+  // 1) Save cũ tối giản thiếu nhiều trường phụ -> không crash
+  const legacySave = { branchId: "luyen-khi", realmIndex: 0, xp: 10, hp: 80, maxHp: 100 };
+  const legacyMeta = ctrl.buildHubMeta(legacySave);
+  assert(legacyMeta && legacyMeta.breakthrough, "buildHubMeta must return breakthrough info on legacy save");
+  assert.strictEqual(legacyMeta.breakthrough.canBreak, false, "Legacy save with low xp cannot break through");
+  assert(legacyMeta.breakthrough.reason && legacyMeta.breakthrough.reason.length > 0, "Locked breakthrough must include reason");
+  assert.strictEqual(legacyMeta.freeAttrPoints, 0);
+  assert(Array.isArray(legacyMeta.allocAttrs) && legacyMeta.allocAttrs.length === 8, "Must expose 8 allocatable attrs");
+
+  // 2) Đột phá: thiếu điều kiện -> mờ + lý do; đủ Tâm Pháp + Tu Vi -> sáng
+  const st = vm.runInContext(`
+    gameState = createInitialState();
+    gameState.initialized = true;
+    gameState.started = true;
+    gameState.branchId = "luyen-khi";
+    gameState.realmIndex = 0;
+    gameState.xp = 5;
+    gameState.freeAttrPoints = 7;
+    gameState;
+  `, ctx);
+  const lockedMeta = ctrl.buildHubMeta(st);
+  assert.strictEqual(lockedMeta.breakthrough.canBreak, false, "Insufficient XP/mind-method must keep breakthrough locked");
+  assert(lockedMeta.breakthrough.reason.length > 0, "Locked state must provide clear reason");
+  assert.strictEqual(lockedMeta.hasBadge, true, "Profile badge must be active when freeAttrPoints > 0");
+
+  // Cấp đủ Tâm Pháp bậc 1 Viên Mãn (80%+) và đủ Tu Vi
+  const readyMeta = vm.runInContext(`
+    const cat = MIND_METHODS_CATALOG;
+    const firstLk = cat.list.find((m) => m.branch === "luyen-khi" && m.gradeRank >= 1);
+    if (!gameState.mindMethods.includes(firstLk.id)) gameState.mindMethods.push(firstLk.id);
+    gameState.mindMethodMastery[firstLk.id] = firstLk.cap;
+    gameState.xp = Math.max(999, Number(getCurrentRealm().xpReq || 50) + 10);
+    HUD2D_CONTROLLER.buildHubMeta(gameState);
+  `, ctx);
+  assert.strictEqual(readyMeta.breakthrough.canBreak, true, "Met Mind Method gate + XP must unlock breakthrough");
+
+  // 3) Cộng điểm (+1 và +5) trừ đúng freeAttrPoints & tăng đúng chỉ số + chỉ số dẫn xuất
+  const beforeSucManh = Number(st.attrs.sucManh);
+  const beforeAtk = vm.runInContext("computeBasicAttackPower(gameState)", ctx);
+  const spent1 = ctrl.onProfileAddAttr("sucManh", 1);
+  assert.strictEqual(spent1, 1, "+1 must spend 1 freeAttrPoint");
+  assert.strictEqual(st.freeAttrPoints, 6, "freeAttrPoints must decrement 7 -> 6");
+  assert(Number(st.attrs.sucManh) > beforeSucManh, "sucManh must increase after +1");
+
+  const spent5 = ctrl.onProfileAddAttr("sucManh", 5);
+  assert.strictEqual(spent5, 5, "+5 must spend 5 freeAttrPoints");
+  assert.strictEqual(st.freeAttrPoints, 1, "freeAttrPoints must decrement 6 -> 1");
+  const afterAtk = vm.runInContext("computeBasicAttackPower(gameState)", ctx);
+  assert(afterAtk > beforeAtk, `Derived ATK must increase after allocating sucManh (${beforeAtk} -> ${afterAtk})`);
+});
+
 console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
 process.exit(failed > 0 ? 1 : 0);

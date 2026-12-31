@@ -315,21 +315,71 @@
     });
   }
 
+  function computeBreakthroughInfo(g, realmObj, xp, xpReq) {
+    var realms = typeof getBranchRealms === "function"
+      ? getBranchRealms()
+      : (typeof CULTIVATION_DATA !== "undefined" && CULTIVATION_DATA.realmsByBranch && g
+        ? (CULTIVATION_DATA.realmsByBranch[g.branchId] || CULTIVATION_DATA.realmsByBranch["luyen-khi"] || [])
+        : []);
+    var realmIdx = Math.max(0, Math.floor(num(g && g.realmIndex, 0)));
+    var atMax = realms.length > 0 ? realmIdx >= realms.length - 1 : false;
+    var xpPct = xpReq > 0 ? Math.max(0, Math.min(100, Math.round((xp / xpReq) * 100))) : 0;
+    var isDead = Boolean(g && (g.isDead || num(g.hp, 1) <= 0));
+    var lockedBtns = g && Array.isArray(g.lockedButtonIds) ? g.lockedButtonIds : [];
+    var mindGate = (!atMax && g && typeof MIND_METHODS_SYSTEM !== "undefined" && typeof MIND_METHODS_SYSTEM.checkBreakthroughGate === "function")
+      ? MIND_METHODS_SYSTEM.checkBreakthroughGate(g, realmIdx, realmObj)
+      : { ok: true, progressPct: 100, requiredGradeName: "Hạ", reason: "" };
+    var hasXp = xp >= xpReq;
+    var blockedReason = "";
+    if (isDead) blockedReason = "Đạo hữu đã tử trận, không thể đột phá";
+    else if (g && g.nguyenAnhChoice === "pending") blockedReason = "Cần hoàn tất lựa chọn Nguyên Anh trước khi đột phá";
+    else if (g && g.activeTribulation) blockedReason = "Đang trong Thiên Kiếp, không thể bấm đột phá";
+    else if (g && g.activeMinigame) blockedReason = "Đang trong sự kiện đặc biệt, hãy hoàn tất trước";
+    else if (lockedBtns.indexOf("btn-breakthrough") !== -1) blockedReason = "Đột phá đang tạm khóa bởi trạng thái cản";
+
+    var blocked = Boolean(blockedReason);
+    var canBreak = Boolean(g && !atMax && mindGate.ok && hasXp && !blocked);
+    var reason = "";
+    if (atMax) {
+      reason = "Đã đạt cảnh giới tối đa hiện tại";
+    } else if (blockedReason) {
+      reason = blockedReason;
+    } else if (!mindGate.ok) {
+      reason = "Cần Tâm Pháp " + (mindGate.requiredGradeName || "Hạ") + "+ Viên Mãn (" + Math.floor(num(mindGate.progressPct, 0)) + "%/80%)";
+    } else if (!hasXp) {
+      var missingXp = Math.max(1, Math.ceil(xpReq - xp));
+      reason = "Còn thiếu " + missingXp + " Tu Vi (" + Math.floor(xp) + "/" + Math.ceil(xpReq) + ")";
+    } else {
+      reason = "Đủ điều kiện • Bấm Đột Phá ngay";
+    }
+    return {
+      xp: Math.floor(xp),
+      xpReq: Math.ceil(xpReq),
+      xpPct: xpPct,
+      atMax: atMax,
+      canBreak: canBreak,
+      blocked: blocked,
+      reason: reason
+    };
+  }
+
   function buildHubMeta(g) {
-    var realmName = "Phàm Thai", xp = 0, xpReq = 50;
+    var realmName = "Phàm Thai", xp = 0, xpReq = 50, realmObj = null;
     if (g) {
       xp = Math.max(0, num(g.xp, 0));
       if (typeof getCurrentRealm === "function") {
-        var r = getCurrentRealm(g);
-        if (r) {
-          realmName = typeof getUiRealmTitle === "function" ? getUiRealmTitle(r) : (r.name || realmName);
-          xpReq = Math.max(1, num(r.xpReq || r.xpRequired || r.reqXp || r.needXp, 50));
+        realmObj = getCurrentRealm(g);
+        if (realmObj) {
+          realmName = typeof getUiRealmTitle === "function" ? getUiRealmTitle(realmObj) : (realmObj.name || realmName);
+          xpReq = Math.max(1, num(realmObj.xpReq || realmObj.xpRequired || realmObj.reqXp || realmObj.needXp, 50));
         }
       }
     }
+    var breakthrough = computeBreakthroughInfo(g, realmObj, xp, xpReq);
+    var isDead = Boolean(g && (g.isDead || num(g.hp, 1) <= 0));
     var derived = g && typeof ATTR_SYSTEM !== "undefined" && typeof ATTR_SYSTEM.getDerived === "function"
       ? ATTR_SYSTEM.getDerived(g) : null;
-    var a = (g && g.attrs) || {};
+    var a = (g && g.attrs && typeof g.attrs === "object") ? g.attrs : {};
     var raw = (derived && derived.raw) || a;
     var effSucManh = num(raw.sucManh, num(a.sucManh, 9));
     var effCanCot = num(raw.canCot, num(a.canCot, 10));
@@ -337,6 +387,75 @@
       ? computeBasicAttackPower(g)
       : (14 + Math.round(effSucManh * 0.75 + effCanCot * 0.35));
     var critPct = Math.round(num(derived && derived.critChance, 0.05) * 100);
+    var armorPct = Math.round(num(derived && derived.armorPct, 0) * 100);
+    var dodgePct = Math.round(num(derived && derived.dodgeChance, 0) * 100);
+    var freeAttrPoints = Math.max(0, Math.floor(num(g && g.freeAttrPoints, 0)));
+    var attrCap = typeof getAttrMaxCap === "function" ? getAttrMaxCap() : 1500;
+    var attrLabels = (typeof GAME_DATA !== "undefined" && GAME_DATA.attrLabels) || {
+      khiHuyet: "Khí Huyết",
+      canCot: "Căn Cốt",
+      linhLuc: "Linh Lực",
+      triTue: "Trí Tuệ",
+      sucManh: "Sức Mạnh",
+      minhTam: "Minh Tâm",
+      tocDo: "Tốc Độ",
+      mayMan: "May Mắn"
+    };
+    var allocAttrs = Object.keys(attrLabels).map(function (key) {
+      var baseVal = Math.max(0, Math.floor(num(a[key], 0)));
+      var val = (g && typeof getEffectiveAttr === "function")
+        ? Math.round(num(getEffectiveAttr(key, g), baseVal))
+        : Math.round(num(raw[key], baseVal));
+      var bonus = Math.max(0, val - baseVal);
+      var p1 = (g && typeof computeAttrAllocPreview === "function")
+        ? computeAttrAllocPreview(key, g, 1)
+        : { pointsToSpend: (freeAttrPoints > 0 && baseVal < attrCap) ? 1 : 0, statDelta: 1 };
+      var p5 = (g && typeof computeAttrAllocPreview === "function")
+        ? computeAttrAllocPreview(key, g, 5)
+        : { pointsToSpend: (freeAttrPoints >= 5 && baseVal < attrCap) ? 5 : 0, statDelta: 5 };
+      return {
+        key: key,
+        label: attrLabels[key],
+        val: val,
+        baseVal: baseVal,
+        bonus: bonus,
+        canAdd1: !isDead && freeAttrPoints > 0 && p1.pointsToSpend > 0,
+        canAdd5: !isDead && freeAttrPoints >= 5 && p5.pointsToSpend >= 5,
+        delta1: p1.statDelta || 1,
+        delta5: p5.statDelta || 5
+      };
+    });
+    var branchRes = (g && typeof getBranchResourceSnapshot === "function") ? getBranchResourceSnapshot(g) : null;
+    var derivedSummary = [
+      { label: "HP", val: Math.ceil(num(g && g.hp, 0)) + "/" + Math.ceil(num(g && g.maxHp, 100)) },
+      { label: "ATK", val: String(baseAtk) },
+      { label: "Giáp", val: armorPct + "%" },
+      { label: "Bạo", val: critPct + "%" },
+      { label: "Né", val: dodgePct + "%" }
+    ];
+    if (branchRes && branchRes.unlocked) {
+      derivedSummary.push({ label: branchRes.label || "Khí", val: Math.floor(num(branchRes.value, 0)) + "/" + Math.ceil(num(branchRes.max, 0)) });
+    }
+    var rootText = (g && g.root && g.root.name)
+      ? (g.root.name + (g.root.quality ? " (" + g.root.quality + ")" : ""))
+      : "Chưa khai linh căn";
+    var traitText = (g && g.innateTrait && g.innateTrait.name) ? g.innateTrait.name : "Chưa có";
+    var manualsText = "Chưa trang bị";
+    if (g && typeof MANUALS_SYSTEM !== "undefined" && typeof MANUALS_SYSTEM.getEquippedManualObjects === "function") {
+      try {
+        var eqM = MANUALS_SYSTEM.getEquippedManualObjects(g) || {};
+        var mNames = ["chuTu", "khongHoa", "phuTro"].map(function (sk) { return eqM[sk] && eqM[sk].name; }).filter(Boolean);
+        if (mNames.length) manualsText = mNames.join(" • ");
+      } catch (_) {}
+    }
+    var organAvg = (g && typeof ORGAN_SYSTEM !== "undefined" && typeof ORGAN_SYSTEM.getAverage === "function")
+      ? Math.round(num(ORGAN_SYSTEM.getAverage(g), 0))
+      : 0;
+    var hasCollapse = Boolean(g && typeof ORGAN_SYSTEM !== "undefined" && typeof ORGAN_SYSTEM.hasActiveCollapse === "function" && ORGAN_SYSTEM.hasActiveCollapse(g));
+    var pillTox = Math.max(0, Math.round(num(g && g.pillToxicity, 0)));
+    var injuryText = (hasCollapse ? "⚠ Ngũ tạng suy kiệt" : (organAvg > 0 ? "Tổn thương tạng " + organAvg + "%" : "Tạng phủ ổn định")) +
+      " • Đan độc: " + pillTox + "%";
+
     var statsLeft = [
       { iconImg: "assets/ui/icons/stat-hp.png", label: "Sinh Lực", val: Math.ceil(num(g && g.maxHp, 100)) },
       { iconImg: "assets/ui/icons/stat-atk.png", label: "Công Kích", val: baseAtk },
@@ -381,7 +500,26 @@
       { side: "right", iconImg: eqIconOf(talId, "assets/ui/icons/eq-talisman.png"), label: shortLabel(eqName(talId, "Phù / Bí")), fullTitle: eqName(talId, "Phù / Bí"), filled: Boolean(talId) },
       { side: "right", iconImg: eqIconOf(bootId, "assets/ui/icons/eq-boots.png"), label: shortLabel(eqName(bootId, "Hài / Ấn")), fullTitle: eqName(bootId, "Hài / Ấn"), filled: Boolean(bootId) }
     ];
-    return { realmName: realmName, xp: xp, xpReq: xpReq, statsLeft: statsLeft, statsRight: statsRight, equipped6: equipped6 };
+    var hasBadge = Boolean(!isDead && (freeAttrPoints > 0 || breakthrough.canBreak || (g && g.nguyenAnhChoice === "pending")));
+    return {
+      realmName: realmName,
+      xp: xp,
+      xpReq: xpReq,
+      breakthrough: breakthrough,
+      freeAttrPoints: freeAttrPoints,
+      allocAttrs: allocAttrs,
+      derivedSummary: derivedSummary,
+      secondaryInfo: {
+        rootText: rootText,
+        traitText: traitText,
+        manualsText: manualsText,
+        injuryText: injuryText
+      },
+      hasBadge: hasBadge,
+      statsLeft: statsLeft,
+      statsRight: statsRight,
+      equipped6: equipped6
+    };
   }
 
   function buildCompassView(g) {
@@ -900,6 +1038,31 @@
     return false;
   }
 
+  function onProfileBreakthrough() {
+    var g = st();
+    if (!g || typeof performBreakthrough !== "function") return false;
+    performBreakthrough();
+    S.snap = fallbackSnap(st());
+    render();
+    if (typeof global.render === "function") {
+      try { global.render(); } catch (_) {}
+    }
+    return true;
+  }
+
+  function onProfileAddAttr(key, delta) {
+    var g = st();
+    if (!g || !key || typeof adjustFreeAttr !== "function") return 0;
+    var step = Math.max(1, Math.floor(num(delta, 1)));
+    var spent = adjustFreeAttr(key, step);
+    S.snap = fallbackSnap(st());
+    render();
+    if (typeof global.render === "function") {
+      try { global.render(); } catch (_) {}
+    }
+    return spent;
+  }
+
   function attach() {
     var PM = global.PIXEL_MAP, UI = global.HUD2D_UI;
     var wrap = PM && PM.getWrap ? PM.getWrap() : null;
@@ -921,6 +1084,8 @@
       onAssign: assignSlot,
       onAutofill: autofillEmptyConsumables,
       onJumpTab: jumpTab,
+      onProfileBreakthrough: onProfileBreakthrough,
+      onProfileAddAttr: onProfileAddAttr,
       onLdSelectSeed: function (seedId) { if (seedId) { S.ldSelectedSeed = seedId; render(); } },
       onLdUnlock: function (idx) { return runLdAction(function (g, E) { return E.unlockPlot(g, idx); }); },
       onLdPlant: function (idx, seedId) { return runLdAction(function (g, E) { return E.plantSeed(g, idx, seedId || S.ldSelectedSeed); }); },
@@ -987,6 +1152,9 @@
     isCompassOpen: function () { return Boolean(S.compassOpen); },
     toggleFullscreen: toggleFullscreen, isFullscreen: isFullscreen,
     openHubTab: openHubTab, assignSlot: assignSlot, autofillEmptyConsumables: autofillEmptyConsumables, jumpTab: jumpTab,
+    buildHubMeta: buildHubMeta,
+    onProfileBreakthrough: onProfileBreakthrough,
+    onProfileAddAttr: onProfileAddAttr,
     isAttached: function () { return S.attached; },
     isLinhDienTimerActive: function () { return Boolean(S.ldTimer); }
   };
