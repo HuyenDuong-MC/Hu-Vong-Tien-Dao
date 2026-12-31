@@ -348,10 +348,11 @@ const CLOUD_SERVICE = {
     const worldDecay = typeof WORLD_DECAY !== "undefined" && typeof WORLD_DECAY.getMeta === "function"
       ? WORLD_DECAY.getMeta()
       : (cloned.worldDecay || null);
+    delete cloned.saveEpoch;
     return {
       ...cloned,
       save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (cloned.save_epoch || ""),
-      saveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(cloned.saveEpoch) || 0)),
+      betaSaveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(state?.saveEpoch) || 0)),
       worldDecay,
       branch: String(cloned.branchId || "luyen-khi"),
       realmScore: this.computeRealmScore(state),
@@ -541,7 +542,8 @@ const CLOUD_SERVICE = {
         this._pendingConflict = null;
         const reqBeta = typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : 0;
         const localBeta = Math.floor(Number(gameState?.saveEpoch) || 0);
-        const staleAfterServerWipe = (reqBeta > 0 && localBeta < reqBeta) || (sameUser && localRev > 0);
+        const isValidNewBetaRun = localHasRun && (reqBeta <= 0 || localBeta >= reqBeta) && localRev === 0;
+        const staleAfterServerWipe = !isValidNewBetaRun && ((reqBeta > 0 && localBeta < reqBeta) || (sameUser && localRev > 0));
         if (staleAfterServerWipe) {
           this._handleBlockedLocalOverwrite(
             typeof BETA_SAVE_RESET_TOAST_MSG !== "undefined"
@@ -554,6 +556,16 @@ const CLOUD_SERVICE = {
           this._persistMetaToLocal();
           this.notifyDeathToCloud(gameState.deathReason || "Tọa hóa");
         } else if (localHasRun) {
+          if (isValidNewBetaRun && typeof localStorage !== "undefined") {
+            try {
+              if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
+                localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+              }
+              if (typeof BETA_SAVE_EPOCH_KEY !== "undefined" && typeof BETA_SAVE_EPOCH !== "undefined") {
+                localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
+              }
+            } catch (_) {}
+          }
           const check = this.validateLocalOverwriteAllowed(gameState, null, 0);
           if (!check.ok) {
             if (check.code === "REALM_JUMP_BLOCKED") {
@@ -562,6 +574,14 @@ const CLOUD_SERVICE = {
               this._handleBlockedLocalOverwrite(check.reason, null, false);
             }
           } else {
+            if (this._debounceTimer) {
+              if (typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+                window.clearTimeout(this._debounceTimer);
+              } else {
+                clearTimeout(this._debounceTimer);
+              }
+              this._debounceTimer = null;
+            }
             this._persistMetaToLocal();
             await this.syncNow({ reason: "initial", force: true });
             if (this._session?.user?.id !== uid) return;
@@ -827,7 +847,7 @@ const CLOUD_SERVICE = {
     const mergedRaw = {
       ...raw,
       save_epoch: typeof SAVE_EPOCH !== "undefined" ? SAVE_EPOCH : (raw.save_epoch || ""),
-      saveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(raw.saveEpoch) || 0)),
+      saveEpoch: typeof BETA_SAVE_EPOCH !== "undefined" ? BETA_SAVE_EPOCH : (Math.floor(Number(raw.betaSaveEpoch ?? raw.saveEpoch) || 0)),
       equippedTitle: eqTitle,
       unlockedTitles: [...this._unlockedTitles],
       cloudMeta: baseCloudMeta
@@ -995,6 +1015,14 @@ const CLOUD_SERVICE = {
       return { status: "RATE_LIMITED", retry_after_sec: waitSec };
     }
 
+    if (this._debounceTimer) {
+      if (typeof window !== "undefined" && typeof window.clearTimeout === "function") {
+        window.clearTimeout(this._debounceTimer);
+      } else {
+        clearTimeout(this._debounceTimer);
+      }
+      this._debounceTimer = null;
+    }
     this._syncing = true;
     this._lastSyncAttemptAt = now;
     this._lastError = "";

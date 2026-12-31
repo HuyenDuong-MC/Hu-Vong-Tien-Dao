@@ -859,6 +859,24 @@ function startGame(customName) {
   gameState.started = true;
   gameState.isDead = false;
   gameState.deathReason = "";
+  if (typeof SAVE_EPOCH !== "undefined") gameState.save_epoch = SAVE_EPOCH;
+  if (typeof BETA_SAVE_EPOCH !== "undefined") gameState.saveEpoch = BETA_SAVE_EPOCH;
+  const prevCloudMeta = gameState.cloudMeta && typeof gameState.cloudMeta === "object" ? gameState.cloudMeta : {};
+  gameState.cloudMeta = {
+    ...prevCloudMeta,
+    revision: 0,
+    lastSyncAt: 0
+  };
+  if (typeof localStorage !== "undefined") {
+    try {
+      if (typeof SAVE_EPOCH_KEY !== "undefined" && typeof SAVE_EPOCH !== "undefined") {
+        localStorage.setItem(SAVE_EPOCH_KEY, SAVE_EPOCH);
+      }
+      if (typeof BETA_SAVE_EPOCH_KEY !== "undefined" && typeof BETA_SAVE_EPOCH !== "undefined") {
+        localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
+      }
+    } catch (_) {}
+  }
   gameState.activeScenario = null;
   gameState.currentFoe = null;
   gameState.activeMinigame = null;

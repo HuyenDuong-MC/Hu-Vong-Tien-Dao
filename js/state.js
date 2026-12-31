@@ -440,6 +440,8 @@ function saveGameState(state = gameState) {
         } catch (_) {}
       }
     }
+    localStorage.setItem(SAVE_EPOCH_KEY, compact.save_epoch);
+    localStorage.setItem(BETA_SAVE_EPOCH_KEY, String(BETA_SAVE_EPOCH));
     localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(compact));
     if (typeof CLOUD_SERVICE !== "undefined" && typeof CLOUD_SERVICE.onLocalSave === "function") {
       CLOUD_SERVICE.onLocalSave(compact);

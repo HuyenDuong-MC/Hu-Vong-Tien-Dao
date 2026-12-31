@@ -1395,8 +1395,112 @@ test("21. Chuyển động mượt (?v=9.15.2): axis-separated slide, kẹp dt<=
   assert.strictEqual(vm.runInContext("gameState.saveEpoch", envBeta.ctx), 2, "gameState.saveEpoch must be 2");
   assert.strictEqual(stMock.getItem("sb-test-auth-token"), JSON.stringify({ access_token: "keep-auth" }), "Cloud wipe must preserve sb-* token");
   const payload = cs.buildSyncPayload(vm.runInContext("gameState", envBeta.ctx));
-  assert.strictEqual(payload.saveEpoch, 2, "buildSyncPayload must stamp saveEpoch = 2");
+  assert.strictEqual(payload.save_epoch, curEpochStr, "buildSyncPayload must keep string save_epoch for SQL sync_player_save");
+  assert.strictEqual(payload.betaSaveEpoch, 2, "buildSyncPayload must stamp betaSaveEpoch = 2");
+  assert.strictEqual(payload.saveEpoch, undefined, "buildSyncPayload must NOT send numeric saveEpoch (would shadow save_epoch in SQL COALESCE)");
 });
 
-console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
-process.exit(failed > 0 ? 1 : 0);
+async function runAsyncTests() {
+  async function asyncTest(name, fn) {
+    try {
+      await fn();
+      passed++;
+      console.log(`  [PASS] ${name}`);
+    } catch (err) {
+      failed++;
+      console.error(`  [FAIL] ${name}\n         ${err && err.stack ? err.stack.split("\n").slice(0, 4).join("\n         ") : err}`);
+    }
+  }
+
+  await asyncTest("22. Hotfix (?v=9.15.3): DB rỗng + Nhập Đạo (saveEpoch=2) + hydrateAccount chạy muộn không bị văng/reload; save cũ epoch=1 vẫn bị reset", async () => {
+    const stMock = makeMockStorage();
+    const curEpochStr = vm.runInContext("SAVE_EPOCH", ctx);
+    stMock.setItem("sb-test-auth-token", JSON.stringify({ access_token: "keep-auth-22" }));
+    const env = createBrowserSandbox(stMock);
+    const cs = env.ctx.CLOUD_SERVICE || vm.runInContext("CLOUD_SERVICE", env.ctx);
+
+    let reloadCalled = false;
+    env.ctx.window.location = { reload: () => { reloadCalled = true; } };
+
+    const rpcPayloads = [];
+    const mockClient = {
+      from(tbl) {
+        const q = {
+          select: () => q,
+          eq: () => q,
+          order: () => q,
+          limit: () => q,
+          maybeSingle: async () => {
+            if (tbl === "profiles") return { data: { dao_hao: "Fear", is_banned: false }, error: null };
+            if (tbl === "player_saves") return { data: null, error: null };
+            return { data: null, error: null };
+          },
+          then: (resolve) => resolve({ data: [], error: null })
+        };
+        return q;
+      },
+      async rpc(name, args) {
+        if (name === "sync_player_save") {
+          const d = (args && args.p_save_data) || {};
+          rpcPayloads.push(d);
+          // Mô phỏng chính xác COALESCE(p_save_data->>'saveEpoch', p_save_data->>'save_epoch') trong SQL live
+          const clientEpoch = String(
+            d.saveEpoch !== undefined && d.saveEpoch !== null && String(d.saveEpoch).trim() !== ""
+              ? d.saveEpoch
+              : (d.save_epoch || "")
+          ).trim();
+          if (clientEpoch !== curEpochStr) {
+            return { data: { status: "EPOCH_MISMATCH", required_save_epoch: curEpochStr }, error: null };
+          }
+          return { data: { status: "OK", revision: (args.p_expected_revision || 0) + 1, synced_at: new Date().toISOString() }, error: null };
+        }
+        return { data: [], error: null };
+      }
+    };
+
+    cs._client = mockClient;
+    cs._session = { user: { id: "u-fear-22", email: "fear@test.local" } };
+
+    // A) Người chơi bấm Nhập Đạo trước khi hydrateAccount trả về (!cloudSave)
+    vm.runInContext('startGame("Fear")', env.ctx);
+    assert.strictEqual(vm.runInContext("gameState.started", env.ctx), true, "startGame must set started=true");
+    assert.strictEqual(vm.runInContext("gameState.saveEpoch", env.ctx), 2, "startGame must stamp saveEpoch=2");
+    assert.strictEqual(vm.runInContext("gameState.cloudMeta.revision", env.ctx), 0, "startGame must reset cloudMeta.revision=0");
+    assert.strictEqual(stMock.getItem("hvtd_beta_save_epoch"), "2", "startGame must write hvtd_beta_save_epoch=2");
+
+    // Mô phỏng hydrateAccount chạy muộn / chạy lại sau khi đã Nhập Đạo
+    await cs.hydrateAccount();
+    assert.strictEqual(vm.runInContext("gameState.started", env.ctx), true, "Late hydrateAccount with !cloudSave must NOT wipe/kick fresh v2 character");
+    assert.strictEqual(vm.runInContext("gameState.saveEpoch", env.ctx), 2, "saveEpoch must remain 2");
+    assert.strictEqual(reloadCalled, false, "Must NOT trigger location.reload()");
+    assert(rpcPayloads.length >= 1, "Initial sync_player_save must have been called");
+    assert.strictEqual(rpcPayloads[0].saveEpoch, undefined, "Cloud payload must NOT include numeric saveEpoch");
+    assert.strictEqual(rpcPayloads[0].save_epoch, curEpochStr, "Cloud payload must include valid SAVE_EPOCH");
+    assert.strictEqual(rpcPayloads[0].betaSaveEpoch, 2, "Cloud payload must include betaSaveEpoch=2");
+    assert.strictEqual(cs._serverRevision, 1, "Cloud sync must succeed and bump revision to 1");
+
+    // B) Save cũ epoch=1 khi DB rỗng vẫn phải bị reset sạch, giữ sb-*
+    cs._hydratedUid = null;
+    cs._serverRevision = 0;
+    vm.runInContext(`
+      gameState = createInitialState();
+      gameState.started = true;
+      gameState.saveEpoch = 1;
+      gameState.realmIndex = 4;
+      gameState.cloudMeta = { revision: 3, userId: "u-fear-22", daoHao: "Fear", lastSyncAt: 100 };
+    `, env.ctx);
+    await cs.hydrateAccount();
+    assert.strictEqual(vm.runInContext("gameState.started", env.ctx), false, "Legacy epoch=1 save must still be reset when DB is empty");
+    assert.strictEqual(vm.runInContext("gameState.saveEpoch", env.ctx), 2, "Reset state must stamp saveEpoch=2");
+    assert.strictEqual(vm.runInContext("gameState.cloudMeta.revision", env.ctx), 0, "Reset state must reset revision=0");
+    assert.strictEqual(stMock.getItem("sb-test-auth-token"), JSON.stringify({ access_token: "keep-auth-22" }), "Must preserve sb-* auth token");
+  });
+
+  console.log(`\nKết quả: ${passed} PASS / ${failed} FAIL`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+runAsyncTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
