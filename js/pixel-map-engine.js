@@ -757,7 +757,7 @@ var pList=(pMeta&&Array.isArray(pMeta.portals))?pMeta.portals:[];
 for(var pi=0;pi<pList.length;pi++){
 var pt=pList[pi];
 if(!pt)continue;
-var hitPortal=(Number(pt.col)===pCell.col&&Number(pt.row)===pCell.row)||(Number.isFinite(Number(pt.nx))&&Number.isFinite(Number(pt.ny))&&Math.hypot(footX-Number(pt.nx)*z.worldSize.w,footY-Number(pt.ny)*z.worldSize.h)<=Number(pt.radiusPx||32));
+var hitPortal=(Number(pt.col)===pCell.col&&Number(pt.row)===pCell.row)||(Array.isArray(pt.cols)&&Array.isArray(pt.rows)&&pCell.col>=pt.cols[0]&&pCell.col<=pt.cols[1]&&pCell.row>=pt.rows[0]&&pCell.row<=pt.rows[1])||(Number.isFinite(Number(pt.nx))&&Number.isFinite(Number(pt.ny))&&Math.hypot(footX-Number(pt.nx)*z.worldSize.w,footY-Number(pt.ny)*z.worldSize.h)<=Number(pt.radiusPx||32));
 if(hitPortal){
 rt._portalCooldown=1.2;
 portalRes=pt;
