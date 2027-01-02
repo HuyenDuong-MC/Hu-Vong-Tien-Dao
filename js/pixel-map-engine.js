@@ -66,13 +66,25 @@ if(e.N&&ny<=0.20&&nx>=0.40&&nx<=0.60)return true;
 if(e.S&&ny>=0.80&&nx>=0.40&&nx<=0.60)return true;
 return false;
 }
-function canOccupy(z,px,py){
+function canOccupy(z,px,py,opts){
 if(z&&z.isLayered&&z.worldSize){
 var ww=z.worldSize.w,wh=z.worldSize.h;
 var cx=px+HIT.ox+HIT.w*0.5,cy=py+HIT.oy+HIT.h*0.5;
 var rx=8,ry=6;
 if(cx-rx<4||cy-ry<4||cx+rx>ww-4||cy+ry>wh-4)return false;
 var pts=[[cx,cy],[cx-rx,cy-ry],[cx+rx,cy-ry],[cx-rx,cy+ry],[cx+rx,cy+ry]];
+var mcd=global.MAP_COLLISION_DATA;
+if(mcd&&typeof mcd.hasActiveGrid==="function"&&mcd.hasActiveGrid(z.id)){
+var canWater=Boolean((opts&&opts.canTraverseWater)||(z&&z._canTraverseWater));
+for(var g=0;g<pts.length;g++){
+var gnx=pts[g][0]/ww,gny=pts[g][1]/wh;
+if(inOpenEdgeGate(z,gnx,gny))continue;
+var code=mcd.getCellAtWorld(z.id,pts[g][0],pts[g][1]);
+if(code===1)return false;
+if(code===2&&!canWater)return false;
+}
+return true;
+}
 for(var p=0;p<pts.length;p++){
 var nx=pts[p][0]/ww,ny=pts[p][1]/wh;
 if(z.walkableBridge&&pointInPoly(nx,ny,z.walkableBridge))continue;
@@ -91,8 +103,25 @@ return !isSolidAtTile(z,Math.floor(x0/TS),Math.floor(y0/TS))&&!isSolidAtTile(z,M
 function getSpawnPos(z){
 var sf=(z.spawn&&z.spawn.facing)||"up";
 if(z&&z.isLayered&&z.worldSize){
-var sx=Math.round((z.spawn.nx||0.5)*z.worldSize.w-(HIT.ox+HIT.w*0.5));
-var sy=Math.round((z.spawn.ny||0.6)*z.worldSize.h-(HIT.oy+HIT.h*0.5));
+var mcd=global.MAP_COLLISION_DATA;
+var spNx=(z.spawn&&z.spawn.nx)||0.5,spNy=(z.spawn&&z.spawn.ny)||0.6;
+var hasGrid=Boolean(mcd&&typeof mcd.hasActiveGrid==="function"&&mcd.hasActiveGrid(z.id));
+if(hasGrid&&typeof mcd.getMapMeta==="function"){
+var meta=mcd.getMapMeta(z.id);
+if(meta&&meta.spawn&&Number.isFinite(Number(meta.spawn.nx))&&Number.isFinite(Number(meta.spawn.ny))){
+spNx=Number(meta.spawn.nx);spNy=Number(meta.spawn.ny);
+if(meta.spawn.facing)sf=meta.spawn.facing;
+}
+}
+var sx=Math.round(spNx*z.worldSize.w-(HIT.ox+HIT.w*0.5));
+var sy=Math.round(spNy*z.worldSize.h-(HIT.oy+HIT.h*0.5));
+if(hasGrid&&!canOccupy(z,sx,sy)&&typeof mcd.findNearestWalkable==="function"){
+var safe=mcd.findNearestWalkable(z.id,sx+HIT.ox+HIT.w*0.5,sy+HIT.oy+HIT.h*0.5);
+if(safe){
+sx=Math.round(safe.x-(HIT.ox+HIT.w*0.5));
+sy=Math.round(safe.y-(HIT.oy+HIT.h*0.5));
+}
+}
 return{zoneId:z.id,x:sx,y:sy,facing:sf,layoutVersion:z.layoutVersion||1};
 }
 return{zoneId:z.id,x:z.spawn.x*TS,y:z.spawn.y*TS,facing:sf};
@@ -173,11 +202,11 @@ var dp=d-getEntityPriorityBias(e);if(d<=lim&&dp<bd){bd=dp;best=e;}
 });
 return best;
 }
-function slideAxis(z,pos,delta,isX){
+function slideAxis(z,pos,delta,isX,opts){
 if(delta===0)return{moved:0,blocked:false};
 var tx=isX?(pos.x+delta):pos.x;
 var ty=isX?pos.y:(pos.y+delta);
-if(canOccupy(z,tx,ty)){
+if(canOccupy(z,tx,ty,opts)){
 if(isX)pos.x=tx;else pos.y=ty;
 return{moved:delta,blocked:false};
 }
@@ -186,7 +215,7 @@ for(var s=0;s<MOVE_CONFIG.SLIDE_SUBSTEPS;s++){
 var mid=(lo+hi)*0.5;
 var mx=isX?(pos.x+delta*mid):pos.x;
 var my=isX?pos.y:(pos.y+delta*mid);
-if(canOccupy(z,mx,my))lo=mid;else hi=mid;
+if(canOccupy(z,mx,my,opts))lo=mid;else hi=mid;
 }
 var applied=delta*lo;
 if(applied!==0){
@@ -194,10 +223,10 @@ if(isX)pos.x+=applied;else pos.y+=applied;
 }
 return{moved:applied,blocked:true};
 }
-function moveWithSlide(z,pos,dx,dy){
+function moveWithSlide(z,pos,dx,dy,opts){
 var ox=pos.x,oy=pos.y;
-var rx=slideAxis(z,pos,dx,true);
-var ry=slideAxis(z,pos,dy,false);
+var rx=slideAxis(z,pos,dx,true,opts);
+var ry=slideAxis(z,pos,dy,false,opts);
 return{dist:Math.hypot(pos.x-ox,pos.y-oy),dx:pos.x-ox,dy:pos.y-oy,blockedX:rx.blocked,blockedY:ry.blocked};
 }
 function updateFacingStable(pos,vx,vy){
@@ -502,6 +531,12 @@ if(ex*ex+ey*ey<=1)return tz.kind;
 return"ground";
 }
 function getTerrainSpeedMult(z,px,py){
+var mcd=global.MAP_COLLISION_DATA;
+if(z&&z.isLayered&&mcd&&typeof mcd.hasActiveGrid==="function"&&mcd.hasActiveGrid(z.id)){
+var code=mcd.getCellAtWorld(z.id,px+HIT.ox+HIT.w*0.5,py+HIT.oy+HIT.h*0.5);
+if(code===3)return 0.65;
+return 1;
+}
 var kind=getWildSurfaceKind(z,px,py);
 return(kind==="river"||kind==="shallow_water"||kind==="mud")?0.85:1;
 }
@@ -685,8 +720,11 @@ if(!hasInput&&Math.hypot(curVx,curVy)<MOVE_CONFIG.STOP_EPS){curVx=0;curVy=0;}
 }
 var moved=false;
 var edgeRes=null;
+var portalRes=null;
+if(rt._portalCooldown>0)rt._portalCooldown=Math.max(0,rt._portalCooldown-dt);
+var moveOpts={canTraverseWater:Boolean(st&&st.canTraverseWater)};
 if((curVx!==0||curVy!==0)&&dt>0){
-var slide=moveWithSlide(z,pos,curVx*dt,curVy*dt);
+var slide=moveWithSlide(z,pos,curVx*dt,curVy*dt,moveOpts);
 if(slide.blockedX&&Math.abs(slide.dx)<0.05)curVx=0;
 if(slide.blockedY&&Math.abs(slide.dy)<0.05)curVy=0;
 var curSpd=Math.hypot(curVx,curVy);
@@ -705,6 +743,31 @@ edgeRes=checkEdgeCrossing(z,pos,ex,ey);
 }else{
 curVx=0;curVy=0;
 }
+var mcdStep=global.MAP_COLLISION_DATA;
+if(z&&z.isLayered&&mcdStep&&typeof mcdStep.hasActiveGrid==="function"&&mcdStep.hasActiveGrid(z.id)){
+var footX=pos.x+HIT.ox+HIT.w*0.5,footY=pos.y+HIT.oy+HIT.h*0.5;
+var footCode=mcdStep.getCellAtWorld(z.id,footX,footY);
+if(st&&typeof st==="object"){
+st.terrainEffect=footCode===3?"slow":(footCode===2?"water":null);
+}
+if(footCode===4&&!(rt._portalCooldown>0)&&moved&&typeof mcdStep.getMapMeta==="function"){
+var pMeta=mcdStep.getMapMeta(z.id);
+var pCell=mcdStep.worldToCell(footX,footY);
+var pList=(pMeta&&Array.isArray(pMeta.portals))?pMeta.portals:[];
+for(var pi=0;pi<pList.length;pi++){
+var pt=pList[pi];
+if(!pt)continue;
+var hitPortal=(Number(pt.col)===pCell.col&&Number(pt.row)===pCell.row)||(Number.isFinite(Number(pt.nx))&&Number.isFinite(Number(pt.ny))&&Math.hypot(footX-Number(pt.nx)*z.worldSize.w,footY-Number(pt.ny)*z.worldSize.h)<=Number(pt.radiusPx||32));
+if(hitPortal){
+rt._portalCooldown=1.2;
+portalRes=pt;
+break;
+}
+}
+}
+}else if(st&&typeof st==="object"&&st.terrainEffect){
+st.terrainEffect=null;
+}
 rt.velX=curVx;rt.velY=curVy;
 rt.speedRatio=spd>0?Math.min(1,Math.hypot(curVx,curVy)/spd):0;
 if(Array.isArray(rt.trail)){
@@ -722,7 +785,7 @@ var savedPos={zoneId:z.id,x:Math.round(pos.x),y:Math.round(pos.y),facing:pos.fac
 if(z&&z.isLayered)savedPos.layoutVersion=z.layoutVersion||1;
 st.pixelMapPos=savedPos;
 stepFogVeil(rt,st,dt);
-return{moved:moved,lockedReason:"",interacted:false,speedRatio:rt.speedRatio,edgeTransition:edgeRes&&!edgeRes.blocked?edgeRes:null,edgeBlocked:edgeRes&&edgeRes.blocked?edgeRes.blocked:null};
+return{moved:moved,lockedReason:"",interacted:false,speedRatio:rt.speedRatio,edgeTransition:edgeRes&&!edgeRes.blocked?edgeRes:null,edgeBlocked:edgeRes&&edgeRes.blocked?edgeRes.blocked:null,portalTransition:portalRes};
 }
 function worldToScreen(wx,wy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.worldToScreen==="function"?global.PIXEL_MAP.worldToScreen(wx,wy):null;}
 function screenToWorld(sx,sy){return global.PIXEL_MAP&&typeof global.PIXEL_MAP.screenToWorld==="function"?global.PIXEL_MAP.screenToWorld(sx,sy):null;}
