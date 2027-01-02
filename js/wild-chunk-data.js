@@ -510,12 +510,12 @@
       6: Object.freeze({ ltMin: 36, ltMax: 60, xpMult: 8 })
     }),
     carveMaterialPoolByRing: Object.freeze({
-      1: Object.freeze(["thao-pham", "phu-duoc-bach-suong-diep", "phu-duoc-xich-duong-thao"]),
-      2: Object.freeze(["thao-trung", "phu-duoc-co-mo-thao", "phu-duoc-xich-doc-dang"]),
-      3: Object.freeze(["thao-thuong", "phu-duoc-muc-nhan-qua", "phu-duoc-hoa-cot-sam"]),
-      4: Object.freeze(["thao-linh", "phu-duoc-han-tuy-lien", "herb-huyet-linh-chi"]),
-      5: Object.freeze(["thao-dia", "phu-duoc-huyen-bang-hoa", "phu-duoc-hon-anh-chi"]),
-      6: Object.freeze(["thao-thien", "phu-duoc-tich-tan-huong", "herb-quy-dien-hoa"])
+      1: Object.freeze(["thao-h0", "phu-duoc-bach-suong-diep", "phu-duoc-xich-duong-thao"]),
+      2: Object.freeze(["thao-h2", "phu-duoc-co-mo-thao", "phu-duoc-xich-doc-dang"]),
+      3: Object.freeze(["thao-h3", "phu-duoc-muc-nhan-qua", "phu-duoc-hoa-cot-sam"]),
+      4: Object.freeze(["thao-h4", "phu-duoc-han-tuy-lien", "herb-huyet-linh-chi"]),
+      5: Object.freeze(["thao-h5", "phu-duoc-huyen-bang-hoa", "phu-duoc-hon-anh-chi"]),
+      6: Object.freeze(["thao-h6", "phu-duoc-tich-tan-huong", "herb-quy-dien-hoa"])
     }),
     eliteFoeNames: Object.freeze([
       "Bia Hồn Cổ Sát",

@@ -3885,7 +3885,7 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
         lanternMindHealByRing: { 1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 10 },
         carveCostPctByRing: { 1: 0.08, 2: 0.09, 3: 0.10, 4: 0.10, 5: 0.11, 6: 0.12 },
         traceRewardByRing: { 1: { ltMin: 8, ltMax: 14, xpMult: 3 } },
-        carveMaterialPoolByRing: { 1: ["thao-pham"] },
+        carveMaterialPoolByRing: { 1: ["thao-h0"] },
         eliteFoeNames: ["Bia Hồn Cổ Sát"]
       };
   const coordParts = String(coordKey || "0,0").split(",");
@@ -4104,23 +4104,35 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
       else gameState.hp = Math.max(Math.ceil(maxRes * minSafe), curRes - costVal);
 
       markClearedTtl(steleKey, steleCfg.ttlSec || 1200);
-      const matPool = (steleCfg.carveMaterialPoolByRing && steleCfg.carveMaterialPoolByRing[ringNum]) || ["thao-pham"];
+      const matPool = (steleCfg.carveMaterialPoolByRing && steleCfg.carveMaterialPoolByRing[ringNum]) || ["thao-h0"];
+      const resolveMatName = (id) => {
+        if (typeof HERB_DATA !== "undefined" && HERB_DATA) {
+          const h = (typeof HERB_DATA.getHerbById === "function" && HERB_DATA.getHerbById(id))
+            || (typeof HERB_DATA.getAuxHerbById === "function" && HERB_DATA.getAuxHerbById(id));
+          if (h && h.name) return h.name;
+        }
+        if (typeof ITEM_DATA !== "undefined" && ITEM_DATA && Array.isArray(ITEM_DATA.smAndItems)) {
+          const it = ITEM_DATA.smAndItems.find((x) => x && x.id === id);
+          if (it && it.name) return it.name;
+        }
+        return id;
+      };
       const giveMaterial = () => {
         const matId = matPool[Math.floor(_wildPoiHash01(seed, coordKey, "bia_mat") * matPool.length) % matPool.length];
         const qty = ringNum >= 4 ? 2 : 1;
-        if (!gameState.inventory || typeof gameState.inventory !== "object") gameState.inventory = {};
-        gameState.inventory[matId] = Math.max(0, Math.floor(Number(gameState.inventory[matId] || 0))) + qty;
-        return { matId, qty };
+        if (!Array.isArray(gameState.inventory)) gameState.inventory = [];
+        for (let i = 0; i < qty; i++) gameState.inventory.push(matId);
+        return { matId, matName: resolveMatName(matId), qty };
       };
 
       // Roll 1 trong 3: 0..0.42 nguyên liệu Bách Nghệ, 0.42..0.76 tàn chương hiếm, 0.76..1.0 Linh Dị tinh anh PvE
       if (h3 < 0.42) {
         const mRes = giveMaterial();
-        const desc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khe đá nứt toác, lộ ra nguyên liệu Bách Nghệ: +${mRes.qty}× ${mRes.matId}.`;
-        addLog(`❖ [Bia Nứt • Khai Bia] Tiêu hao ${costVal} ${resLabel}, thu được +${mRes.qty}× ${mRes.matId}.`);
+        const desc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khe đá nứt toác, lộ ra nguyên liệu Bách Nghệ: +${mRes.qty}× ${mRes.matName}.`;
+        addLog(`❖ [Bia Nứt • Khai Bia] Tiêu hao ${costVal} ${resLabel}, thu được +${mRes.qty}× ${mRes.matName}.`);
         if (typeof saveGameState === "function") saveGameState(gameState);
         if (typeof render === "function") render();
-        return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material", steleKey, title: "Khai Bia Thành Công", desc, matId: mRes.matId, qty: mRes.qty };
+        return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material", steleKey, title: "Khai Bia Thành Công", desc, matId: mRes.matId, matName: mRes.matName, qty: mRes.qty };
       }
 
       if (h3 < 0.76) {
@@ -4165,11 +4177,11 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
       }
       // Fallback an toàn nếu không thể mở trận PvE lúc này
       const fbMat = giveMaterial();
-      const fbDesc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khí tức tinh anh vừa thoáng hiện liền tiêu tán, để lại +${fbMat.qty}× ${fbMat.matId}.`;
-      addLog(`❖ [Bia Nứt • Khai Bia] Khí tức tiêu tán, thu được +${fbMat.qty}× ${fbMat.matId}.`);
+      const fbDesc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khí tức tinh anh vừa thoáng hiện liền tiêu tán, để lại +${fbMat.qty}× ${fbMat.matName}.`;
+      addLog(`❖ [Bia Nứt • Khai Bia] Khí tức tiêu tán, thu được +${fbMat.qty}× ${fbMat.matName}.`);
       if (typeof saveGameState === "function") saveGameState(gameState);
       if (typeof render === "function") render();
-      return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material_fallback", steleKey, title: "Khai Bia Cổ Ấn", desc: fbDesc, matId: fbMat.matId, qty: fbMat.qty };
+      return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material_fallback", steleKey, title: "Khai Bia Cổ Ấn", desc: fbDesc, matId: fbMat.matId, matName: fbMat.matName, qty: fbMat.qty };
     }
   }
 
