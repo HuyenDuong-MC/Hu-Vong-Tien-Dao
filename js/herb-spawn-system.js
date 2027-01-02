@@ -147,6 +147,18 @@
   }
 
   function isBlockedByColliders(zone, nx, ny) {
+    if (zone && global && global.MAP_COLLISION_DATA && typeof global.MAP_COLLISION_DATA.hasActiveGrid === "function" && global.MAP_COLLISION_DATA.hasActiveGrid(zone.id)) {
+      var ww = (zone.worldSize && zone.worldSize.w) || 1600;
+      var wh = (zone.worldSize && zone.worldSize.h) || 900;
+      var px = nx * ww;
+      var py = ny * wh;
+      var pts = [[px, py], [px - 12, py], [px + 12, py], [px, py - 10], [px, py + 10]];
+      for (var p = 0; p < pts.length; p++) {
+        var code = global.MAP_COLLISION_DATA.getCellAtWorld(zone.id, pts[p][0], pts[p][1]);
+        if (code !== 0 && code !== 3) return true;
+      }
+      return false;
+    }
     var cols = (zone && Array.isArray(zone.colliders)) ? zone.colliders : [];
     var pad = 0.025;
     for (var i = 0; i < cols.length; i++) {
@@ -333,7 +345,7 @@
       var chosenNy = null;
       var fallbackNx = null;
       var fallbackNy = null;
-      for (var attempt = 0; attempt < 12; attempt++) {
+      for (var attempt = 0; attempt < 32; attempt++) {
         var nx = 0.10 + hash2D(worldSeed, ctx.cx, ctx.cy, saltPrefix + "x|" + i + "|" + attempt) * 0.80;
         var ny = 0.16 + hash2D(worldSeed, ctx.cx, ctx.cy, saltPrefix + "y|" + i + "|" + attempt) * 0.70;
         if (Math.hypot(nx - spawnNx, ny - spawnNy) < cfg.spawnAvoidRadiusNorm) continue;
