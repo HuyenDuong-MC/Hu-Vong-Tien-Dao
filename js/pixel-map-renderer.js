@@ -1091,6 +1091,23 @@ var detRand=function(salt){
   for(var hi=0;hi<s.length;hi++){h^=s.charCodeAt(hi);h=Math.imul(h,16777619)>>>0;}
   return (h>>>0)/4294967296;
 };
+var drewTplArt=false;
+var wtpl=z.wildTemplate;
+if(wtpl&&wtpl.hasArt===true&&wtpl.groundPath){
+var tplEnt=loadLayerImage(wtpl.groundPath);
+if(tplEnt&&tplEnt.status==="ready"&&tplEnt.img&&tplEnt.img.naturalHeight>0){
+ctx.save();
+ctx.imageSmoothingEnabled=true;
+if(wtpl.flipX){
+ctx.translate(tr.ww,0);
+ctx.scale(-1,1);
+}
+ctx.drawImage(tplEnt.img,0,0,tr.ww,tr.wh);
+ctx.restore();
+drewTplArt=true;
+}
+}
+if(!drewTplArt){
 var cached=getWildGroundCanvas(z,tr,wSeed,ocx,ocy,detRand);
 if(cached){
 ctx.drawImage(cached,0,0,tr.ww,tr.wh);
@@ -1100,6 +1117,7 @@ ctx.fillRect(0,0,tr.ww,tr.wh);
 }
 // Layer 2a: Vẽ cầu gỗ mục & đá nhảy phẳng nằm trên mặt nước, dưới chân nhân vật
 drawWildCrossings(ctx,z,tr);
+}
 // Vẽ props phẳng nằm sát mặt đất (đầm sương / khe hư vô); các prop đứng sẽ được Y-sort cùng nhân vật
 var props=z.props||[];
 for(var i=0;i<props.length;i++){
@@ -1181,6 +1199,7 @@ ctx.restore();
 function isChunkLanternLit(z,st){
 if(!z||!z.isWildChunk||z.isSpecialDomain||!z.outerCoord||!st)return false;
 var key=Math.trunc(z.outerCoord.cx)+","+Math.trunc(z.outerCoord.cy);
+if(st.clearedChunks&&global.OUTER_RING_GEN&&typeof global.OUTER_RING_GEN.isClearedEntry==="function"&&global.OUTER_RING_GEN.isClearedEntry(st.clearedChunks,"lantern:"+key,Date.now()))return true;
 if(typeof global.isWildLanternLit==="function")return global.isWildLanternLit(st,key);
 var wp=st.wildPois&&st.wildPois[key];
 if(!wp||wp.litCycle==null)return false;
@@ -2722,13 +2741,60 @@ return;
 }
 updateLanternTimingDom();
 }
+function openSteleChoiceDialog(info,poi,z,st){
+if(!info||!rt.stage||typeof document==="undefined")return false;
+closeLinhDiDialog();
+clearKeys();
+var box=document.createElement("div");
+box.className="hv-linhdi-modal";
+box.setAttribute("role","dialog");
+box.setAttribute("aria-label","Bia Cổ Nứt Vỡ");
+var coordTxt=z&&z.outerCoord?("["+z.outerCoord.cx+", "+z.outerCoord.cy+"]"):"";
+var carveLabel="Khai bia (-"+(info.costPct||10)+"% "+(info.resLabel||"Minh Tâm")+")";
+box.innerHTML="<div class=\"hv-linhdi-card\">"+
+"<div class=\"hv-linhdi-head\"><span class=\"hv-linhdi-tag\">BIA CỔ NỨT VỠ</span><span class=\"hv-linhdi-coord\">"+coordTxt+"</span></div>"+
+"<h3 class=\"hv-linhdi-title\"></h3>"+
+"<p class=\"hv-linhdi-desc\"></p>"+
+"<div class=\"hv-linhdi-actions\">"+
+"<button type=\"button\" class=\"hv-linhdi-btn is-primary\" data-stele-act=\"trace\">Dò vết (An toàn)</button>"+
+"<button type=\"button\" class=\"hv-linhdi-btn\" data-stele-act=\"carve\">"+carveLabel+"</button>"+
+"<button type=\"button\" class=\"hv-linhdi-btn\" data-stele-act=\"close\">Rời đi</button>"+
+"</div></div>";
+box.querySelector(".hv-linhdi-title").textContent=info.title||"Bia Cổ Nứt Vỡ";
+box.querySelector(".hv-linhdi-desc").textContent=info.desc||"";
+var carveBtn=box.querySelector('[data-stele-act="carve"]');
+if(carveBtn&&!info.canCarve){carveBtn.disabled=true;carveBtn.style.opacity="0.5";}
+box.addEventListener("pointerdown",function(ev){ev.stopPropagation();});
+box.addEventListener("click",function(ev){
+ev.stopPropagation();
+var btn=ev.target&&ev.target.closest?ev.target.closest("[data-stele-act]"):null;
+if(!btn)return;
+var act=btn.getAttribute("data-stele-act");
+closeLinhDiDialog();
+if(act==="close")return;
+if(typeof global.resolveWildPoiInteraction==="function"){
+var res=global.resolveWildPoiInteraction("bia-nut",poi.coordKey,z,{action:act,nx:poi.nx,ny:poi.ny});
+if(res&&res.ambushStarted)return;
+if(res&&(res.ok||res.alreadyDone||res.insufficient)){
+openWildPoiDialog(res,z);
+if(rt.mounted){renderFrame(st,false,0);updateHud(st,"");startLoop();}
+}
+}
+});
+rt.stage.appendChild(box);
+rt.linhDiModal=box;
+return true;
+}
 function interactWildPoi(poi,st){
 if(!poi||!rt.zone||!rt.zone.isWildChunk||rt.zone.isSpecialDomain)return false;
 if(poi.slug==="den-dau"){
 return openLanternTiming(poi,st);
 }
 if(typeof global.resolveWildPoiInteraction==="function"){
-var res=global.resolveWildPoiInteraction(poi.slug,poi.coordKey,rt.zone,{nx:poi.nx,ny:poi.ny});
+var res=global.resolveWildPoiInteraction(poi.slug,poi.coordKey,rt.zone,{action:poi.slug==="bia-nut"?"check":undefined,nx:poi.nx,ny:poi.ny});
+if(res&&res.needChoice&&poi.slug==="bia-nut"){
+return openSteleChoiceDialog(res,poi,rt.zone,st);
+}
 if(res&&res.ambushStarted){
 closeLinhDiDialog();
 return true;

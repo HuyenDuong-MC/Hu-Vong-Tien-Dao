@@ -307,6 +307,22 @@
     return out;
   }
 
+  var MAX_RUNTIME_GRIDS = 8;
+  var runtimeGrids = Object.create(null);
+  var runtimeMeta = Object.create(null);
+  var runtimeOrder = [];
+
+  function touchRuntimeOrder(mapId) {
+    var idx = runtimeOrder.indexOf(mapId);
+    if (idx !== -1) runtimeOrder.splice(idx, 1);
+    runtimeOrder.push(mapId);
+    while (runtimeOrder.length > MAX_RUNTIME_GRIDS) {
+      var oldest = runtimeOrder.shift();
+      delete runtimeGrids[oldest];
+      delete runtimeMeta[oldest];
+    }
+  }
+
   function hasAuthoredGrid(mapId) {
     var entry = mapId && maps[mapId];
     return Boolean(entry && entry.authored === true && typeof entry.rle === "string" && entry.rle.length > 0);
@@ -316,8 +332,12 @@
     return Boolean(mapId && tempOverrides[mapId] && tempOverrides[mapId].grid);
   }
 
+  function hasRuntimeGrid(mapId) {
+    return Boolean(mapId && runtimeGrids[mapId]);
+  }
+
   function hasActiveGrid(mapId) {
-    return hasTempOverride(mapId) || hasAuthoredGrid(mapId);
+    return hasTempOverride(mapId) || hasAuthoredGrid(mapId) || hasRuntimeGrid(mapId);
   }
 
   function getActiveGrid(mapId) {
@@ -325,32 +345,73 @@
     if (tempOverrides[mapId] && tempOverrides[mapId].grid) {
       return tempOverrides[mapId].grid;
     }
-    if (!hasAuthoredGrid(mapId)) return null;
-    var entry = maps[mapId];
-    var cached = decodedCache[mapId];
-    if (!cached || cached.rle !== entry.rle) {
-      cached = {
-        rle: entry.rle,
-        grid: decodeGrid(entry.rle, entry.cols || GRID_COLS, entry.rows || GRID_ROWS)
-      };
-      decodedCache[mapId] = cached;
+    if (hasAuthoredGrid(mapId)) {
+      var entry = maps[mapId];
+      var cached = decodedCache[mapId];
+      if (!cached || cached.rle !== entry.rle) {
+        cached = {
+          rle: entry.rle,
+          grid: decodeGrid(entry.rle, entry.cols || GRID_COLS, entry.rows || GRID_ROWS)
+        };
+        decodedCache[mapId] = cached;
+      }
+      return cached.grid;
     }
-    return cached.grid;
+    if (runtimeGrids[mapId]) {
+      return runtimeGrids[mapId];
+    }
+    return null;
   }
 
   function getMapMeta(mapId) {
     var base = (mapId && maps[mapId]) || null;
     var ov = (mapId && tempOverrides[mapId]) || null;
-    if (!base && !ov) return null;
+    var rtM = (mapId && runtimeMeta[mapId]) || null;
+    if (!base && !ov && !rtM) return null;
+    var isRt = Boolean(!ov && !(base && base.authored) && runtimeGrids[mapId]);
     return {
       authored: Boolean(base && base.authored),
       isTempOverride: Boolean(ov && ov.grid),
+      isRuntimeGrid: isRt,
       cols: (base && base.cols) || GRID_COLS,
       rows: (base && base.rows) || GRID_ROWS,
       tileSize: (base && base.tileSize) || TILE_SIZE,
-      spawn: (ov && ov.spawn !== undefined) ? ov.spawn : (base ? base.spawn : null),
-      portals: (ov && Array.isArray(ov.portals)) ? ov.portals : (base && Array.isArray(base.portals) ? base.portals : [])
+      spawn: (ov && ov.spawn !== undefined) ? ov.spawn : (base && base.authored ? base.spawn : (rtM && rtM.spawn !== undefined ? rtM.spawn : (base ? base.spawn : null))),
+      portals: (ov && Array.isArray(ov.portals)) ? ov.portals : (base && base.authored && Array.isArray(base.portals) ? base.portals : (rtM && Array.isArray(rtM.portals) ? rtM.portals : (base && Array.isArray(base.portals) ? base.portals : [])))
     };
+  }
+
+  function setRuntimeGrid(mapId, gridUint8, metaOpt) {
+    if (!mapId) return false;
+    if (!gridUint8) {
+      clearRuntimeGrid(mapId);
+      return true;
+    }
+    var arr = new Uint8Array(CELL_COUNT);
+    var len = Math.min(CELL_COUNT, gridUint8.length || 0);
+    for (var k = 0; k < len; k++) arr[k] = clampCode(gridUint8[k]);
+    var meta = metaOpt && typeof metaOpt === "object" ? metaOpt : {};
+    runtimeGrids[mapId] = arr;
+    runtimeMeta[mapId] = {
+      spawn: meta.spawn !== undefined ? meta.spawn : null,
+      portals: Array.isArray(meta.portals) ? meta.portals : []
+    };
+    touchRuntimeOrder(mapId);
+    return true;
+  }
+
+  function clearRuntimeGrid(mapId) {
+    if (!mapId) return;
+    delete runtimeGrids[mapId];
+    delete runtimeMeta[mapId];
+    var idx = runtimeOrder.indexOf(mapId);
+    if (idx !== -1) runtimeOrder.splice(idx, 1);
+  }
+
+  function clearAllRuntimeGrids() {
+    runtimeGrids = Object.create(null);
+    runtimeMeta = Object.create(null);
+    runtimeOrder = [];
   }
 
   function setTempOverrideGrid(mapId, grid, metaOpt) {
@@ -530,11 +591,16 @@
     cellToWorldCenter: cellToWorldCenter,
     hasAuthoredGrid: hasAuthoredGrid,
     hasTempOverride: hasTempOverride,
+    hasRuntimeGrid: hasRuntimeGrid,
     hasActiveGrid: hasActiveGrid,
     getActiveGrid: getActiveGrid,
     getMapMeta: getMapMeta,
     getCell: getCell,
     getCellAtWorld: getCellAtWorld,
+    MAX_RUNTIME_GRIDS: MAX_RUNTIME_GRIDS,
+    setRuntimeGrid: setRuntimeGrid,
+    clearRuntimeGrid: clearRuntimeGrid,
+    clearAllRuntimeGrids: clearAllRuntimeGrids,
     setTempOverrideGrid: setTempOverrideGrid,
     clearTempOverrideGrid: clearTempOverrideGrid,
     findNearestWalkable: findNearestWalkable,

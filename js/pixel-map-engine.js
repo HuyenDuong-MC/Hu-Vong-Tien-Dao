@@ -60,10 +60,15 @@ return inside;
 function inOpenEdgeGate(z,nx,ny){
 if(!z||!z.outerCoord||!z.exitEdges)return false;
 var e=z.exitEdges;
-if(e.E&&nx>=0.84&&ny>=0.40&&ny<=0.62)return true;
-if(e.W&&nx<=0.16&&ny>=0.40&&ny<=0.62)return true;
-if(e.N&&ny<=0.20&&nx>=0.40&&nx<=0.60)return true;
-if(e.S&&ny>=0.80&&nx>=0.40&&nx<=0.60)return true;
+var pe=(z.isWildChunk&&z.pathEdges)?z.pathEdges:null;
+var tE=pe&&Number.isFinite(Number(pe.E))?Number(pe.E):0.5;
+var tW=pe&&Number.isFinite(Number(pe.W))?Number(pe.W):0.5;
+var tN=pe&&Number.isFinite(Number(pe.N))?Number(pe.N):0.5;
+var tS=pe&&Number.isFinite(Number(pe.S))?Number(pe.S):0.5;
+if(e.E&&nx>=0.84&&ny>=tE-0.11&&ny<=tE+0.11)return true;
+if(e.W&&nx<=0.16&&ny>=tW-0.11&&ny<=tW+0.11)return true;
+if(e.N&&ny<=0.20&&nx>=tN-0.10&&nx<=tN+0.10)return true;
+if(e.S&&ny>=0.80&&nx>=tS-0.10&&nx<=tS+0.10)return true;
 return false;
 }
 function canOccupy(z,px,py,opts){

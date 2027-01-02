@@ -3876,11 +3876,41 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
     return gameState.linhThach;
   };
 
+  const steleCfg = (typeof WILD_CHUNK_DATA !== "undefined" && WILD_CHUNK_DATA && WILD_CHUNK_DATA.STELE_EVENTS)
+    ? WILD_CHUNK_DATA.STELE_EVENTS
+    : {
+        ttlSec: 1200,
+        lanternTtlSec: 1200,
+        minSafeRatio: 0.15,
+        lanternMindHealByRing: { 1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 10 },
+        carveCostPctByRing: { 1: 0.08, 2: 0.09, 3: 0.10, 4: 0.10, 5: 0.11, 6: 0.12 },
+        traceRewardByRing: { 1: { ltMin: 8, ltMax: 14, xpMult: 3 } },
+        carveMaterialPoolByRing: { 1: ["thao-pham"] },
+        eliteFoeNames: ["Bia Hồn Cổ Sát"]
+      };
+  const coordParts = String(coordKey || "0,0").split(",");
+  const ringNum = Math.max(1, Math.min(6, Math.max(Math.abs(Number(coordParts[0]) || 0), Math.abs(Number(coordParts[1]) || 0))));
+  const isClearedKey = (k) => {
+    if (!gameState.clearedChunks || typeof gameState.clearedChunks !== "object") return false;
+    if (typeof OUTER_RING_GEN !== "undefined" && OUTER_RING_GEN && typeof OUTER_RING_GEN.isClearedEntry === "function") {
+      return OUTER_RING_GEN.isClearedEntry(gameState.clearedChunks, k, Date.now());
+    }
+    const v = gameState.clearedChunks[k];
+    return v === true || (Number.isFinite(Number(v)) && Number(v) > Date.now());
+  };
+  const markClearedTtl = (k, ttlSec) => {
+    if (!gameState.clearedChunks || typeof gameState.clearedChunks !== "object" || Array.isArray(gameState.clearedChunks)) {
+      gameState.clearedChunks = {};
+    }
+    gameState.clearedChunks[k] = Date.now() + Math.max(60, Number(ttlSec) || 1200) * 1000;
+  };
+
   if (poiSlug === "den-dau") {
     const cost = WILD_STEALTH_CONFIG.lanternCost;
-    const lit = typeof isWildLanternLit === "function"
+    const lanternKey = "lantern:" + coordKey;
+    const lit = (typeof isWildLanternLit === "function"
       ? isWildLanternLit(gameState, coordKey, curCycle)
-      : (prev.litCycle != null && Math.floor(Number(prev.litCycle)) === curCycle);
+      : (prev.litCycle != null && Math.floor(Number(prev.litCycle)) === curCycle)) || isClearedKey(lanternKey);
     const have = getLT();
     if (opts && opts.action === "check") {
       return { ok: true, slug: "den-dau", lit, cost, have, canAfford: have >= cost, currentCycle: curCycle };
@@ -3894,10 +3924,29 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
     }
     addLT(-cost);
     gameState.wildPois[coordKey] = Object.assign({}, prev, { litCycle: curCycle, updatedAt: Date.now() });
-    addLog(`🏮 [Dẫn Hồn Đăng] Đã thắp đèn tại [${coordKey}] (-${cost} Linh Thạch). Quầng sáng ấm đẩy sương đục và thoáng lộ bóng yêu vật quanh đây!`);
+    markClearedTtl(lanternKey, steleCfg.lanternTtlSec || 1200);
+    const mindHeal = Number((steleCfg.lanternMindHealByRing && steleCfg.lanternMindHealByRing[ringNum]) || 7);
+    const curMind = Number.isFinite(Number(gameState.mind)) ? Number(gameState.mind) : 100;
+    const maxMind = Number.isFinite(Number(gameState.maxMind)) && Number(gameState.maxMind) > 0 ? Number(gameState.maxMind) : 100;
+    const nextMind = Math.min(maxMind, Math.round(curMind + (maxMind * mindHeal) / 100));
+    const mindGained = Math.max(0, nextMind - Math.round(curMind));
+    if (Number.isFinite(Number(gameState.mind))) gameState.mind = nextMind;
+    if (Number(gameState.mutTaint || 0) > 0) {
+      gameState.mutTaint = Math.max(0, Number(gameState.mutTaint) - 1);
+    }
+    addLog(`🏮 [Dẫn Hồn Đăng] Đã thắp đèn tại [${coordKey}] (-${cost} Linh Thạch). Quầng sáng ấm đẩy sương đục, hồi +${mindGained} Minh Tâm và thoáng lộ linh thảo ẩn quanh đây!`);
     if (typeof saveGameState === "function") saveGameState(gameState);
     if (typeof render === "function") render();
-    return { ok: true, slug: "den-dau", lit: true, cost, litCycle: curCycle, remainingLinhThach: getLT() };
+    return {
+      ok: true,
+      slug: "den-dau",
+      lit: true,
+      cost,
+      litCycle: curCycle,
+      mindGained,
+      lanternKey,
+      remainingLinhThach: getLT()
+    };
   }
 
   if (poiSlug === "mieu-do") {
@@ -3980,36 +4029,148 @@ function resolveWildPoiInteraction(poiSlug, coordKey, zone, opts = {}) {
   }
 
   if (poiSlug === "bia-nut") {
-    if (prev.poiDone === true) {
+    const steleKey = "stele:" + coordKey;
+    const alreadyDone = isClearedKey(steleKey) || prev.poiDone === true;
+    const costPct = Number((steleCfg.carveCostPctByRing && steleCfg.carveCostPctByRing[ringNum]) || 0.10);
+    const minSafe = Number(steleCfg.minSafeRatio || 0.15);
+    const useMind = Number.isFinite(Number(gameState.mind));
+    const maxRes = useMind
+      ? (Number.isFinite(Number(gameState.maxMind)) && Number(gameState.maxMind) > 0 ? Number(gameState.maxMind) : 100)
+      : Math.max(1, Number(gameState.maxHp) || 100);
+    const curRes = useMind ? Number(gameState.mind) : Math.max(0, Number(gameState.hp) || 0);
+    const costVal = Math.max(1, Math.round(maxRes * costPct));
+    const canCarve = (curRes - costVal) >= Math.ceil(maxRes * minSafe);
+    const resLabel = useMind ? "Minh Tâm" : "Khí Huyết";
+
+    if (alreadyDone) {
       return {
         ok: false,
         alreadyDone: true,
         slug: "bia-nut",
-        title: "Bia Đá Nứt",
-        desc: "Mặt bia rêu phong đã được chép lại văn tự cổ; quanh chân bia không còn vật gì sót lại."
+        steleKey,
+        title: "Bia Đá Nứt Đã Khai",
+        desc: "Mặt bia rêu phong đã được dò vết hoặc khai ấn trong chu kỳ này; văn tự cổ tạm lắng xuống, chờ sương mù luân chuyển mới hiện lại."
       };
     }
+
+    const action = (opts && opts.action) ? String(opts.action) : "check";
+    if (action === "check") {
+      return {
+        ok: true,
+        needChoice: true,
+        slug: "bia-nut",
+        coordKey,
+        steleKey,
+        ring: ringNum,
+        costPct: Math.round(costPct * 100),
+        costVal,
+        resLabel,
+        canCarve,
+        title: "Bia Cổ Nứt Vỡ",
+        desc: "Văn tự cổ trên mặt bia rỉ ra một luồng linh khí mờ nhạt. Ngươi có thể nhẹ nhàng dò vết an toàn hoặc mạo hiểm khai bia để đánh thức tàn ấn sâu bên trong."
+      };
+    }
+
     const h1 = _wildPoiHash01(seed, coordKey, "bia_lore");
     const h2 = _wildPoiHash01(seed, coordKey, "bia_lt");
-    const h3 = _wildPoiHash01(seed, coordKey, "bia_bonus");
+    const h3 = _wildPoiHash01(seed, coordKey, "bia_carve_roll");
     const lore = WILD_STELE_LORE[Math.floor(h1 * WILD_STELE_LORE.length) % WILD_STELE_LORE.length];
-    const lt = 10 + Math.floor(h2 * 13);
-    addLT(lt);
-    let bonusLabel = "";
-    if (h3 < 0.45) {
-      gameState.manualFragments = Math.max(0, Math.floor(Number(gameState.manualFragments || 0))) + 1;
-      bonusLabel = "+1 Mảnh Công Pháp";
-    } else {
-      const xp = 6 + floor * 4;
+
+    if (action === "trace") {
+      const tr = (steleCfg.traceRewardByRing && steleCfg.traceRewardByRing[ringNum]) || { ltMin: 10, ltMax: 18, xpMult: 4 };
+      const lt = tr.ltMin + Math.floor(h2 * Math.max(1, tr.ltMax - tr.ltMin + 1));
+      const xp = Math.max(4, floor * (tr.xpMult || 4));
+      addLT(lt);
       gameState.xp = Math.max(0, Number(gameState.xp || 0)) + xp;
-      bonusLabel = `+${xp} Tu Vi`;
+      markClearedTtl(steleKey, steleCfg.ttlSec || 1200);
+      const desc = `${lore}\n\n[Dò vết an toàn] Nhặt được +${lt} Linh Thạch, +${xp} Tu Vi.`;
+      addLog(`❖ [Bia Nứt • Dò Vết] Chép lại văn tự cổ — nhận +${lt} Linh Thạch, +${xp} Tu Vi.`);
+      if (typeof saveGameState === "function") saveGameState(gameState);
+      if (typeof render === "function") render();
+      return { ok: true, slug: "bia-nut", mode: "trace", steleKey, title: "Dò Vết Bia Cổ", desc, lore, lt, xp };
     }
-    gameState.wildPois[coordKey] = Object.assign({}, prev, { poiDone: true, updatedAt: Date.now() });
-    const desc = `${lore}\n\nNhặt được dưới chân bia: +${lt} Linh Thạch, ${bonusLabel}.`;
-    addLog(`❖ [Bia Nứt] Đọc mảnh ghi chép cổ — nhận +${lt} Linh Thạch, ${bonusLabel}.`);
-    if (typeof saveGameState === "function") saveGameState(gameState);
-    if (typeof render === "function") render();
-    return { ok: true, slug: "bia-nut", title: "Bia Cổ Nứt Vỡ", desc, lore, lt, bonusLabel };
+
+    if (action === "carve") {
+      if (!canCarve) {
+        return {
+          ok: false,
+          insufficient: true,
+          slug: "bia-nut",
+          title: "Không Đủ " + resLabel,
+          desc: `Khai bia cần tiêu hao ${costVal} ${resLabel} (${Math.round(costPct * 100)}%) và phải giữ tối thiểu ${Math.round(minSafe * 100)}% để tránh tẩu hỏa nhập ma.`
+        };
+      }
+      if (useMind) gameState.mind = Math.max(Math.ceil(maxRes * minSafe), curRes - costVal);
+      else gameState.hp = Math.max(Math.ceil(maxRes * minSafe), curRes - costVal);
+
+      markClearedTtl(steleKey, steleCfg.ttlSec || 1200);
+      const matPool = (steleCfg.carveMaterialPoolByRing && steleCfg.carveMaterialPoolByRing[ringNum]) || ["thao-pham"];
+      const giveMaterial = () => {
+        const matId = matPool[Math.floor(_wildPoiHash01(seed, coordKey, "bia_mat") * matPool.length) % matPool.length];
+        const qty = ringNum >= 4 ? 2 : 1;
+        if (!gameState.inventory || typeof gameState.inventory !== "object") gameState.inventory = {};
+        gameState.inventory[matId] = Math.max(0, Math.floor(Number(gameState.inventory[matId] || 0))) + qty;
+        return { matId, qty };
+      };
+
+      // Roll 1 trong 3: 0..0.42 nguyên liệu Bách Nghệ, 0.42..0.76 tàn chương hiếm, 0.76..1.0 Linh Dị tinh anh PvE
+      if (h3 < 0.42) {
+        const mRes = giveMaterial();
+        const desc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khe đá nứt toác, lộ ra nguyên liệu Bách Nghệ: +${mRes.qty}× ${mRes.matId}.`;
+        addLog(`❖ [Bia Nứt • Khai Bia] Tiêu hao ${costVal} ${resLabel}, thu được +${mRes.qty}× ${mRes.matId}.`);
+        if (typeof saveGameState === "function") saveGameState(gameState);
+        if (typeof render === "function") render();
+        return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material", steleKey, title: "Khai Bia Thành Công", desc, matId: mRes.matId, qty: mRes.qty };
+      }
+
+      if (h3 < 0.76) {
+        const frags = ringNum >= 5 ? 2 : 1;
+        const xp = Math.max(10, floor * (ringNum * 4 + 6));
+        gameState.manualFragments = Math.max(0, Math.floor(Number(gameState.manualFragments || 0))) + frags;
+        gameState.xp = Math.max(0, Number(gameState.xp || 0)) + xp;
+        const desc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Thần thức cảm ứng được tàn chương hiếm: +${frags} Mảnh Công Pháp, +${xp} Tu Vi!`;
+        addLog(`❖ [Bia Nứt • Khai Bia] Tiêu hao ${costVal} ${resLabel}, lĩnh ngộ +${frags} Mảnh Công Pháp, +${xp} Tu Vi.`);
+        if (typeof saveGameState === "function") saveGameState(gameState);
+        if (typeof render === "function") render();
+        return { ok: true, slug: "bia-nut", mode: "carve", outcome: "fragment", steleKey, title: "Tàn Chương Cổ Bia", desc, frags, xp };
+      }
+
+      // Nhánh 3: Linh Dị tinh anh PvE (nối qua startWildMobAmbush, fallback an toàn sang nguyên liệu)
+      const foeNames = Array.isArray(steleCfg.eliteFoeNames) && steleCfg.eliteFoeNames.length ? steleCfg.eliteFoeNames : ["Bia Hồn Cổ Sát"];
+      const foeName = foeNames[Math.floor(_wildPoiHash01(seed, coordKey, "bia_foe") * foeNames.length) % foeNames.length];
+      const eliteMob = {
+        id: `wild_stele_elite:${coordKey}:${Date.now()}`,
+        kind: "wild_mob",
+        name: foeName,
+        hint: "Linh Dị Tinh Anh",
+        nx: Number.isFinite(Number(opts.nx)) ? Number(opts.nx) : 0.5,
+        ny: Number.isFinite(Number(opts.ny)) ? Number(opts.ny) : 0.5,
+        tierMod: 1.25,
+        chunkKey: coordKey
+      };
+      let ambushStarted = false;
+      if (typeof startWildMobAmbush === "function" && zone) {
+        const ambushRes = startWildMobAmbush(eliteMob, zone, { stealthed: false });
+        if (ambushRes && ambushRes.ok) {
+          ambushStarted = true;
+          if (gameState.currentFoe) {
+            gameState.currentFoe.name = foeName;
+            gameState.currentFoe.wildMobSource = foeName;
+          }
+          addLog(`⚠ [Bia Nứt • Khai Bia] Tàn ấn vỡ vụn! ${foeName} (Tinh Anh) trỗi dậy nghênh chiến!`);
+          if (typeof saveGameState === "function") saveGameState(gameState);
+          if (typeof render === "function") render();
+          return { ok: true, slug: "bia-nut", mode: "carve", outcome: "elite_combat", steleKey, ambushStarted: true, foeName };
+        }
+      }
+      // Fallback an toàn nếu không thể mở trận PvE lúc này
+      const fbMat = giveMaterial();
+      const fbDesc = `${lore}\n\n[Khai bia • -${costVal} ${resLabel}] Khí tức tinh anh vừa thoáng hiện liền tiêu tán, để lại +${fbMat.qty}× ${fbMat.matId}.`;
+      addLog(`❖ [Bia Nứt • Khai Bia] Khí tức tiêu tán, thu được +${fbMat.qty}× ${fbMat.matId}.`);
+      if (typeof saveGameState === "function") saveGameState(gameState);
+      if (typeof render === "function") render();
+      return { ok: true, slug: "bia-nut", mode: "carve", outcome: "material_fallback", steleKey, title: "Khai Bia Cổ Ấn", desc: fbDesc, matId: fbMat.matId, qty: fbMat.qty };
+    }
   }
 
   return { ok: false, reason: "unknown_poi" };

@@ -1230,7 +1230,11 @@ hint:"Bí Cảnh: "+dom.name
 }
 }
 var layout=buildWildChunkLayout(worldSeed,chunk.cx,chunk.cy,chunk.biomeId,chunk.exitEdges,hasDomPortal,chunk.worldSize);
-return{
+var wcd2=global.WILD_CHUNK_DATA||(typeof require==="function"?(function(){try{return require("./wild-chunk-data.js");}catch(_){return null;}})():null);
+var wildTpl=(wcd2&&typeof wcd2.selectWildTemplate==="function")
+  ?wcd2.selectWildTemplate(worldSeed,chunk.cx,chunk.cy,layout.groundCluster,layout.ringTier)
+  :null;
+var wildZone={
 id:"wild:"+chunk.key,
 name:chunk.name,
 isLayered:true,
@@ -1254,6 +1258,7 @@ ringTier:layout.ringTier,
 bleedTag:layout.bleedTag,
 bleedSource:layout.bleedSource,
 archetype:layout.archetype,
+wildTemplate:wildTpl,
 pathEdges:layout.pathEdges,
 riverEdges:layout.riverEdges,
 paths:layout.paths,
@@ -1266,6 +1271,35 @@ entities:ents,
 lights:[],
 chunkData:chunk
 };
+var mcdWild=global.MAP_COLLISION_DATA||(typeof require==="function"?(function(){try{return require("./map-collision-data.js");}catch(_){return null;}})():null);
+if(mcdWild&&typeof mcdWild.setRuntimeGrid==="function"&&wcd2){
+var rtGrid=null;
+if(wildTpl&&wildTpl.hasArt&&wildTpl.template&&wildTpl.template.rle&&typeof mcdWild.decodeGrid==="function"){
+rtGrid=mcdWild.decodeGrid(wildTpl.template.rle);
+if(wildTpl.flipX&&typeof wcd2.mirrorGridX==="function")rtGrid=wcd2.mirrorGridX(rtGrid);
+}else if(typeof wcd2.rasterizeWildChunkToGrid==="function"){
+rtGrid=wcd2.rasterizeWildChunkToGrid(wildZone);
+}
+if(rtGrid){
+mcdWild.setRuntimeGrid(wildZone.id,rtGrid,{
+spawn:wildZone.spawn,
+portals:(wildTpl&&wildTpl.hasArt&&wildTpl.template&&Array.isArray(wildTpl.template.portals))?wildTpl.template.portals:[]
+});
+if(Array.isArray(wildZone.poiAnchors)&&typeof mcdWild.getCellAtWorld==="function"&&typeof mcdWild.findNearestWalkable==="function"){
+var wwW=wildZone.worldSize.w||1600,whW=wildZone.worldSize.h||900;
+for(var pai=0;pai<wildZone.poiAnchors.length;pai++){
+var pa=wildZone.poiAnchors[pai];
+if(!pa||(pa.slug!=="den-dau"&&pa.slug!=="bia-nut"))continue;
+var pCode=mcdWild.getCellAtWorld(wildZone.id,pa.nx*wwW,pa.ny*whW);
+if(pCode===1||pCode===2){
+var safePt=mcdWild.findNearestWalkable(wildZone.id,pa.nx*wwW,pa.ny*whW);
+if(safePt){pa.nx=Number(safePt.nx.toFixed(4));pa.ny=Number(safePt.ny.toFixed(4));}
+}
+}
+}
+}
+}
+return wildZone;
 }
 var WILD_PROP_SPRITES=(global.WILD_CHUNK_DATA&&global.WILD_CHUNK_DATA.PROP_DEFS)?global.WILD_CHUNK_DATA.PROP_DEFS:{
 "cay-kho":{slug:"cay-kho",url:"assets/props/cay-kho.webp",hasCustomAsset:true,h:118,anchorX:0.5,anchorY:0.94,shRx:26,shRy:8},

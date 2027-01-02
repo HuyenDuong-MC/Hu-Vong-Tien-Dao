@@ -319,6 +319,14 @@
     var saltPrefix = "herb|" + ctx.zoneOrCoordKey + "|" + slot + "|";
     var span = Math.max(0, cfg.maxNodesPerMap - cfg.minNodesPerMap);
     var count = cfg.minNodesPerMap + Math.floor(hash2D(worldSeed, ctx.cx, ctx.cy, saltPrefix + "cnt") * (span + 1));
+    if (ctx.isWild && state) {
+      var lKey = "lantern:" + ctx.cx + "," + ctx.cy;
+      var lLit = Boolean(
+        (typeof global.isWildLanternLit === "function" && global.isWildLanternLit(state, ctx.cx + "," + ctx.cy)) ||
+        (state.clearedChunks && global.OUTER_RING_GEN && typeof global.OUTER_RING_GEN.isClearedEntry === "function" && global.OUTER_RING_GEN.isClearedEntry(state.clearedChunks, lKey, now))
+      );
+      if (lLit) count = Math.min(cfg.maxNodesPerMap + 1, count + 1);
+    }
 
     var spawnNx = (zone.spawn && zone.spawn.nx != null) ? Number(zone.spawn.nx) : 0.5;
     var spawnNy = (zone.spawn && zone.spawn.ny != null) ? Number(zone.spawn.ny) : 0.5;

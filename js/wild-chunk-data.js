@@ -472,6 +472,337 @@
     })
   });
 
+  // 12 Template map hoang (4 cluster x 3 bố cục) — hasArt: false cho tới Đợt 2W.2 khi có .webp thật
+  var WILD_TEMPLATES = Object.freeze([
+    Object.freeze({ id: "ash-crossroad", cluster: "ash_earth", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ash-crossroad/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.34, ny: 0.32 }, { kind: "bia-nut", nx: 0.68, ny: 0.66 }]) }),
+    Object.freeze({ id: "ash-watchcamp", cluster: "ash_earth", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ash-watchcamp/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.28, ny: 0.64 }, { kind: "bia-nut", nx: 0.72, ny: 0.30 }]) }),
+    Object.freeze({ id: "ash-drybed", cluster: "ash_earth", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ash-drybed/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.64, ny: 0.34 }, { kind: "bia-nut", nx: 0.32, ny: 0.68 }]) }),
+    Object.freeze({ id: "marsh-boardwalk", cluster: "moss_marsh", ringMin: 1, ringMax: 6, groundPath: "assets/wild/marsh-boardwalk/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.36, ny: 0.34 }, { kind: "bia-nut", nx: 0.66, ny: 0.64 }]) }),
+    Object.freeze({ id: "marsh-shrine", cluster: "moss_marsh", ringMin: 1, ringMax: 6, groundPath: "assets/wild/marsh-shrine/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.30, ny: 0.36 }, { kind: "bia-nut", nx: 0.70, ny: 0.66 }]) }),
+    Object.freeze({ id: "marsh-stepping", cluster: "moss_marsh", ringMin: 1, ringMax: 6, groundPath: "assets/wild/marsh-stepping/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.62, ny: 0.32 }, { kind: "bia-nut", nx: 0.34, ny: 0.66 }]) }),
+    Object.freeze({ id: "ruin-alley", cluster: "ruin_brick", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ruin-alley/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.34, ny: 0.30 }, { kind: "bia-nut", nx: 0.66, ny: 0.68 }]) }),
+    Object.freeze({ id: "ruin-plaza", cluster: "ruin_brick", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ruin-plaza/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.28, ny: 0.62 }, { kind: "bia-nut", nx: 0.72, ny: 0.34 }]) }),
+    Object.freeze({ id: "ruin-archive", cluster: "ruin_brick", ringMin: 1, ringMax: 6, groundPath: "assets/wild/ruin-archive/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.64, ny: 0.30 }, { kind: "bia-nut", nx: 0.32, ny: 0.66 }]) }),
+    Object.freeze({ id: "blood-clearing", cluster: "blood_grove", ringMin: 1, ringMax: 6, groundPath: "assets/wild/blood-clearing/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.34, ny: 0.34 }, { kind: "bia-nut", nx: 0.66, ny: 0.66 }]) }),
+    Object.freeze({ id: "blood-ravine", cluster: "blood_grove", ringMin: 1, ringMax: 6, groundPath: "assets/wild/blood-ravine/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.30, ny: 0.64 }, { kind: "bia-nut", nx: 0.68, ny: 0.32 }]) }),
+    Object.freeze({ id: "blood-altar", cluster: "blood_grove", ringMin: 1, ringMax: 6, groundPath: "assets/wild/blood-altar/ground.webp", hasArt: false, rle: null, portals: Object.freeze([]), poiSlots: Object.freeze([{ kind: "den-dau", nx: 0.64, ny: 0.34 }, { kind: "bia-nut", nx: 0.32, ny: 0.66 }]) })
+  ]);
+
+  var WILD_TEMPLATE_BY_ID = Object.freeze((function () {
+    var m = {};
+    for (var i = 0; i < WILD_TEMPLATES.length; i++) m[WILD_TEMPLATES[i].id] = WILD_TEMPLATES[i];
+    return m;
+  })());
+
+  // Cấu hình Data-Driven cho Đèn Dầu Dẫn Lối & Khắc Bia Nứt (scale theo chebyshev / ringTier)
+  var STELE_EVENTS = Object.freeze({
+    ttlSec: 1200,
+    lanternTtlSec: 1200,
+    minSafeRatio: 0.15,
+    lanternMindHealByRing: Object.freeze({ 1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 10 }),
+    carveCostPctByRing: Object.freeze({ 1: 0.08, 2: 0.09, 3: 0.10, 4: 0.10, 5: 0.11, 6: 0.12 }),
+    traceRewardByRing: Object.freeze({
+      1: Object.freeze({ ltMin: 8, ltMax: 14, xpMult: 3 }),
+      2: Object.freeze({ ltMin: 12, ltMax: 20, xpMult: 4 }),
+      3: Object.freeze({ ltMin: 16, ltMax: 28, xpMult: 5 }),
+      4: Object.freeze({ ltMin: 22, ltMax: 36, xpMult: 6 }),
+      5: Object.freeze({ ltMin: 28, ltMax: 46, xpMult: 7 }),
+      6: Object.freeze({ ltMin: 36, ltMax: 60, xpMult: 8 })
+    }),
+    carveMaterialPoolByRing: Object.freeze({
+      1: Object.freeze(["thao-pham", "phu-duoc-bach-suong-diep", "phu-duoc-xich-duong-thao"]),
+      2: Object.freeze(["thao-trung", "phu-duoc-co-mo-thao", "phu-duoc-xich-doc-dang"]),
+      3: Object.freeze(["thao-thuong", "phu-duoc-muc-nhan-qua", "phu-duoc-hoa-cot-sam"]),
+      4: Object.freeze(["thao-linh", "phu-duoc-han-tuy-lien", "herb-huyet-linh-chi"]),
+      5: Object.freeze(["thao-dia", "phu-duoc-huyen-bang-hoa", "phu-duoc-hon-anh-chi"]),
+      6: Object.freeze(["thao-thien", "phu-duoc-tich-tan-huong", "herb-quy-dien-hoa"])
+    }),
+    eliteFoeNames: Object.freeze([
+      "Bia Hồn Cổ Sát",
+      "Khắc Văn Dị Ảnh",
+      "Thủ Bia U Linh",
+      "Huyết Ấn Tàn Phách"
+    ])
+  });
+
+  function _wildHash01(seed, cx, cy, salt) {
+    var g = typeof globalThis !== "undefined" ? globalThis : (typeof window !== "undefined" ? window : null);
+    if (g && g.OUTER_RING_GEN && typeof g.OUTER_RING_GEN.hash2D === "function") {
+      return g.OUTER_RING_GEN.hash2D(seed, cx, cy, salt);
+    }
+    var s = String(Math.trunc(Number(seed) || 1)) + "|" + String(Math.trunc(Number(cx) || 0)) + "|" + String(Math.trunc(Number(cy) || 0)) + "|" + String(salt || "");
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    h ^= h >>> 16;
+    h = Math.imul(h, 2246822507) >>> 0;
+    h ^= h >>> 13;
+    h = Math.imul(h, 3266489909) >>> 0;
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function selectWildTemplate(worldSeed, cx, cy, cluster, ringTier) {
+    var clId = (typeof cluster === "string") ? cluster : (cluster && cluster.id ? cluster.id : "ash_earth");
+    var ring = Math.max(1, Math.min(6, Math.max(Math.abs(Math.trunc(Number(cx) || 0)), Math.abs(Math.trunc(Number(cy) || 0)))));
+    if (ringTier && Number.isFinite(Number(ringTier.ring))) ring = Math.trunc(Number(ringTier.ring));
+    var pool = [];
+    for (var i = 0; i < WILD_TEMPLATES.length; i++) {
+      var tpl = WILD_TEMPLATES[i];
+      if (tpl.cluster === clId && ring >= tpl.ringMin && ring <= tpl.ringMax) {
+        pool.push(tpl);
+      }
+    }
+    if (!pool.length) {
+      for (var j = 0; j < WILD_TEMPLATES.length; j++) {
+        if (WILD_TEMPLATES[j].cluster === clId) pool.push(WILD_TEMPLATES[j]);
+      }
+    }
+    if (!pool.length) pool.push(WILD_TEMPLATES[0]);
+    var idx = Math.floor(_wildHash01(worldSeed, cx, cy, "wildTplPick") * pool.length) % pool.length;
+    var chosen = pool[idx] || WILD_TEMPLATES[0];
+    var flipX = _wildHash01(worldSeed, cx, cy, "wildTplFlipX") >= 0.5;
+    return {
+      templateId: chosen.id,
+      flipX: flipX,
+      hasArt: Boolean(chosen.hasArt),
+      groundPath: chosen.groundPath,
+      template: chosen
+    };
+  }
+
+  function mirrorGridX(grid80x45, colsOpt, rowsOpt) {
+    var cols = Number(colsOpt) || 80;
+    var rows = Number(rowsOpt) || 45;
+    var out = new Uint8Array(cols * rows);
+    if (!grid80x45 || !grid80x45.length) return out;
+    for (var r = 0; r < rows; r++) {
+      var rowOff = r * cols;
+      for (var c = 0; c < cols; c++) {
+        out[rowOff + (cols - 1 - c)] = grid80x45[rowOff + c] || 0;
+      }
+    }
+    return out;
+  }
+
+  function _distPtSeg2(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    if (l2 <= 1e-9) return Math.hypot(px - ax, py - ay);
+    var t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function _ptInPoly(nx, ny, pts) {
+    var inside = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var xi = pts[i][0], yi = pts[i][1];
+      var xj = pts[j][0], yj = pts[j][1];
+      var inter = ((yi > ny) !== (yj > ny)) && (nx < (xj - xi) * (ny - yi) / ((yj - yi) || 1e-9) + xi);
+      if (inter) inside = !inside;
+    }
+    return inside;
+  }
+
+  function rasterizeWildChunkToGrid(zone) {
+    var COLS = 80, ROWS = 45;
+    var g = new Uint8Array(COLS * ROWS);
+    if (!zone) return g;
+
+    var tzs = Array.isArray(zone.terrainZones) ? zone.terrainZones : [];
+    var crossings = Array.isArray(zone.crossings) ? zone.crossings : [];
+    var colliders = Array.isArray(zone.colliders) ? zone.colliders : [];
+    var exitEdges = zone.exitEdges || { N: true, S: true, W: true, E: true };
+    var pathEdges = zone.pathEdges || {};
+
+    // 1) Sông (2), nước nông & bùn (3)
+    for (var r = 0; r < ROWS; r++) {
+      var ny = (r + 0.5) / ROWS;
+      for (var c = 0; c < COLS; c++) {
+        var nx = (c + 0.5) / COLS;
+        var code = 0;
+        for (var zi = 0; zi < tzs.length; zi++) {
+          var tz = tzs[zi];
+          if (!tz) continue;
+          if (tz.kind === "river" && Array.isArray(tz.pts) && tz.pts.length >= 2) {
+            var halfW = (Number(tz.width) || 0.068) * 0.52;
+            for (var s = 0; s < tz.pts.length - 1; s++) {
+              if (_distPtSeg2(nx, ny, tz.pts[s][0], tz.pts[s][1], tz.pts[s + 1][0], tz.pts[s + 1][1]) <= halfW) {
+                code = 2;
+                break;
+              }
+            }
+            if (code === 2) break;
+          } else if ((tz.kind === "shallow_water" || tz.kind === "mud") && code === 0) {
+            var rx = Math.max(0.01, Number(tz.rx) || 0.06);
+            var ry = Math.max(0.01, Number(tz.ry) || 0.045);
+            if (Math.hypot((nx - tz.cx) / rx, (ny - tz.cy) / ry) <= 1.0) {
+              code = 3;
+            }
+          }
+        }
+        g[r * COLS + c] = code;
+      }
+    }
+
+    // 2) Ghi đè cầu gỗ mục & đá nhảy về 0 (đi qua tự do)
+    for (var ci = 0; ci < crossings.length; ci++) {
+      var cr = crossings[ci];
+      if (!cr) continue;
+      var crx = Math.max(0.04, Number(cr.rx) || 0.065) * 1.08;
+      var cry = Math.max(0.035, Number(cr.ry) || 0.05) * 1.08;
+      var c0 = Math.max(0, Math.floor((cr.nx - crx) * COLS));
+      var c1 = Math.min(COLS - 1, Math.ceil((cr.nx + crx) * COLS));
+      var r0 = Math.max(0, Math.floor((cr.ny - cry) * ROWS));
+      var r1 = Math.min(ROWS - 1, Math.ceil((cr.ny + cry) * ROWS));
+      for (var rr = r0; rr <= r1; rr++) {
+        for (var cc = c0; cc <= c1; cc++) {
+          var cxn = (cc + 0.5) / COLS, cyn = (rr + 0.5) / ROWS;
+          if (Math.hypot((cxn - cr.nx) / crx, (cyn - cr.ny) / cry) <= 1.05) {
+            g[rr * COLS + cc] = 0;
+          }
+        }
+      }
+    }
+
+    // 3) Chân đế props / colliders -> 1 (cứng; cong-lang-nat tách 2 trụ nên vòm giữa vẫn 0)
+    for (var ki = 0; ki < colliders.length; ki++) {
+      var col = colliders[ki];
+      if (!col) continue;
+      if (Array.isArray(col.pts) && col.pts.length >= 3) {
+        var minX = 1, maxX = 0, minY = 1, maxY = 0;
+        for (var pi = 0; pi < col.pts.length; pi++) {
+          if (col.pts[pi][0] < minX) minX = col.pts[pi][0];
+          if (col.pts[pi][0] > maxX) maxX = col.pts[pi][0];
+          if (col.pts[pi][1] < minY) minY = col.pts[pi][1];
+          if (col.pts[pi][1] > maxY) maxY = col.pts[pi][1];
+        }
+        var kc0 = Math.max(0, Math.floor(minX * COLS));
+        var kc1 = Math.min(COLS - 1, Math.ceil(maxX * COLS));
+        var kr0 = Math.max(0, Math.floor(minY * ROWS));
+        var kr1 = Math.min(ROWS - 1, Math.ceil(maxY * ROWS));
+        for (var kr = kr0; kr <= kr1; kr++) {
+          for (var kc = kc0; kc <= kc1; kc++) {
+            if (_ptInPoly((kc + 0.5) / COLS, (kr + 0.5) / ROWS, col.pts)) {
+              g[kr * COLS + kc] = 1;
+            }
+          }
+        }
+      } else if (col.x != null && col.y != null && col.w != null && col.h != null) {
+        var bc0 = Math.max(0, Math.floor(col.x * COLS));
+        var bc1 = Math.min(COLS - 1, Math.ceil((col.x + col.w) * COLS));
+        var br0 = Math.max(0, Math.floor(col.y * ROWS));
+        var br1 = Math.min(ROWS - 1, Math.ceil((col.y + col.h) * ROWS));
+        for (var br = br0; br <= br1; br++) {
+          for (var bc = bc0; bc <= bc1; bc++) {
+            g[br * COLS + bc] = 1;
+          }
+        }
+      }
+    }
+
+    // 4) Khóa biên đóng (exitEdges[dir] === false) và đảm bảo dải cửa >= 6 ô cho biên mở
+    if (!exitEdges.N) { for (var cn = 0; cn < COLS; cn++) g[cn] = 1; }
+    if (!exitEdges.S) { for (var cs = 0; cs < COLS; cs++) g[(ROWS - 1) * COLS + cs] = 1; }
+    if (!exitEdges.W) { for (var rw = 0; rw < ROWS; rw++) g[rw * COLS] = 1; }
+    if (!exitEdges.E) { for (var re = 0; re < ROWS; re++) g[re * COLS + (COLS - 1)] = 1; }
+
+    var openGates = [];
+    var carveGate = function (dir, tVal) {
+      var t = Number.isFinite(Number(tVal)) ? Number(tVal) : 0.5;
+      if (dir === "N" || dir === "S") {
+        var centerC = Math.max(4, Math.min(COLS - 5, Math.floor(t * COLS)));
+        var rStart = dir === "N" ? 0 : ROWS - 2;
+        var rEnd = dir === "N" ? 1 : ROWS - 1;
+        for (var rr2 = rStart; rr2 <= rEnd; rr2++) {
+          for (var cc2 = centerC - 3; cc2 <= centerC + 3; cc2++) {
+            if (cc2 >= 1 && cc2 <= COLS - 2) g[rr2 * COLS + cc2] = 0;
+          }
+        }
+        openGates.push({ dir: dir, col: centerC, row: dir === "N" ? 1 : ROWS - 2 });
+      } else {
+        var centerR = Math.max(4, Math.min(ROWS - 5, Math.floor(t * ROWS)));
+        var cStart = dir === "W" ? 0 : COLS - 2;
+        var cEnd = dir === "W" ? 1 : COLS - 1;
+        for (var rr3 = centerR - 3; rr3 <= centerR + 3; rr3++) {
+          for (var cc3 = cStart; cc3 <= cEnd; cc3++) {
+            if (rr3 >= 1 && rr3 <= ROWS - 2) g[rr3 * COLS + cc3] = 0;
+          }
+        }
+        openGates.push({ dir: dir, col: dir === "W" ? 1 : COLS - 2, row: centerR });
+      }
+    };
+    if (exitEdges.N) carveGate("N", pathEdges.N);
+    if (exitEdges.S) carveGate("S", pathEdges.S);
+    if (exitEdges.W) carveGate("W", pathEdges.W);
+    if (exitEdges.E) carveGate("E", pathEdges.E);
+
+    // 5) Bảo đảm spawn an toàn & chạy BFS kiểm thông từ spawn tới mọi cửa biên mở
+    var sp = zone.spawn || { nx: 0.5, ny: 0.5 };
+    var sc = Math.max(2, Math.min(COLS - 3, Math.floor((Number(sp.nx) || 0.5) * COLS)));
+    var sr = Math.max(2, Math.min(ROWS - 3, Math.floor((Number(sp.ny) || 0.5) * ROWS)));
+    for (var dsr = -1; dsr <= 1; dsr++) {
+      for (var dsc = -1; dsc <= 1; dsc++) {
+        if (g[(sr + dsr) * COLS + (sc + dsc)] === 1 || g[(sr + dsr) * COLS + (sc + dsc)] === 2) {
+          g[(sr + dsr) * COLS + (sc + dsc)] = 0;
+        }
+      }
+    }
+
+    var canStand = function (cc, rr) {
+      if (cc < 0 || cc >= COLS || rr < 0 || rr >= ROWS) return false;
+      var v = g[rr * COLS + cc];
+      return v === 0 || v === 3 || v === 4;
+    };
+    var runBfs = function () {
+      var vis = new Uint8Array(COLS * ROWS);
+      var qc = new Int16Array(COLS * ROWS);
+      var qr = new Int16Array(COLS * ROWS);
+      var head = 0, tail = 0;
+      vis[sr * COLS + sc] = 1;
+      qc[tail] = sc; qr[tail] = sr; tail++;
+      var dc4 = [1, -1, 0, 0], dr4 = [0, 0, 1, -1];
+      while (head < tail) {
+        var cc = qc[head], rr = qr[head]; head++;
+        for (var d = 0; d < 4; d++) {
+          var nc = cc + dc4[d], nr = rr + dr4[d];
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          var ni = nr * COLS + nc;
+          if (!vis[ni] && canStand(nc, nr)) {
+            vis[ni] = 1;
+            qc[tail] = nc; qr[tail] = nr; tail++;
+          }
+        }
+      }
+      return vis;
+    };
+
+    var vis = runBfs();
+    for (var gi = 0; gi < openGates.length; gi++) {
+      var gt = openGates[gi];
+      if (!vis[gt.row * COLS + gt.col]) {
+        // Mở hành lang 0 rộng 3 ô thẳng từ spawn tới cửa biên bị kẹt
+        var steps = Math.max(Math.abs(gt.col - sc), Math.abs(gt.row - sr), 1);
+        for (var stp = 0; stp <= steps; stp++) {
+          var fc = Math.round(sc + (gt.col - sc) * (stp / steps));
+          var fr = Math.round(sr + (gt.row - sr) * (stp / steps));
+          for (var dr2 = -1; dr2 <= 1; dr2++) {
+            for (var dc2 = -1; dc2 <= 1; dc2++) {
+              var nc2 = fc + dc2, nr2 = fr + dr2;
+              if (nc2 >= 1 && nc2 <= COLS - 2 && nr2 >= 1 && nr2 <= ROWS - 2) {
+                g[nr2 * COLS + nc2] = 0;
+              }
+            }
+          }
+        }
+        vis = runBfs();
+      }
+    }
+
+    return g;
+  }
+
   function getBiomeConfig(biomeId) {
     var k = String(biomeId || "");
     return Object.prototype.hasOwnProperty.call(BIOME_MAP, k)
@@ -514,6 +845,12 @@
     ARCHETYPES: ARCHETYPES,
     STRUCTURE_LIMITS: STRUCTURE_LIMITS,
     PROP_DEFS: PROP_DEFS,
+    WILD_TEMPLATES: WILD_TEMPLATES,
+    WILD_TEMPLATE_BY_ID: WILD_TEMPLATE_BY_ID,
+    STELE_EVENTS: STELE_EVENTS,
+    selectWildTemplate: selectWildTemplate,
+    mirrorGridX: mirrorGridX,
+    rasterizeWildChunkToGrid: rasterizeWildChunkToGrid,
     getBiomeConfig: getBiomeConfig,
     getClusterForBiome: getClusterForBiome,
     getRingTier: getRingTier,
