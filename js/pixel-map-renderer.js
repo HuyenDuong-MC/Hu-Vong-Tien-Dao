@@ -3389,7 +3389,7 @@ var pt=res.portalTransition;
 if(pt.targetSubZoneId){enterTownSubZone(pt.targetSubZoneId,pt.returnPos||null);}
 else if(Number.isFinite(Number(pt.toCx))&&Number.isFinite(Number(pt.toCy))){travelToCoord(Number(pt.toCx),Number(pt.toCy),{entryDir:pt.entryDir||null});}
 else if(pt.targetZoneId){setZone(pt.targetZoneId);}
-else if(pt.action==="zone_list"){global.PIXEL_MAP_ENGINE.interact({id:pt.id||"city_gate",kind:"city_gate",name:"Cổng Thành"},rt.zone,st,getLog());syncMapDrawerState();}
+else if(pt.action==="zone_list"){global.PIXEL_MAP_ENGINE.interact({id:pt.id||"city_gate",kind:"city_gate",name:pt.label||(pt.id==="city_gate"?"Cổng Thành":"Cổng Dịch Chuyển")},rt.zone,st,getLog());syncMapDrawerState();}
 }else if(res.edgeTransition){
 travelToCoord(res.edgeTransition.toCx,res.edgeTransition.toCy,{entryDir:res.edgeTransition.dir});
 }else if(res.edgeBlocked&&rt.edgeBlockedTimer<=0){
