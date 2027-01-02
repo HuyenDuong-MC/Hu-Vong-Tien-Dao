@@ -3608,3 +3608,47 @@ body.feedback-boss #event-panel {
     height: 56px;
   }
 }
+
+/* === ĐỢT 1: TĂNG TƯƠNG PHẢN THANH GỒNG SÁT CHIÊU BOSS (KHÔNG ĐỤNG .hv-alch-beat-*) === */
+.hv-boss-parry-box {
+  background: #1a1316;
+  border: 2px solid #e0524d;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.82), 0 0 16px rgba(224, 82, 77, 0.28);
+}
+
+.hv-boss-parry-head {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fff3eb;
+}
+
+.hv-boss-parry-timer {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px rgba(255, 209, 102, 0.45);
+}
+
+.hv-boss-parry-track {
+  height: 22px;
+  background: #080a0d;
+  border: 1.5px solid #6e5a5c;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+}
+
+.hv-boss-parry-fill {
+  background: linear-gradient(90deg, #b8322c, #e64c44 55%, #ff9b73);
+  box-shadow: 0 0 12px rgba(230, 76, 68, 0.55);
+}
+
+.hv-boss-parry-btn {
+  min-height: 44px;
+  border: 2px solid #ff8b80;
+  background: linear-gradient(180deg, #c73c36, #992522);
+  color: #ffffff;
+  font-size: 0.86rem;
+  letter-spacing: 0.2px;
+  box-shadow: 0 3px 12px rgba(199, 60, 54, 0.42);
+}
+

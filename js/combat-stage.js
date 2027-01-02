@@ -962,7 +962,10 @@
     const box = document.getElementById("cs-mob-telegraph");
     if (!box) return;
     box.hidden = !mobTgState.active;
-    if (!mobTgState.active) return;
+    if (!mobTgState.active) {
+      box.classList.remove("is-window");
+      return;
+    }
     const lbl = document.getElementById("cs-tg-label");
     const win = document.getElementById("cs-tg-window");
     const cur = document.getElementById("cs-tg-cursor");
@@ -974,6 +977,7 @@
     }
     if (cur) cur.style.left = Math.min(100, Math.max(0, mobTgState.progress * 100)).toFixed(1) + "%";
     const inWin = mobTgState.progress >= mobTgState.windowStart && mobTgState.progress <= mobTgState.windowEnd;
+    box.classList.toggle("is-window", inWin);
     if (btn) btn.classList.toggle("is-window", inWin);
   }
 

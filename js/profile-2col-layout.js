@@ -52,6 +52,36 @@
         white-space: nowrap !important;
         flex-shrink: 0 !important;
       }
+      #attr-list .nv-attr-cell {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+        overflow: visible !important;
+      }
+      #attr-list .nv-attr-cell > span:first-child {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: baseline !important;
+        gap: 2px 4px !important;
+        width: 100% !important;
+      }
+      #attr-list .nv-attr-cell > span:last-child {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        width: 100% !important;
+      }
+      #attr-list .nv-attr-cell > span:last-child .attr-step-btn {
+        flex: 1 1 0 !important;
+        min-width: 34px !important;
+        min-height: 34px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 4px 6px !important;
+        margin: 0 !important;
+      }
       .nv-equip-card {
         position: relative !important;
         display: flex !important;
