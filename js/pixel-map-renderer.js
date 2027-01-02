@@ -3389,6 +3389,7 @@ var pt=res.portalTransition;
 if(pt.targetSubZoneId){enterTownSubZone(pt.targetSubZoneId,pt.returnPos||null);}
 else if(Number.isFinite(Number(pt.toCx))&&Number.isFinite(Number(pt.toCy))){travelToCoord(Number(pt.toCx),Number(pt.toCy),{entryDir:pt.entryDir||null});}
 else if(pt.targetZoneId){setZone(pt.targetZoneId);}
+else if(pt.action==="zone_list"){global.PIXEL_MAP_ENGINE.interact({id:pt.id||"city_gate",kind:"city_gate",name:"Cổng Thành"},rt.zone,st,getLog());syncMapDrawerState();}
 }else if(res.edgeTransition){
 travelToCoord(res.edgeTransition.toCx,res.edgeTransition.toCy,{entryDir:res.edgeTransition.dir});
 }else if(res.edgeBlocked&&rt.edgeBlockedTimer<=0){
@@ -3741,7 +3742,7 @@ return;
 if(document.getElementById("hv-collision-editor-script"))return;
 var sc=document.createElement("script");
 sc.id="hv-collision-editor-script";
-sc.src="js/map-collision-editor.js?v=9.16.1";
+sc.src="js/map-collision-editor.js?v=9.16.2";
 sc.async=false;
 document.body.appendChild(sc);
 }

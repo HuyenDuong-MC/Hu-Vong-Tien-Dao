@@ -607,21 +607,28 @@
       ".hv-ce-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:3px;vertical-align:middle;}",
       ".hv-ce-lbl{font-size:0.64rem;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;}",
       ".hv-ce-range{flex:1;min-width:80px;accent-color:#38bdf8;}",
-      ".hv-ce-status{flex:0 0 auto;font-size:0.65rem;color:#cbd5e1;background:rgba(30,41,59,0.85);padding:4px 6px;border-radius:6px;line-height:1.3;}",
+      ".hv-ce-status{flex:0 0 auto;font-size:0.65rem;color:#cbd5e1;background:rgba(30,41,59,0.85);padding:4px 6px;border-radius:6px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".hv-ce-playbar{display:flex;align-items:center;gap:5px;background:rgba(13,16,24,0.96);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1.5px solid #4ade80;border-radius:999px;padding:4px 8px;box-shadow:0 4px 16px rgba(0,0,0,0.75);}",
       ".hv-ce-playbar .hv-ce-btn{min-height:36px;border-radius:999px;padding:4px 10px;}",
       "@media (max-height:440px){",
-        ".hv-ce-panel{width:254px;padding:5px;gap:4px;}",
+        ".hv-ce-panel{width:258px;padding:5px;gap:3px;}",
         ".hv-ce-tabs{display:flex;}",
-        ".hv-ce-body{gap:4px;}",
-        ".hv-ce-sec{gap:4px;}",
-        ".hv-ce-btn{min-height:34px;padding:3px 6px;font-size:0.66rem;}",
-        ".hv-ce-select{min-height:34px;font-size:0.7rem;}",
+        ".hv-ce-body{gap:3px;}",
+        ".hv-ce-sec{gap:3px;}",
+        ".hv-ce-row{gap:3px;}",
+        ".hv-ce-row-inline{flex-wrap:nowrap;}",
+        ".hv-ce-btn{min-height:30px;min-width:30px;padding:2px 5px;font-size:0.64rem;}",
+        ".hv-ce-select{min-height:30px;padding:2px 6px;font-size:0.68rem;}",
+        ".hv-ce-status{padding:3px 6px;font-size:0.62rem;}",
         ".hv-ce-panel[data-tab='paint'] .hv-ce-sec-file{display:none;}",
         ".hv-ce-panel[data-tab='file'] .hv-ce-sec-paint{display:none;}",
       "}"
     ].join("");
     document.head.appendChild(st);
+  }
+
+  function escAttr(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   function renderUi() {
@@ -681,11 +688,13 @@
             '<select class="hv-ce-select" data-ce-act="map">' + mapOpts + "</select>" +
             '<div class="hv-ce-row">' + codeBtns + "</div>" +
             '<div class="hv-ce-row">' + toolBtns + "</div>" +
-            '<div class="hv-ce-row">' +
-              '<span class="hv-ce-lbl" style="margin-right:2px;">Cọ:</span>' + sizeBtns +
-              '<span class="hv-ce-lbl" style="margin-left:2px;">Zoom:</span>' + zoomBtns +
+            '<div class="hv-ce-row hv-ce-row-inline">' +
+              '<span class="hv-ce-lbl" style="flex:0 0 32px;">Cọ:</span>' + sizeBtns +
             "</div>" +
-            '<div class="hv-ce-row">' +
+            '<div class="hv-ce-row hv-ce-row-inline">' +
+              '<span class="hv-ce-lbl" style="flex:0 0 32px;">Zoom:</span>' + zoomBtns +
+            "</div>" +
+            '<div class="hv-ce-row hv-ce-row-inline">' +
               '<button type="button" class="hv-ce-btn" data-ce-act="undo"' + (undoLen ? "" : " disabled") + '>↶ Undo (' + undoLen + ")</button>" +
               '<button type="button" class="hv-ce-btn" data-ce-act="redo"' + (redoLen ? "" : " disabled") + '>↷ Redo (' + redoLen + ")</button>" +
             "</div>" +
@@ -706,7 +715,7 @@
             "</div>" +
           "</div>" +
         "</div>" +
-        '<div class="hv-ce-status">' + S.statusText + "</div>" +
+        '<div class="hv-ce-status" title="' + escAttr(S.statusText) + '">' + escAttr(S.statusText) + "</div>" +
       "</div>";
   }
 
