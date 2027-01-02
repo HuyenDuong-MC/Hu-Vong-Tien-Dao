@@ -62,6 +62,8 @@
     showGrid: true,
     playtest: false,
     collapsed: false,
+    dockSide: "right",
+    activeTab: "paint",
     drafts: {},      // { [mapId]: { grid: Uint8Array, spawn: {nx,ny,facing}|null, portals: [] } }
     undoStack: {},   // { [mapId]: Uint8Array[] }
     redoStack: {},   // { [mapId]: Uint8Array[] }
@@ -440,13 +442,37 @@
         portals: Array.isArray(obj.portals) ? obj.portals : []
       };
       S.mapId = targetId;
+      S.zoom = 1;
+      S.camX = 0;
+      S.camY = 0;
+      if (pm() && typeof pm().setZone === "function") {
+        pm().setZone(targetId);
+      }
       saveDraftsToStorage();
       syncRendererOverlay();
-      setStatus("Đã nhập JSON cho map " + targetId);
+      setStatus("Đã nhập JSON cho map " + (MAP_LABELS[targetId] || targetId));
       renderUi();
       return true;
     }
     return false;
+  }
+
+  function toggleDock(sideOpt) {
+    S.dockSide = (sideOpt === "left" || sideOpt === "right")
+      ? sideOpt
+      : (S.dockSide === "right" ? "left" : "right");
+    if (S.root) {
+      S.root.classList.toggle("is-dock-left", S.dockSide === "left");
+    }
+    setStatus(S.dockSide === "left" ? "Đã neo panel sang trái" : "Đã neo panel sang phải");
+    renderUi();
+    return S.dockSide;
+  }
+
+  function setTab(tabId) {
+    S.activeTab = tabId === "file" ? "file" : "paint";
+    renderUi();
+    return S.activeTab;
   }
 
   function setStatus(txt) {
@@ -561,13 +587,19 @@
     var st = document.createElement("style");
     st.id = STYLE_ID;
     st.textContent = [
-      "#" + ROOT_ID + "{position:fixed;top:6px;right:6px;z-index:9950;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#f1f5f9;pointer-events:auto;}",
+      "#" + ROOT_ID + "{position:fixed;top:6px;right:6px;left:auto;z-index:9950;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#f1f5f9;pointer-events:auto;}",
+      "#" + ROOT_ID + ".is-dock-left{left:6px;right:auto;}",
       "#" + ROOT_ID + " *{box-sizing:border-box;}",
-      ".hv-ce-panel{width:246px;max-height:calc(100dvh - 12px);overflow-y:auto;background:rgba(13,16,24,0.94);border:1.5px solid #475569;border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 28px rgba(0,0,0,0.78);}",
-      ".hv-ce-head{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:0.74rem;font-weight:800;color:#fde68a;}",
+      ".hv-ce-panel{width:248px;max-height:calc(100dvh - 12px);background:rgba(13,16,24,0.98);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1.5px solid #475569;border-radius:10px;padding:7px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 28px rgba(0,0,0,0.82);}",
+      ".hv-ce-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:0.72rem;font-weight:800;color:#fde68a;}",
+      ".hv-ce-head-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0;}",
+      ".hv-ce-head-acts{display:flex;align-items:center;gap:4px;flex:0 0 auto;}",
+      ".hv-ce-tabs{display:none;flex:0 0 auto;gap:4px;}",
+      ".hv-ce-body{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;}",
+      ".hv-ce-sec{display:flex;flex-direction:column;gap:5px;}",
       ".hv-ce-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}",
       ".hv-ce-select{width:100%;min-height:36px;background:#1e293b;color:#f8fafc;border:1px solid #64748b;border-radius:6px;padding:4px 6px;font-size:0.72rem;font-weight:700;}",
-      ".hv-ce-btn{min-height:36px;min-width:36px;padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:0.68rem;font-weight:700;cursor:pointer;touch-action:manipulation;flex:1 1 auto;text-align:center;}",
+      ".hv-ce-btn{min-height:36px;min-width:34px;padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-size:0.68rem;font-weight:700;cursor:pointer;touch-action:manipulation;flex:1 1 auto;text-align:center;}",
       ".hv-ce-btn.is-active{border-color:#fde047;background:#334155;color:#ffffff;box-shadow:inset 0 0 0 1px rgba(253,224,71,0.55);}",
       ".hv-ce-btn.is-primary{border-color:#38bdf8;background:#0c4a6e;color:#e0f2fe;}",
       ".hv-ce-btn.is-green{border-color:#4ade80;background:#14532d;color:#dcfce7;}",
@@ -575,20 +607,32 @@
       ".hv-ce-dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:3px;vertical-align:middle;}",
       ".hv-ce-lbl{font-size:0.64rem;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:0.3px;}",
       ".hv-ce-range{flex:1;min-width:80px;accent-color:#38bdf8;}",
-      ".hv-ce-status{font-size:0.65rem;color:#cbd5e1;background:rgba(30,41,59,0.75);padding:4px 6px;border-radius:6px;line-height:1.3;}",
-      ".hv-ce-playbar{display:flex;align-items:center;gap:5px;background:rgba(13,16,24,0.92);border:1.5px solid #4ade80;border-radius:999px;padding:4px 8px;box-shadow:0 4px 16px rgba(0,0,0,0.7);}",
-      ".hv-ce-playbar .hv-ce-btn{min-height:36px;border-radius:999px;padding:4px 10px;}"
+      ".hv-ce-status{flex:0 0 auto;font-size:0.65rem;color:#cbd5e1;background:rgba(30,41,59,0.85);padding:4px 6px;border-radius:6px;line-height:1.3;}",
+      ".hv-ce-playbar{display:flex;align-items:center;gap:5px;background:rgba(13,16,24,0.96);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border:1.5px solid #4ade80;border-radius:999px;padding:4px 8px;box-shadow:0 4px 16px rgba(0,0,0,0.75);}",
+      ".hv-ce-playbar .hv-ce-btn{min-height:36px;border-radius:999px;padding:4px 10px;}",
+      "@media (max-height:440px){",
+        ".hv-ce-panel{width:254px;padding:5px;gap:4px;}",
+        ".hv-ce-tabs{display:flex;}",
+        ".hv-ce-body{gap:4px;}",
+        ".hv-ce-sec{gap:4px;}",
+        ".hv-ce-btn{min-height:34px;padding:3px 6px;font-size:0.66rem;}",
+        ".hv-ce-select{min-height:34px;font-size:0.7rem;}",
+        ".hv-ce-panel[data-tab='paint'] .hv-ce-sec-file{display:none;}",
+        ".hv-ce-panel[data-tab='file'] .hv-ce-sec-paint{display:none;}",
+      "}"
     ].join("");
     document.head.appendChild(st);
   }
 
   function renderUi() {
     if (!S.root) return;
+    S.root.classList.toggle("is-dock-left", S.dockSide === "left");
     if (S.playtest) {
       S.root.innerHTML =
         '<div class="hv-ce-playbar">' +
           '<button type="button" class="hv-ce-btn is-primary" data-ce-act="playtest">← Quay lại tô</button>' +
           '<button type="button" class="hv-ce-btn" data-ce-act="toggle-grid">' + (S.showGrid ? "Ẩn lưới" : "Hiện lưới") + "</button>" +
+          '<button type="button" class="hv-ce-btn" data-ce-act="toggle-dock" title="Đổi bên neo">⇆</button>' +
           '<button type="button" class="hv-ce-btn is-danger" data-ce-act="close">Đóng</button>' +
         "</div>";
       return;
@@ -619,37 +663,48 @@
     var redoLen = (S.redoStack[S.mapId] || []).length;
 
     S.root.innerHTML =
-      '<div class="hv-ce-panel">' +
+      '<div class="hv-ce-panel" data-tab="' + S.activeTab + '">' +
         '<div class="hv-ce-head">' +
-          '<span>🖌 Brush Va Chạm 80×45</span>' +
-          '<button type="button" class="hv-ce-btn is-danger" style="flex:0 0 auto;padding:2px 8px;" data-ce-act="close">✕</button>' +
+          '<span class="hv-ce-head-title">🖌 Brush 80×45</span>' +
+          '<div class="hv-ce-head-acts">' +
+            '<button type="button" class="hv-ce-btn" style="flex:0 0 auto;padding:2px 7px;" data-ce-act="toggle-dock" title="Đổi bên neo Trái/Phải">⇆</button>' +
+            '<button type="button" class="hv-ce-btn is-green" style="flex:0 0 auto;padding:2px 8px;" data-ce-act="playtest">▶ Đi thử</button>' +
+            '<button type="button" class="hv-ce-btn is-danger" style="flex:0 0 auto;padding:2px 8px;" data-ce-act="close" aria-label="Đóng Editor">✕</button>' +
+          "</div>" +
         "</div>" +
-        '<select class="hv-ce-select" data-ce-act="map">' + mapOpts + "</select>" +
-        '<div class="hv-ce-lbl">Mã ô va chạm</div>' +
-        '<div class="hv-ce-row">' + codeBtns + "</div>" +
-        '<div class="hv-ce-lbl">Công cụ</div>' +
-        '<div class="hv-ce-row">' + toolBtns + "</div>" +
-        '<div class="hv-ce-row">' +
-          '<span class="hv-ce-lbl" style="margin-right:2px;">Cọ:</span>' + sizeBtns +
-          '<span class="hv-ce-lbl" style="margin-left:2px;">Zoom:</span>' + zoomBtns +
+        '<div class="hv-ce-tabs" role="tablist">' +
+          '<button type="button" class="hv-ce-btn' + (S.activeTab === "paint" ? " is-active" : "") + '" data-ce-act="tab" data-val="paint">Tô</button>' +
+          '<button type="button" class="hv-ce-btn' + (S.activeTab === "file" ? " is-active" : "") + '" data-ce-act="tab" data-val="file">Tệp</button>' +
         "</div>" +
-        '<div class="hv-ce-row">' +
-          '<button type="button" class="hv-ce-btn" data-ce-act="undo"' + (undoLen ? "" : " disabled") + '>↶ Undo (' + undoLen + ")</button>" +
-          '<button type="button" class="hv-ce-btn" data-ce-act="redo"' + (redoLen ? "" : " disabled") + '>↷ Redo (' + redoLen + ")</button>" +
-          '<button type="button" class="hv-ce-btn is-danger" data-ce-act="clear">Xóa</button>' +
-        "</div>" +
-        '<div class="hv-ce-row">' +
-          '<button type="button" class="hv-ce-btn" data-ce-act="toggle-grid">' + (S.showGrid ? "Lưới: Bật" : "Lưới: Tắt") + "</button>" +
-          '<input type="range" class="hv-ce-range" min="10" max="80" value="' + Math.round(S.alpha * 100) + '" data-ce-act="alpha" aria-label="Độ mờ lưới">' +
-        "</div>" +
-        '<div class="hv-ce-row">' +
-          '<button type="button" class="hv-ce-btn is-primary" data-ce-act="seed">Seed từ polygon cũ</button>' +
-          '<button type="button" class="hv-ce-btn is-green" data-ce-act="playtest">▶ Đi thử</button>' +
-        "</div>" +
-        '<div class="hv-ce-row">' +
-          '<button type="button" class="hv-ce-btn" data-ce-act="export-one">Xuất map</button>' +
-          '<button type="button" class="hv-ce-btn" data-ce-act="export-all">Xuất 15 map</button>' +
-          '<button type="button" class="hv-ce-btn" data-ce-act="import">Nhập JSON</button>' +
+        '<div class="hv-ce-body">' +
+          '<div class="hv-ce-sec hv-ce-sec-paint">' +
+            '<select class="hv-ce-select" data-ce-act="map">' + mapOpts + "</select>" +
+            '<div class="hv-ce-row">' + codeBtns + "</div>" +
+            '<div class="hv-ce-row">' + toolBtns + "</div>" +
+            '<div class="hv-ce-row">' +
+              '<span class="hv-ce-lbl" style="margin-right:2px;">Cọ:</span>' + sizeBtns +
+              '<span class="hv-ce-lbl" style="margin-left:2px;">Zoom:</span>' + zoomBtns +
+            "</div>" +
+            '<div class="hv-ce-row">' +
+              '<button type="button" class="hv-ce-btn" data-ce-act="undo"' + (undoLen ? "" : " disabled") + '>↶ Undo (' + undoLen + ")</button>" +
+              '<button type="button" class="hv-ce-btn" data-ce-act="redo"' + (redoLen ? "" : " disabled") + '>↷ Redo (' + redoLen + ")</button>" +
+            "</div>" +
+          "</div>" +
+          '<div class="hv-ce-sec hv-ce-sec-file">' +
+            '<div class="hv-ce-row">' +
+              '<button type="button" class="hv-ce-btn" data-ce-act="toggle-grid">' + (S.showGrid ? "Lưới: Bật" : "Lưới: Tắt") + "</button>" +
+              '<input type="range" class="hv-ce-range" min="10" max="80" value="' + Math.round(S.alpha * 100) + '" data-ce-act="alpha" aria-label="Độ mờ lưới">' +
+            "</div>" +
+            '<div class="hv-ce-row">' +
+              '<button type="button" class="hv-ce-btn is-primary" data-ce-act="seed">Seed từ polygon cũ</button>' +
+              '<button type="button" class="hv-ce-btn is-danger" style="flex:0 0 auto;" data-ce-act="clear">Xóa</button>' +
+            "</div>" +
+            '<div class="hv-ce-row">' +
+              '<button type="button" class="hv-ce-btn" data-ce-act="export-one">Xuất map</button>' +
+              '<button type="button" class="hv-ce-btn" data-ce-act="export-all">Xuất 15 map</button>' +
+              '<button type="button" class="hv-ce-btn" data-ce-act="import">Nhập JSON</button>' +
+            "</div>" +
+          "</div>" +
         "</div>" +
         '<div class="hv-ce-status">' + S.statusText + "</div>" +
       "</div>";
@@ -661,10 +716,18 @@
     var act = btn.getAttribute("data-ce-act");
     if (act === "map" || act === "alpha") return;
     ev.stopPropagation();
-    if (act === "code") { S.code = Number(btn.getAttribute("data-val")) | 0; renderUi(); }
+    if (act === "code") {
+      S.code = Number(btn.getAttribute("data-val")) | 0;
+      if (S.code === 4) {
+        setStatus("Mã 4 cần gắn đích trong mảng portals JSON để tự dịch chuyển.");
+      }
+      renderUi();
+    }
     else if (act === "tool") { S.tool = btn.getAttribute("data-val") || "brush"; renderUi(); }
     else if (act === "size") { S.brushSize = Number(btn.getAttribute("data-val")) || 1; renderUi(); }
     else if (act === "zoom") { setZoom(Number(btn.getAttribute("data-val")) || 1); }
+    else if (act === "tab") { setTab(btn.getAttribute("data-val") || "paint"); }
+    else if (act === "toggle-dock") { toggleDock(); }
     else if (act === "undo") { undo(); }
     else if (act === "redo") { redo(); }
     else if (act === "clear") { clearCurrentMap(false); }
@@ -796,6 +859,8 @@
     redo: redo,
     clearCurrentMap: clearCurrentMap,
     setZoom: setZoom,
+    toggleDock: toggleDock,
+    setTab: setTab,
     togglePlaytest: togglePlaytest,
     exportCurrentJson: exportCurrentJson,
     exportAllJson: exportAllJson,
@@ -811,6 +876,8 @@
         alpha: S.alpha,
         showGrid: S.showGrid,
         playtest: S.playtest,
+        dockSide: S.dockSide,
+        activeTab: S.activeTab,
         listenerCount: S.listeners.length,
         undoDepth: (S.undoStack[S.mapId] || []).length,
         redoDepth: (S.redoStack[S.mapId] || []).length

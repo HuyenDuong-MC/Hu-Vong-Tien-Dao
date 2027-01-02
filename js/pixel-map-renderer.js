@@ -3741,7 +3741,7 @@ return;
 if(document.getElementById("hv-collision-editor-script"))return;
 var sc=document.createElement("script");
 sc.id="hv-collision-editor-script";
-sc.src="js/map-collision-editor.js?v=9.16.0";
+sc.src="js/map-collision-editor.js?v=9.16.1";
 sc.async=false;
 document.body.appendChild(sc);
 }
